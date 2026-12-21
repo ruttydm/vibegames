@@ -63,7 +63,7 @@ const handleFullscreenChange = () => {
 // Initialize player and fullscreen listeners
 onMounted(() => {
   initPlayer()
-  if (slug === 'antcolony' && (route.query.join || route.query.create)) startSingleplayer()
+  if (['antcolony', 'evosim'].includes(slug) && (route.query.join || route.query.create)) startSingleplayer()
   if (slug === 'snake') {
     if (typeof route.query.join === 'string') {
       joinCode.value = route.query.join
@@ -350,7 +350,7 @@ useHead({
 
         <!-- EvoSim Game -->
         <div v-else-if="slug === 'evosim'" class="w-full h-full">
-          <LazyEvoSimGame :is-fullscreen="isFullscreen" />
+          <LazyEvoSimGame :is-fullscreen="isFullscreen" @score="handleScore" @fullscreen="toggleFullscreen" />
         </div>
 
         <!-- Ant Colony Game -->
@@ -365,7 +365,7 @@ useHead({
 
         <!-- Fullscreen Controls -->
         <div
-          v-if="isFullscreen && slug !== 'antcolony'"
+          v-if="isFullscreen && !['antcolony', 'evosim'].includes(slug)"
           class="absolute top-4 right-4 z-10 flex items-center gap-3"
         >
           <div class="font-pixel text-[10px] text-text-muted bg-arcade-surface/80 px-3 py-2 border border-arcade-border">
@@ -382,7 +382,7 @@ useHead({
 
         <!-- Floating Fullscreen Button (when not fullscreen) -->
         <button
-          v-if="!isFullscreen && slug !== 'antcolony'"
+          v-if="!isFullscreen && !['antcolony', 'evosim'].includes(slug)"
           class="absolute bottom-4 right-4 z-10 flex items-center gap-2 px-3 py-2 bg-arcade-surface/90 border-2 border-neon-green text-neon-green hover:bg-neon-green hover:text-arcade-bg font-pixel text-[10px] transition-all duration-200 hover:shadow-[0_0_15px_rgba(57,255,20,0.5)] opacity-60 hover:opacity-100"
           @click="toggleFullscreen"
         >

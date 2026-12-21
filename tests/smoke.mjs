@@ -104,8 +104,8 @@ try {
   replacement.close()
 }
 
-async function colonyPeer() {
-  const socket = new WebSocket(new URL('/colony', endpoint))
+async function simulationPeer(path) {
+  const socket = new WebSocket(new URL(path, endpoint))
   await once(socket, 'open', { signal })
   const stream = on(socket, 'message', { signal })
   return {
@@ -118,8 +118,8 @@ async function colonyPeer() {
   }
 }
 
-const scout = await colonyPeer()
-const worker = await colonyPeer()
+const scout = await simulationPeer('/colony')
+const worker = await simulationPeer('/colony')
 try {
   scout.send({ create: true })
   const { code } = await scout.read()
@@ -145,4 +145,39 @@ try {
 } finally {
   scout.close()
   worker.close()
+}
+
+const evoHost = await simulationPeer('/evoroom')
+const evoGuest = await simulationPeer('/evoroom')
+try {
+  const dna = {
+    name: 'Swimmer', hue: 120, cells: [{ type: 0, x: 12, y: 0, size: 6 }],
+    brain: { hidden: 0, wires: [[14, 16, 1]] }
+  }
+  evoHost.send({ create: 'Sandbox', dna })
+  const { code } = await evoHost.read()
+  assert.match(code, /^EVO-[0-9A-F]{5}$/)
+  evoGuest.send({ join: code, dna })
+  assert.equal((await evoGuest.read()).seat, 1)
+  assert.equal((await evoHost.read()).count, 2)
+  evoHost.send({ start: true })
+  const { start } = await evoHost.read()
+  assert.equal(start.mode, 'Sandbox')
+  assert.deepEqual(start.guests, [dna])
+  assert.deepEqual((await evoGuest.read()).start, start)
+  const brush = { tool: 1, x: 500, y: 500, radius: 90, angle: 0 }
+  evoGuest.send({ brush })
+  for (;;) {
+    const tick = await evoHost.read()
+    assert.deepEqual(tick, await evoGuest.read())
+    assert.equal(tick.steps, 3)
+    if (tick.brushes.length) {
+      assert.deepEqual(tick.brushes, [brush])
+      break
+    }
+  }
+  console.log('EvoSim seed, clock and guest brushes synchronized.')
+} finally {
+  evoHost.close()
+  evoGuest.close()
 }
