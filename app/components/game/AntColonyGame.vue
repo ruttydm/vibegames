@@ -124,8 +124,9 @@ function save() {
 function loop(t: number) {
   const dt = last ? Math.min(250, t - last) : 0
   last = t
+  view.compact = !view.batch && g.value.ants.length > 350
   if (!online.value && g.value.speed && g.value.hp) {
-    elapsed += dt * g.value.speed
+    elapsed = Math.min(500, elapsed + dt * g.value.speed)
     while (elapsed >= 1000 / HZ) {
       g.value.tick()
       elapsed -= 1000 / HZ

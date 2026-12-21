@@ -99,15 +99,32 @@ function underground(c: Ctx, g: Colony, w: number, h: number) {
         )
       for (let j = 0; j < 5; j++) {
         const a = ((g.ticks + 20 * j) % 100) / 100
-        insect(c, x * a, y * a, 0.8, Math.atan2(y, x), '#c27749', g.ticks, false)
+        const fx = a < 0.5 ? a * 1.24 : 0.62 + (a - 0.5) * 0.76
+        const fy = a < 0.5 ? a * 0.7 : 0.35 + (a - 0.5) * 1.3
+        insect(c, x * fx, y * fy, 0.8, Math.atan2(y, x), '#c27749', g.ticks, false)
       }
     }
     oval(c, x, y, 75, 48, done ? '#a56d40' : '#795039')
     oval(c, x, y, 68, 42, done ? '#241814' : '#3e2a20')
-    if (done)
-      for (let k = 0; k < 12; k++)
-        oval(c, x + Math.sin(k * 43) * 32, y + Math.cos(k * 26) * 16, 5, 4, pigments[i % 5]!, k)
-    tag(c, x, y + 5, name, done ? '#cdf18c' : '#fff3cd')
+    if (done) {
+      if (i === 2 || i === 5) {
+        for (let j = 0; j < 3; j++) insect(c, x + (j - 1) * 31, y - 7, 1.35, 0.6, '#a13e37', g.ticks, i === 5)
+      } else if (i === 1 || i === 3) {
+        for (let j = -1; j <= 1; j++) foodArt(c, { x: x + j * 30, y: y - 6 }, i === 3 ? 5 : 4, 0.62)
+      } else {
+        for (let k = 0; k < 16; k++)
+          oval(
+            c,
+            x + Math.sin(k * 43) * 34,
+            y - 7 + Math.cos(k * 26) * 12,
+            4,
+            6,
+            i === 4 ? '#dfabff' : '#fff4c9',
+            k
+          )
+      }
+    }
+    tag(c, x, y + (done ? -36 : 5), name, done ? '#cdf18c' : '#fff3cd')
     tag(c, x, y + 33, done ? 'Active' : working ? Math.floor(g.progress * 100) + '%' : 'Undug')
   })
   oval(c, 0, 0, 90, 54, '#986035')
@@ -136,6 +153,8 @@ export class View {
   draft: Point[] = []
   backdrop?: HTMLCanvasElement
   fog = surface(COLS, H / CELL)
+  compact = false
+  atlas?: HTMLCanvasElement
   lastFrame = ''
   lastFog = -100
   seed = -1
@@ -184,6 +203,9 @@ export class View {
       g.seed,
       g.ticks,
       g.serial,
+      g.construction,
+      g.event,
+      g.nests.length,
       g.routes.length,
       this.below,
       this.x,
@@ -194,10 +216,12 @@ export class View {
       this.heat,
       this.follow,
       this.draft.length,
+      this.compact,
       !!this.batch
     ].join(',')
     if (this.lastFrame === state && !this.draft.length) {
-      if (!this.below && g.hp && g.speed) this.batch?.draw(g, this.x, this.y, this.zoom, w, h, blend)
+      if (!this.compact && !this.below && g.hp && g.speed && blend < 1)
+        this.batch?.draw(g, this.x, this.y, this.zoom, w, h, blend)
       return
     }
     this.lastFrame = state
@@ -267,10 +291,33 @@ export class View {
     for (const n of g.nests) nest(c, g, n)
     if (!g.painted && g.ticks < 300) {
       const f = g.food[0]!
-      if (f.left) trail(c, [home, f], 0, 0.6, g.ticks)
+      if (f.left && f.kind === 1) trail(c, [home, f], 0, 0.6, g.ticks)
+    }
+    // A cached sprite sheet also keeps large colonies playable without hardware WebGL.
+    if (this.compact && !this.atlas) {
+      const ctx = surface(16 * 32, 12 * 32)
+      const palette = ['#47231b', '#ee9f43', '#c83d28', '#703822', '#e6ce93', '#67bead']
+      for (let j = 0; j < 12; j++)
+        for (let i = 0; i < 16; i++) {
+          insect(
+            ctx,
+            i * 32 + 16,
+            j * 32 + 16,
+            j % 6 === 3 ? 1.4 : 1,
+            (i * Math.PI) / 8,
+            palette[j % 6]!,
+            j >= 6 ? 1 : -1
+          )
+        }
+      this.atlas = ctx.canvas
     }
     for (const a of g.ants) {
-      if (!this.batch)
+      if (Math.abs(a.x - this.x) > dx + 20 || Math.abs(a.y - this.y) > dy + 20) continue
+      if (this.compact) {
+        const angle = Math.round((a.angle * 8) / Math.PI) & 15
+        const row = a.role + (((g.ticks + a.id) >> 1) & 1) * 6
+        c.drawImage(this.atlas!, angle * 32, row * 32, 32, 32, a.x - 16, a.y - 16, 32, 32)
+      } else if (!this.batch)
         insect(c, a.x, a.y, a.role === 3 ? 1.45 : 1, a.angle, a.role === 2 ? '#bd3322' : '#512a1b', g.ticks)
       if (a.cargo >= 0)
         oval(c, a.x + 9 * Math.cos(a.angle), a.y + 9 * Math.sin(a.angle), 4, 3, pigments[a.cargo]!)
@@ -309,6 +356,6 @@ export class View {
       else oval(c, x, y, 2, 2, g.event === 4 ? '#ffffff' : g.night ? '#ffeb87' : '#fff8c266')
     }
     c.restore()
-    this.batch?.draw(g, this.x, this.y, z, w, h, blend)
+    if (!this.compact) this.batch?.draw(g, this.x, this.y, z, w, h, blend)
   }
 }

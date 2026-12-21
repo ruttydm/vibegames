@@ -106,3 +106,50 @@ test('a colony can reach a flight from starting resources, inheriting speed and 
   expect(g.rooms.some(Boolean)).toBeFalse()
   expect(g.awards).toContain('First harvest')
 })
+
+test('scouts and soldiers take separate orders, recall overrides them and repel turns ants back', () => {
+  const g = new Colony()
+  g.hatch(2)
+  const soldier = g.ants.at(-1)!
+  const scout = g.ants.find((a) => a.role === 1)!
+  g.command({ op: 'paint', i: 1, points: path })
+  const attack = soldier.path
+  g.command({ op: 'paint', i: 3, points: path })
+  expect(attack).toBeGreaterThan(0)
+  expect(scout.path).not.toBe(attack)
+  expect(soldier.path).toBe(attack)
+  g.command({ op: 'paint', i: 2, points: [home] })
+  expect(soldier.path).toBe(-1)
+  g.command({ op: 'paint', i: 4, points: [{ x: 961, y: 500 }] })
+  soldier.x = 950
+  soldier.y = 500
+  soldier.path = 0
+  g.move(soldier)
+  expect(soldier.x).toBeLessThan(950)
+})
+
+test('three ants move a carcass, engineers bridge water and research is capped', () => {
+  const g = new Colony()
+  const f = g.food[5]!
+  for (const ant of g.ants.slice(0, 3)) {
+    ant.x = f.x
+    ant.y = f.y
+    ant.goal = 5
+    g.move(ant)
+  }
+  expect(f.x).toBeGreaterThan(350)
+  g.rooms[4] = 1
+  g.stock[4] = 100
+  for (let i = 0; i < 5; i++) g.command({ op: 'evolve', i: 5 })
+  expect(g.levels[5]).toBe(3)
+  expect(g.stock[4]).toBe(85)
+  g.hatch(5)
+  const engineer = g.ants.at(-1)!,
+    pond = g.ponds[0]!
+  engineer.x = pond.x
+  engineer.y = pond.y
+  g.stock[2] = 8
+  g.move(engineer)
+  expect(pond.bridge).toBeTrue()
+  expect(g.stock[2]).toBe(0)
+})
