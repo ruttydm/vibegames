@@ -11,13 +11,8 @@ export const INKS = [
   '#4287f5', '#f54242', '#42f560', '#f5d742', '#dc42f5', '#42f5e6',
   ...Array.from({ length: MAX_TEAMS - 6 }, (_, i) => hsl((i * 360 / (MAX_TEAMS - 6) + 15) % 360))
 ]
-/** Black or white, whichever reads best on each colour. */
-export const TEXTS = INKS.map((ink) => {
-  const [r, g, b] = [1, 3, 5].map(i => (parseInt(ink.slice(i, i + 2), 16) / 255) ** 2.2) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#0c0f1a' : '#ffffff'
-})
 const SHADES = 7
-const POINTER = 24
+const DARK = '#0c0f1a'
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 const shades = Uint32Array.from(INKS.flatMap(ink => Array.from({ length: SHADES }, (_, i) => {
@@ -25,46 +20,25 @@ const shades = Uint32Array.from(INKS.flatMap(ink => Array.from({ length: SHADES 
   return (255 << 24 | b << 16 | g << 8 | r) >>> 0
 })))
 
-/** The original red arrow in every team's colour. */
-function arrows(image: HTMLImageElement, teams: number) {
-  return INKS.slice(0, teams).map((ink) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(image, 0, 0)
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height), { data } = pixels, team = rgb(ink)
-    for (let i = 0; i < data.length; i += 4) {
-      const most = Math.max(data[i]!, data[i + 1]!, data[i + 2]!), least = Math.min(data[i]!, data[i + 1]!, data[i + 2]!)
-      // Its background is almost black, so only the arrow itself stays.
-      data[i + 3] = (most - 40) * 6
-      for (let c = 0; c < 3; c++) data[i + c] = 1.2 * (least + (most - least) * team[c]! / 255)
-    }
-    ctx.putImageData(pixels, 0, 0)
-    return canvas
-  })
-}
-
 export class BattleView {
   private ctx: CanvasRenderingContext2D
   private sheet = document.createElement('canvas')
   private sheetCtx = this.sheet.getContext('2d')!
   private image: ImageData
   private pixels: Uint32Array
-  private arrows: HTMLCanvasElement[]
   private painted = -1
 
-  constructor(private canvas: HTMLCanvasElement, private battle: Battle, private bare: Uint32Array, pointer: HTMLImageElement) {
+  constructor(private canvas: HTMLCanvasElement, private battle: Battle, private bare: Uint32Array) {
     this.ctx = canvas.getContext('2d')!
     const { w, h } = battle
     this.sheet.width = w
     this.sheet.height = h
     this.image = this.sheetCtx.createImageData(w, h)
     this.pixels = new Uint32Array(this.image.data.buffer)
-    this.arrows = arrows(pointer, battle.teams)
   }
 
-  draw(me: number) {
+  /** `target` is the spot a player tapped, until the cursor gets there. */
+  draw(me: number, target?: { x: number; y: number }) {
     const { canvas, ctx, battle } = this
     const dpr = Math.min(devicePixelRatio, 2)
     const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr)
@@ -78,18 +52,34 @@ export class BattleView {
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(this.sheet, 0, 0, width, height)
 
-    const size = POINTER * dpr
-    battle.cursors.forEach((cursor, team) => {
-      if (!cursor.active) return
-      const x = cursor.x * width / battle.w, y = cursor.y * height / battle.h
-      ctx.drawImage(this.arrows[team]!, x, y, size, size)
-      if (team !== me) return
-      ctx.strokeStyle = '#fff'
-      ctx.lineWidth = 2 * dpr
+    const spot = (x: number, y: number) => [(x + 0.5) * width / battle.w, (y + 0.5) * height / battle.h] as const
+    const ring = (x: number, y: number, radius: number, ink: string, line: number) => {
+      ctx.strokeStyle = ink
+      ctx.lineWidth = line * dpr
       ctx.beginPath()
-      ctx.arc(x + size / 2, y + size / 2, size / 2 + 4 * dpr, 0, Math.PI * 2)
+      ctx.arc(x, y, radius * dpr, 0, Math.PI * 2)
       ctx.stroke()
-    })
+    }
+    if (target) {
+      const [x, y] = spot(target.x, target.y)
+      ctx.setLineDash([5 * dpr, 4 * dpr])
+      ring(x, y, 9, DARK, 5)
+      ring(x, y, 9, '#ffffff', 2)
+      ctx.setLineDash([])
+    }
+    // Your own cursor goes last, so nobody covers it.
+    const order = battle.cursors.map((_, team) => team).filter(team => team !== me)
+    for (const team of [...order, me]) {
+      const cursor = battle.cursors[team]!
+      if (!cursor.active) continue
+      const mine = team === me, radius = mine ? 13 : 7, [x, y] = spot(cursor.x, cursor.y)
+      ring(x, y, radius, DARK, mine ? 8 : 6)
+      ring(x, y, radius, mine ? '#ffffff' : INKS[team]!, 3)
+      ctx.fillStyle = INKS[team]!
+      ctx.beginPath()
+      ctx.arc(x, y, radius * 0.55 * dpr, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 
   private paint() {

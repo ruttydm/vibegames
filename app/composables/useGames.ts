@@ -100,7 +100,8 @@ const games: Game[] = [
     maxPlayers: 32,
     controls: [
       { key: 'Arrow Keys / WASD', action: 'Lead your army' },
-      { key: 'Hold and drag', action: 'Lead it by mouse or finger' },
+      { key: 'Click / Tap', action: 'Send it to that spot' },
+      { key: 'Drag a finger', action: 'Steer with a joystick' },
       { key: 'P / Escape', action: 'Pause' }
     ],
     ground: '#ff8fc0',

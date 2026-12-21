@@ -4,7 +4,7 @@ import { Battle } from '../app/games/liquidwar/battle'
 import { CLASSIC } from '../app/games/liquidwar/engine'
 import { tilesOf } from '../app/games/liquidwar/look'
 import { unpack, type BattleMap } from '../app/games/liquidwar/maps'
-import { rollCall, validSetup } from '../app/games/liquidwar/room'
+import { rollCall, validOrder, validSetup } from '../app/games/liquidwar/room'
 
 const files = 'public/games/liquidwar/'
 const maps: BattleMap[] = await Bun.file(files + 'maps.json').json()
@@ -50,12 +50,23 @@ test.each([
   if (id === 'empty') expect([battle.won, battle.clock]).toEqual([1, 291])
 })
 
+test('a cursor walks to a tapped spot at the speed of the keys, and stops right on it', async () => {
+  const battle = new Battle(await floor('2d'), { seed: 1, names: ['', ''], people: 2, rules: { ...CLASSIC, speed: 4 } })
+  const cursor = battle.cursors[0]!, { x, y } = cursor
+  battle.lead(0, [x + 30, y + 7])
+  battle.step()
+  expect([cursor.x, cursor.y]).toEqual([x + 4, y + 4])
+  for (let i = 0; i < 20; i++) battle.step()
+  expect([cursor.x, cursor.y]).toEqual([x + 30, y + 7])
+})
+
 test('room settings are checked and teams fill up with generals', () => {
   const setup = { map: 'world1', bots: 3, rules: { ...CLASSIC } }
   expect(validSetup(setup)).toEqual(setup)
   for (const bad of [null, {}, { ...setup, map: '../x' }, { ...setup, bots: 32 }, { ...setup, rules: { ...CLASSIC, speed: 0 } }, { ...setup, rules: { ...CLASSIC, army: 33 } }]) {
     expect(validSetup(bad)).toBeNull()
   }
+  expect([0, 15, [1, 1], 16, -1, [0, 5], [1], 'x', null].map(validOrder)).toEqual([true, true, true, false, false, false, false, false, false])
   expect(rollCall(['Ann'], 2)).toEqual(['Ann', 'Clovis', 'Henri IV'])
   expect(rollCall(['Ann', 'Bo'], 31)).toHaveLength(32)
 })

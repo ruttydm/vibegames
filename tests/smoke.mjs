@@ -199,9 +199,10 @@ try {
   const { start } = await general.read()
   assert.equal(start.names.length, 3)
   assert.deepEqual((await rival.read()).start, { ...start, team: 1 })
-  rival.send({ keys: 2 })
+  rival.send({ order: 99 })
+  rival.send({ order: [40, 60] })
   const beat = await general.read()
-  assert.deepEqual(beat, { beat: { keys: [[1, 2]] } })
+  assert.deepEqual(beat, { beat: { orders: [[1, [40, 60]]] } })
   assert.deepEqual(await rival.read(), beat)
   rival.close()
   for (;;) {
@@ -210,8 +211,8 @@ try {
     assert.ok(room.running && room.people.length === 1)
     break
   }
-  assert.deepEqual((await general.read()).beat, { keys: [] })
-  console.log('Liquid War orders and keys synchronized, and the round outlived a dropped player.')
+  assert.deepEqual((await general.read()).beat, { orders: [] })
+  console.log('Liquid War orders synchronized, and the round outlived a dropped player.')
 } finally {
   general.close()
   rival.close()

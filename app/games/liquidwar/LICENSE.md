@@ -18,7 +18,7 @@ warranty.
   Thomas Colcombet, Christian Mauduit, Joey Dodson and N, the makers of those maps. The author of `sonnesystem`
   is not recorded.
 - `tiles/` holds the wall and floor textures of Liquid War 5, `sfx/` and `water/` its sounds. The
-  pictures were converted to PNG; the sounds are unchanged. `cursor.png` comes from liquidwar-io.
+  pictures were converted to PNG; the sounds are unchanged.
 - `music/` holds the seven MIDI files Tim Chadburn wrote for Liquid War 5. Each MP3 next to them is the same piece,
   played with the FluidR3 GM sound font by Frank Wen (MIT licence). They were recorded for VibeGames in December
   2026.

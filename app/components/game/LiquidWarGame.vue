@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Battle, RATE } from '~/games/liquidwar/battle'
+import { Battle, RATE, type Order } from '~/games/liquidwar/battle'
 import { CLASSIC, DOWN, LEFT, MAX_TEAMS, RIGHT, UP, type Rules } from '~/games/liquidwar/engine'
 import { picture, plate, tilesOf } from '~/games/liquidwar/look'
 import { floorOf, loadMaps, type BattleMap } from '~/games/liquidwar/maps'
 import { rollCall, type Beat, type FromRoom, type RoomState, type RoundStart, type Setup } from '~/games/liquidwar/room'
-import { BattleView, INKS, TEXTS } from '~/games/liquidwar/view'
+import { BattleView, INKS } from '~/games/liquidwar/view'
 
 const STICK = 60
 const RULES: [keyof Rules, string][] = [
@@ -57,18 +57,26 @@ const shown = computed(() => {
 /** What the bar shows; refreshed a few times a second. */
 const armies = shallowRef<{ name: string; ink: string; share: number; you: boolean }[]>([])
 const lost = ref(false)
+/** You first. When there are too many armies for one line, the biggest come next. */
+const roll = computed(() => {
+  const others = armies.value.filter(army => !army.you)
+  if (others.length > 7) others.sort((a, b) => b.share - a.share)
+  return [...armies.value.filter(army => army.you), ...others]
+})
 const outcome = ref({ title: '', text: '' })
 const online = ref(false)
 
 let battle: Battle | undefined, view: BattleView | undefined
 let beats: Beat[] = []
-let me = 0, frame = 0, last = 0, due = 0, sent = 0, refreshed = 0
+let me = 0, frame = 0, last = 0, due = 0, sent = '0', refreshed = 0
 let alive: boolean[] = []
 let counter: ReturnType<typeof setInterval> | undefined
 const held = new Set<number>()
-/** Where the mouse button or finger went down, and which way it was dragged from there. */
-const stick = ref<{ x: number; y: number; dx: number; dy: number; touch: boolean }>()
-let dragged = 0
+/** The spot you sent your army to. */
+let target: { x: number; y: number } | undefined
+/** The joystick under a dragging finger, and the way it points. */
+const stick = ref<{ x: number; y: number; dx: number; dy: number }>()
+let pressed: { x: number; y: number } | undefined, dragged = 0
 
 onMounted(async () => {
   initPlayer()
@@ -125,7 +133,7 @@ async function begin(orders: RoundStart) {
   beats = []
   online.value = !!room.value
   me = orders.team
-  sent = 0
+  sent = '0'
   lost.value = false
   letGo()
   arena.value = map
@@ -140,10 +148,10 @@ async function begin(orders: RoundStart) {
     playSfx('liquidwar.go')
     startSong('liquidwar')
   }, 1000)
-  let floor, bare, pointer, wall
+  let floor, bare, wall
   try {
     floor = await floorOf(map)
-    ;[bare, pointer, wall] = await Promise.all([plate(map, floor), picture('cursor.png'), picture(tilesOf(map).wall)])
+    ;[bare, wall] = await Promise.all([plate(map, floor), picture(tilesOf(map).wall)])
   } catch {
     trouble.value = 'The battlefield didn’t load. Check your connection and try again.'
     return toSetup()
@@ -152,7 +160,7 @@ async function begin(orders: RoundStart) {
   if (!canvas.value || arena.value !== map) return
   battle = new Battle(floor, orders)
   alive = orders.names.map(() => true)
-  view = new BattleView(canvas.value, battle, bare, pointer)
+  view = new BattleView(canvas.value, battle, bare)
   // The wall texture carries on around the map, at the same scale.
   frameTile.value = { url: wall.src, size: wall.width / map.w }
   refresh()
@@ -190,22 +198,31 @@ function loop(now: number) {
     }
     if (battle.won >= 0) decide()
   }
-  view.draw(me)
+  view.draw(me, target)
 }
 
 function playBeat() {
   const beat = beats.shift()
   if (!battle || !beat) return
-  for (const [team, keys] of beat.keys) battle.cursors[team]!.keys = keys
+  for (const [team, order] of beat.orders) battle.lead(team, order)
   battle.step()
 }
 
+const way = (dx: number, dy: number, slack: number) =>
+  (dy < -slack ? UP : 0) | (dy > slack ? DOWN : 0) | (dx > slack ? RIGHT : 0) | (dx < -slack ? LEFT : 0)
+
 function steer() {
   if (!battle) return
-  let keys = dragged
-  for (const key of held) keys |= key
-  if (!online.value) battle.cursors[me]!.keys = keys
-  else if (keys !== sent) link.send({ keys: sent = keys })
+  const cursor = battle.cursors[me]!
+  if (target && (!cursor.active || (target.x === cursor.x && target.y === cursor.y))) target = undefined
+  let order: Order = dragged
+  if (target) order = [target.x, target.y]
+  else for (const key of held) order |= key
+  if (!online.value) battle.lead(me, order)
+  else if (String(order) !== sent) {
+    sent = String(order)
+    link.send({ order })
+  }
 }
 
 function refresh() {
@@ -255,6 +272,7 @@ function hidden() {
 }
 function letGo() {
   held.clear()
+  target = undefined
   drop()
 }
 
@@ -272,30 +290,39 @@ function keydown(event: KeyboardEvent) {
   if (!key || phase.value === 'setup' || phase.value === 'over') return
   event.preventDefault()
   held.add(key)
+  target = undefined
 }
 function keyup(event: KeyboardEvent) {
   held.delete(keyFor[event.code] ?? 0)
 }
-/** Hold and drag, as in the original: 18 pixels off the spot for the mouse, a joystick under the finger for touch. */
+/** Press a spot and the army goes there. A held mouse keeps leading it; a dragged finger becomes a joystick. */
 function grab(event: PointerEvent) {
-  if (phase.value !== 'fight' || event.button) return
+  if (phase.value !== 'fight' || event.button || !event.isPrimary) return
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  stick.value = { x: event.clientX - box.left, y: event.clientY - box.top, dx: 0, dy: 0, touch: event.pointerType !== 'mouse' }
+  pressed = { x: event.clientX, y: event.clientY }
+  aim(event)
 }
 function drag(event: PointerEvent) {
-  const from = stick.value
-  if (!from) return
-  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const dx = event.clientX - box.left - from.x, dy = event.clientY - box.top - from.y, far = Math.hypot(dx, dy)
-  const reach = Math.min(1, STICK / (far || 1))
-  stick.value = { ...from, dx: dx * reach, dy: dy * reach }
-  // Eight directions of 45 degrees each on the joystick; the mouse looks at each axis by itself.
-  const [x, y, slack] = from.touch ? [dx / (far || 1), dy / (far || 1), far < STICK * 0.15 ? 1 : Math.sin(Math.PI / 8)] : [dx, dy, 18]
-  dragged = (y < -slack ? UP : 0) | (y > slack ? DOWN : 0) | (x > slack ? RIGHT : 0) | (x < -slack ? LEFT : 0)
+  if (!pressed || !event.isPrimary) return
+  if (event.pointerType === 'mouse') return aim(event)
+  const dx = event.clientX - pressed.x, dy = event.clientY - pressed.y, far = Math.hypot(dx, dy)
+  if (!stick.value && far < 12) return
+  target = undefined
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect(), reach = Math.min(1, STICK / (far || 1))
+  stick.value = { x: pressed.x - box.left, y: pressed.y - box.top, dx: dx * reach, dy: dy * reach }
+  // Eight directions of 45 degrees each, and a small dead spot in the middle.
+  dragged = far < STICK * 0.15 ? 0 : way(dx / far, dy / far, Math.sin(Math.PI / 8))
+}
+function aim(event: PointerEvent) {
+  if (!battle || !canvas.value) return
+  const box = canvas.value.getBoundingClientRect()
+  const place = (at: number, size: number) => Math.min(size - 2, Math.max(1, Math.floor(at * size)))
+  // An army can't gather inside a wall, so that means the floor beside it.
+  const [x, y] = battle.near(place((event.clientX - box.left) / box.width, battle.w), place((event.clientY - box.top) / box.height, battle.h))
+  target = { x, y }
 }
 function drop() {
-  stick.value = undefined
+  pressed = stick.value = undefined
   dragged = 0
 }
 const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
@@ -376,6 +403,17 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
   </div>
 
   <div v-else class="field-of-war">
+    <div class="hud">
+      <div class="bar" aria-hidden="true">
+        <i v-for="(army, i) in armies" :key="i" :style="{ flexGrow: army.share, background: army.ink }" />
+      </div>
+      <ul>
+        <li v-for="army in roll" :key="army.ink" :class="{ out: !army.share, you: army.you }">
+          <i :style="{ background: army.ink }" /><span>{{ army.you ? 'You' : army.name }}</span> <b>{{ Math.round(army.share * 100) }}%</b>
+        </li>
+      </ul>
+      <button v-if="!online" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
+    </div>
     <div
       class="board"
       :style="{ '--r': arena && arena.w / arena.h, '--wall': frameTile && `url(${frameTile.url})`, '--tile': frameTile?.size }"
@@ -390,19 +428,11 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
         :aria-label="`Battlefield: ${arena?.name}`"
         role="img"
       />
-      <span v-if="stick?.touch" class="stick" :style="{ left: `${stick.x}px`, top: `${stick.y}px` }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></span>
+      <span v-if="stick" class="stick" :style="{ left: `${stick.x}px`, top: `${stick.y}px` }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></span>
       <p v-if="lost && phase === 'fight'" class="lost" role="status">Your army is gone. The battle goes on until one is left.</p>
     </div>
-    <div class="hud">
-      <ul>
-        <li v-for="(army, i) in armies" :key="i" :style="{ flexGrow: army.share, background: army.ink, color: TEXTS[i] }">
-          <span>{{ army.you ? 'You' : army.name }}</span> <b>{{ Math.round(army.share * 100) }}%</b>
-        </li>
-      </ul>
-      <button v-if="!online" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
-    </div>
     <CountIn v-if="phase === 'count'" :count="count">
-      <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Hold and drag, or use the arrow keys, to lead your army.</p>
+      <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Tap or click a spot, or use the arrow keys, to lead your army.</p>
     </CountIn>
     <PlayCard v-if="phase === 'paused'" title="Paused">
       <label class="dial">
@@ -628,7 +658,7 @@ input[type="radio"] {
   container-type: size;
   touch-action: none;
   user-select: none;
-  cursor: none;
+  cursor: crosshair;
 }
 .board::before {
   content: '';
@@ -637,6 +667,7 @@ input[type="radio"] {
   background: var(--wall, none);
   background-size: calc(min(100cqw, 100cqh * var(--r)) * var(--tile)) auto;
   image-rendering: pixelated;
+  filter: brightness(0.4);
 }
 .board canvas {
   position: relative;
@@ -667,48 +698,63 @@ input[type="radio"] {
   border-radius: 4px;
 }
 .hud {
-  display: flex;
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--color-stage);
-}
-.hud ul {
-  flex: 1;
-  display: flex;
-  min-width: 0;
-  height: 40px;
-}
-.hud li {
-  flex: 0 0 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  column-gap: 16px;
+  min-height: 60px;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+}
+.bar {
+  grid-column: 1 / -1;
+  display: flex;
+  height: 14px;
+  margin-top: 10px;
+  border-radius: 4px;
   overflow: hidden;
-  container-type: inline-size;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+}
+.bar i {
+  flex: 0 0 0;
   transition: flex-grow 0.15s linear;
 }
-.hud span {
+/* One line, or two on a phone: whoever doesn't fit wraps out of sight. */
+.hud ul {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  height: 44px;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-@container (max-width: 110px) {
-  .hud span {
-    display: none;
-  }
+.hud li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-@container (max-width: 38px) {
-  .hud b {
-    display: none;
-  }
+.hud li i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.hud li b {
+  min-width: 3.4ch;
+}
+.hud .you span {
+  font-weight: 700;
+}
+.hud .out {
+  color: var(--color-stage-dim);
+  text-decoration: line-through;
 }
 .hud button {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   font-size: 26px;
+  border-radius: 4px;
 }
 .hud button:hover {
   background: var(--color-stage-panel);
@@ -733,10 +779,26 @@ input[type="radio"] {
     height: 76px;
   }
 }
+@media (max-width: 760px) and (min-height: 481px) {
+  .hud ul {
+    height: 56px;
+  }
+  .hud li {
+    height: 28px;
+  }
+}
 @media (max-height: 480px) {
+  .hud {
+    min-height: 0;
+  }
+  .bar {
+    height: 8px;
+    margin-top: 6px;
+  }
   .hud ul,
+  .hud li,
   .hud button {
-    height: 30px;
+    height: 32px;
   }
 }
 </style>
