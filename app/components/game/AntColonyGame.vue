@@ -336,7 +336,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <section class="colony" :class="{ full: isFullscreen, cinema: hidden }" @pointerdown="enableSound">
+  <section class="colony" :class="{ cinema: hidden }" @pointerdown="enableSound">
     <header v-show="!hidden">
       <div class="stock">
         <strong
@@ -350,12 +350,12 @@ onBeforeUnmount(() => {
         </strong>
       </div>
       <div class="time">
-        <span>{{ g.ants.length }} / {{ g.capacity }} ants</span>
+        <span class="whitespace-nowrap">{{ g.ants.length }} / {{ g.capacity }} ants</span>
         <button
           v-for="v in [0, 1, 2, 5]"
           :key="v"
           :class="{ active: g.speed === v }"
-          :aria-label="v ? v + 'x speed' : 'Pause'"
+          :aria-label="v ? v + '× speed' : 'Pause'"
           @click="command('speed', v)"
         >
           {{ v ? v + '×' : 'Ⅱ' }}
@@ -579,7 +579,7 @@ onBeforeUnmount(() => {
           :key="name"
           :title="hints[i]"
           :class="{ selected: i === tool }"
-          :style="{ '--ink': colors[i] || 'var(--color-neon-cyan)' }"
+          :style="{ '--ink': colors[i] || '#a9e36b' }"
           @click="select(i)"
         >
           <Icon :name="'mdi:' + icons[i]" />{{ name }}
@@ -595,21 +595,18 @@ onBeforeUnmount(() => {
 </template>
 <style scoped>
 .colony {
-  --panel: var(--color-arcade-surface);
-  --edge: var(--color-arcade-border);
-  --cyan: var(--color-neon-cyan);
+  --panel: var(--color-stage-panel);
+  --edge: var(--color-stage-line);
+  --accent: #a9e36b;
   display: flex;
   flex-direction: column;
-  height: clamp(580px, 83dvh, 930px);
-  background: var(--color-arcade-bg);
-  color: var(--color-text-primary);
-  font: 500 14px/1.35 system-ui;
+  height: 100%;
+  background: var(--color-stage);
+  color: var(--color-stage-text);
+  font: 500 15px/1.35 var(--font-body);
   isolation: isolate;
   user-select: none;
   container-type: inline-size;
-}
-.full {
-  height: 100%;
 }
 header,
 footer,
@@ -645,7 +642,7 @@ button {
 }
 small {
   font-size: 12px;
-  color: var(--color-text-secondary);
+  color: var(--color-stage-dim);
 }
 .iconify {
   font-size: 20px;
@@ -657,19 +654,19 @@ input {
   min-height: 36px;
   border-radius: 8px;
   border: 1px solid var(--edge);
-  background: var(--color-arcade-bg);
+  background: var(--color-stage);
   cursor: pointer;
   transition: background 0.15s;
 }
 button:hover:not(:disabled),
 button:focus-visible,
 button.active {
-  border-color: var(--cyan);
-  color: var(--cyan);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 button:disabled {
   cursor: default;
-  color: var(--color-text-secondary);
+  color: var(--color-stage-dim);
 }
 .field {
   display: flex;
@@ -707,7 +704,7 @@ canvas {
   display: flex;
   gap: 3px;
   flex-direction: column;
-  background: color-mix(in srgb, var(--color-arcade-bg) 85%, transparent);
+  background: color-mix(in srgb, var(--color-stage) 85%, transparent);
   border-radius: 11px;
   padding: 9px 13px;
   font-size: 13px;
@@ -725,7 +722,7 @@ canvas {
   width: max-content;
 }
 .goal {
-  color: var(--color-neon-yellow);
+  color: var(--color-sulphur);
   top: 12px;
   font-weight: bold;
 }
@@ -734,7 +731,7 @@ canvas {
   display: block;
 }
 .hint span {
-  color: var(--cyan);
+  color: var(--accent);
 }
 .camera {
   right: 12px;
@@ -795,16 +792,16 @@ aside label {
 }
 aside p,
 aside span {
-  color: var(--color-text-secondary);
+  color: var(--color-stage-dim);
   font-size: 13px;
 }
 aside h3,
 h4 {
-  font: bold 12px var(--font-pixel);
-  color: var(--cyan);
+  font: 400 16px/1.2 var(--font-display);
+  color: var(--accent);
 }
 aside input {
-  accent-color: var(--cyan);
+  accent-color: var(--accent);
   width: 100%;
 }
 @container (max-width:980px) {
@@ -877,8 +874,8 @@ aside input {
   }
 }
 @media (max-height: 550px) {
-  .colony.full header,
-  .colony.full footer {
+  .colony header,
+  .colony footer {
     padding: 2px;
     flex-wrap: nowrap;
   }

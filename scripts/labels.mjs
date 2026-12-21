@@ -1,0 +1,176 @@
+import { writeFileSync } from 'node:fs'
+
+// Draws every game's label art: thumbnail.svg (320x180) and hero.svg (same art with room for words on the left).
+// Run: node scripts/labels.mjs
+const out = 'public/games'
+const INK = '#151a2e', PAPER = '#fdfaf0', RED = '#d92b1e', SUN = '#ffcf21'
+const f = n => +n.toFixed(1)
+const svg = (label, body, box = '0 0 320 180"') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box} role="img" aria-label="${label}">\n${body.trim()}\n</svg>\n`
+// hero.svg is the same print with room for words on the left: the art keeps to the right edge
+const save = (slug, label, body, w, fit = 'xMaxYMax') => {
+  writeFileSync(`${out}/${slug}/thumbnail.svg`, svg(label, body.replace(/<g data-hero[^>]*>.*?<\/g>/s, '').replace(/ data-label/g, '')))
+  if (w) writeFileSync(`${out}/${slug}/hero.svg`, svg(label, body.replace(/<g data-label[^>]*>.*?<\/g>\n?/s, '').replace(/ data-hero/g, ''), `${320 - w} -10 ${w} 190" preserveAspectRatio="${fit}"`))
+}
+let seed = 7
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const star = (x, y, r, k = 4, inner = .32, rot = 0) => 'M' + Array.from({ length: k * 2 }, (_, i) => {
+  const a = rot + i * Math.PI / k - Math.PI / 2, q = i % 2 ? r * inner : r
+  return f(x + Math.cos(a) * q) + ' ' + f(y + Math.sin(a) * q)
+}).join('L') + 'Z'
+
+// Snake: one long body looping over the label, with an ink plate printed slightly low.
+{
+  const G = '#0f7a46', L = '#8ed04b'
+  const path = 'M-700 150H58Q84 150 84 124V62Q84 36 110 36H128Q154 36 154 62V118Q154 144 180 144H196Q222 144 222 118V78'
+  save('snake', 'A green snake looping towards an apple', `
+<path fill="${SUN}" d="M0 0h320v180H0z"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="${path}" stroke="${INK}" stroke-width="38" transform="translate(0 6)"/>
+<path d="${path}" stroke="${G}" stroke-width="36"/>
+<path d="${path}" stroke="${L}" stroke-width="15" stroke-dasharray=".1 24"/>
+<path d="${path}" stroke="${G}" stroke-width="5" stroke-dasharray=".1 24"/>
+</g>
+<path d="M222 48V31M222 31l-9-11M222 31l9-11" fill="none" stroke="${RED}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M194 86Q190 46 222 42Q254 46 250 86Q246 104 222 104Q198 104 194 86Z" fill="${INK}" transform="translate(0 5)"/>
+<path d="M194 84Q190 46 222 42Q254 46 250 84Q246 102 222 102Q198 102 194 84Z" fill="${G}"/>
+<circle cx="207" cy="70" r="9.5" fill="${PAPER}"/><circle cx="237" cy="70" r="9.5" fill="${PAPER}"/>
+<circle cx="208.500" cy="66.500" r="4.600" fill="${INK}"/><circle cx="238.500" cy="66.500" r="4.600" fill="${INK}"/>
+<g transform="translate(287 54) scale(.92)">
+<path d="M0-14C10-24 30-18 28 4C26 24 12 32 0 26C-12 32-26 24-28 4C-30-18-10-24 0-14Z" fill="${INK}" transform="translate(0 5)"/>
+<path d="M0-14C10-24 30-18 28 4C26 24 12 32 0 26C-12 32-26 24-28 4C-30-18-10-24 0-14Z" fill="${RED}"/>
+<path d="M0-13Q-1-24 5-32" fill="none" stroke="${INK}" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M4-22Q14-36 28-29Q20-16 4-22Z" fill="${G}"/>
+<path d="M-18-2Q-17-9-10-11" fill="none" stroke="${PAPER}" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g data-label fill="${INK}"><circle cx="34" cy="34" r="4"/><circle cx="40" cy="92" r="4"/></g>
+<g fill="${INK}"><circle cx="116" cy="94" r="4"/><circle cx="188" cy="54" r="4"/><circle cx="282" cy="140" r="4"/></g>`, 472)
+}
+
+// Asteroids: a red ship splitting faceted rocks.
+{
+  const rock = (x, y, r, k, s) => {
+    seed = s
+    const p = Array.from({ length: k }, (_, i) => { const a = i / k * Math.PI * 2, q = r * (.8 + rnd() * .28); return [Math.cos(a) * q, Math.sin(a) * q] })
+    const pts = q => q.map(v => v.map(f).join(' ')).join('L')
+    const shade = p.filter((_, i) => i <= k / 2).concat(p.slice(0, Math.floor(k / 2) + 1).reverse().map(([a, b]) => [a * .72 - r * .12, b * .52 - r * .05]))
+    return `<g transform="translate(${x} ${y})"><path d="M${pts(p)}Z" fill="${PAPER}"/><path d="M${pts(shade)}Z" fill="#8fb4d6"/>` +
+      `<g fill="none" stroke="${INK}" stroke-width="${f(Math.max(2, r * .07))}"><circle cx="${f(-r * .25)}" cy="${f(-r * .3)}" r="${f(r * .2)}"/><circle cx="${f(r * .32)}" cy="${f(-r * .1)}" r="${f(r * .12)}"/><circle cx="${f(-r * .38)}" cy="${f(r * .25)}" r="${f(r * .1)}"/></g></g>`
+  }
+  seed = 91
+  const stars = Array.from({ length: 34 }, () => `<circle cx="${f(rnd() * 320)}" cy="${f(rnd() * 180)}" r="${f(.8 + rnd() * 1.1)}"/>`).join('')
+  const far = Array.from({ length: 30 }, (_, i) => `<circle cx="${f(-rnd() * 420)}" cy="${f(i % 2 ? rnd() * 24 : 156 + rnd() * 24)}" r="${f(.8 + rnd() * 1.1)}"/>`).join('')
+  save('asteroids', 'A red rocket firing at drifting asteroids', `
+<path fill="${INK}" d="M0 0h320v180H0z"/>
+<g fill="${PAPER}">${stars}</g>
+<g data-hero fill="${PAPER}">${far}</g>
+<path fill="${SUN}" d="${star(136, 30, 11)}${star(30, 58, 8)}${star(292, 148, 9)}"/>
+${rock(246, 58, 47, 11, 12)}${rock(182, 146, 21, 9, 5)}${rock(40, 24, 17, 8, 44)}${rock(300, 116, 12, 8, 8)}
+<g fill="${SUN}"><circle cx="154" cy="91" r="4.500"/><circle cx="174" cy="81.500" r="4.500"/><circle cx="194" cy="72" r="4.500"/></g>
+<g transform="translate(88 122) rotate(-25)">
+<path d="M-32-13L-70-20L-58-9L-84 0L-58 9L-70 20L-32 13Z" fill="${SUN}"/><path d="M-32-7L-58 0L-32 7Z" fill="${PAPER}"/>
+<path d="M-18-14L-38-34L-34-12ZM-18 14L-38 34L-34 12Z" fill="#8fb4d6"/>
+<path d="M50 0Q26-22-14-19L-34-13V13L-14 19Q26 22 50 0Z" fill="${RED}"/>
+<path d="M50 0Q26 22-14 19L-34 13V4Q16 12 50 0Z" fill="#9c1713"/>
+<circle cx="12" cy="-3" r="8.500" fill="${PAPER}"/><circle cx="12" cy="-3" r="5" fill="${INK}"/>
+</g>`, 540, 'xMaxYMid')
+}
+
+// EvoSim: a multicellular swimmer and its offspring.
+{
+  const P = '#ff93a5', M = '#a5ecd4', T = '#0b6f78'
+  const cell = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${f(x + r * .12)}" cy="${f(y + r * .1)}" r="${f(r * .46)}" fill="${INK}"/><circle cx="${f(x - r * .12)}" cy="${f(y - r * .18)}" r="${f(r * .16)}" fill="${PAPER}"/>`
+  save('evosim', 'A pink many-celled swimmer with a smaller yellow descendant', `
+<path fill="${T}" d="M0 0h320v180H0z"/>
+<g fill="none" stroke="${M}" stroke-width="3"><circle cx="28" cy="36" r="9"/><circle cx="48" cy="20" r="4"/><circle cx="196" cy="26" r="7"/><circle cx="294" cy="154" r="8"/><circle cx="212" cy="160" r="4.500"/><circle cx="270" cy="24" r="4"/></g>
+<g fill="none" stroke-linecap="round">
+<path d="M78 116Q58 104 48 124T22 134" stroke="${INK}" stroke-width="11" transform="translate(0 5)"/>
+<path d="M78 116Q58 104 48 124T22 134" stroke="${PAPER}" stroke-width="7"/>
+<path d="M84 72Q62 62 52 76T24 78" stroke="${PAPER}" stroke-width="5"/>
+</g>
+<path id="b" d="M74 92C66 54 88 30 118 36C138 14 178 24 180 54C204 66 202 104 178 114C172 142 134 152 116 136C94 142 76 122 74 92Z" fill="${INK}" transform="translate(0 7)"/>
+<path d="M74 92C66 54 88 30 118 36C138 14 178 24 180 54C204 66 202 104 178 114C172 142 134 152 116 136C94 142 76 122 74 92Z" fill="${P}"/>
+<path d="M130 86L104 66M130 86L148 52M130 86L170 86M130 86L144 120M130 86L102 108" stroke="${RED}" stroke-width="6" stroke-linecap="round"/>
+${cell(104, 66, 15, SUN)}${cell(150, 52, 14, M)}${cell(172, 86, 13, SUN)}${cell(144, 120, 14, M)}${cell(101, 109, 12, PAPER)}${cell(131, 87, 20, PAPER)}
+<path d="M218 104Q206 92 198 100" fill="none" stroke="${PAPER}" stroke-width="4" stroke-linecap="round"/>
+<g transform="translate(252 96) rotate(16)">
+<path d="M-36 0C-34-24-10-30 6-24C30-26 42-4 32 14C22 32-6 30-14 24C-30 24-38 12-36 0Z" fill="${INK}" transform="translate(0 6)"/>
+<path d="M-36 0C-34-24-10-30 6-24C30-26 42-4 32 14C22 32-6 30-14 24C-30 24-38 12-36 0Z" fill="${SUN}"/>
+<path d="M0 0L-18 2M0 0L16-8M0 0L10 14" stroke="${RED}" stroke-width="4"/>
+${cell(-19, 2, 8, PAPER)}${cell(17, -8, 9, M)}${cell(10, 14, 7, PAPER)}${cell(0, -1, 9, P)}
+</g>
+<g fill="${SUN}"><circle cx="214" cy="60" r="3.500"/><circle cx="226" cy="50" r="2.500"/><circle cx="236" cy="142" r="3"/><circle cx="292" cy="58" r="3.500"/><circle cx="304" cy="70" r="2.500"/><circle cx="60" cy="160" r="3"/></g>`, 516, 'xMaxYMid')
+}
+
+// Ant Colony: one worker hauling a strawberry home.
+{
+  const G = '#7cc04a', D = '#2c7a3a', B = '#8c2a1c'
+  const leaf = (x, y, r, s) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><path d="M0 0Q16-34 66-24Q54 18 0 0Z" fill="${D}"/><path d="M4-2Q30-10 56-20M22-8L28-20M36-12L44-3" fill="none" stroke="${G}" stroke-width="3" stroke-linecap="round"/></g>`
+  const legs = 'M150 116L132 96L112 146M158 120L156 98L146 148M168 118L186 98L194 148'
+  const seeds = [[-26, -20], [-6, -26], [16, -20], [-34, 0], [-14, -4], [8, -4], [28, -2], [-22, 16], [0, 16], [18, 14], [-6, 32]].map(([x, y]) => `<path d="M${x} ${y}v5"/>`).join('')
+  save('antcolony', 'An ant carrying a strawberry twice its size', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+${leaf(-8, 30, -4, 1.35).replace('<g', '<g data-label')}${leaf(328, 24, 176, 1.2)}${leaf(300, 190, 236, 1.1)}
+<path d="M-900 156Q-420 140-4 150Q80 142 160 150T324 148V184H-900Z" fill="${B}"/>
+<g fill="${SUN}"><circle cx="24" cy="164" r="3"/><circle cx="60" cy="160" r="3"/><circle cx="96" cy="165" r="3"/><circle cx="132" cy="162" r="3"/><circle cx="168" cy="166" r="3"/><circle cx="204" cy="162" r="3"/><circle cx="240" cy="165" r="3"/><circle cx="276" cy="161" r="3"/><circle cx="308" cy="164" r="3"/></g>
+<g data-hero fill="${SUN}">${Array.from({ length: 24 }, (_, i) => `<circle cx="${-12 - i * 36}" cy="${161 + i * 7 % 5}" r="3"/>`).join('')}</g>
+<g transform="translate(150 54) rotate(-8)">
+<path d="M0 52C-34 40-58 6-46-20C-34-40-8-36 0-28C8-36 34-40 46-20C58 6 34 40 0 52Z" fill="${INK}" transform="translate(0 5)"/>
+<path d="M0 52C-34 40-58 6-46-20C-34-40-8-36 0-28C8-36 34-40 46-20C58 6 34 40 0 52Z" fill="${RED}"/>
+<g stroke="${SUN}" stroke-width="4" stroke-linecap="round">${seeds}</g>
+<path d="M-34-30L-14-26L-22-44L-2-32L6-52L12-31L32-42L22-25L40-26Q20-12 0-20Q-18-12-34-30Z" fill="${D}"/>
+</g>
+<g fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="${legs}"/><path d="M204 100Q212 84 226 86M210 104Q224 92 236 98" stroke-width="4.500"/><path d="M196 96L186 78" /></g>
+<ellipse cx="116" cy="116" rx="32" ry="20" fill="${INK}" transform="rotate(12 116 116)"/>
+<ellipse cx="160" cy="118" rx="18" ry="11" fill="${INK}"/><circle cx="199" cy="108" r="16" fill="${INK}"/>
+<path d="M94 106Q104 98 120 101" stroke="${PAPER}" stroke-width="4" fill="none" stroke-linecap="round"/>
+<circle cx="204" cy="104" r="5" fill="${PAPER}"/><circle cx="205.500" cy="104" r="2.200" fill="${INK}"/>`, 440)
+}
+
+// Waterloo: the cannon at the moment it fires.
+{
+  const wheel = (x, y, r) => `<g transform="translate(${x} ${y})"><circle r="${r}" fill="none" stroke="${INK}" stroke-width="13" transform="translate(0 4)"/><circle r="${r}" fill="none" stroke="${SUN}" stroke-width="9"/>${Array.from({ length: 6 }, (_, i) => `<path d="M0 ${-r + 3}V${r - 3}" stroke="${SUN}" stroke-width="5.500" transform="rotate(${i * 30})"/>`).join('')}<circle r="10" fill="${INK}"/><circle r="4" fill="${SUN}"/></g>`
+  save('waterloo', 'A field cannon firing', `
+<path fill="${RED}" d="M0 0h320v180H0z"/>
+<path d="M-900 150Q-300 160 0 142Q70 124 150 138T320 128V180H-900Z" fill="${INK}"/>
+<path d="${star(254, 58, 62, 11, .56, .2)}" fill="${INK}" transform="translate(0 5)"/>
+<path d="${star(254, 58, 62, 11, .56, .2)}" fill="${SUN}"/>
+<path d="${star(254, 58, 38, 9, .55, .1)}" fill="${PAPER}"/>
+<g transform="translate(118 98) rotate(-17)">
+<path d="M-56-19Q-68 0-56 19L40 15V20H52V15L112 12V17H122V-17H112V-12L52-15V-20H40V-15Z" fill="${INK}" transform="translate(1 6)"/>
+<path d="M-56-19Q-68 0-56 19L40 15V20H52V15L112 12V17H122V-17H112V-12L52-15V-20H40V-15Z" fill="${PAPER}"/>
+<path d="M-60 4Q-60 12-56 19L40 15V20H52V15L112 12V17H122V5Z" fill="#b9cbe0"/>
+<circle cx="-70" cy="0" r="8" fill="${PAPER}"/><path d="M-34-18V18M-24-17V17" stroke="${INK}" stroke-width="3"/>
+</g>
+<path d="M112 116L22 156" stroke="${INK}" stroke-width="20" stroke-linecap="round"/><path d="M112 113L22 153" stroke="${SUN}" stroke-width="11" stroke-linecap="round"/>
+${wheel(112, 122, 36)}
+<g fill="${PAPER}"><circle cx="206" cy="158" r="10"/><circle cx="228" cy="158" r="10"/><circle cx="250" cy="158" r="10"/><circle cx="217" cy="140" r="10"/><circle cx="239" cy="140" r="10"/><circle cx="228" cy="122" r="10"/></g>
+<g fill="none" stroke="${INK}" stroke-width="2.500" stroke-linecap="round"><path d="M201 156a6 6 0 0 1 5-4M223 156a6 6 0 0 1 5-4M245 156a6 6 0 0 1 5-4M212 138a6 6 0 0 1 5-4M234 138a6 6 0 0 1 5-4M223 120a6 6 0 0 1 5-4"/></g>
+<g fill="${PAPER}"><path d="${star(34, 32, 12, 5, .42)}${star(78, 22, 8, 5, .42)}${star(54, 66, 7, 5, .42)}"/></g>`, 540)
+}
+
+// Party: a mirror ball in crossed spotlights.
+{
+  const V = '#4a1c9c', C = [SUN, '#ff74b8', '#7fe3ee', PAPER, '#8a55e0']
+  let tiles = ''
+  seed = 33
+  const R = 62, bands = 11
+  for (let i = 0; i < bands; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / bands, b = a + Math.PI / bands * .88
+    const n = Math.max(6, Math.round(22 * Math.cos((a + b) / 2)))
+    for (let j = 0; j < n; j++) {
+      const l = j * 2 * Math.PI / n + i * .35, e = l + 2 * Math.PI / n * .88
+      if (Math.cos((l + e) / 2) <= .06) continue
+      const q = [[a, l], [a, e], [b, e], [b, l]].map(([p, t]) => f(R * Math.cos(p) * Math.sin(t)) + ' ' + f(R * Math.sin(p)))
+      const lit = Math.hypot(Math.cos(a) * Math.sin(l) + .35, Math.sin(a) + .35) < .42
+      tiles += `<path d="M${q.join('L')}Z" fill="${lit && rnd() > .3 ? PAPER : C[Math.floor(rnd() * C.length)]}"/>`
+    }
+  }
+  save('party', 'A mirror ball lit by spotlights', `
+<path fill="${V}" d="M0 0h320v180H0z"/>
+<path d="M-10 186L96-10H150ZM330 186L170-10H224Z" fill="#6a35c9"/><path d="M40 186L20-10H58ZM280 186L262-10H300Z" fill="#5a28b2"/>
+<path d="M160 0V30" stroke="${PAPER}" stroke-width="4"/><path d="M148 20h24v12h-24z" fill="${SUN}"/>
+<circle cx="160" cy="98" r="67" fill="${INK}"/><g transform="translate(160 92) rotate(-14)"><circle r="66" fill="${INK}"/>${tiles}</g>
+<path fill="${PAPER}" d="${star(124, 58, 20)}${star(206, 116, 15)}"/>
+<path fill="${SUN}" d="${star(48, 48, 14)}${star(270, 36, 17)}${star(252, 146, 11)}${star(74, 140, 12)}"/>
+<path fill="#ff74b8" d="${star(28, 108, 8)}${star(292, 98, 9)}${star(98, 24, 6)}"/>`)
+}

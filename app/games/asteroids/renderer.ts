@@ -11,10 +11,10 @@ export interface RenderConfig {
 }
 
 const DEFAULT_RENDER_CONFIG: RenderConfig = {
-  shipColor: '#0ff',
-  asteroidColor: '#fff',
-  bulletColor: '#ff0',
-  backgroundColor: '#000',
+  shipColor: '#ff5a45',
+  asteroidColor: '#fdfaf0',
+  bulletColor: '#ffcf21',
+  backgroundColor: '#151a2e',
   shipSize: 15
 }
 
@@ -57,18 +57,6 @@ export class AsteroidsRenderer {
     if (!state.isGameOver) {
       this.drawShip(state.ship)
     }
-
-    // Draw UI
-    this.drawUI(state)
-
-    // Draw overlays
-    if (state.isPaused) {
-      this.drawPaused(width, height)
-    }
-
-    if (state.isGameOver) {
-      this.drawGameOver(width, height, state.score)
-    }
   }
 
   private drawStars(width: number, height: number): void {
@@ -99,20 +87,23 @@ export class AsteroidsRenderer {
     }
 
     // Ship body (triangle)
-    ctx.strokeStyle = config.shipColor
     ctx.lineWidth = 2
+    ctx.lineJoin = 'round'
     ctx.beginPath()
     ctx.moveTo(size, 0)
     ctx.lineTo(-size * 0.7, -size * 0.6)
     ctx.lineTo(-size * 0.4, 0)
     ctx.lineTo(-size * 0.7, size * 0.6)
     ctx.closePath()
+    ctx.fillStyle = config.shipColor
+    ctx.fill()
+    ctx.strokeStyle = '#fdfaf0'
     ctx.stroke()
 
     // Thrust flame
     if (thrusting) {
-      ctx.strokeStyle = '#f80'
-      ctx.lineWidth = 2
+      ctx.strokeStyle = '#ffcf21'
+      ctx.lineWidth = 3
       ctx.beginPath()
       ctx.moveTo(-size * 0.4, -size * 0.3)
       ctx.lineTo(-size * 1.2, 0)
@@ -150,6 +141,8 @@ export class AsteroidsRenderer {
     }
 
     ctx.closePath()
+    ctx.fillStyle = '#2a3252'
+    ctx.fill()
     ctx.stroke()
 
     ctx.restore()
@@ -174,88 +167,6 @@ export class AsteroidsRenderer {
     ctx.arc(particle.x, particle.y, 2, 0, Math.PI * 2)
     ctx.fill()
     ctx.globalAlpha = 1
-  }
-
-  private drawUI(state: GameState): void {
-    const { ctx } = this
-
-    // Score
-    ctx.fillStyle = '#fff'
-    ctx.font = 'bold 24px "Press Start 2P", monospace'
-    ctx.textAlign = 'left'
-    ctx.fillText(state.score.toString().padStart(6, '0'), 20, 40)
-
-    // Lives
-    const lifeSize = 10
-    for (let i = 0; i < state.lives; i++) {
-      ctx.save()
-      ctx.translate(30 + i * 25, 70)
-      ctx.rotate(-Math.PI / 2)
-      ctx.strokeStyle = this.config.shipColor
-      ctx.lineWidth = 1.5
-      ctx.beginPath()
-      ctx.moveTo(lifeSize, 0)
-      ctx.lineTo(-lifeSize * 0.7, -lifeSize * 0.6)
-      ctx.lineTo(-lifeSize * 0.4, 0)
-      ctx.lineTo(-lifeSize * 0.7, lifeSize * 0.6)
-      ctx.closePath()
-      ctx.stroke()
-      ctx.restore()
-    }
-
-    // Level
-    ctx.fillStyle = '#888'
-    ctx.font = '14px "Press Start 2P", monospace'
-    ctx.textAlign = 'right'
-    ctx.fillText(`LEVEL ${state.level}`, state.width - 20, 40)
-  }
-
-  private drawPaused(width: number, height: number): void {
-    const { ctx } = this
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
-    ctx.fillRect(0, 0, width, height)
-
-    ctx.fillStyle = '#fff'
-    ctx.font = 'bold 36px "Press Start 2P", monospace'
-    ctx.textAlign = 'center'
-    ctx.fillText('PAUSED', width / 2, height / 2)
-
-    ctx.font = '14px "Press Start 2P", monospace'
-    ctx.fillStyle = '#888'
-    ctx.fillText('Press ESC to resume', width / 2, height / 2 + 50)
-  }
-
-  private drawGameOver(width: number, height: number, score: number): void {
-    const { ctx } = this
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'
-    ctx.fillRect(0, 0, width, height)
-
-    ctx.fillStyle = '#f00'
-    ctx.font = 'bold 48px "Press Start 2P", monospace'
-    ctx.textAlign = 'center'
-    ctx.fillText('GAME OVER', width / 2, height / 2 - 40)
-
-    ctx.fillStyle = '#fff'
-    ctx.font = 'bold 24px "Press Start 2P", monospace'
-    ctx.fillText(`SCORE: ${score}`, width / 2, height / 2 + 20)
-
-    ctx.font = '14px "Press Start 2P", monospace'
-    ctx.fillStyle = '#888'
-    ctx.fillText('Press SPACE to restart', width / 2, height / 2 + 80)
-  }
-
-  drawCountdown(width: number, height: number, count: number): void {
-    const { ctx } = this
-
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'
-    ctx.fillRect(0, 0, width, height)
-
-    ctx.fillStyle = '#0ff'
-    ctx.font = 'bold 72px "Press Start 2P", monospace'
-    ctx.textAlign = 'center'
-    ctx.fillText(count.toString(), width / 2, height / 2 + 20)
   }
 
   setConfig(config: Partial<RenderConfig>): void {

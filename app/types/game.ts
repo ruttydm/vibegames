@@ -1,6 +1,10 @@
 export interface Game {
   slug: string
   title: string
+  /** Name printed on the label, where space is tight */
+  label: string
+  /** One short line under the name on the label */
+  tagline: string
   description: string
   thumbnail: string
   categories: string[]
@@ -8,7 +12,13 @@ export interface Game {
   controls: GameControl[]
   minPlayers?: number
   maxPlayers?: number
-  featured?: boolean
+  /** Label ground, and whether ink or paper prints on it. Must match the thumbnail's background. */
+  ground: string
+  on: 'ink' | 'paper'
+  /** What you need to play it */
+  plays: ('keyboard' | 'touch' | 'mouse' | 'tv')[]
+  /** Short answer to "with whom?" */
+  company: string
 }
 
 export interface GameControl {

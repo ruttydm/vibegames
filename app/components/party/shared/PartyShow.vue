@@ -8,7 +8,8 @@ import '~/games/party/fever.css'
 
 const props = defineProps<{ host?: boolean }>()
 const code = String(useRoute().params.room).toUpperCase()
-useSeoMeta({ title: 'Midnight Fever • ' + code, robots: 'noindex' })
+usePageTheme(useGames().getGameBySlug('party')!)
+useSeoMeta({ title: `Room ${code}: Midnight Fever | VibeGames`, robots: 'noindex' })
 const {
   show: s,
   cheers,
@@ -158,7 +159,7 @@ function release() {
   <div class="fever" :class="host ? 'tv' : 'remote'">
     <FeverStage :compact="!host" :burst="s?.celebrating || s?.phase === 'final' || s?.phase === 'reveal'" />
     <header class="rail">
-      <NuxtLink to="/party" class="brand">✦ MIDNIGHT FEVER</NuxtLink>
+      <NuxtLink to="/party" class="brand">Midnight Fever</NuxtLink>
       <div v-if="host" class="tools">
         <span v-if="s" class="stamp">{{ until }}</span>
         <button
@@ -246,7 +247,7 @@ function release() {
         <button class="soft" @click="act('leave')">Leave room</button>
       </main>
       <main v-else-if="s.phase === 'final'" class="center">
-        <span class="kicker">✦ Midnight royalty ✦</span>
+        <span class="kicker">Midnight royalty</span>
         <h1>
           {{
             leaders
@@ -265,7 +266,7 @@ function release() {
         <button v-if="host" class="hot" @click="act('back')">Play again</button>
         <p v-else>Cheers! Look up for the next show.</p>
       </main>
-      <main v-else-if="card" :key="s.serial" class="center round">
+      <main v-else-if="card" :key="'round-' + s.serial" class="center round">
         <div class="kicker">
           {{ s.round }}/{{ s.rounds }} • {{ titles[card.act] }}
           {{ card.act === 'toast' ? ' • 2× points' : '' }}

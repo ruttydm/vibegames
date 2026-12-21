@@ -15,16 +15,16 @@ const props = withDefaults(defineProps<Props>(), {
   players: undefined,
   mode: 'singleplayer',
   playerId: 'player1',
-  playerColor: '#00fff5'
+  playerColor: '#ff5a45'
 })
 
 const emit = defineEmits<{
   (e: 'score', score: number): void
   (e: 'gameOver', winner: string | null): void
+  (e: 'exit'): void
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const containerRef = ref<HTMLDivElement | null>(null)
 const game = ref<AsteroidsEngine | null>(null)
 const renderer = ref<AsteroidsRenderer | null>(null)
 const gameState = ref<GameState | null>(null)
@@ -32,6 +32,7 @@ const isPaused = ref(false)
 const isStarted = ref(false)
 const countingDown = ref(false)
 const lastScore = ref(0)
+const count = ref(3)
 const animationId = ref<number | null>(null)
 
 const config = {
@@ -39,10 +40,8 @@ const config = {
   height: 600
 }
 
-const canvasSize = computed(() => ({
-  width: config.width,
-  height: config.height
-}))
+// Draw at twice the world size so lines stay sharp on a large stage
+const sharp = 2
 
 const score = computed(() => gameState.value?.score ?? 0)
 const lives = computed(() => gameState.value?.lives ?? 3)
@@ -62,6 +61,7 @@ onMounted(() => {
 
   const ctx = canvasRef.value.getContext('2d')
   if (!ctx) return
+  ctx.scale(sharp, sharp)
 
   game.value = new AsteroidsEngine(config)
   renderer.value = new AsteroidsRenderer(ctx, {
@@ -93,6 +93,8 @@ onMounted(() => {
 
   // Initial render
   initializeGame()
+  // Arriving from the Play button counts as the go-ahead, and unlocks sound.
+  if (navigator.userActivation?.hasBeenActive) startGame()
 })
 
 function initializeGame() {
@@ -113,7 +115,7 @@ async function startGame() {
   // Countdown
   for (let i = 3; i >= 0; i--) {
     renderer.value.render(game.value.getState())
-    renderer.value.drawCountdown(canvasSize.value.width, canvasSize.value.height, i)
+    count.value = i
 
     if (i > 0) {
       playSfx('countdown.beep')
@@ -188,8 +190,9 @@ function togglePause() {
 }
 
 function handleKeydown(e: KeyboardEvent) {
+  const onButton = !!(e.target as HTMLElement).closest?.('button, a')
   // Prevent default for game keys
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key)) {
+  if (!(onButton && e.key === ' ') && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key)) {
     e.preventDefault()
   }
 
@@ -215,8 +218,8 @@ function handleKeydown(e: KeyboardEvent) {
       break
   }
 
-  // Handle other keys
-  if (e.key === ' ' || e.key === 'Enter') {
+  // Handle other keys. A focused button keeps its own Space and Enter.
+  if ((e.key === ' ' || e.key === 'Enter') && !onButton) {
     if (gameState.value?.isGameOver) {
       restartGame()
     } else if (!isStarted.value) {
@@ -268,6 +271,10 @@ onUnmounted(() => {
   game.value = null
 })
 
+function hold(key: keyof typeof keys, on: boolean) {
+  keys[key] = on
+}
+
 // Expose methods for external control
 defineExpose({
   game,
@@ -277,80 +284,137 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="containerRef" class="asteroids-game relative">
-    <!-- Game Canvas -->
-    <div class="relative crt-screen">
-      <canvas
-        ref="canvasRef"
-        :width="canvasSize.width"
-        :height="canvasSize.height"
-        class="block border-4 border-arcade-border bg-black"
-        tabindex="0"
-        @click="canvasRef?.focus()"
-      />
-
-      <!-- Start Overlay -->
-      <div
-        v-if="!isStarted && !countingDown && !gameState?.isGameOver"
-        class="absolute inset-0 flex items-center justify-center bg-black/80"
-      >
-        <div class="text-center">
-          <h3 class="font-pixel text-2xl text-neon-cyan mb-4">ASTEROIDS</h3>
-          <div class="font-retro text-text-secondary mb-6 space-y-1">
-            <p>Arrow Keys / WASD - Rotate & Thrust</p>
-            <p>SPACE - Fire</p>
-            <p>ESC - Pause</p>
-          </div>
-          <Button @click="startGame">
-            <Icon name="mdi:play" class="mr-2" />
-            Start Game
-          </Button>
-        </div>
-      </div>
+  <div class="asteroids-game">
+    <div class="hud">
+      <span class="ships" role="img" :aria-label="lives + ' ships left'"><Icon v-for="i in lives" :key="i" name="mdi:navigation" /></span>
+      <span>Level <b>{{ level }}</b></span>
+      <button v-if="isStarted && !gameState?.isGameOver" class="key small" :aria-label="isPaused ? 'Resume' : 'Pause'" @click="togglePause">
+        <Icon :name="isPaused ? 'mdi:play' : 'mdi:pause'" />
+      </button>
     </div>
 
-    <!-- Score Display -->
-    <div class="flex items-center justify-between mt-4 px-2">
-      <div class="flex items-center gap-6">
-        <div class="font-pixel text-xs text-text-secondary">
-          SCORE
-          <span class="text-neon-cyan ml-2">{{ score.toString().padStart(6, '0') }}</span>
-        </div>
-        <div class="font-pixel text-xs text-text-secondary">
-          LEVEL
-          <span class="text-neon-pink ml-2">{{ level }}</span>
-        </div>
-      </div>
+    <div class="board">
+      <canvas ref="canvasRef" :width="config.width * sharp" :height="config.height * sharp" role="img" aria-label="Asteroid field" />
 
-      <div class="flex items-center gap-4">
-        <!-- Lives -->
-        <div class="flex items-center gap-1">
-          <span class="font-pixel text-xs text-text-secondary mr-2">LIVES</span>
-          <template v-for="i in lives" :key="i">
-            <Icon name="mdi:triangle" class="text-neon-cyan text-sm -rotate-90" />
-          </template>
-        </div>
+      <CountIn v-if="countingDown" :count="count"><p class="keys">Arrow keys or WASD to fly, Space to fire</p></CountIn>
+      <PlayCard v-else-if="gameState?.isGameOver" title="Out of ships">
+        <p>You scored {{ score }} and reached level {{ level }}.</p>
+        <template #actions>
+          <Button icon="mdi:replay" @click="restartGame">Play again</Button>
+          <Button variant="line" @click="emit('exit')">Leave</Button>
+        </template>
+      </PlayCard>
+      <PlayCard v-else-if="isPaused" title="Paused">
+        <template #actions><Button icon="mdi:play" @click="togglePause">Resume</Button></template>
+      </PlayCard>
+      <PlayCard v-else-if="!isStarted" title="Ready?">
+        <p class="keys">Fly with the arrow keys or WASD. Space fires.</p>
+        <template #actions><Button icon="mdi:play" @click="startGame">Start</Button></template>
+      </PlayCard>
+    </div>
 
-        <Button
-          v-if="isStarted && !gameState?.isGameOver"
-          size="sm"
-          variant="ghost"
-          @click="togglePause"
-        >
-          <Icon :name="isPaused ? 'mdi:play' : 'mdi:pause'" />
-        </Button>
-      </div>
+    <div class="pad" aria-label="Flight controls" @contextmenu.prevent>
+      <button
+        v-for="[key, icon, label] in ([['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right', 'Turn right'], ['up', 'fire', 'Thrust'], ['space', 'target', 'Fire']] as const)"
+        :key="key"
+        class="key"
+        :class="[key, { held: keys[key] }]"
+        :aria-label="label"
+        @pointerdown.prevent="hold(key, true)"
+        @pointerup="hold(key, false)"
+        @pointercancel="hold(key, false)"
+        @pointerleave="hold(key, false)"
+      >
+        <Icon :name="'mdi:' + icon" />
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
-canvas:focus {
-  outline: 2px solid var(--color-neon-cyan);
-  outline-offset: 2px;
-}
-
 .asteroids-game {
-  font-family: 'Press Start 2P', monospace;
+  --extra: 52px;
+  container-type: size;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.hud,
+.board {
+  width: min(100cqw - 24px, (100cqh - 24px - var(--extra)) * 4 / 3);
+}
+.hud {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 44px;
+  color: var(--color-stage-dim);
+}
+.hud b {
+  color: var(--color-stage-text);
+}
+.ships {
+  display: flex;
+  gap: 4px;
+  font-size: 24px;
+  color: #ff5a45;
+}
+.small {
+  margin-left: auto;
+  width: 44px;
+  height: 40px;
+  font-size: 22px;
+}
+.board {
+  position: relative;
+  container-type: inline-size;
+  border-radius: 4px;
+  overflow: hidden;
+  outline: 2px solid var(--color-stage-line);
+}
+canvas {
+  display: block;
+  width: 100%;
+}
+.pad {
+  display: none;
+}
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+  .asteroids-game {
+    --extra: 150px;
+  }
+  .pad {
+    display: grid;
+    grid-template-columns: 72px 72px 1fr 72px 72px;
+    gap: 6px;
+    width: 100%;
+    padding-inline: 12px;
+  }
+  .pad .key {
+    height: 72px;
+  }
+  .up {
+    grid-column: 4;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .asteroids-game {
+    --extra: 44px;
+    gap: 0;
+  }
+  .hud,
+  .board {
+    width: min(100cqw - 340px, (100cqh - 8px - var(--extra)) * 4 / 3);
+  }
+  .pad {
+    position: absolute;
+    bottom: 12px;
+  }
 }
 </style>

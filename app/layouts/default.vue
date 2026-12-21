@@ -1,9 +1,25 @@
+<script setup lang="ts">
+const { onStage } = useStage()
+</script>
+
 <template>
-  <div class="min-h-screen flex flex-col">
-    <AppHeader />
-    <main class="flex-1">
+  <div class="page">
+    <AppHeader v-if="!onStage" />
+    <main id="main" tabindex="-1">
       <slot />
     </main>
-    <AppFooter />
+    <AppFooter v-if="!onStage" />
   </div>
 </template>
+
+<style scoped>
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+main {
+  flex: 1;
+  outline: none;
+}
+</style>

@@ -89,10 +89,10 @@ export function useAudio() {
     isMuted.value = muted
   }
 
-  // Sync state on mount (in case settings were loaded from storage)
+  // Stored settings load with the engine, before any sound has played
   onMounted(() => {
+    isMuted.value = engine.isMuted()
     if (engine.isInitialized()) {
-      isMuted.value = engine.isMuted()
       currentSong.value = engine.getCurrentSongId()
       isInitialized.value = true
     }

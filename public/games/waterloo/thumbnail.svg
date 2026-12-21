@@ -1,145 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
-  <defs>
-    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#87ceeb"/>
-      <stop offset="60%" stop-color="#b8d4e8"/>
-      <stop offset="100%" stop-color="#d4c4a8"/>
-    </linearGradient>
-    <linearGradient id="groundGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#8b9a6b"/>
-      <stop offset="100%" stop-color="#6b7a4b"/>
-    </linearGradient>
-    <linearGradient id="hillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#9aaa7b"/>
-      <stop offset="100%" stop-color="#7b8a5b"/>
-    </linearGradient>
-    <filter id="smoke" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="3"/>
-    </filter>
-  </defs>
-
-  <!-- Sky -->
-  <rect width="400" height="180" fill="url(#skyGrad)"/>
-
-  <!-- Distant hills -->
-  <ellipse cx="100" cy="180" rx="120" ry="40" fill="#a0b088"/>
-  <ellipse cx="320" cy="175" rx="100" ry="35" fill="#95a57d"/>
-
-  <!-- Ground -->
-  <rect y="160" width="400" height="140" fill="url(#groundGrad)"/>
-
-  <!-- Rolling hill in foreground -->
-  <ellipse cx="280" cy="200" rx="150" ry="50" fill="url(#hillGrad)"/>
-
-  <!-- Battle smoke clouds -->
-  <g filter="url(#smoke)" opacity="0.6">
-    <ellipse cx="180" cy="180" rx="60" ry="25" fill="#c8c8c8"/>
-    <ellipse cx="250" cy="175" rx="50" ry="20" fill="#d8d8d8"/>
-    <ellipse cx="130" cy="190" rx="40" ry="18" fill="#e0e0e0"/>
-  </g>
-
-  <!-- French army (Blue) - attacking from left -->
-  <!-- Infantry line in formation -->
-  <g fill="#1e3a5f">
-    <rect x="40" y="215" width="100" height="8" rx="1" fill="#1e3a5f" opacity="0.3"/>
-    <circle cx="50" cy="210" r="4"/><circle cx="62" cy="210" r="4"/>
-    <circle cx="74" cy="210" r="4"/><circle cx="86" cy="210" r="4"/>
-    <circle cx="98" cy="210" r="4"/><circle cx="110" cy="210" r="4"/>
-    <circle cx="122" cy="210" r="4"/><circle cx="134" cy="210" r="4"/>
-    <!-- Second rank -->
-    <circle cx="56" cy="222" r="4"/><circle cx="68" cy="222" r="4"/>
-    <circle cx="80" cy="222" r="4"/><circle cx="92" cy="222" r="4"/>
-    <circle cx="104" cy="222" r="4"/><circle cx="116" cy="222" r="4"/>
-    <circle cx="128" cy="222" r="4"/>
-  </g>
-
-  <!-- French cavalry charge -->
-  <g>
-    <ellipse cx="165" cy="195" rx="6" ry="4" fill="#5d3a1a"/>
-    <circle cx="165" cy="190" r="4" fill="#2952a3"/>
-    <ellipse cx="180" cy="200" rx="6" ry="4" fill="#5d3a1a"/>
-    <circle cx="180" cy="195" r="4" fill="#2952a3"/>
-    <ellipse cx="155" cy="205" rx="6" ry="4" fill="#5d3a1a"/>
-    <circle cx="155" cy="200" r="4" fill="#2952a3"/>
-  </g>
-
-  <!-- French artillery -->
-  <g>
-    <rect x="30" y="248" width="16" height="5" fill="#2a2a2a" rx="1"/>
-    <circle cx="35" cy="255" r="3" fill="#1a1a1a"/>
-    <circle cx="41" cy="255" r="3" fill="#1a1a1a"/>
-    <rect x="60" y="248" width="16" height="5" fill="#2a2a2a" rx="1"/>
-    <circle cx="65" cy="255" r="3" fill="#1a1a1a"/>
-    <circle cx="71" cy="255" r="3" fill="#1a1a1a"/>
-  </g>
-
-  <!-- British army (Red) - defending on hill -->
-  <!-- Infantry square formation -->
-  <g fill="#8b1a1a">
-    <!-- Top row -->
-    <circle cx="270" cy="175" r="4"/><circle cx="282" cy="175" r="4"/>
-    <circle cx="294" cy="175" r="4"/><circle cx="306" cy="175" r="4"/>
-    <circle cx="318" cy="175" r="4"/>
-    <!-- Left side -->
-    <circle cx="270" cy="187" r="4"/><circle cx="270" cy="199" r="4"/>
-    <!-- Right side -->
-    <circle cx="318" cy="187" r="4"/><circle cx="318" cy="199" r="4"/>
-    <!-- Bottom row -->
-    <circle cx="270" cy="211" r="4"/><circle cx="282" cy="211" r="4"/>
-    <circle cx="294" cy="211" r="4"/><circle cx="306" cy="211" r="4"/>
-    <circle cx="318" cy="211" r="4"/>
-  </g>
-
-  <!-- British line infantry -->
-  <g fill="#8b1a1a">
-    <circle cx="340" cy="230" r="4"/><circle cx="352" cy="230" r="4"/>
-    <circle cx="364" cy="230" r="4"/><circle cx="376" cy="230" r="4"/>
-    <circle cx="346" cy="242" r="4"/><circle cx="358" cy="242" r="4"/>
-    <circle cx="370" cy="242" r="4"/>
-  </g>
-
-  <!-- Musket fire effects -->
-  <g fill="#ffdd44" opacity="0.9">
-    <circle cx="120" cy="208" r="3"/>
-    <circle cx="86" cy="208" r="2"/>
-    <circle cx="270" cy="173" r="3"/>
-    <circle cx="306" cy="209" r="2"/>
-  </g>
-
-  <!-- Cannon fire trail -->
-  <line x1="46" y1="248" x2="250" y2="180" stroke="#333" stroke-width="1.5" stroke-dasharray="8,4" opacity="0.4"/>
-  <circle cx="250" cy="180" r="6" fill="#ff6600" opacity="0.7"/>
-  <circle cx="250" cy="180" r="10" fill="#ffaa00" opacity="0.3"/>
-
-  <!-- Selection box (game UI element) -->
-  <rect x="260" y="165" width="70" height="55" rx="2"
-        fill="none" stroke="#00ff00" stroke-width="2"
-        stroke-dasharray="6,3" opacity="0.8"/>
-
-  <!-- Flags -->
-  <!-- French tricolor -->
-  <line x1="90" y1="195" x2="90" y2="210" stroke="#4a3728" stroke-width="2"/>
-  <rect x="91" y="195" width="12" height="8">
-    <animate attributeName="x" values="91;92;91" dur="2s" repeatCount="indefinite"/>
-  </rect>
-  <rect x="91" y="195" width="4" height="8" fill="#002654"/>
-  <rect x="95" y="195" width="4" height="8" fill="#ffffff"/>
-  <rect x="99" y="195" width="4" height="8" fill="#ce1126"/>
-
-  <!-- British Union Jack simplified -->
-  <line x1="294" y1="160" x2="294" y2="175" stroke="#4a3728" stroke-width="2"/>
-  <rect x="295" y="160" width="12" height="8" fill="#012169"/>
-  <line x1="295" y1="164" x2="307" y2="164" stroke="#fff" stroke-width="2"/>
-  <line x1="301" y1="160" x2="301" y2="168" stroke="#fff" stroke-width="2"/>
-  <line x1="295" y1="164" x2="307" y2="164" stroke="#c8102e" stroke-width="1"/>
-  <line x1="301" y1="160" x2="301" y2="168" stroke="#c8102e" stroke-width="1"/>
-
-  <!-- Title banner -->
-  <rect x="100" y="260" width="200" height="32" rx="4" fill="#1a1a1a" opacity="0.85"/>
-  <text x="200" y="282" text-anchor="middle" font-family="Georgia, serif" font-size="18" font-weight="bold" fill="#d4af37">
-    WATERLOO
-  </text>
-  <text x="200" y="288" text-anchor="middle" font-family="Georgia, serif" font-size="8" fill="#a0a0a0" letter-spacing="2">
-    NAPOLEONIC TACTICS
-  </text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="A field cannon firing">
+<path fill="#d92b1e" d="M0 0h320v180H0z"/>
+<path d="M-900 150Q-300 160 0 142Q70 124 150 138T320 128V180H-900Z" fill="#151a2e"/>
+<path d="M266.3 -2.8L270.2 27.3L297.2 13.5L284.2 40.9L314.4 44L288.7 60L312.4 78.8L282.1 78.4L291.9 107.1L266.6 90.4L259.3 119.8L247.1 92L225.1 112.8L229.8 82.9L200 88.5L220.2 65.9L192.1 54.5L221.3 46.3L203.8 21.6L232.8 30.5L231.5 0.2L251 23.4Z" fill="#151a2e" transform="translate(0 5)"/>
+<path d="M266.3 -2.8L270.2 27.3L297.2 13.5L284.2 40.9L314.4 44L288.7 60L312.4 78.8L282.1 78.4L291.9 107.1L266.6 90.4L259.3 119.8L247.1 92L225.1 112.8L229.8 82.9L200 88.5L220.2 65.9L192.1 54.5L221.3 46.3L203.8 21.6L232.8 30.5L231.5 0.2L251 23.4Z" fill="#ffcf21"/>
+<path d="M257.8 20.2L263.1 39.2L281.2 31.5L273.1 49.4L291.9 55.2L274.1 63.7L284.8 80.2L265.8 75.3L263.4 94.8L251.9 78.8L237.5 92.2L239 72.6L219.4 73.6L233.2 59.6L217.4 47.7L237 45.8L232.6 26.6L248.8 37.7Z" fill="#fdfaf0"/>
+<g transform="translate(118 98) rotate(-17)">
+<path d="M-56-19Q-68 0-56 19L40 15V20H52V15L112 12V17H122V-17H112V-12L52-15V-20H40V-15Z" fill="#151a2e" transform="translate(1 6)"/>
+<path d="M-56-19Q-68 0-56 19L40 15V20H52V15L112 12V17H122V-17H112V-12L52-15V-20H40V-15Z" fill="#fdfaf0"/>
+<path d="M-60 4Q-60 12-56 19L40 15V20H52V15L112 12V17H122V5Z" fill="#b9cbe0"/>
+<circle cx="-70" cy="0" r="8" fill="#fdfaf0"/><path d="M-34-18V18M-24-17V17" stroke="#151a2e" stroke-width="3"/>
+</g>
+<path d="M112 116L22 156" stroke="#151a2e" stroke-width="20" stroke-linecap="round"/><path d="M112 113L22 153" stroke="#ffcf21" stroke-width="11" stroke-linecap="round"/>
+<g transform="translate(112 122)"><circle r="36" fill="none" stroke="#151a2e" stroke-width="13" transform="translate(0 4)"/><circle r="36" fill="none" stroke="#ffcf21" stroke-width="9"/><path d="M0 -33V33" stroke="#ffcf21" stroke-width="5.500" transform="rotate(0)"/><path d="M0 -33V33" stroke="#ffcf21" stroke-width="5.500" transform="rotate(30)"/><path d="M0 -33V33" stroke="#ffcf21" stroke-width="5.500" transform="rotate(60)"/><path d="M0 -33V33" stroke="#ffcf21" stroke-width="5.500" transform="rotate(90)"/><path d="M0 -33V33" stroke="#ffcf21" stroke-width="5.500" transform="rotate(120)"/><path d="M0 -33V33" stroke="#ffcf21" stroke-width="5.500" transform="rotate(150)"/><circle r="10" fill="#151a2e"/><circle r="4" fill="#ffcf21"/></g>
+<g fill="#fdfaf0"><circle cx="206" cy="158" r="10"/><circle cx="228" cy="158" r="10"/><circle cx="250" cy="158" r="10"/><circle cx="217" cy="140" r="10"/><circle cx="239" cy="140" r="10"/><circle cx="228" cy="122" r="10"/></g>
+<g fill="none" stroke="#151a2e" stroke-width="2.500" stroke-linecap="round"><path d="M201 156a6 6 0 0 1 5-4M223 156a6 6 0 0 1 5-4M245 156a6 6 0 0 1 5-4M212 138a6 6 0 0 1 5-4M234 138a6 6 0 0 1 5-4M223 120a6 6 0 0 1 5-4"/></g>
+<g fill="#fdfaf0"><path d="M34 20L37 27.9L45.4 28.3L38.8 33.6L41.1 41.7L34 37L26.9 41.7L29.2 33.6L22.6 28.3L31 27.9ZM78 14L80 19.3L85.6 19.5L81.2 23L82.7 28.5L78 25.4L73.3 28.5L74.8 23L70.4 19.5L76 19.3ZM54 59L55.7 63.6L60.7 63.8L56.8 66.9L58.1 71.7L54 68.9L49.9 71.7L51.2 66.9L47.3 63.8L52.3 63.6Z"/></g>
 </svg>

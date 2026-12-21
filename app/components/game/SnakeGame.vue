@@ -17,13 +17,14 @@ const props = withDefaults(defineProps<Props>(), {
   players: undefined,
   mode: 'singleplayer',
   playerId: 'player1',
-  playerColor: '#00fff5'
+  playerColor: '#8ed04b'
 })
 
 const emit = defineEmits<{
   (e: 'score', score: number): void
   (e: 'gameOver', winner: string | null): void
   (e: 'action', action: string, data: { direction: Direction }): void
+  (e: 'exit'): void
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -34,15 +35,21 @@ const isPaused = ref(false)
 const isStarted = ref(false)
 const countingDown = ref(false)
 const lastScore = ref(0)
+const count = ref(3)
 
 const config = {
   gridWidth: 30,
   gridHeight: 20,
-  cellSize: 20,
+  cellSize: 40,
   initialSpeed: 150,
   speedIncrement: 2,
   maxSpeed: 60
 }
+
+const over = computed(() => !!gameState.value?.gameOver)
+const winner = computed(() => props.players?.find(p => p.id === gameState.value?.winner))
+const standings = computed(() => (props.players ?? [])
+  .map(p => ({ ...p, score: gameState.value?.snakes.get(p.id)?.score ?? 0, alive: gameState.value?.snakes.get(p.id)?.alive ?? true })))
 
 const canvasSize = computed(() => ({
   width: config.gridWidth * config.cellSize,
@@ -86,12 +93,12 @@ onMounted(() => {
     stopSong()
     playSfx('snake.die')
     emit('gameOver', winner)
-    renderGameOver()
   })
 
   // Initial render
   initializeGame()
-  if (props.mode === 'multiplayer') startGame()
+  // Arriving from the Play button counts as the go-ahead, and unlocks sound.
+  if (props.mode === 'multiplayer' || navigator.userActivation?.hasBeenActive) startGame()
 })
 
 watch(() => props.snapshot, snapshot => {
@@ -103,7 +110,6 @@ watch(() => props.snapshot, snapshot => {
   if (snapshot.gameOver) {
     stopSong()
     playSfx('snake.die')
-    renderGameOver()
   }
 })
 
@@ -125,6 +131,9 @@ function initializeGame() {
   gameState.value = game.value.getState()
   renderer.value.render(gameState.value)
   isStarted.value = false
+  isPaused.value = false
+  lastScore.value = 0
+  emit('score', 0)
 }
 
 async function startGame() {
@@ -133,8 +142,7 @@ async function startGame() {
 
   // Countdown with audio
   for (let i = 3; i >= 0; i--) {
-    renderer.value?.render(game.value.getState())
-    renderer.value?.drawCountdown(i)
+    count.value = i
 
     // Play countdown sounds
     if (i > 0) {
@@ -169,11 +177,30 @@ function togglePause() {
   if (isPaused.value) {
     game.value.stop()
     stopSong()
-    renderer.value?.drawPaused()
   } else {
     game.value.start()
     startSong('snake')
   }
+}
+
+function turn(direction: Direction) {
+  if (!game.value || !isStarted.value || isPaused.value || over.value) return false
+  game.value.setDirection(props.playerId, direction)
+  emit('action', 'direction', { direction })
+  return true
+}
+
+// Swipe anywhere on the board; one drag can hold several turns.
+let from: { x: number; y: number } | undefined
+function swipeStart(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') from = { x: e.clientX, y: e.clientY }
+}
+function swipe(e: PointerEvent) {
+  if (!from) return
+  const dx = e.clientX - from.x, dy = e.clientY - from.y
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return
+  turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
+  from = { x: e.clientX, y: e.clientY }
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -196,16 +223,12 @@ function handleKeydown(e: KeyboardEvent) {
   }
 
   const direction = directionMap[e.key]
-  if (direction && isStarted.value && !isPaused.value && !gameState.value?.gameOver) {
-    game.value.setDirection(props.playerId, direction)
-    emit('action', 'direction', { direction })
-    e.preventDefault()
-  }
+  if (direction && turn(direction)) e.preventDefault()
 
   if (props.mode === 'multiplayer' || countingDown.value) return
 
-  // Handle other keys
-  if (e.key === ' ' || e.key === 'Enter') {
+  // Handle other keys. A focused button keeps its own Space and Enter.
+  if ((e.key === ' ' || e.key === 'Enter') && !(e.target as HTMLElement).closest?.('button, a')) {
     e.preventDefault()
     if (gameState.value?.gameOver) {
       restartGame()
@@ -218,19 +241,6 @@ function handleKeydown(e: KeyboardEvent) {
     e.preventDefault()
     togglePause()
   }
-}
-
-function renderGameOver() {
-  if (!renderer.value || !gameState.value) return
-
-  const winner = gameState.value.winner
-    ? gameState.value.snakes.get(gameState.value.winner)
-    : currentSnake.value
-
-  renderer.value.drawGameOver(
-    winner || null,
-    props.mode === 'multiplayer'
-  )
 }
 
 // Keyboard event handling
@@ -248,86 +258,137 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="snake-game relative">
-    <!-- Game Canvas -->
-    <div class="relative crt-screen">
-      <canvas
-        ref="canvasRef"
-        :width="canvasSize.width"
-        :height="canvasSize.height"
-        class="block border-4 border-arcade-border"
-        tabindex="0"
-        @click="canvasRef?.focus()"
-      />
+  <div class="snake-game" :class="{ many: standings.length > 1 }">
+    <ol v-if="standings.length > 1" class="scores" aria-label="Scores">
+      <li v-for="player in standings" :key="player.id" :class="{ out: !player.alive }">
+        <i :style="{ background: player.color }" />
+        <span>{{ player.name }}{{ player.id === playerId ? ' (you)' : '' }}</span>
+        <b>{{ player.score }}</b>
+      </li>
+    </ol>
 
-      <!-- Start Overlay -->
-      <div
-        v-if="!isStarted && !countingDown && !gameState?.gameOver"
-        class="absolute inset-0 flex items-center justify-center bg-arcade-bg/80"
-      >
-        <div class="text-center">
-          <h3 class="font-pixel text-lg text-neon-cyan mb-4">SNAKE</h3>
-          <p class="font-retro text-text-secondary mb-6">
-            Use arrow keys or WASD to move
-          </p>
-          <Button @click="startGame">
-            <Icon name="mdi:play" class="mr-2" />
-            Start Game
-          </Button>
-        </div>
-      </div>
+    <div class="board" @pointerdown="swipeStart" @pointermove="swipe" @pointerup="from = undefined" @pointercancel="from = undefined">
+      <canvas ref="canvasRef" :width="canvasSize.width" :height="canvasSize.height" role="img" aria-label="Snake board" />
+
+      <CountIn v-if="countingDown" :count="count"><p class="keys">Arrow keys or WASD to steer</p></CountIn>
+      <PlayCard v-else-if="over && mode === 'multiplayer'" :title="winner ? winner.name + ' wins' : 'Nobody made it'">
+        <p>You scored {{ score }}.</p>
+        <template #actions><Button icon="mdi:arrow-left" @click="emit('exit')">Back to Snake</Button></template>
+      </PlayCard>
+      <PlayCard v-else-if="over" title="Game over">
+        <p>You scored {{ score }}.</p>
+        <template #actions>
+          <Button icon="mdi:replay" @click="restartGame">Play again</Button>
+          <Button variant="line" @click="emit('exit')">Leave</Button>
+        </template>
+      </PlayCard>
+      <PlayCard v-else-if="isPaused" title="Paused">
+        <template #actions><Button icon="mdi:play" @click="togglePause">Resume</Button></template>
+      </PlayCard>
+      <PlayCard v-else-if="!isStarted" title="Ready?">
+        <p class="keys">Steer with the arrow keys or WASD.</p>
+        <template #actions><Button icon="mdi:play" @click="startGame">Start</Button></template>
+      </PlayCard>
     </div>
 
-    <!-- Score Display -->
-    <div class="flex items-center justify-between mt-4 px-2">
-      <div class="font-pixel text-xs text-text-secondary">
-        SCORE
-        <span class="text-neon-cyan ml-2">{{ score }}</span>
-      </div>
-
-      <div class="flex gap-2">
-        <Button
-          v-if="mode === 'singleplayer' && isStarted && !gameState?.gameOver"
-          size="sm"
-          variant="ghost"
-          @click="togglePause"
-        >
-          <Icon :name="isPaused ? 'mdi:play' : 'mdi:pause'" />
-        </Button>
-      </div>
-    </div>
-
-    <!-- Multiplayer Scores -->
-    <div v-if="mode === 'multiplayer' && players && players.length > 1" class="mt-4">
-      <div class="font-pixel text-xs text-text-muted mb-2">PLAYERS</div>
-      <div class="space-y-2">
-        <div
-          v-for="player in players"
-          :key="player.id"
-          class="flex items-center justify-between p-2 bg-arcade-surface border border-arcade-border"
-        >
-          <div class="flex items-center gap-2">
-            <span
-              class="w-3 h-3"
-              :style="{ backgroundColor: player.color }"
-            />
-            <span class="font-retro text-sm" :class="player.id === playerId ? 'text-neon-cyan' : 'text-text-secondary'">
-              {{ player.name }}
-              <span v-if="player.id === playerId" class="text-text-muted">(You)</span>
-            </span>
-          </div>
-          <span class="font-pixel text-xs" :style="{ color: player.color }">
-            {{ gameState?.snakes.get(player.id)?.score ?? 0 }}
-          </span>
-        </div>
-      </div>
+    <div class="pad" aria-label="Steering">
+      <button v-for="d in (['up', 'left', 'down', 'right'] as const)" :key="d" class="key" :class="d" :aria-label="d" @pointerdown.prevent="turn(d)">
+        <Icon :name="'mdi:arrow-' + d + '-bold'" />
+      </button>
+      <button v-if="mode === 'singleplayer'" class="key pause" :aria-label="isPaused ? 'Resume' : 'Pause'" @click="togglePause"><Icon :name="isPaused ? 'mdi:play' : 'mdi:pause'" /></button>
     </div>
   </div>
 </template>
 
 <style scoped>
-canvas:focus {
-  outline: 2px solid var(--color-neon-cyan);
-  outline-offset: 2px;
+.snake-game {
+  --extra: 0px;
+  container-type: size;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  touch-action: none;
+}
+.board {
+  position: relative;
+  width: min(100cqw - 24px, (100cqh - 32px - var(--extra)) * 1.5);
+  container-type: inline-size;
+  border-radius: 4px;
+  overflow: hidden;
+  outline: 2px solid var(--color-stage-line);
+}
+canvas {
+  display: block;
+  width: 100%;
+}
+.many {
+  --extra: 56px;
+}
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 26px;
+}
+.scores li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scores i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.out {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.pad {
+  display: none;
+}
+@media (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+  .snake-game {
+    --extra: 220px;
+  }
+  .many {
+    --extra: 280px;
+  }
+  .pad {
+    display: grid;
+    grid-template: 'a up b' 'left pause right' 'c down d' / 68px 68px 68px;
+    gap: 4px;
+  }
+  .key {
+    height: 62px;
+  }
+  .up { grid-area: up; }
+  .left { grid-area: left; }
+  .down { grid-area: down; }
+  .right { grid-area: right; }
+  .pause { grid-area: pause; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .snake-game {
+    --extra: 0px;
+    flex-direction: row;
+  }
+  .many {
+    --extra: 0px;
+  }
+  .board {
+    width: min(100cqw - 240px, (100cqh - 16px) * 1.5);
+  }
+  .scores {
+    position: absolute;
+    top: 4px;
+    z-index: 2;
+  }
 }
 </style>

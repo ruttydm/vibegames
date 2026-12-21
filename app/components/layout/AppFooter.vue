@@ -1,64 +1,64 @@
 <script setup lang="ts">
-const currentYear = new Date().getFullYear()
+import { gamePath } from '~/composables/useGames'
 
-const socialLinks = [
-  { icon: 'mdi:github', href: 'https://github.com/ruttydm/vibegames', label: 'GitHub' }
-]
-
-const footerLinks = [
-  { label: 'All Games', href: '/games' },
-  { label: 'Multiplayer', href: '/multiplayer' },
-  { label: 'About', href: '/about' }
-]
+const games = useGames().getAllGames()
 </script>
 
 <template>
-  <footer class="bg-arcade-surface border-t-2 border-arcade-border mt-auto">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div class="flex flex-col md:flex-row items-center justify-between gap-6">
-        <!-- Logo & Copyright -->
-        <div class="flex flex-col items-center md:items-start gap-2">
-          <NuxtLink to="/" class="flex items-center gap-2 group">
-            <Icon name="mdi:gamepad-square" class="text-xl text-neon-cyan" />
-            <span class="font-pixel text-xs text-neon-cyan">VIBEGAMES</span>
-          </NuxtLink>
-          <p class="font-retro text-sm text-text-muted">
-            Made with <span class="text-neon-pink">&#9829;</span> &copy; {{ currentYear }}
-          </p>
-        </div>
-
-        <!-- Navigation Links -->
-        <nav class="flex items-center gap-6">
-          <NuxtLink
-            v-for="link in footerLinks"
-            :key="link.href"
-            :to="link.href"
-            class="font-retro text-sm text-text-secondary hover:text-neon-cyan transition-colors"
-          >
-            {{ link.label }}
-          </NuxtLink>
-        </nav>
-
-        <!-- Social Links -->
-        <div class="flex items-center gap-4">
-          <a
-            v-for="social in socialLinks"
-            :key="social.label"
-            :href="social.href"
-            :aria-label="social.label"
-            class="text-text-secondary hover:text-neon-cyan transition-colors"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon :name="social.icon" class="text-xl" />
-          </a>
-        </div>
+  <footer class="striker" data-on="paper">
+    <div class="wrap inner">
+      <div>
+        <NuxtLink to="/" aria-label="VibeGames home"><SiteWordmark /></NuxtLink>
+        <p>Free games that run in your browser. No account needed.</p>
       </div>
-
-      <!-- Decorative Pixel Line -->
-      <div class="mt-8 flex justify-center gap-1">
-        <span v-for="i in 20" :key="i" class="w-2 h-2 bg-arcade-border" :class="{ 'bg-neon-cyan': i % 5 === 0 }" />
-      </div>
+      <nav aria-label="Games">
+        <NuxtLink v-for="game in games" :key="game.slug" :to="gamePath(game)">{{ game.title }}</NuxtLink>
+      </nav>
+      <nav aria-label="Site">
+        <NuxtLink to="/games">All games</NuxtLink>
+        <NuxtLink to="/multiplayer">Play together</NuxtLink>
+        <NuxtLink to="/about">About</NuxtLink>
+        <a href="https://github.com/ruttydm/vibegames" target="_blank" rel="noopener">Source on GitHub</a>
+      </nav>
     </div>
   </footer>
 </template>
+
+<style scoped>
+footer {
+  color: var(--color-paper);
+}
+.inner {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 32px clamp(40px, 8vw, 120px);
+  padding-block: 48px max(48px, env(safe-area-inset-bottom));
+}
+p {
+  margin-top: 14px;
+  max-width: 28ch;
+}
+nav {
+  display: grid;
+  align-content: start;
+}
+nav a {
+  padding-block: 5px;
+}
+nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 760px) {
+  .inner {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px 20px;
+  }
+  .inner > div {
+    grid-column: 1 / -1;
+  }
+  nav a {
+    padding-block: 9px;
+  }
+}
+</style>

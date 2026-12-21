@@ -1,28 +1,31 @@
 # VibeGames - Project Instructions
 
-Retro-styled arcade games portal built with Nuxt 4, Tailwind CSS 4, and shadcn-vue.
+Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a matchbox: a printed label on a sleeve, with one match in the drawer per possible player.
 
 ## Tech Stack
 
 - **Runtime:** Bun (not npm/yarn/pnpm)
 - **Framework:** Nuxt 4 with Vue 3 Composition API (`<script setup lang="ts">`)
-- **Styling:** Tailwind CSS 4 with custom arcade theme
-- **Components:** shadcn-vue (Radix Vue based)
+- **Styling:** Tailwind CSS 4 tokens in `app/assets/css/main.css`, scoped styles in components
 - **Icons:** Iconify with MDI icon set (`@iconify-json/mdi`)
 - **Multiplayer:** WebSocket via Nitro server + crossws package
 
 ## Project Structure
 
-- `app/components/ui/` - shadcn-vue components (Button, Badge, Card, Input, etc.)
+- `app/components/ui/` - Button, Dialog
+- `app/components/brand/` - MatchBox (a game's label and drawer), MatchStick, SiteWordmark
+- `app/components/site/` - Page parts: room code form, open rooms, game index, name dialog
+- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.)
-- `app/composables/` - Shared composables (useGames, useMultiplayer, usePlayer, useLocalScores, useAudio)
+- `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, useMultiplayer, usePlayer, useAudio)
+- `app/utils/rooms.ts` - Which game a room code belongs to
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
-- `app/pages/games/[slug].vue` - Individual game page with mode selection and multiplayer
+- `app/pages/games/[slug].vue` - Game page: details, Snake waiting room and the play stage
 - `server/routes/_ws.ts` - WebSocket handler for multiplayer
 - `server/utils/lobbyManager.ts` - Multiplayer lobby management
-- `public/games/[slug]/thumbnail.svg` - Game thumbnails
+- `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
 
 ## Code Style
 
@@ -34,28 +37,38 @@ Retro-styled arcade games portal built with Nuxt 4, Tailwind CSS 4, and shadcn-v
 
 ## Styling Rules
 
-- Use theme color variables, not raw hex values:
-  - `neon-pink` (#ff2e63) - Multiplayer, accents
-  - `neon-cyan` (#00fff5) - Primary actions, headings
-  - `neon-yellow` (#ffd700) - Scores, warnings
-  - `neon-green` (#39ff14) - Success, fullscreen
-  - `neon-purple` (#bf00ff) - Special effects
-  - `arcade-bg` (#0a0a0f) - Page background
-  - `arcade-surface` (#1a1a2e) - Cards, modals
-  - `arcade-border` (#2a2a4e) - Borders
-- Use font classes: `font-pixel` for headings, `font-retro` for body text
-- Buttons use pixel font with size `text-[10px]` or `text-xs`
-- Add neon glow on hover: `hover:shadow-[0_0_15px_rgba(R,G,B,0.5)]`
+- Flat printed inks: no gradients as decoration, no glows, no blur, no rounded cards. Corners are 4px.
+- Tailwind's default palette is removed. Use the tokens: `ink`, `paper`, `drawer`, `tray`, `match`, `sulphur`,
+  `splint`, `striker`, and `stage`, `stage-panel`, `stage-line`, `stage-text`, `stage-dim` for play screens.
+- Each page sets one ground with `usePageTheme()`. Components on it read `--ground`, `--on` (text) and `--off`
+  (text on a filled `--on` shape), so they work on any label. Set `data-on="ink"` or `data-on="paper"` on a
+  section that has its own background.
+- Fonts: `--font-display` (Dela Gothic One) for headings, `--font-body` (Sofia Sans) for text, `--font-label`
+  (Sofia Sans Condensed) for small label copy. Sentence case everywhere, body text 16px or larger.
+- Every button is `Button`: `solid` for the one main action, `line` for the rest. The dark striker strip on a
+  solid button turns red on hover.
+- `.wrap` is the page gutter, `.framed` the notched label keyline, `.striker` the rough strip, `.text-field` an
+  input, `.key` an on-screen game key. These are global, so don't reuse the names inside a game.
+- Respect `prefers-reduced-motion`; `main.css` shortens CSS animation, canvases check it themselves.
+- Never show an email address or a personal name.
 
 ## Game Components
 
 Game components in `app/components/game/` must:
 
 - Accept props: `mode`, `playerId`, `playerColor`, `players` (for multiplayer)
-- Emit events: `@score`, `@game-over`, `@action` (for multiplayer sync)
+- Emit events: `@score`, `@game-over`, `@action` (for multiplayer sync), `@exit` (back to the game page)
+- Fill the PlayStage slot (`height: 100%`), draw the world on the canvas and keep the HUD, messages and buttons in the DOM
+- Work by touch, or say clearly that they don't
 - Handle keyboard input with proper cleanup on unmount
 - Support pause with P or Escape keys
 - Use `requestAnimationFrame` for game loops with proper cleanup
+
+## Play and URLs
+
+- Solo play is `?play=1` on the game page, so the browser back button leaves the game. Ant Colony and EvoSim
+  also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+- Snake rooms use `?join=SNAK-XXXX`. Party phones use `/party/XXXX/play`. Keep these links working.
 
 ## Multiplayer
 
@@ -66,8 +79,9 @@ Game components in `app/components/game/` must:
 
 ## Assets
 
-- Game thumbnails are SVGs at `public/games/[slug]/thumbnail.svg`
-- SVG thumbnails: 320x180 viewBox, neon glow filters, arcade aesthetic
+- `thumbnail.svg` is 320x180 flat art whose background equals the game's `ground`; no text and no filters
+- `hero.svg` is the same art with empty ground on the left for the page's words
+- `og.png` and `/og-image.png` are 1200x630 share cards
 - No external image URLs - all assets must be local
 - Use Iconify icons with `mdi:` prefix
 

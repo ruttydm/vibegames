@@ -4,11 +4,10 @@ export class SnakeRenderer {
   private ctx: CanvasRenderingContext2D
   private config: GameConfig
 
-  // Colors
-  private bgColor = '#0a0a0f'
-  private gridColor = '#1a1a2e'
-  private foodColor = '#ff2e63'
-  private bonusFoodColor = '#ffd700'
+  private board = '#1a1f33'
+  private boardAlt = '#1f253c'
+  private food = '#ff5a45'
+  private bonus = '#ffcf21'
 
   constructor(canvas: HTMLCanvasElement, config: GameConfig) {
     const ctx = canvas.getContext('2d')
@@ -22,220 +21,95 @@ export class SnakeRenderer {
   }
 
   render(state: GameState) {
-    this.clear()
-    this.drawGrid()
+    this.drawBoard()
     this.drawFood(state.food)
     state.snakes.forEach(snake => this.drawSnake(snake))
   }
 
-  private clear() {
-    this.ctx.fillStyle = this.bgColor
-    this.ctx.fillRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height)
+  private drawBoard() {
+    const { gridWidth, gridHeight, cellSize } = this.config
+    const { ctx } = this
+    ctx.fillStyle = this.board
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+    ctx.fillStyle = this.boardAlt
+    for (let y = 0; y < gridHeight; y++) {
+      for (let x = y % 2; x < gridWidth; x += 2) ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize)
+    }
   }
 
-  private drawGrid() {
-    this.ctx.strokeStyle = this.gridColor
-    this.ctx.lineWidth = 1
-
-    // Vertical lines
-    for (let x = 0; x <= this.config.gridWidth; x++) {
-      this.ctx.beginPath()
-      this.ctx.moveTo(x * this.config.cellSize, 0)
-      this.ctx.lineTo(x * this.config.cellSize, this.ctx.canvas.height)
-      this.ctx.stroke()
-    }
-
-    // Horizontal lines
-    for (let y = 0; y <= this.config.gridHeight; y++) {
-      this.ctx.beginPath()
-      this.ctx.moveTo(0, y * this.config.cellSize)
-      this.ctx.lineTo(this.ctx.canvas.width, y * this.config.cellSize)
-      this.ctx.stroke()
-    }
+  private center(p: Position): [number, number] {
+    const { cellSize } = this.config
+    return [(p.x + 0.5) * cellSize, (p.y + 0.5) * cellSize]
   }
 
   private drawSnake(snake: Snake) {
+    const { ctx } = this
     const { cellSize } = this.config
-    const padding = 2
+    const head = snake.body[0]
+    if (!head) return
 
-    snake.body.forEach((segment, index) => {
-      const x = segment.x * cellSize + padding
-      const y = segment.y * cellSize + padding
-      const size = cellSize - padding * 2
+    ctx.save()
+    ctx.globalAlpha = snake.alive ? 1 : 0.3
+    ctx.lineCap = ctx.lineJoin = 'round'
+    ctx.strokeStyle = snake.color
+    ctx.lineWidth = cellSize * 0.8
+    ctx.beginPath()
+    snake.body.forEach((part, i) => {
+      const [x, y] = this.center(part)
+      if (i) ctx.lineTo(x, y)
+      else ctx.moveTo(x, y)
+    })
+    ctx.stroke()
 
-      if (index === 0) {
-        // Head - slightly larger with glow
-        this.ctx.shadowColor = snake.color
-        this.ctx.shadowBlur = snake.alive ? 10 : 0
-        this.ctx.fillStyle = snake.color
-        this.ctx.fillRect(x - 1, y - 1, size + 2, size + 2)
-
-        // Eyes
-        this.ctx.shadowBlur = 0
-        this.ctx.fillStyle = this.bgColor
-        const eyeSize = 4
-        const eyeOffset = size / 4
-
-        // Position eyes based on direction
-        let eye1: Position, eye2: Position
-        switch (snake.direction) {
-          case 'up':
-            eye1 = { x: x + eyeOffset, y: y + eyeOffset }
-            eye2 = { x: x + size - eyeOffset - eyeSize, y: y + eyeOffset }
-            break
-          case 'down':
-            eye1 = { x: x + eyeOffset, y: y + size - eyeOffset - eyeSize }
-            eye2 = { x: x + size - eyeOffset - eyeSize, y: y + size - eyeOffset - eyeSize }
-            break
-          case 'left':
-            eye1 = { x: x + eyeOffset, y: y + eyeOffset }
-            eye2 = { x: x + eyeOffset, y: y + size - eyeOffset - eyeSize }
-            break
-          case 'right':
-          default:
-            eye1 = { x: x + size - eyeOffset - eyeSize, y: y + eyeOffset }
-            eye2 = { x: x + size - eyeOffset - eyeSize, y: y + size - eyeOffset - eyeSize }
-        }
-
-        this.ctx.fillRect(eye1.x, eye1.y, eyeSize, eyeSize)
-        this.ctx.fillRect(eye2.x, eye2.y, eyeSize, eyeSize)
-      } else {
-        // Body - gradient fade
-        const alpha = snake.alive ? 1 - (index / snake.body.length) * 0.4 : 0.3
-        this.ctx.fillStyle = this.adjustAlpha(snake.color, alpha)
-        this.ctx.fillRect(x, y, size, size)
-      }
+    // Back pattern, one spot per segment
+    ctx.fillStyle = '#10131f55'
+    snake.body.slice(1).forEach((part) => {
+      const [x, y] = this.center(part)
+      ctx.beginPath()
+      ctx.arc(x, y, cellSize * 0.16, 0, Math.PI * 2)
+      ctx.fill()
     })
 
-    // Reset shadow
-    this.ctx.shadowBlur = 0
+    const [x, y] = this.center(head)
+    ctx.translate(x, y)
+    ctx.rotate({ right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[snake.direction])
+    ctx.fillStyle = snake.color
+    ctx.beginPath()
+    ctx.arc(0, 0, cellSize * 0.52, 0, Math.PI * 2)
+    ctx.fill()
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#fdfaf0'
+      ctx.beginPath()
+      ctx.arc(cellSize * 0.12, side * cellSize * 0.24, cellSize * 0.18, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#10131f'
+      ctx.beginPath()
+      ctx.arc(cellSize * 0.18, side * cellSize * 0.24, cellSize * 0.09, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
   }
 
   private drawFood(foods: Food[]) {
+    const { ctx } = this
     const { cellSize } = this.config
-    const padding = 3
-
-    foods.forEach(food => {
-      const x = food.position.x * cellSize + padding
-      const y = food.position.y * cellSize + padding
-      const size = cellSize - padding * 2
-
-      const color = food.value > 1 ? this.bonusFoodColor : this.foodColor
-
-      // Glow effect
-      this.ctx.shadowColor = color
-      this.ctx.shadowBlur = 15
-
-      // Draw food as circle
-      this.ctx.fillStyle = color
-      this.ctx.beginPath()
-      this.ctx.arc(
-        x + size / 2,
-        y + size / 2,
-        size / 2,
-        0,
-        Math.PI * 2
-      )
-      this.ctx.fill()
-
-      // Bonus food has extra sparkle
-      if (food.value > 1) {
-        this.ctx.fillStyle = '#fff'
-        this.ctx.beginPath()
-        this.ctx.arc(
-          x + size / 3,
-          y + size / 3,
-          size / 6,
-          0,
-          Math.PI * 2
-        )
-        this.ctx.fill()
-      }
-
-      this.ctx.shadowBlur = 0
-    })
-  }
-
-  drawGameOver(winner: Snake | null, isMultiplayer: boolean) {
-    // Darken background
-    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.8)'
-    this.ctx.fillRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height)
-
-    // Game Over text
-    this.ctx.fillStyle = '#ff2e63'
-    this.ctx.font = 'bold 32px "Press Start 2P", monospace'
-    this.ctx.textAlign = 'center'
-    this.ctx.shadowColor = '#ff2e63'
-    this.ctx.shadowBlur = 20
-
-    const centerX = this.ctx.canvas.width / 2
-    const centerY = this.ctx.canvas.height / 2
-
-    this.ctx.fillText('GAME OVER', centerX, centerY - 40)
-
-    // Winner or score
-    this.ctx.font = '16px "Press Start 2P", monospace'
-    this.ctx.fillStyle = '#00fff5'
-    this.ctx.shadowColor = '#00fff5'
-
-    if (isMultiplayer && winner) {
-      this.ctx.fillText(`Winner: ${winner.id}`, centerX, centerY + 10)
-      this.ctx.fillText(`Score: ${winner.score}`, centerX, centerY + 40)
-    } else if (winner) {
-      this.ctx.fillText(`Score: ${winner.score}`, centerX, centerY + 10)
+    for (const { position, value } of foods) {
+      const [x, y] = this.center(position)
+      ctx.fillStyle = value > 1 ? this.bonus : this.food
+      ctx.beginPath()
+      ctx.arc(x, y + cellSize * 0.04, cellSize * (value > 1 ? 0.42 : 0.34), 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#8ed04b'
+      ctx.lineWidth = cellSize * 0.1
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.moveTo(x, y - cellSize * 0.26)
+      ctx.lineTo(x + cellSize * 0.14, y - cellSize * 0.42)
+      ctx.stroke()
+      ctx.fillStyle = '#fdfaf0cc'
+      ctx.beginPath()
+      ctx.arc(x - cellSize * 0.12, y - cellSize * 0.08, cellSize * 0.07, 0, Math.PI * 2)
+      ctx.fill()
     }
-
-    // Restart prompt
-    this.ctx.font = '12px "Press Start 2P", monospace'
-    this.ctx.fillStyle = '#ffd700'
-    this.ctx.shadowColor = '#ffd700'
-    this.ctx.fillText('Press SPACE to restart', centerX, centerY + 80)
-
-    this.ctx.shadowBlur = 0
-  }
-
-  drawPaused() {
-    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.7)'
-    this.ctx.fillRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height)
-
-    this.ctx.fillStyle = '#ffd700'
-    this.ctx.font = 'bold 24px "Press Start 2P", monospace'
-    this.ctx.textAlign = 'center'
-    this.ctx.shadowColor = '#ffd700'
-    this.ctx.shadowBlur = 15
-
-    this.ctx.fillText('PAUSED', this.ctx.canvas.width / 2, this.ctx.canvas.height / 2)
-
-    this.ctx.font = '12px "Press Start 2P", monospace'
-    this.ctx.fillText('Press P to resume', this.ctx.canvas.width / 2, this.ctx.canvas.height / 2 + 40)
-
-    this.ctx.shadowBlur = 0
-  }
-
-  drawCountdown(count: number) {
-    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.7)'
-    this.ctx.fillRect(0, 0, this.ctx.canvas.width, this.ctx.canvas.height)
-
-    this.ctx.fillStyle = '#00fff5'
-    this.ctx.font = 'bold 64px "Press Start 2P", monospace'
-    this.ctx.textAlign = 'center'
-    this.ctx.shadowColor = '#00fff5'
-    this.ctx.shadowBlur = 30
-
-    this.ctx.fillText(
-      count > 0 ? count.toString() : 'GO!',
-      this.ctx.canvas.width / 2,
-      this.ctx.canvas.height / 2 + 20
-    )
-
-    this.ctx.shadowBlur = 0
-  }
-
-  private adjustAlpha(hex: string, alpha: number): string {
-    // Convert hex to rgba
-    const r = parseInt(hex.slice(1, 3), 16)
-    const g = parseInt(hex.slice(3, 5), 16)
-    const b = parseInt(hex.slice(5, 7), 16)
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`
   }
 }

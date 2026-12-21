@@ -8,32 +8,20 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'en' },
-      title: 'VibeGames - Free Retro Arcade Games',
+      title: 'VibeGames: small games, open one and play',
       meta: [
-        { charset: 'utf-8' },
-        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'description', content: 'Play free retro arcade games online. Snake, Asteroids, Waterloo tactics, and more. Multiplayer support, no ads, no login required.' },
-        { name: 'keywords', content: 'arcade games, retro games, browser games, multiplayer games, snake, asteroids, free games, online games' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'description', content: 'Free browser games for one to ten players. Snake, Asteroids, an ant colony, an evolution lab, a tiny Waterloo and a New Year’s party. No account, no download.' },
         { name: 'author', content: 'VibeGames' },
-        { name: 'robots', content: 'index, follow' },
-        { name: 'theme-color', content: '#1a1a2e' },
-        // Open Graph
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'VibeGames' },
-        { property: 'og:title', content: 'VibeGames - Free Retro Arcade Games' },
-        { property: 'og:description', content: 'Play free retro arcade games online. Snake, Asteroids, Waterloo tactics, and more. Multiplayer support, no ads, no login required.' },
-        { property: 'og:image', content: '/og-image.svg' },
+        { property: 'og:image', content: 'https://vibegames.io/og-image.png' },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
-        // Twitter
-        { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:title', content: 'VibeGames - Free Retro Arcade Games' },
-        { name: 'twitter:description', content: 'Play free retro arcade games online. Multiplayer support, no ads, no login required.' },
-        { name: 'twitter:image', content: '/og-image.svg' }
+        { name: 'twitter:card', content: 'summary_large_image' }
       ],
       link: [
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'canonical', href: 'https://vibegames.io' }
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }
       ]
     }
   },
@@ -51,14 +39,19 @@ export default defineNuxtConfig({
       { path: '~/components/ui', pathPrefix: false },
       { path: '~/components/layout', pathPrefix: false },
       { path: '~/components/game', pathPrefix: false },
+      { path: '~/components/brand', pathPrefix: false },
+      { path: '~/components/site', pathPrefix: false },
+      { path: '~/components/play', pathPrefix: false },
       { path: '~/components/party/shared', prefix: 'PartyShared' },
     ]
   },
 
   fonts: {
+    defaults: { subsets: ['latin', 'latin-ext'] },
     families: [
-      { name: 'Press Start 2P', provider: 'google' },
-      { name: 'VT323', provider: 'google' }
+      { name: 'Dela Gothic One', provider: 'google' },
+      { name: 'Sofia Sans', provider: 'google', weights: ['400 800'] },
+      { name: 'Sofia Sans Condensed', provider: 'google', weights: ['400 800'] }
     ]
   },
 

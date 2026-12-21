@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-152 -10 472 190" preserveAspectRatio="xMaxYMax" role="img" aria-label="A green snake looping towards an apple">
+<path fill="#ffcf21" d="M0 0h320v180H0z"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-700 150H58Q84 150 84 124V62Q84 36 110 36H128Q154 36 154 62V118Q154 144 180 144H196Q222 144 222 118V78" stroke="#151a2e" stroke-width="38" transform="translate(0 6)"/>
+<path d="M-700 150H58Q84 150 84 124V62Q84 36 110 36H128Q154 36 154 62V118Q154 144 180 144H196Q222 144 222 118V78" stroke="#0f7a46" stroke-width="36"/>
+<path d="M-700 150H58Q84 150 84 124V62Q84 36 110 36H128Q154 36 154 62V118Q154 144 180 144H196Q222 144 222 118V78" stroke="#8ed04b" stroke-width="15" stroke-dasharray=".1 24"/>
+<path d="M-700 150H58Q84 150 84 124V62Q84 36 110 36H128Q154 36 154 62V118Q154 144 180 144H196Q222 144 222 118V78" stroke="#0f7a46" stroke-width="5" stroke-dasharray=".1 24"/>
+</g>
+<path d="M222 48V31M222 31l-9-11M222 31l9-11" fill="none" stroke="#d92b1e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M194 86Q190 46 222 42Q254 46 250 86Q246 104 222 104Q198 104 194 86Z" fill="#151a2e" transform="translate(0 5)"/>
+<path d="M194 84Q190 46 222 42Q254 46 250 84Q246 102 222 102Q198 102 194 84Z" fill="#0f7a46"/>
+<circle cx="207" cy="70" r="9.5" fill="#fdfaf0"/><circle cx="237" cy="70" r="9.5" fill="#fdfaf0"/>
+<circle cx="208.500" cy="66.500" r="4.600" fill="#151a2e"/><circle cx="238.500" cy="66.500" r="4.600" fill="#151a2e"/>
+<g transform="translate(287 54) scale(.92)">
+<path d="M0-14C10-24 30-18 28 4C26 24 12 32 0 26C-12 32-26 24-28 4C-30-18-10-24 0-14Z" fill="#151a2e" transform="translate(0 5)"/>
+<path d="M0-14C10-24 30-18 28 4C26 24 12 32 0 26C-12 32-26 24-28 4C-30-18-10-24 0-14Z" fill="#d92b1e"/>
+<path d="M0-13Q-1-24 5-32" fill="none" stroke="#151a2e" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M4-22Q14-36 28-29Q20-16 4-22Z" fill="#0f7a46"/>
+<path d="M-18-2Q-17-9-10-11" fill="none" stroke="#fdfaf0" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g fill="#151a2e"><circle cx="116" cy="94" r="4"/><circle cx="188" cy="54" r="4"/><circle cx="282" cy="140" r="4"/></g>
+</svg>

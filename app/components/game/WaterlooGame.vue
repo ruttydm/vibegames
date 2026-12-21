@@ -1,176 +1,69 @@
 <template>
-  <div ref="containerRef" class="relative w-full h-full overflow-hidden bg-[#1a261a]">
-    <!-- Start Screen -->
-    <div
-      v-if="gameScreen === 'start'"
-      class="absolute inset-0 bg-black/85 flex flex-col items-center justify-center text-white z-10"
-    >
-      <h1 class="text-5xl md:text-6xl mb-4 text-yellow-500 font-serif">WATERLOO MINI</h1>
-      <p class="text-xl mb-8 text-gray-300">Grand Battle Edition</p>
-
-      <div class="grid grid-cols-3 gap-4 md:gap-8 mb-8 text-center px-4">
-        <div class="bg-gray-800 p-4 rounded border border-gray-600">
-          <div class="text-yellow-400 font-bold">INFANTRY</div>
-          <div class="text-sm text-gray-400">Balanced Ranged</div>
-        </div>
-        <div class="bg-gray-800 p-4 rounded border border-gray-600">
-          <div class="text-yellow-400 font-bold">CAVALRY</div>
-          <div class="text-sm text-gray-400">Fast Melee Shock</div>
-        </div>
-        <div class="bg-gray-800 p-4 rounded border border-gray-600">
-          <div class="text-yellow-400 font-bold">ARTILLERY</div>
-          <div class="text-sm text-gray-400">Long Range Siege</div>
-        </div>
-      </div>
-
-      <div class="text-sm text-gray-400 mb-6 max-w-md text-center px-4">
-        <p class="mb-2"><strong>Left Click / Drag</strong> - Select units</p>
-        <p class="mb-2"><strong>Right Click</strong> - Move (preserve formation)</p>
-        <p class="text-yellow-400"><strong>Right Click + Drag</strong> - Move to start point, face toward end</p>
-      </div>
-
-      <div class="text-xs text-gray-500 mb-8 max-w-lg text-center px-4">
-        <p class="mb-2 text-gray-400">Formation Hotkeys (press to change formation type):</p>
-        <div class="flex flex-wrap justify-center gap-2">
-          <span class="px-2 py-1 bg-gray-800 rounded"><strong>1</strong> Line</span>
-          <span class="px-2 py-1 bg-gray-800 rounded"><strong>2</strong> Column</span>
-          <span class="px-2 py-1 bg-gray-800 rounded"><strong>3</strong> Square</span>
-          <span class="px-2 py-1 bg-gray-800 rounded"><strong>4</strong> Wedge</span>
-          <span class="px-2 py-1 bg-gray-800 rounded"><strong>5</strong> Skirmish</span>
-          <span class="px-2 py-1 bg-gray-800 rounded"><strong>6</strong> Hollow□</span>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-3">
-        <button
-          class="px-8 py-3 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded shadow-lg transition transform hover:scale-105"
-          @click="startGame(false)"
-        >
-          SOLO BATTLE
-        </button>
-        <button
-          class="px-8 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded shadow-lg transition transform hover:scale-105"
-          @click="startGame(true)"
-        >
-          LOCAL MULTIPLAYER (2P)
-        </button>
-      </div>
-    </div>
-
+  <div ref="containerRef" class="waterloo">
     <!-- Phaser Game Container -->
-    <div ref="gameContainerRef" class="w-full h-full" />
+    <div ref="gameContainerRef" class="field" />
 
-    <!-- Game UI Overlay -->
-    <div v-if="gameScreen === 'playing'" class="absolute inset-0 pointer-events-none">
-      <!-- Top Bar -->
-      <div class="absolute top-0 left-0 w-full h-16 bg-gradient-to-b from-black/70 to-transparent flex justify-between items-start p-4">
-        <div class="text-white">
-          <span class="text-blue-400 font-bold">ALLIES:</span>
-          <span class="ml-1">{{ teamCounts.allies }}</span>
+    <!-- Orders before the battle -->
+    <div v-if="gameScreen === 'start'" class="orders">
+      <div class="sheet framed">
+        <h2>Your orders</h2>
+        <div class="start">
+          <Button size="lg" icon="mdi:sword-cross" @click="startGame(false)">Fight the computer</Button>
+          <Button size="lg" variant="line" icon="mdi:account-multiple" @click="startGame(true)">Two players, one screen</Button>
         </div>
-        <div class="text-white font-serif text-lg md:text-xl">
-          {{ isMultiplayer ? `PLAYER ${localTeam + 1} TURN` : 'BATTLE IN PROGRESS' }}
-        </div>
-        <div class="text-white">
-          <span class="text-red-400 font-bold">ENEMIES:</span>
-          <span class="ml-1">{{ teamCounts.enemies }}</span>
-        </div>
+        <ul class="arms">
+          <li><b>Infantry</b> Steady muskets. The core of your line.</li>
+          <li><b>Cavalry</b> Fast. Best saved for one hard charge.</li>
+          <li><b>Artillery</b> Long range. Keep it behind the others.</li>
+        </ul>
+        <dl>
+          <div><dt><kbd>Left-click / drag</kbd></dt><dd>Select units</dd></div>
+          <div><dt><kbd>Right-click</kbd></dt><dd>Move or attack</dd></div>
+          <div><dt><kbd>Right-drag</kbd></dt><dd>Draw a line and set which way it faces</dd></div>
+          <div><dt><kbd>1–6</kbd></dt><dd>Line, column, square, wedge, skirmish, hollow square</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Battle interface -->
+    <div v-if="gameScreen === 'playing'" class="hud">
+      <div class="armies">
+        <span class="side"><i class="allies" /> Allies <b>{{ teamCounts.allies }}</b></span>
+        <span v-if="isMultiplayer">Player {{ localTeam + 1 }}</span>
+        <span class="side"><i class="enemies" /> Enemies <b>{{ teamCounts.enemies }}</b></span>
       </div>
 
-      <!-- Bottom Controls -->
-      <div class="absolute bottom-4 left-4 flex gap-2 pointer-events-auto">
-        <button class="unit-btn" @click="selectByType('INFANTRY')">
-          <span class="text-lg">I</span>
-          <span class="text-xs">Inf</span>
-        </button>
-        <button class="unit-btn" @click="selectByType('CAVALRY')">
-          <span class="text-lg">C</span>
-          <span class="text-xs">Cav</span>
-        </button>
-        <button class="unit-btn" @click="selectByType('ARTILLERY')">
-          <span class="text-lg">A</span>
-          <span class="text-xs">Art</span>
-        </button>
-        <button class="unit-btn" @click="selectAllUnits">
-          <span class="text-lg">*</span>
-          <span class="text-xs">All</span>
-        </button>
-      </div>
-
-      <!-- Formation Type Indicator -->
-      <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 -translate-y-14 bg-gray-900/80 border border-yellow-600/50 px-3 py-1 rounded text-xs text-yellow-400 pointer-events-none">
-        Formation: <span class="font-bold">{{ formationLabel }}</span>
-        <span class="text-gray-500 ml-2">(1-6)</span>
-      </div>
-
-      <!-- Music Toggle -->
-      <div class="absolute bottom-4 right-4 pointer-events-auto">
-        <button
-          class="unit-btn"
-          :class="musicEnabled ? 'bg-yellow-900/80' : 'bg-gray-800/80'"
-          @click="toggleMusic"
-        >
-          <span class="text-lg">{{ musicEnabled ? '♪' : '♪' }}</span>
-          <span class="text-xs">{{ musicEnabled ? 'On' : 'Off' }}</span>
-        </button>
-      </div>
-
-      <!-- Selection Panel -->
-      <div
-        v-if="selectedUnit"
-        class="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-gray-900/90 border border-gray-600 px-6 py-3 rounded-lg flex gap-4 items-center text-white"
-      >
-        <div
-          class="w-8 h-8 rounded flex items-center justify-center font-bold"
-          :class="selectedUnit.team === 0 ? 'bg-blue-600' : 'bg-red-600'"
-        >
-          {{ selectedUnit.stats.symbol }}
+      <div class="foot">
+        <div class="group" role="group" aria-label="Select units">
+          <button @click="selectByType('INFANTRY')">Infantry</button>
+          <button @click="selectByType('CAVALRY')">Cavalry</button>
+          <button @click="selectByType('ARTILLERY')">Artillery</button>
+          <button @click="selectAllUnits">All</button>
         </div>
-        <div>
-          <div class="font-bold text-sm">
-            {{ selectedUnit.stats.name }}
-            <span v-if="selectedUnitCount > 1" class="text-gray-400">(+{{ selectedUnitCount - 1 }})</span>
-          </div>
-          <div class="w-32 h-2 bg-gray-700 rounded mt-1 overflow-hidden">
-            <div
-              class="h-full bg-green-500 transition-all"
-              :style="{ width: `${(selectedUnit.currentHp / selectedUnit.stats.hp) * 100}%` }"
-            />
-          </div>
-          <div class="w-32 h-1 bg-gray-700 rounded mt-1 overflow-hidden">
-            <div
-              class="h-full bg-yellow-500 transition-all"
-              :style="{ width: `${Math.max(0, (selectedUnit.currentMorale / selectedUnit.stats.morale) * 100)}%` }"
-            />
-          </div>
+
+        <div v-if="selectedUnit" class="unit">
+          <b>{{ selectedUnit.stats.name }}<template v-if="selectedUnitCount > 1"> and {{ selectedUnitCount - 1 }} more</template></b>
+          <span class="state">{{ unitStateLabel }}</span>
+          <span class="meter" role="img" aria-label="Health"><i :style="{ width: `${(selectedUnit.currentHp / selectedUnit.stats.hp) * 100}%` }" /></span>
+          <span class="meter morale" role="img" aria-label="Morale"><i :style="{ width: `${Math.max(0, (selectedUnit.currentMorale / selectedUnit.stats.morale) * 100)}%` }" /></span>
         </div>
-        <div class="text-xs text-gray-400 pl-2 border-l border-gray-600">
-          State: <span class="text-white">{{ unitStateLabel }}</span>
+
+        <div class="group right">
+          <span class="formation"><kbd>1–6</kbd> {{ formationLabel }}</span>
+          <button :aria-pressed="musicEnabled" @click="toggleMusic">
+            <Icon :name="musicEnabled ? 'mdi:music' : 'mdi:music-off'" /> Music {{ musicEnabled ? 'on' : 'off' }}
+          </button>
         </div>
       </div>
     </div>
 
-    <!-- Game Over Screen -->
-    <div
-      v-if="gameScreen === 'gameover'"
-      class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white z-20"
-    >
-      <h1
-        class="text-5xl mb-4 font-serif"
-        :class="isVictory ? 'text-yellow-400' : 'text-red-600'"
-      >
-        {{ isVictory ? 'VICTORY!' : 'DEFEAT' }}
-      </h1>
-      <p class="text-xl mb-8 text-gray-300">
-        {{ isVictory ? 'The enemy army has been routed from the field.' : 'Your forces have been broken.' }}
-      </p>
-      <button
-        class="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded shadow-lg"
-        @click="restartGame"
-      >
-        Play Again
-      </button>
-    </div>
+    <PlayCard v-if="gameScreen === 'gameover'" :title="isVictory ? 'Victory' : 'Defeat'">
+      <p>{{ isVictory ? 'The enemy line has broken and left the field.' : 'Your line broke. The field is theirs today.' }}</p>
+      <template #actions>
+        <Button icon="mdi:replay" @click="restartGame">Fight again</Button>
+        <Button variant="line" @click="emit('exit')">Leave</Button>
+      </template>
+    </PlayCard>
   </div>
 </template>
 
@@ -215,6 +108,7 @@ import {
 const props = defineProps<{
   isFullscreen?: boolean
 }>()
+const emit = defineEmits<{ exit: [] }>()
 
 const containerRef = ref<HTMLDivElement | null>(null)
 const gameContainerRef = ref<HTMLDivElement | null>(null)
@@ -251,13 +145,13 @@ const selectedUnitCount = computed(() => {
 })
 
 const unitStateLabel = computed(() => {
-  if (!selectedUnit.value) return 'IDLE'
+  if (!selectedUnit.value) return 'Holding'
   const u = selectedUnit.value
-  if (u.state === UnitState.ROUTING) return 'ROUTING'
-  if (u.command === CommandType.ATTACK) return 'CHARGING'
-  if (u.command === CommandType.MOVE) return 'MOVING'
-  if (u.state === UnitState.COMBAT) return 'COMBAT'
-  return 'IDLE'
+  if (u.state === UnitState.ROUTING) return 'Routing'
+  if (u.command === CommandType.ATTACK) return 'Charging'
+  if (u.command === CommandType.MOVE) return 'Moving'
+  if (u.state === UnitState.COMBAT) return 'In combat'
+  return 'Holding'
 })
 
 const isVictory = computed(() => {
@@ -266,12 +160,12 @@ const isVictory = computed(() => {
 
 const formationLabel = computed(() => {
   const labels: Record<FormationType, string> = {
-    [FormationType.LINE]: 'LINE',
-    [FormationType.COLUMN]: 'COLUMN',
-    [FormationType.SQUARE]: 'SQUARE',
-    [FormationType.WEDGE]: 'WEDGE',
-    [FormationType.SKIRMISH]: 'SKIRMISH',
-    [FormationType.HOLLOW_SQUARE]: 'HOLLOW'
+    [FormationType.LINE]: 'Line',
+    [FormationType.COLUMN]: 'Column',
+    [FormationType.SQUARE]: 'Square',
+    [FormationType.WEDGE]: 'Wedge',
+    [FormationType.SKIRMISH]: 'Skirmish',
+    [FormationType.HOLLOW_SQUARE]: 'Hollow square'
   }
   return labels[currentFormationType.value]
 })
@@ -1061,27 +955,158 @@ watch(
 </script>
 
 <style scoped>
-.unit-btn {
-  background: rgba(31, 41, 55, 0.9);
-  border: 1px solid #4b5563;
-  color: #e5e7eb;
-  padding: 8px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: bold;
-  transition: all 0.2s;
+.waterloo {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: #3e5f33;
+  container-type: inline-size;
+}
+.field {
+  width: 100%;
+  height: 100%;
+}
+.orders {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: auto;
+  display: grid;
+  padding: 16px;
+  background: var(--color-match);
+  color: var(--color-paper);
+  --on: var(--color-paper);
+  --off: var(--color-ink);
+  --frame: var(--frame-paper);
+}
+.sheet {
+  margin: auto;
+  width: min(860px, 100%);
+  padding: clamp(0px, 2cqw, 24px);
+}
+h2 {
+  font-size: clamp(34px, 6cqw, 64px);
+}
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 22px 0 32px;
+}
+.arms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px 28px;
+  line-height: 1.35;
+}
+.arms b {
+  display: block;
+  font: 400 20px/1.4 var(--font-display);
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px 28px;
+  margin-top: 28px;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 158px 1fr;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.25;
+}
+.hud {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  font-weight: 600;
+}
+.armies {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #10131fcc;
+}
+.side {
+  display: flex;
   align-items: center;
-  min-width: 50px;
+  gap: 8px;
 }
-
-.unit-btn:hover {
-  background: #374151;
-  border-color: #9ca3af;
+.side i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
 }
-
-.unit-btn:active {
-  transform: translateY(1px);
+.allies {
+  background: #4d8dff;
+}
+.enemies {
+  background: #e0403a;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+}
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.group button,
+.formation,
+.unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  background: #10131fe0;
+  border: 1px solid var(--color-stage-line);
+  border-radius: 4px;
+}
+.group button:hover {
+  color: var(--color-sulphur);
+  border-color: var(--color-sulphur);
+}
+.formation kbd {
+  font-size: 13px;
+}
+.unit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 18px;
+  min-width: 260px;
+  padding-block: 9px;
+}
+.state {
+  color: var(--color-stage-dim);
+}
+.meter {
+  grid-column: 1 / -1;
+  height: 7px;
+  background: #ffffff2b;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: #8ed04b;
+}
+.morale {
+  height: 4px;
+}
+.morale i {
+  background: var(--color-sulphur);
 }
 </style>
