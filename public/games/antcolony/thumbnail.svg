@@ -1,101 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
-  <defs>
-    <radialGradient id="nestGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#9333ea" stop-opacity="0.4"/>
-      <stop offset="100%" stop-color="#9333ea" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="terrainGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#1a1a1a"/>
-      <stop offset="40%" stop-color="#1a1a1a"/>
-      <stop offset="40%" stop-color="#3f2e26"/>
-      <stop offset="100%" stop-color="#3f2e26"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Background -->
-  <rect width="400" height="300" fill="url(#terrainGrad)"/>
-
-  <!-- Grid lines -->
-  <g stroke="#ffffff" stroke-opacity="0.05" stroke-width="1">
-    <line x1="50" y1="0" x2="50" y2="300"/>
-    <line x1="100" y1="0" x2="100" y2="300"/>
-    <line x1="150" y1="0" x2="150" y2="300"/>
-    <line x1="200" y1="0" x2="200" y2="300"/>
-    <line x1="250" y1="0" x2="250" y2="300"/>
-    <line x1="300" y1="0" x2="300" y2="300"/>
-    <line x1="350" y1="0" x2="350" y2="300"/>
-    <line x1="0" y1="50" x2="400" y2="50"/>
-    <line x1="0" y1="100" x2="400" y2="100"/>
-    <line x1="0" y1="150" x2="400" y2="150"/>
-    <line x1="0" y1="200" x2="400" y2="200"/>
-    <line x1="0" y1="250" x2="400" y2="250"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+ <defs>
+  <radialGradient id="soil"><stop stop-color="#b58a54"/><stop offset="1" stop-color="#4f3a24"/></radialGradient>
+  <g id="leaf" stroke="#719a39" stroke-width="2"><path d="M0 0Q15-36 59-15Q34 16 0 0" fill="#438037"/><path d="M0 0L53-14M20-6L28-18M31-8L42-4" stroke="#94bf4b"/></g>
+  <g id="ant" stroke="#211922" stroke-linecap="round" fill="#5b2822">
+   <path d="M-7-8L0 0L-7 8M0-8V8M7-8L0 0L7 8M6 0L10-5L14-4M6 0L10 5L14 4" fill="none" stroke-width="1.6"/>
+   <ellipse cx="-6" rx="6" ry="4"/><circle r="3"/><circle cx="6" r="3.5"/>
+   <path d="M-9-2L-5-2M5-1L7-1" stroke="#ef9a65"/>
   </g>
-
-  <!-- Zone divider -->
-  <line x1="160" y1="0" x2="160" y2="300" stroke="#ffa500" stroke-width="3" stroke-opacity="0.3"/>
-
-  <!-- Nest glow -->
-  <circle cx="80" cy="150" r="50" fill="url(#nestGlow)"/>
-
-  <!-- Queen -->
-  <g transform="translate(80, 150)">
-    <ellipse rx="18" ry="12" fill="#9333ea"/>
-    <circle cx="12" cy="0" r="8" fill="#9333ea"/>
-    <!-- Crown -->
-    <path d="M8,-8 L12,-14 L16,-8" stroke="#ffd700" stroke-width="2" fill="none"/>
-  </g>
-
-  <!-- Pheromone trails -->
-  <g fill="#3b82f6" fill-opacity="0.4">
-    <rect x="95" y="148" width="3" height="3"/>
-    <rect x="110" y="145" width="3" height="3"/>
-    <rect x="125" y="140" width="3" height="3"/>
-    <rect x="140" y="138" width="3" height="3"/>
-  </g>
-  <g fill="#ef4444" fill-opacity="0.4">
-    <rect x="200" y="130" width="3" height="3"/>
-    <rect x="215" y="125" width="3" height="3"/>
-    <rect x="230" y="120" width="3" height="3"/>
-    <rect x="245" y="118" width="3" height="3"/>
-    <rect x="260" y="115" width="3" height="3"/>
-  </g>
-
-  <!-- Ants -->
-  <g transform="translate(130, 142) rotate(20)">
-    <ellipse cx="-2" cy="0" rx="2" ry="1.5" fill="#aaaaaa"/>
-    <circle cx="0" cy="0" r="1" fill="#aaaaaa"/>
-    <circle cx="2" cy="0" r="1.2" fill="#ffffff"/>
-  </g>
-  <g transform="translate(180, 135) rotate(-15)">
-    <ellipse cx="-2" cy="0" rx="2" ry="1.5" fill="#aaaaaa"/>
-    <circle cx="0" cy="0" r="1" fill="#aaaaaa"/>
-    <circle cx="2" cy="0" r="1.2" fill="#ffffff"/>
-  </g>
-  <g transform="translate(240, 120) rotate(10)">
-    <ellipse cx="-2" cy="0" rx="2" ry="1.5" fill="#aaaaaa"/>
-    <circle cx="0" cy="0" r="1" fill="#aaaaaa"/>
-    <circle cx="2" cy="0" r="1.2" fill="#ffffff"/>
-    <!-- Carrying food -->
-    <circle cx="4" cy="0" r="2" fill="#ffd700"/>
-  </g>
-  <g transform="translate(110, 160) rotate(-30)">
-    <ellipse cx="-2" cy="0" rx="2" ry="1.5" fill="#aaaaaa"/>
-    <circle cx="0" cy="0" r="1" fill="#aaaaaa"/>
-    <circle cx="2" cy="0" r="1.2" fill="#ffffff"/>
-  </g>
-
-  <!-- Food sources -->
-  <g transform="translate(280, 110)">
-    <circle r="10" fill="#4ade80" fill-opacity="0.3"/>
-    <circle r="6" fill="#4ade80"/>
-  </g>
-  <g transform="translate(320, 180)">
-    <circle r="8" fill="#ffd700" fill-opacity="0.3"/>
-    <circle r="5" fill="#ffd700"/>
-  </g>
-
-  <!-- Title -->
-  <text x="200" y="280" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#4ade80">
-    ANT COLONY
-  </text>
+ </defs>
+ <path fill="url(#soil)" d="M0 0h320v180H0z"/>
+ <use href="#leaf" transform="translate(-5 54) rotate(-35) scale(1.7)"/><use href="#leaf" transform="translate(0 60) rotate(25)"/>
+ <use href="#leaf" transform="translate(314 184) rotate(213) scale(1.8)"/><use href="#leaf" transform="translate(298 177) rotate(255) scale(1.4)"/>
+ <use href="#leaf" transform="translate(104 -10) rotate(55)"/><use href="#leaf" transform="translate(146 187) rotate(-15)"/>
+ <ellipse cx="70" cy="114" rx="52" ry="41" fill="#ba8751"/><ellipse cx="70" cy="114" rx="39" ry="31" fill="#38231b"/>
+ <path d="M85 109C170 18 174 141 255 58" stroke="#acff62" fill="none" stroke-dasharray="4 7" stroke-width="4" stroke-linecap="round"/>
+ <use href="#ant" transform="translate(67 113) rotate(-31) scale(2.8)"/>
+ <path d="M49 73L45 56L56 61L62 47L70 61L81 55L77 73Z" fill="#ffd960"/>
+ <use href="#ant" transform="translate(111 91) rotate(-28)"/><use href="#ant" transform="translate(149 79) rotate(12)"/>
+ <use href="#ant" transform="translate(187 95) rotate(185)"/><use href="#ant" transform="translate(220 80) rotate(157)"/>
+ <path d="M260 86C206 34 248 12 269 27C318 20 285 77 260 86" fill="#ef4438" stroke="#ab392e" stroke-width="3"/>
+ <path d="M254 43L256 47M267 40L269 44M279 48L280 51M264 63L265 67M255 57L256 59" stroke="#fff399" stroke-width="3" stroke-linecap="round"/>
+ <use href="#leaf" transform="translate(266 31) scale(.57)"/><use href="#leaf" transform="translate(268 31) rotate(220) scale(.6)"/>
 </svg>

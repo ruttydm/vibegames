@@ -63,6 +63,7 @@ const handleFullscreenChange = () => {
 // Initialize player and fullscreen listeners
 onMounted(() => {
   initPlayer()
+  if (slug === 'antcolony' && (route.query.join || route.query.create)) startSingleplayer()
   if (slug === 'snake') {
     if (typeof route.query.join === 'string') {
       joinCode.value = route.query.join
@@ -233,7 +234,7 @@ useHead({
           <div class="flex flex-col sm:flex-row justify-center gap-4">
             <Button size="lg" @click="startSingleplayer">
               <Icon name="mdi:account" class="mr-2" />
-              {{ game.mode === 'local' ? 'Solo or local multiplayer' : 'Single Player' }}
+              {{ game.mode === 'coop' ? 'Play solo or co-op' : game.mode === 'local' ? 'Solo or local multiplayer' : 'Single Player' }}
             </Button>
 
             <Button
@@ -354,7 +355,7 @@ useHead({
 
         <!-- Ant Colony Game -->
         <div v-else-if="slug === 'antcolony'" class="w-full h-full">
-          <LazyAntColonyGame :is-fullscreen="isFullscreen" />
+          <LazyAntColonyGame :is-fullscreen="isFullscreen" @score="handleScore" @fullscreen="toggleFullscreen" />
         </div>
 
         <!-- Waterloo Mini Game -->
@@ -364,7 +365,7 @@ useHead({
 
         <!-- Fullscreen Controls -->
         <div
-          v-if="isFullscreen"
+          v-if="isFullscreen && slug !== 'antcolony'"
           class="absolute top-4 right-4 z-10 flex items-center gap-3"
         >
           <div class="font-pixel text-[10px] text-text-muted bg-arcade-surface/80 px-3 py-2 border border-arcade-border">
@@ -381,7 +382,7 @@ useHead({
 
         <!-- Floating Fullscreen Button (when not fullscreen) -->
         <button
-          v-if="!isFullscreen"
+          v-if="!isFullscreen && slug !== 'antcolony'"
           class="absolute bottom-4 right-4 z-10 flex items-center gap-2 px-3 py-2 bg-arcade-surface/90 border-2 border-neon-green text-neon-green hover:bg-neon-green hover:text-arcade-bg font-pixel text-[10px] transition-all duration-200 hover:shadow-[0_0_15px_rgba(57,255,20,0.5)] opacity-60 hover:opacity-100"
           @click="toggleFullscreen"
         >
@@ -433,6 +434,7 @@ useHead({
               <template v-if="game.mode === 'singleplayer'">Solo</template>
               <template v-else-if="game.mode === 'multiplayer'">Multiplayer</template>
               <template v-else-if="game.mode === 'local'">Solo / Local 2P</template>
+              <template v-else-if="game.mode === 'coop'">Solo / Co-op</template>
               <template v-else>Solo / Multi</template>
             </Badge>
             <span v-if="game.maxPlayers" class="font-retro text-sm text-text-muted">

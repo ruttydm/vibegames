@@ -19,6 +19,7 @@ const getModeLabel = (mode: Game['mode']) => {
   switch (mode) {
     case 'multiplayer': return 'Multiplayer'
     case 'singleplayer': return 'Solo'
+    case 'coop': return 'Solo / Co-op'
     case 'local': return 'Solo / Local 2P'
     default: return 'Solo / Multi'
   }

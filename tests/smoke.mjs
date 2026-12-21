@@ -103,3 +103,46 @@ try {
   phone.close()
   replacement.close()
 }
+
+async function colonyPeer() {
+  const socket = new WebSocket(new URL('/colony', endpoint))
+  await once(socket, 'open', { signal })
+  const stream = on(socket, 'message', { signal })
+  return {
+    send: data => socket.send(JSON.stringify(data)),
+    close: () => socket.close(),
+    async read() {
+      const { value: [event] } = await stream.next()
+      return JSON.parse(event.data)
+    }
+  }
+}
+
+const scout = await colonyPeer()
+const worker = await colonyPeer()
+try {
+  scout.send({ create: true })
+  const { code } = await scout.read()
+  assert.match(code, /^[0-9A-F]{6}$/)
+  worker.send({ join: code })
+  assert.equal((await scout.read()).count, 2)
+  assert.equal((await worker.read()).count, 2)
+  scout.send({ start: true })
+  const { seed } = await scout.read()
+  assert.ok(seed)
+  assert.equal((await worker.read()).seed, seed)
+  const command = { op: 'paint', i: 0, points: [{ x: 640, y: 500 }, { x: 810, y: 490 }] }
+  worker.send({ command })
+  for (;;) {
+    const tick = await scout.read()
+    assert.deepEqual(tick, await worker.read())
+    if (tick.commands.length) {
+      assert.deepEqual(tick.commands, [command])
+      break
+    }
+  }
+  console.log('Co-op colony seed, ticks and guest trail synchronized.')
+} finally {
+  scout.close()
+  worker.close()
+}
