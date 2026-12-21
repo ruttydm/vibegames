@@ -1,6 +1,5 @@
 import { getAudioEngine } from '../engine'
 import { createSnakeSong } from '~/games/snake/audio'
-import { createPartySong } from '~/games/party/audio'
 
 /**
  * Song Registry
@@ -10,7 +9,6 @@ import { createPartySong } from '~/games/party/audio'
 
 const songs = {
   snake: createSnakeSong,
-  party: createPartySong
 } as const
 
 export type SongId = keyof typeof songs

@@ -5,7 +5,6 @@ import {
   playSnakeTurn,
   playSnakeSpeedup
 } from '~/games/snake/audio'
-import { partySfxRegistry } from '~/games/party/audio'
 
 type SynthType = Tone.Synth | Tone.NoiseSynth | Tone.MembraneSynth
 
@@ -204,8 +203,6 @@ const sfxRegistry: Record<string, () => void> = {
   'game.over': playGameOver,
   'victory': playVictory,
 
-  // Party (imported from ~/games/party/audio.ts)
-  ...partySfxRegistry
 }
 
 /**
