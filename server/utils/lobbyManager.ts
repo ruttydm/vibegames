@@ -4,7 +4,7 @@ import type { Peer } from 'crossws'
 // Player names generator
 const adjectives = ['Neon', 'Pixel', 'Cyber', 'Retro', 'Turbo', 'Hyper', 'Ultra', 'Mega', 'Super', 'Atomic']
 const nouns = ['Panda', 'Ninja', 'Dragon', 'Phoenix', 'Wolf', 'Tiger', 'Falcon', 'Shark', 'Viper', 'Ghost']
-const colors = ['#ff2e63', '#00fff5', '#ffd700', '#39ff14', '#bf00ff', '#ff6b35']
+const colors = ['#ff6f61', '#5cc8ff', '#ffcf21', '#8ed04b', '#c79bff', '#ff9d3c']
 
 function generatePlayerName(): string {
   const adj = adjectives[Math.floor(Math.random() * adjectives.length)]

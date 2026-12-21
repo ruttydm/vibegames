@@ -4,37 +4,51 @@ const games: Game[] = [
   {
     slug: 'snake',
     title: 'Snake',
-    description: 'Classic snake game. Eat food, grow longer, don\'t hit yourself! Play solo or compete with friends.',
+    label: 'Snake',
+    tagline: 'Eat, grow, don’t bite yourself',
+    description: 'Steer a hungry snake to the next bite without hitting the walls or your own tail. Every bite makes you longer and faster. Play alone, or put up to four snakes on one board.',
     thumbnail: '/games/snake/thumbnail.svg',
     categories: ['arcade', 'classic'],
     mode: 'both',
     controls: [
       { key: 'Arrow Keys / WASD', action: 'Move' },
-      { key: 'P / Escape', action: 'Pause' },
-      { key: 'Space', action: 'Start / Restart' }
+      { key: 'Space', action: 'Start or play again' },
+      { key: 'P / Escape', action: 'Pause' }
     ],
     minPlayers: 1,
     maxPlayers: 4,
-    featured: true
+    ground: '#ffcf21',
+    on: 'ink',
+    plays: ['keyboard', 'touch'],
+    company: 'Solo or online'
   },
   {
     slug: 'asteroids',
     title: 'Asteroids',
-    description: 'Blast through space! Destroy asteroids, avoid collisions, and survive as long as you can in this classic arcade shooter.',
+    label: 'Asteroids',
+    tagline: 'One ship, a lot of rocks',
+    description: 'Turn, thrust and shoot your way through a drifting rock field. Big rocks break into small ones, and small ones are harder to dodge. You have three ships.',
     thumbnail: '/games/asteroids/thumbnail.svg',
     categories: ['arcade', 'shooter', 'classic'],
     mode: 'singleplayer',
+    minPlayers: 1,
+    maxPlayers: 1,
     controls: [
-      { key: 'Arrow Keys / WASD', action: 'Rotate & Thrust' },
+      { key: 'Arrow Keys / WASD', action: 'Turn and thrust' },
       { key: 'Space', action: 'Fire' },
       { key: 'P / Escape', action: 'Pause' }
     ],
-    featured: true
+    ground: '#151a2e',
+    on: 'paper',
+    plays: ['keyboard', 'touch'],
+    company: 'Solo'
   },
   {
     slug: 'evosim',
     title: 'EvoSim: Nodes',
-    description: 'Design microscopic swimmers, trace evolving lineages and reshape eight aquatic habitats. Run solo experiments or compete with a friend.',
+    label: 'EvoSim',
+    tagline: 'Design a swimmer, let it evolve',
+    description: 'Build a microscopic swimmer, release it and watch its descendants change. Reshape eight habitats, trace every lineage, or race another player’s design in the arena.',
     thumbnail: '/games/evosim/thumbnail.svg',
     categories: ['simulation', 'strategy'],
     mode: 'coop',
@@ -44,14 +58,19 @@ const games: Game[] = [
       { key: 'Tap / Drag', action: 'Inspect life or pan the ocean' },
       { key: 'Wheel / + −', action: 'Zoom' },
       { key: 'P / . / H', action: 'Pause, step or hide interface' },
-      { key: 'Play', action: 'New modes and multiplayer rooms' }
+      { key: 'Play tab', action: 'Change mode or open a room' }
     ],
-    featured: true
+    ground: '#0b6f78',
+    on: 'paper',
+    plays: ['touch', 'mouse'],
+    company: 'Solo or online'
   },
   {
     slug: 'antcolony',
     title: 'Ant Colony Tycoon',
-    description: 'Paint pheromone trails, excavate a nest and evolve your colony across seven biomes. Play solo or invite friends in Co-op.',
+    label: 'Ant Colony',
+    tagline: 'Paint trails, dig a nest',
+    description: 'Paint scent trails to send workers out for food, then dig chambers and grow the colony across seven biomes. Run it alone or share one nest with friends.',
     thumbnail: '/games/antcolony/thumbnail.svg',
     categories: ['simulation', 'strategy'],
     mode: 'coop',
@@ -60,41 +79,55 @@ const games: Game[] = [
     controls: [
       { key: 'Drag / 1–6', action: 'Paint pheromone trails' },
       { key: 'Shift-drag / Wheel', action: 'Pan and zoom' },
-      { key: 'P / H', action: 'Pause / Cinema' },
-      { key: 'Co-op', action: 'Create or join a room in game' }
+      { key: 'P / H', action: 'Pause or hide the interface' },
+      { key: 'Co-op tab', action: 'Open or join a shared nest' }
     ],
-    featured: true
+    ground: '#7cc04a',
+    on: 'ink',
+    plays: ['touch', 'mouse'],
+    company: 'Solo or co-op'
   },
   {
     slug: 'waterloo',
     title: 'Waterloo Mini',
-    description: 'Command your Napoleonic army in epic tactical battles! Deploy infantry, cavalry, and artillery in formation combat.',
+    label: 'Waterloo',
+    tagline: 'Small soldiers, big battle',
+    description: 'Command infantry, cavalry and cannon on a tabletop battlefield. Draw your battle line with the mouse, pick a formation and hold your nerve until the other side runs.',
     thumbnail: '/games/waterloo/thumbnail.svg',
     categories: ['strategy', 'simulation'],
     mode: 'local',
     controls: [
       { key: 'Left-Click / Drag', action: 'Select units' },
-      { key: 'Right-Click', action: 'Move / Attack' },
-      { key: 'Right-Click + Drag', action: 'Draw formation line' }
+      { key: 'Right-Click', action: 'Move or attack' },
+      { key: 'Right-Click + Drag', action: 'Draw a battle line' }
     ],
     minPlayers: 1,
     maxPlayers: 2,
-    featured: true
+    ground: '#d92b1e',
+    on: 'paper',
+    plays: ['mouse'],
+    company: 'Solo or same screen'
   },
   {
     slug: 'party',
-    title: 'Midnight Fever • NYE Party',
-    description: 'Host a midnight game show on your TV. Guess, sketch, time it and toast with up to 10 phones.',
+    title: 'Midnight Fever',
+    label: 'Midnight Fever',
+    tagline: 'A New Year’s show for your TV',
+    description: 'Put the show on your TV and let everyone join with a phone. Guess, sketch, bluff and time it right until midnight, with a proper countdown at the end.',
     thumbnail: '/games/party/thumbnail.svg',
     categories: ['party'],
     mode: 'multiplayer',
     controls: [
-      { key: 'Phone', action: 'Scan QR code to join' },
+      { key: 'TV or laptop', action: 'Shows the game and the room code' },
+      { key: 'Phone', action: 'Scan the code to join' },
       { key: 'Touch', action: 'Tap buttons, draw, vote' }
     ],
     minPlayers: 2,
     maxPlayers: 10,
-    featured: true
+    ground: '#4a1c9c',
+    on: 'paper',
+    plays: ['tv', 'touch'],
+    company: 'In one room'
   }
 ]
 
@@ -107,10 +140,17 @@ const categories: Category[] = [
   { slug: 'simulation', name: 'Simulation', icon: 'mdi:dna' }
 ]
 
+export const gamePath = (game: Game) => game.slug === 'party' ? '/party' : `/games/${game.slug}`
+
+export const playerRange = ({ minPlayers = 1, maxPlayers = 1 }: Game) =>
+  maxPlayers === 1 ? '1 player' : `${minPlayers}–${maxPlayers} players`
+
+/** Can this many people play it? 5 stands for "five or more". */
+export const seats = ({ minPlayers = 1, maxPlayers = 1 }: Game, people: number) =>
+  people >= minPlayers && people <= maxPlayers
+
 export function useGames() {
   const getAllGames = () => games
-
-  const getFeaturedGames = () => games.filter(g => g.featured)
 
   const getGameBySlug = (slug: string) => games.find(g => g.slug === slug)
 
@@ -127,7 +167,6 @@ export function useGames() {
 
   return {
     getAllGames,
-    getFeaturedGames,
     getGameBySlug,
     getGamesByCategory,
     getMultiplayerGames,

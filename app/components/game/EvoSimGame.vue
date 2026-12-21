@@ -661,7 +661,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <section class="evo" :class="{ full: isFullscreen }">
+  <section class="evo">
     <header v-show="!hidden">
       <div class="row brand">
         <Icon name="mdi:atom-variant" /><b>EvoSim</b><small>{{ online ? 'Live' : s?.mode }}</small>
@@ -679,7 +679,7 @@ onBeforeUnmount(() => {
         <button
           v-for="n in speeds"
           :key="n"
-          :aria-label="n ? n + 'x speed' : 'Pause'"
+          :aria-label="n ? n + '× speed' : 'Pause'"
           :class="{ on: speed === n }"
           @click="rate(n)"
         >
@@ -1062,15 +1062,12 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   container-type: inline-size;
-  height: clamp(580px, 83dvh, 970px);
+  height: 100%;
   background: #05121e;
   color: var(--ink);
-  font: 500 14px/1.45 system-ui;
+  font: 500 15px/1.42 var(--font-body);
   isolation: isolate;
   font-variant-numeric: tabular-nums;
-}
-.full {
-  height: 100%;
 }
 header,
 footer,
@@ -1317,13 +1314,10 @@ aside {
   justify-content: space-between;
 }
 .evo :deep(h3) {
-  font-weight: 750;
-  font-size: 19px;
-  letter-spacing: -0.3px;
+  font-size: 18px;
 }
 .evo :deep(h2) {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 19px;
 }
 .evo :deep(h4) {
   color: var(--mint);
@@ -1476,28 +1470,28 @@ progress {
   }
 }
 @media (max-height: 540px) {
-  .evo.full header,
-  .evo.full footer {
+  .evo header,
+  .evo footer {
     padding: 2px;
   }
-  .full .tools button span,
-  .full .hint,
-  .full .badge,
-  .full .mini {
+  .evo .tools button span:not(.iconify),
+  .evo .hint,
+  .evo .badge,
+  .evo .mini {
     display: none;
   }
-  .full .camera {
+  .evo .camera {
     flex-direction: row;
     bottom: 3px;
     top: auto;
     transform: none;
   }
-  .full .layer {
+  .evo .layer {
     left: 4px;
     right: auto;
     bottom: 3px;
   }
-  .full .hud .notice {
+  .evo .hud .notice {
     top: 4px;
   }
 }

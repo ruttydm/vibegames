@@ -1,122 +1,92 @@
 <script setup lang="ts">
-useSeoMeta({
-  title: 'About - VibeGames | Free Retro Arcade Games',
-  description: 'Learn about VibeGames - a collection of free retro arcade games built with modern web technologies. Play classic games in your browser.',
-  ogTitle: 'About VibeGames',
-  ogDescription: 'Classic arcade games, reimagined for the modern web.',
-  ogImage: '/og-image.svg',
-  twitterCard: 'summary_large_image'
-})
+const n = useGames().getAllGames().length
+const count = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n] ?? n
+
+usePageTheme('drawer')
+useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we don’t ask you for.')
 </script>
 
 <template>
-  <div class="py-8">
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-      <!-- Header -->
-      <div class="text-center mb-12">
-        <Icon name="mdi:gamepad-square" class="text-6xl text-neon-cyan mb-4" />
-        <h1 class="font-pixel text-xl text-neon-cyan mb-4">About VibeGames</h1>
-        <p class="font-retro text-xl text-text-secondary">
-          Classic arcade games, reimagined for the modern web
-        </p>
-      </div>
+  <article class="wrap">
+    <h1>Games the size of a matchbox</h1>
+    <p class="lead">
+      VibeGames is a box of {{ count }} browser games. Some last two minutes, some keep you busy for a week.
+      They all open straight away.
+    </p>
 
-      <!-- Content -->
-      <div class="space-y-8">
-        <section class="bg-arcade-surface border-2 border-arcade-border p-6">
-          <h2 class="font-pixel text-sm text-neon-pink mb-4 flex items-center gap-2">
-            <Icon name="mdi:heart" />
-            The Vibe
-          </h2>
-          <div class="font-retro text-lg text-text-secondary space-y-4">
-            <p>
-              VibeGames is a collection of arcade games I've built for fun. Each game is crafted with love,
-              inspired by the classics that defined gaming history.
-            </p>
-            <p>
-              Whether you're looking for a quick solo session or want to challenge a friend in real-time multiplayer,
-              there's something here for everyone.
-            </p>
+    <div class="back">
+      <div class="framed">
+        <h2>On the back of the box</h2>
+        <dl>
+          <div>
+            <dt>Price</dt>
+            <dd>Free. There are no ads and nothing to buy.</dd>
           </div>
-        </section>
-
-        <section class="bg-arcade-surface border-2 border-arcade-border p-6">
-          <h2 class="font-pixel text-sm text-neon-yellow mb-4 flex items-center gap-2">
-            <Icon name="mdi:code-tags" />
-            Built With
-          </h2>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div class="flex items-center gap-2 font-retro text-text-secondary">
-              <Icon name="logos:nuxt-icon" class="text-2xl" />
-              Nuxt
-            </div>
-            <div class="flex items-center gap-2 font-retro text-text-secondary">
-              <Icon name="logos:vue" class="text-2xl" />
-              Vue
-            </div>
-            <div class="flex items-center gap-2 font-retro text-text-secondary">
-              <Icon name="logos:tailwindcss-icon" class="text-2xl" />
-              Tailwind
-            </div>
-            <div class="flex items-center gap-2 font-retro text-text-secondary">
-              <Icon name="logos:typescript-icon" class="text-2xl" />
-              TypeScript
-            </div>
-            <div class="flex items-center gap-2 font-retro text-text-secondary">
-              <Icon name="mdi:websocket" class="text-2xl text-neon-green" />
-              WebSocket
-            </div>
-            <div class="flex items-center gap-2 font-retro text-text-secondary">
-              <Icon name="mdi:canvas" class="text-2xl text-neon-cyan" />
-              Canvas
-            </div>
+          <div>
+            <dt>Account</dt>
+            <dd>None. You get a random player name. Change it at the top of the page whenever you like.</dd>
           </div>
-        </section>
-
-        <section class="bg-arcade-surface border-2 border-arcade-border p-6">
-          <h2 class="font-pixel text-sm text-neon-green mb-4 flex items-center gap-2">
-            <Icon name="mdi:account" />
-            The Developer
-          </h2>
-          <div class="font-retro text-lg text-text-secondary space-y-4">
-            <p>
-              Hi! I'm a developer who loves creating games and interactive experiences.
-              VibeGames is my personal playground where I experiment with game mechanics and web technologies.
-            </p>
-            <div class="flex gap-4 pt-4">
-              <a
-                href="#"
-                class="flex items-center gap-2 text-text-secondary hover:text-neon-cyan transition-colors"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="mdi:github" class="text-2xl" />
-                GitHub
-              </a>
-              <a
-                href="#"
-                class="flex items-center gap-2 text-text-secondary hover:text-neon-cyan transition-colors"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="mdi:twitter" class="text-2xl" />
-                Twitter
-              </a>
-            </div>
+          <div>
+            <dt>Saves</dt>
+            <dd>Ant Colony Tycoon and EvoSim save in this browser, on this device. Clearing your browser data clears them too.</dd>
           </div>
-        </section>
-
-        <!-- CTA -->
-        <div class="text-center py-8">
-          <p class="font-pixel text-xs text-neon-yellow animate-pulse mb-6">
-            READY PLAYER ONE?
-          </p>
-          <Button as="a" href="/games" size="lg">
-            <Icon name="mdi:play" class="mr-2" />
-            Start Playing
-          </Button>
-        </div>
+          <div>
+            <dt>Rooms</dt>
+            <dd>A room exists while people are in it. When the last one leaves, it’s gone.</dd>
+          </div>
+          <div>
+            <dt>Phones</dt>
+            <dd>Everything plays by touch except Waterloo Mini, which needs a mouse.</dd>
+          </div>
+          <div>
+            <dt>Source</dt>
+            <dd>The code is on <a class="link" href="https://github.com/ruttydm/vibegames" target="_blank" rel="noopener">GitHub</a>, built with Nuxt, canvas and a lot of WebSockets.</dd>
+          </div>
+        </dl>
       </div>
     </div>
-  </div>
+
+    <Button to="/" size="lg" icon="mdi:play">Pick a game</Button>
+  </article>
 </template>
+
+<style scoped>
+article {
+  padding-block: 28px 80px;
+}
+h1 {
+  font-size: clamp(38px, 6vw, 88px);
+  max-width: 11em;
+}
+.lead {
+  font-size: clamp(20px, 1.8vw, 26px);
+  line-height: 1.4;
+  max-width: 40ch;
+  margin: 22px 0 44px;
+}
+.back {
+  background: var(--color-paper);
+  padding: 8px;
+  margin-bottom: 40px;
+}
+.framed {
+  padding: clamp(4px, 2vw, 28px);
+}
+h2 {
+  font-size: clamp(24px, 2.4vw, 34px);
+  margin-bottom: 26px;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 26px clamp(28px, 4vw, 64px);
+}
+dt {
+  font: 400 20px/1.3 var(--font-display);
+  color: var(--color-match);
+}
+dd {
+  max-width: 42ch;
+  margin-top: 4px;
+}
+</style>

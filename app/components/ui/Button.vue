@@ -1,53 +1,95 @@
 <script setup lang="ts">
-import { type HTMLAttributes, computed } from 'vue'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from '~/lib/utils'
+import { NuxtLink } from '#components'
 
-const buttonVariants = cva(
-  'inline-flex items-center justify-center font-pixel text-xs uppercase tracking-wider transition-all duration-100 disabled:pointer-events-none disabled:opacity-50',
-  {
-    variants: {
-      variant: {
-        default: 'bg-arcade-surface border-4 border-neon-cyan text-neon-cyan hover:bg-neon-cyan hover:text-arcade-bg hover:shadow-[0_0_10px_var(--color-neon-cyan),0_0_20px_var(--color-neon-cyan)]',
-        pink: 'bg-arcade-surface border-4 border-neon-pink text-neon-pink hover:bg-neon-pink hover:text-arcade-bg hover:shadow-[0_0_10px_var(--color-neon-pink),0_0_20px_var(--color-neon-pink)]',
-        yellow: 'bg-arcade-surface border-4 border-neon-yellow text-neon-yellow hover:bg-neon-yellow hover:text-arcade-bg hover:shadow-[0_0_10px_var(--color-neon-yellow),0_0_20px_var(--color-neon-yellow)]',
-        green: 'bg-arcade-surface border-4 border-neon-green text-neon-green hover:bg-neon-green hover:text-arcade-bg hover:shadow-[0_0_10px_var(--color-neon-green),0_0_20px_var(--color-neon-green)]',
-        ghost: 'bg-transparent border-2 border-arcade-border text-text-secondary hover:border-neon-cyan hover:text-neon-cyan',
-        link: 'text-neon-cyan underline-offset-4 hover:underline'
-      },
-      size: {
-        default: 'px-6 py-3',
-        sm: 'px-4 py-2 text-[10px]',
-        lg: 'px-8 py-4 text-sm',
-        icon: 'h-10 w-10'
-      }
-    },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default'
-    }
-  }
-)
-
-type ButtonVariants = VariantProps<typeof buttonVariants>
-
-interface Props extends /* @vue-ignore */ HTMLAttributes {
-  variant?: ButtonVariants['variant']
-  size?: ButtonVariants['size']
-  as?: string
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  variant: 'default',
-  size: 'default',
-  as: 'button'
-})
-
-const classes = computed(() => cn(buttonVariants({ variant: props.variant, size: props.size }), props.class as string))
+withDefaults(defineProps<{
+  to?: string
+  /** solid: the one main action. line: everything else. */
+  variant?: 'solid' | 'line'
+  size?: 'md' | 'lg'
+  icon?: string
+}>(), { to: undefined, variant: 'solid', size: 'md', icon: undefined })
 </script>
 
 <template>
-  <component :is="as" :class="classes">
-    <slot />
+  <component :is="to ? NuxtLink : 'button'" :to="to" :type="to ? undefined : 'button'" class="btn" :class="[variant, size]">
+    <span v-if="icon" class="strike" :class="{ striker: variant === 'solid' }"><Icon :name="icon" /></span>
+    <span class="text"><slot /></span>
   </component>
 </template>
+
+<style scoped>
+.btn {
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 48px;
+  border-radius: 4px;
+  overflow: hidden;
+  flex: none;
+  max-width: 100%;
+  font: 700 18px/1.15 var(--font-body);
+  text-align: left;
+  transition: transform 0.12s;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.solid {
+  background: var(--on);
+  color: var(--off);
+}
+.line {
+  border: 2px solid var(--on);
+  color: var(--on);
+}
+.line:hover:not(:disabled) {
+  background: var(--on);
+  color: var(--off);
+}
+.lg {
+  min-height: 64px;
+  font-size: 22px;
+}
+.strike {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  font-size: 24px;
+  color: var(--color-paper);
+  transition: background-color 0.15s, color 0.15s;
+}
+.line .strike {
+  color: inherit;
+  margin-right: -14px;
+  width: 46px;
+}
+.lg .strike {
+  width: 64px;
+  font-size: 34px;
+}
+.solid:hover:not(:disabled) .strike,
+.solid:focus-visible .strike {
+  background-color: var(--color-match);
+  color: var(--color-sulphur);
+}
+.text {
+  display: flex;
+  align-items: center;
+  padding: 10px 20px;
+}
+.lg .text {
+  padding-inline: 24px 28px;
+}
+.btn:disabled {
+  opacity: 0.65;
+}
+.solid:disabled {
+  background: none;
+  color: var(--on);
+  box-shadow: inset 0 0 0 2px var(--on);
+}
+.solid:disabled .strike {
+  background: none;
+  color: inherit;
+}
+</style>

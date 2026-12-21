@@ -1,14 +1,9 @@
 <script setup lang="ts">
 import FeverStage from '~/components/party/shared/FeverStage.vue'
 import { newYear, type Update } from '~/games/party/protocol'
-import '~/games/party/fever.css'
-definePageMeta({ layout: false })
-useSeoMeta({
-  title: 'Midnight Fever • NYE Party | VibeGames',
-  description: 'Turn your TV into a New Year’s Eve game show for 2–10 friends. Join with your phone.',
-})
-const join = ref(false)
-const code = ref('')
+const game = useGames().getGameBySlug('party')!
+usePageTheme(game)
+useSiteMeta('Midnight Fever, a New Year’s Eve party game', 'Turn your TV into a New Year’s Eve game show for 2 to 10 friends. Everyone joins with a phone.', '/games/party/og.png')
 const busy = ref(false)
 const error = ref('')
 const now = ref(0)
@@ -28,7 +23,7 @@ onBeforeUnmount(() => {
 })
 const countdown = computed(() => {
   const diff = Math.ceil((newYear(new Date(now.value)) - now.value) / 1000)
-  if (diff <= 0) return 'Happy New Year!'
+  if (diff <= 0) return ''
   return (
     (diff >= 86400 ? Math.floor(diff / 86400) + 'd ' : '') +
     [Math.floor(diff / 3600) % 24, Math.floor(diff / 60) % 60, diff % 60]
@@ -44,7 +39,7 @@ function host() {
   let ticket = ''
   function fail() {
     clearTimeout(timeout)
-    error.value = 'Couldn’t open a room. Try again.'
+    error.value = 'The room didn’t open. Check your connection and try again.'
     busy.value = false
     ws.close()
   }
@@ -62,47 +57,195 @@ function host() {
     }
   }
 }
-function enter() {
-  if (/^[a-z0-9]{4}$/i.test(code.value)) navigateTo('/party/' + code.value.toUpperCase() + '/play')
-}
+const rounds = [
+  ['Hot Seat', 'One of you answers in secret. Everyone else guesses what they said.'],
+  ['Fake News', 'Fill in the blank. The funniest line gets the votes.'],
+  ['Bad Art', 'Draw the prompt on your phone and hope someone recognises it.'],
+  ['Blind Drop', 'Hold the button and let go after exactly the right number of seconds.'],
+  ['Last Toast', 'One closing line each, for double points.']
+]
 </script>
+
 <template>
-  <div class="fever marquee">
-    <FeverStage hero />
-    <header class="rail">
-      <NuxtLink to="/" class="brand"><Icon name="mdi:arrow-left" /> VIBEGAMES</NuxtLink>
-      <span class="stamp"><Icon name="mdi:clock-outline" /> {{ now ? countdown : 'Midnight' }}</span>
-    </header>
-    <main class="poster">
-      <div class="wordmark">
-        <h1>Midnight <span>Fever</span></h1>
+  <div>
+    <section class="hero">
+      <FeverStage hero class="show" />
+      <div class="wrap">
+        <div class="words">
+          <h1>Midnight Fever</h1>
+          <p class="about">{{ game.description }}</p>
+          <div class="actions">
+            <Button size="lg" icon="mdi:television-play" :disabled="busy" @click="host">{{ busy ? 'Opening room…' : 'Host on this screen' }}</Button>
+          </div>
+          <p v-if="error" class="problem" role="alert">{{ error }}</p>
+          <p v-else-if="now && countdown" class="until"><b>{{ countdown }}</b> until midnight on New Year’s Eve</p>
+        </div>
       </div>
-      <div class="kicker">✦ &nbsp; New Year’s Eve Party &nbsp; ✦</div>
-      <p>One TV. 2–10 phones. Zero dignity.</p>
-      <div v-if="!join" class="actions">
-        <button class="hot" :disabled="busy" @click="host">
-          <Icon name="mdi:television-play" />{{ busy ? 'Opening…' : 'Host on TV' }}
-        </button>
-        <button class="ice" :disabled="busy" @click="join = true">
-          <Icon name="mdi:cellphone" />Join game
-        </button>
+    </section>
+
+    <section class="inside" data-on="ink">
+      <div class="wrap cols">
+        <div>
+          <h2>Set it up in a minute</h2>
+          <ol>
+            <li><b>Open this page on your TV</b> or a laptop everyone can see, and host a room there.</li>
+            <li><b>Scan the code with your phones.</b> Two to ten people can play, the host included.</li>
+            <li><b>Start the show.</b> If you’re still playing at midnight, it stops the round and counts down with you.</li>
+          </ol>
+        </div>
+        <div>
+          <h2>Joining on a phone?</h2>
+          <p class="hint">Type the four characters on the big screen.</p>
+          <CodeForm example="7Q2B" />
+        </div>
       </div>
-      <form v-else class="actions" @submit.prevent="enter">
-        <button type="button" class="soft" aria-label="Back" @click="join = false">
-          <Icon name="mdi:arrow-left" />
-        </button>
-        <input
-          v-model.trim="code"
-          maxlength="4"
-          placeholder="CODE"
-          aria-label="Room code"
-          class="code-field"
-          autocomplete="off"
-          required
-        >
-        <button class="hot" :disabled="code.length !== 4">Join <Icon name="mdi:arrow-right" /></button>
-      </form>
-      <p v-if="error" role="alert">{{ error }}</p>
-    </main>
+      <div class="wrap programme">
+        <div class="framed">
+          <h2>Tonight’s programme</h2>
+          <dl>
+            <div v-for="[name, what] in rounds" :key="name">
+              <dt>{{ name }}</dt>
+              <dd>{{ what }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <MoreBoxes slug="party" />
+    </section>
   </div>
 </template>
+
+<style scoped>
+.hero {
+  position: relative;
+  overflow: hidden;
+}
+.show {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero .wrap {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: min(680px, calc(100dvh - 130px));
+  padding-block: 24px 130px;
+}
+.words {
+  width: 47%;
+}
+h1 {
+  font-size: clamp(44px, 7.4vw, 116px);
+  line-height: 0.98;
+}
+.about {
+  font-size: clamp(19px, 1.5vw, 22px);
+  margin: 20px 0 28px;
+  max-width: 44ch;
+}
+.until,
+.problem {
+  margin-top: 20px;
+}
+.until b {
+  color: var(--color-sulphur);
+  font: 400 22px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+}
+.problem {
+  max-width: 44ch;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border-left: 10px solid var(--color-match);
+  padding: 12px 16px;
+}
+.inside {
+  background: var(--color-drawer);
+  color: var(--color-ink);
+  padding-block: 60px 72px;
+}
+h2 {
+  font-size: clamp(26px, 2.4vw, 36px);
+  margin-bottom: 16px;
+}
+.cols {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 48px clamp(32px, 7vw, 110px);
+}
+ol {
+  counter-reset: step;
+}
+li {
+  counter-increment: step;
+  display: block;
+  position: relative;
+  padding: 14px 0 14px 56px;
+  border-top: 2px solid var(--on);
+}
+li:last-child {
+  border-bottom: 2px solid var(--on);
+}
+li::before {
+  content: counter(step);
+  position: absolute;
+  left: 4px;
+  top: 14px;
+  font: 400 30px/1 var(--font-display);
+}
+.hint {
+  margin-bottom: 18px;
+}
+.programme {
+  margin-block: 56px 64px;
+}
+.programme .framed {
+  background: var(--color-paper);
+  outline: 8px solid var(--color-paper);
+  outline-offset: -1px;
+  padding: 18px clamp(4px, 2vw, 28px);
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 20px 28px;
+}
+dt {
+  font: 400 20px/1.2 var(--font-display);
+  color: #4a1c9c;
+  margin-bottom: 4px;
+}
+@media (max-width: 1100px) {
+  dl {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 759px) {
+  .hero {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .show {
+    position: static;
+    height: 330px;
+  }
+  .hero .wrap {
+    min-height: 0;
+    padding-block: 8px 24px;
+  }
+  .words {
+    width: auto;
+  }
+  .hero .btn {
+    width: 100%;
+  }
+}
+</style>

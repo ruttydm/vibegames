@@ -1,49 +1,21 @@
-@font-face {
-  font-family: Fever;
-  src: url('/games/party/fonts/barlow-condensed-latin-900-italic.woff2');
-  font-weight: 900;
-  font-style: italic;
-  font-display: swap;
-}
-@font-face {
-  font-family: Outfit;
-  src: url('/games/party/fonts/outfit-latin-500-normal.woff2');
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: Outfit;
-  src: url('/games/party/fonts/outfit-latin-800-normal.woff2');
-  font-weight: 800;
-  font-display: swap;
-}
 .fever {
-  --ink: #160b35;
-  --gold: #ffdf72;
-  --pink: #ff67c2;
-  --aqua: #67ffeb;
-  --glass: #24164fe8;
+  --ink: var(--color-ink);
+  --gold: var(--color-sulphur);
+  --pink: #ff74b8;
+  --aqua: #7fe3ee;
+  --glass: #2c1064;
   isolation: isolate;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  font:
-    500 clamp(17px, 1.65vw, 34px)/1.26 Outfit,
-    sans-serif;
-  color: #fff9ed;
+  font: 500 clamp(18px, 1.65vw, 34px)/1.3 var(--font-body);
+  color: var(--color-paper);
   text-align: center;
-  background:
-    radial-gradient(ellipse at 50% 30%, #41157966, transparent 58%),
-    linear-gradient(#080521, #1a0b42 55%, #481784 85%, #d051a9);
+  background: #4a1c9c;
   overflow-wrap: anywhere;
   padding: 0 3vw max(22px, env(safe-area-inset-bottom));
   position: relative;
-}
-.fever.marquee {
-  background:
-    radial-gradient(ellipse at 50% 39%, #b83cdb88, transparent 50%),
-    linear-gradient(#090524, #271056 47%, #7021a1 79%, #f473ab 98%);
 }
 .fever .sky {
   position: fixed;
@@ -77,15 +49,13 @@
 .fever .brand,
 .fever .stamp,
 .fever .kicker {
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font: 400 1em/1.1 var(--font-display);
 }
 .fever .stamp,
 .fever .pill,
 .fever .soft {
-  border: 1px solid #fff4;
-  border-radius: 999px;
+  border: 2px solid var(--color-paper);
+  border-radius: 4px;
   background: var(--glass);
   padding: 0.55em 0.9em;
   font-variant-numeric: tabular-nums;
@@ -95,62 +65,15 @@
 .fever b {
   color: var(--gold);
 }
-.fever .poster {
-  position: relative;
-  margin-top: max(90px, calc(31svh - 3.5em - 6vh));
-  display: grid;
-  justify-items: center;
-  gap: clamp(10px, 1.8vh, 26px);
-}
 .fever h1,
 .fever h2 {
-  font:
-    italic 900 clamp(52px, min(9vw, 12vh), 175px)/0.95 Fever,
-    Impact,
-    sans-serif;
-  text-transform: uppercase;
+  font: 400 clamp(38px, min(6.4vw, 10vh), 130px)/1.04 var(--font-display);
   letter-spacing: -0.02em;
-  text-shadow:
-    0 0.055em #8b207a,
-    0 0.085em #280956;
-  padding: 0 0.12em 0.12em;
+  text-shadow: 0 0.06em var(--ink);
   max-width: 100%;
 }
-.fever .wordmark {
-  transform: rotate(-6deg);
-  margin: 0 0 0.4em;
-  filter: drop-shadow(0 6px 6px #160533a6);
-}
-.fever .wordmark h1 {
-  font-size: min(19.8vw, 15vh);
-  line-height: 0.78;
-  letter-spacing: -0.035em;
-  color: #fffbeb;
-  -webkit-text-stroke: 0.014em #fffae7;
-  text-shadow:
-    0 0.045em #ff77bc,
-    0 0.08em #da258d,
-    0 0.115em #801672,
-    0 0.15em #410f65;
-}
-.fever .wordmark span {
-  display: block;
-  color: var(--gold);
-  -webkit-text-stroke: 0.014em #fff0a3;
-  font-size: 1.28em;
-  letter-spacing: -0.025em;
-}
 .fever .kicker {
-  font-size: 0.84em;
-  letter-spacing: 0.19em;
-  text-shadow: 0 2px 6px var(--ink);
-}
-.fever .poster .kicker {
-  margin-top: 1.15em;
-  color: #fff2c6;
-}
-.fever .poster p {
-  text-shadow: 0 2px 4px var(--ink);
+  font-size: 0.9em;
 }
 .fever .actions {
   margin-top: 0.45em;
@@ -165,8 +88,7 @@
   font-weight: 800;
 }
 .fever button:enabled:hover {
-  transform: translateY(-3px);
-  filter: brightness(1.09);
+  transform: translateY(-2px);
 }
 .fever button:enabled:active {
   transform: translateY(3px);
@@ -179,21 +101,14 @@
 .fever .ice,
 .fever input,
 .fever .drop {
-  border-radius: 16px;
-  padding: 0.84em 1.35em;
+  border-radius: 4px;
+  padding: 0.7em 1.2em;
   color: var(--ink);
   background: var(--gold);
-  box-shadow:
-    inset 0 3px #fff7,
-    0 6px #ef823f,
-    0 10px 22px #21064677;
+  box-shadow: 0 5px var(--ink);
 }
 .fever .ice {
   background: var(--aqua);
-  box-shadow:
-    inset 0 3px #fff7,
-    0 6px #1faac5,
-    0 10px 22px #21064677;
 }
 .fever .actions :is(.hot, .ice) .iconify {
   font-size: 1.3em;
@@ -201,18 +116,15 @@
 .fever input {
   font-size: max(18px, 1em);
   width: 100%;
-  background: #fffaf0;
+  background: var(--color-paper);
   box-shadow: none;
   text-align: center;
 }
-.fever .code-field {
-  letter-spacing: 0.15em;
-  width: 7em;
-  text-transform: uppercase;
-}
 .fever button:disabled:not(.choices button, .entry) {
-  opacity: 0.6;
   cursor: default;
+  color: #cdb9f5;
+  background: var(--glass);
+  box-shadow: none;
 }
 .fever .center,
 .fever .stack,
@@ -247,14 +159,13 @@
   max-width: 1350px;
 }
 .fever .ticket {
-  background: #fffaea;
-  border-radius: 1.25em;
-  border: 6px solid var(--gold);
-  box-shadow:
-    0 0.42em #f57671,
-    0 0 70px #ef52dc55;
+  background: var(--color-paper);
+  border: 24px solid transparent;
+  border-image: var(--frame-ink) 24 / 24px / 0 stretch;
+  outline: 8px solid var(--color-paper);
+  box-shadow: 0 16px 0 8px var(--ink);
   color: var(--ink);
-  padding: 1.1em;
+  padding: 0.3em 0.8em 0.5em;
   transform: rotate(-3deg);
   gap: 0.6em;
 }
@@ -264,12 +175,11 @@
   text-shadow: none;
 }
 .fever .ticket h1 {
-  letter-spacing: 0.08em;
-  font-size: clamp(60px, 10vh, 144px);
+  letter-spacing: 0.02em;
+  font-size: clamp(52px, 8.5vh, 120px);
 }
 .fever .ticket img {
   width: min(35vh, 100%);
-  border-radius: 0.5em;
 }
 .fever .ticket span {
   font-size: 0.85em;
@@ -291,7 +201,7 @@
 .fever .sub,
 .fever small {
   font-size: 0.82em;
-  color: #e3d4ff;
+  color: #e9dcff;
 }
 .fever .soft {
   min-width: 44px;
@@ -306,8 +216,8 @@
   margin-top: 1em;
 }
 .fever h2 {
-  font-size: clamp(40px, min(6vw, 8vh), 130px);
-  max-width: 20em;
+  font-size: clamp(30px, min(4.3vw, 6.4vh), 92px);
+  max-width: 19em;
   text-wrap: balance;
 }
 .fever .star {
@@ -322,10 +232,10 @@
   font-size: 0.85em;
 }
 .fever .time div {
-  height: 9px;
+  height: 14px;
   flex: 1;
-  background: #ffffff30;
-  border-radius: 8px;
+  background: var(--ink);
+  border-radius: 2px;
   overflow: hidden;
 }
 .fever .time i {
@@ -365,19 +275,18 @@
 .fever .entry {
   justify-content: center;
   background: var(--glass);
-  border-radius: 0.85em;
-  border: 2px solid #c893ff88;
+  border-radius: 4px;
+  border: 3px solid #a57bea;
   padding: 0.7em;
   gap: 0.5em;
   cursor: default;
 }
 .fever .entry img {
   max-height: 17vh;
-  border-radius: 0.5em;
 }
 .fever .best {
   border-color: var(--gold);
-  box-shadow: 0 0 22px #fbb44b55;
+  box-shadow: 0 5px var(--ink);
 }
 .fever .ranking {
   max-width: 40em;
@@ -393,7 +302,7 @@
 .fever .curtain {
   position: fixed;
   inset: 0;
-  background: #160b35f2;
+  background: #2c1064f2;
   z-index: 3;
   justify-content: center;
 }
@@ -405,15 +314,14 @@
 .fever .celebration {
   isolation: isolate;
   z-index: 6;
-  background: radial-gradient(#581386, #180836d9 65%, #21074399);
+  background: #4a1c9c;
 }
 .fever .celebration h1 {
-  font-size: min(24vw, 33vh);
+  font-size: min(15vw, 26vh);
   color: var(--gold);
 }
 .fever.remote {
   padding-inline: 5vw;
-  background: linear-gradient(160deg, #11082f, #32125c 75%, #671d7c);
   font-size: 18px;
 }
 .fever.remote .center {
@@ -435,10 +343,14 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
+.fever :is(.faces, .cheers) button {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
 .fever .faces button {
   font-size: 1.6em;
-  border: 1px solid #fff4;
-  border-radius: 16px;
+  border: 2px solid #a57bea;
+  border-radius: 4px;
+  background: var(--glass);
   min-height: 56px;
 }
 .fever.remote .gallery {
@@ -449,7 +361,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .fever.remote .entry:enabled {
-  background: #55308b;
+  background: #6a35c9;
   cursor: pointer;
 }
 .fever.remote .entry:disabled:has(small:only-child) {
@@ -457,16 +369,16 @@
 }
 .fever .pad canvas {
   background: white;
-  border-radius: 14px;
+  border: 6px solid var(--color-paper);
   touch-action: none;
   width: min(100%, 54svh);
   aspect-ratio: 3/2;
 }
 .fever .swatches button {
-  border: 2px solid #ffffff88;
-  border-radius: 50%;
-  width: 36px;
-  min-height: 36px;
+  border: 2px solid var(--color-paper);
+  border-radius: 4px;
+  width: 44px;
+  min-height: 44px;
   color: var(--ink);
 }
 .fever .swatches [aria-pressed='true'] {
@@ -488,7 +400,8 @@
 }
 .fever .held {
   background: var(--pink);
-  box-shadow: 0 0 60px #ff67c2aa;
+  box-shadow: none;
+  transform: translateY(5px);
 }
 @keyframes fever-pop {
   from {
@@ -505,10 +418,7 @@
     padding: 0.92em 1em;
   }
   .fever .rail {
-    font-size: 12px;
-  }
-  .fever .poster {
-    gap: 16px;
+    font-size: 14px;
   }
   .fever .lobby {
     grid-template-columns: 1fr;
@@ -538,9 +448,6 @@
     gap: 12px;
     padding-bottom: 0;
   }
-  .fever .poster {
-    gap: 9px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .fever * {
@@ -550,8 +457,8 @@
 }
 .fever .cheers button {
   background: var(--glass);
-  width: 46px;
-  min-height: 46px;
+  width: 48px;
+  min-height: 48px;
   font-size: 1.35em;
 }
 .fever .cheer {

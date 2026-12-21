@@ -8,7 +8,7 @@ Adding a new game involves:
 1. Game metadata in `useGames.ts`
 2. Game engine in `app/games/[slug]/`
 3. Vue component in `app/components/game/`
-4. SVG thumbnail in `public/games/[slug]/`
+4. Label art in `public/games/[slug]/`
 5. Wiring in the game page
 
 ---
@@ -21,21 +21,26 @@ Edit `app/composables/useGames.ts` and add to the `games` array:
 {
   slug: 'your-game',           // URL-safe identifier
   title: 'Your Game',          // Display name
+  label: 'Your Game',          // Name on the label, 14 characters at most
+  tagline: 'One short line',   // Under the name on the label
   description: 'Short description of the game.',
   thumbnail: '/games/your-game/thumbnail.svg',
   categories: ['arcade', 'puzzle'],  // See categories array for options
-  mode: 'both',                // 'singleplayer' | 'multiplayer' | 'both'
+  mode: 'both',                // 'singleplayer' | 'multiplayer' | 'both' | 'local' | 'coop'
   controls: [
     { key: 'Arrow Keys', action: 'Move' },
     { key: 'Space', action: 'Action' }
   ],
-  minPlayers: 1,               // Optional, for multiplayer
-  maxPlayers: 4,               // Optional, for multiplayer
-  featured: true               // Optional, shows on homepage
+  minPlayers: 1,
+  maxPlayers: 4,               // Also the number of matches in the drawer
+  ground: '#0b6f78',           // Label colour, equal to the art's background
+  on: 'paper',                 // 'ink' or 'paper': the text colour that reads on it
+  plays: ['keyboard', 'touch'],
+  company: 'Solo or online'
 }
 ```
 
-**Available categories:** arcade, puzzle, racing, shooter, classic, sports, card, strategy, party
+**Available categories:** see the `categories` array in the same file. Add one there if none fits.
 
 ---
 
@@ -155,54 +160,17 @@ export class YourRenderer {
   }
 
   private clear() {
-    this.ctx.fillStyle = '#0a0a0f'
+    this.ctx.fillStyle = '#171c30'
     this.ctx.fillRect(0, 0, this.config.width, this.config.height)
   }
 
   private drawGame(state: GameState) {
     // Render game elements
   }
-
-  drawCountdown(count: number) {
-    // Draw countdown overlay
-    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.8)'
-    this.ctx.fillRect(0, 0, this.config.width, this.config.height)
-
-    this.ctx.font = 'bold 48px monospace'
-    this.ctx.fillStyle = '#00fff5'
-    this.ctx.textAlign = 'center'
-    this.ctx.fillText(
-      count > 0 ? String(count) : 'GO!',
-      this.config.width / 2,
-      this.config.height / 2
-    )
-  }
-
-  drawPaused() {
-    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.8)'
-    this.ctx.fillRect(0, 0, this.config.width, this.config.height)
-
-    this.ctx.font = 'bold 24px monospace'
-    this.ctx.fillStyle = '#ffd700'
-    this.ctx.textAlign = 'center'
-    this.ctx.fillText('PAUSED', this.config.width / 2, this.config.height / 2)
-  }
-
-  drawGameOver(winner: { name: string; score: number } | null, isMultiplayer: boolean) {
-    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.9)'
-    this.ctx.fillRect(0, 0, this.config.width, this.config.height)
-
-    this.ctx.font = 'bold 32px monospace'
-    this.ctx.fillStyle = '#ff2e63'
-    this.ctx.textAlign = 'center'
-    this.ctx.fillText('GAME OVER', this.config.width / 2, this.config.height / 2 - 30)
-
-    this.ctx.font = '16px monospace'
-    this.ctx.fillStyle = '#a0a0b0'
-    this.ctx.fillText('Press SPACE to restart', this.config.width / 2, this.config.height / 2 + 40)
-  }
 }
 ```
+
+Draw only the world. Score, countdown, pause and game over are DOM (step 4).
 
 ---
 
@@ -225,13 +193,14 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   mode: 'singleplayer',
   playerId: 'player1',
-  playerColor: '#00fff5'
+  playerColor: '#8ed04b'
 })
 
 const emit = defineEmits<{
   (e: 'score', score: number): void
   (e: 'gameOver', winner: string | null): void
   (e: 'action', action: string, data: any): void
+  (e: 'exit'): void
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -298,7 +267,6 @@ function togglePause() {
 
   if (isPaused.value) {
     game.value.stop()
-    renderer.value?.drawPaused()
   } else {
     game.value.start()
   }
@@ -349,168 +317,76 @@ defineExpose({
 </script>
 
 <template>
-  <div class="your-game relative">
-    <div class="relative crt-screen">
-      <canvas
-        ref="canvasRef"
-        :width="config.width"
-        :height="config.height"
-        class="block border-4 border-arcade-border"
-        tabindex="0"
-        @click="canvasRef?.focus()"
-      />
+  <div class="your-game">
+    <div class="board">
+      <canvas ref="canvasRef" :width="config.width" :height="config.height" role="img" aria-label="Your Game board" />
 
-      <!-- Start Overlay -->
-      <div
-        v-if="!isStarted && !gameState?.gameOver"
-        class="absolute inset-0 flex items-center justify-center bg-arcade-bg/80"
-      >
-        <div class="text-center">
-          <h3 class="font-pixel text-lg text-neon-cyan mb-4">YOUR GAME</h3>
-          <p class="font-retro text-text-secondary mb-6">
-            Controls description
-          </p>
-          <Button @click="startGame">
-            <Icon name="mdi:play" class="mr-2" />
-            Start Game
-          </Button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Score Display -->
-    <div class="flex items-center justify-between mt-4 px-2">
-      <div class="font-pixel text-xs text-text-secondary">
-        SCORE
-        <span class="text-neon-cyan ml-2">{{ gameState?.score ?? 0 }}</span>
-      </div>
-
-      <Button
-        v-if="isStarted && !gameState?.gameOver"
-        size="sm"
-        variant="ghost"
-        @click="togglePause"
-      >
-        <Icon :name="isPaused ? 'mdi:play' : 'mdi:pause'" />
-      </Button>
+      <PlayCard v-if="gameState?.gameOver" title="Game over">
+        <p>You scored {{ gameState.score }}.</p>
+        <template #actions>
+          <Button icon="mdi:replay" @click="restartGame">Play again</Button>
+          <Button variant="line" @click="emit('exit')">Leave</Button>
+        </template>
+      </PlayCard>
+      <PlayCard v-else-if="isPaused" title="Paused">
+        <template #actions><Button icon="mdi:play" @click="togglePause">Resume</Button></template>
+      </PlayCard>
+      <PlayCard v-else-if="!isStarted" title="Ready?">
+        <p>One line about the controls.</p>
+        <template #actions><Button icon="mdi:play" @click="startGame">Start</Button></template>
+      </PlayCard>
     </div>
   </div>
 </template>
 
 <style scoped>
-canvas:focus {
-  outline: 2px solid var(--color-neon-cyan);
-  outline-offset: 2px;
+.your-game {
+  container-type: size;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.board {
+  position: relative;
+  container-type: inline-size;
+  width: min(100cqw - 24px, (100cqh - 32px) * 1.5);
+}
+canvas {
+  display: block;
+  width: 100%;
 }
 </style>
 ```
 
+`SnakeGame.vue` shows the count-in (`CountIn`), swipes and on-screen keys (`.key`) for phones.
+
 ---
 
-## Step 5: Create SVG Thumbnail
+## Step 5: Draw the label
 
-Create `public/games/[slug]/thumbnail.svg` (320x180):
+Add the game to `scripts/labels.mjs` and run `node scripts/labels.mjs`. It writes two files:
 
-```svg
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">
-  <defs>
-    <!-- Grid pattern (arcade background) -->
-    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-      <rect width="20" height="20" fill="#0a0a0f"/>
-      <rect width="19" height="19" fill="#12121a"/>
-    </pattern>
+- `thumbnail.svg`, 320x180: one big, funny, recognisable subject in flat inks. The background equals `ground`.
+  An ink copy of the main shape, printed about 6 units lower, gives it weight.
+- `hero.svg`: the same art with empty ground on the left, used behind the title on wide screens. Groups marked
+  `data-label` appear only on the thumbnail, `data-hero` only on the hero. Let ground lines run far to the left.
 
-    <!-- Neon glow filters -->
-    <filter id="glow-cyan" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="2" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
+No text, gradients, filters or outlines in the art. The site prints the name and the keyline over it.
 
-    <filter id="glow-pink" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="2" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-
-    <filter id="glow-green" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="3" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-
-  <!-- Background with grid -->
-  <rect width="320" height="180" fill="url(#grid)"/>
-
-  <!-- Border glow -->
-  <rect x="10" y="10" width="300" height="160" fill="none"
-        stroke="#00fff5" stroke-width="2" opacity="0.3"/>
-
-  <!-- Game-specific artwork here -->
-  <!-- Use neon colors: #00fff5 (cyan), #ff2e63 (pink), #39ff14 (green), #ffd700 (yellow) -->
-  <!-- Apply glow filters: filter="url(#glow-cyan)" -->
-
-  <!-- Score display -->
-  <g filter="url(#glow-cyan)">
-    <text x="20" y="30" font-family="monospace" font-size="12"
-          fill="#00fff5" font-weight="bold">SCORE: 000</text>
-  </g>
-
-  <!-- Scanlines overlay (creates CRT effect) -->
-  <defs>
-    <pattern id="scanlines" width="1" height="4" patternUnits="userSpaceOnUse">
-      <line x1="0" y1="0" x2="320" y2="0" stroke="#fff" stroke-width="1" opacity="0.1"/>
-    </pattern>
-  </defs>
-  <rect width="320" height="180" fill="url(#scanlines)"/>
-</svg>
-```
-
-**SVG Guidelines:**
-- ViewBox: `0 0 320 180` (16:9 aspect ratio)
-- Use grid pattern for background
-- Apply neon glow filters to key elements
-- Include score display in top-left
-- Add scanlines for CRT effect
-- Use theme colors only
+Also add `og.png`, 1200x630: the hero with the wordmark, the title and the tagline.
 
 ---
 
 ## Step 6: Wire Up in Game Page
 
-Edit `app/pages/games/[slug].vue`:
-
-### 6a. Add slug to hasGameComponent check:
-
-```typescript
-const hasGameComponent = computed(() => {
-  return ['snake', 'your-game'].includes(slug)  // Add your slug
-})
-```
-
-### 6b. Add component in template (inside Game Container):
+Add the component to the `PlayStage` slot in `app/pages/games/[slug].vue`:
 
 ```vue
-<!-- Your Game -->
-<div v-if="slug === 'your-game'" class="flex justify-center p-4">
-  <YourGame
-    :mode="gameMode"
-    :player-id="multiplayer.lobby.currentPlayer?.id || 'player1'"
-    :player-color="multiplayer.lobby.currentPlayer?.color || '#00fff5'"
-    :players="gameMode === 'multiplayer' ? multiplayerPlayers : undefined"
-    @score="handleScore"
-    @game-over="handleGameOver"
-    @action="handleGameAction"
-  />
-</div>
+<LazyYourGame v-else-if="slug === 'your-game'" @score="score = $event" @exit="leave" />
 ```
+
+If the game has a score, add its slug to the `:score` condition on `PlayStage`. If it has rooms, teach
+`app/utils/rooms.ts` its code shape and add it to the Play together page.
 
 ---
 
@@ -520,14 +396,14 @@ const hasGameComponent = computed(() => {
 - [ ] Game engine created at `app/games/[slug]/engine.ts`
 - [ ] Renderer created at `app/games/[slug]/renderer.ts` (if canvas-based)
 - [ ] Vue component created at `app/components/game/[Name]Game.vue`
-- [ ] SVG thumbnail created at `public/games/[slug]/thumbnail.svg`
-- [ ] Slug added to `hasGameComponent` in game page
+- [ ] `thumbnail.svg`, `hero.svg` and `og.png` in `public/games/[slug]/`
 - [ ] Component wired in game page template
 - [ ] Keyboard controls work (arrows, WASD, Space, P/Escape)
 - [ ] Score emits correctly
 - [ ] Game over emits correctly
 - [ ] Pause/resume works
 - [ ] Restart works
+- [ ] Playable by touch on a phone, upright and sideways
 - [ ] Multiplayer props passed (if mode is 'both' or 'multiplayer')
 - [ ] Audio: useAudio composable integrated
 - [ ] Audio: Countdown sounds play (countdown.beep, countdown.go)
