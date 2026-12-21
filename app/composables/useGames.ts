@@ -76,8 +76,8 @@ const games: Game[] = [
   },
   {
     slug: 'party',
-    title: 'NYE Party',
-    description: 'Jackbox-style party games! Host displays on TV, players use phones as controllers. Trivia, drawing, voting & reaction games.',
+    title: 'Midnight Fever • NYE Party',
+    description: 'Host a midnight game show on your TV. Guess, sketch, time it and toast with up to 10 phones.',
     thumbnail: '/games/party/thumbnail.svg',
     categories: ['party'],
     mode: 'multiplayer',
@@ -86,7 +86,7 @@ const games: Game[] = [
       { key: 'Touch', action: 'Tap buttons, draw, vote' }
     ],
     minPlayers: 2,
-    maxPlayers: 6,
+    maxPlayers: 10,
     featured: true
   }
 ]

@@ -1,499 +1,235 @@
-import type { Peer } from 'crossws'
+import { capacity, faces, type Card, type Guest, type Show, type Phase } from '../../app/games/party/protocol'
+import { playlist, shuffle } from './partyDeck'
 
-// Party player avatars
-const avatars = ['🎉', '🥳', '🎊', '✨', '🌟', '🎆', '🎇', '🍾', '🥂', '🎈']
-const colors = ['#ff2e63', '#00fff5', '#ffd700', '#39ff14', '#bf00ff', '#ff6b35']
+const seconds = { read: 15, write: 35, drop: 22, draw: 50, toast: 35 }
+export class Party {
+  view: Show
+  deck: Card[] = []
+  answers = new Map<string, string>()
+  authors = new Map<string, string>()
+  votes = new Map<string, string>()
+  private beforeMidnight: number | null = null
 
-// NYE themed name generator
-const adjectives = ['Sparkling', 'Midnight', 'Festive', 'Champagne', 'Glitter', 'Countdown', 'Firework', 'Party', 'Bubbly', 'Golden']
-const nouns = ['Star', 'Confetti', 'Rocket', 'Toast', 'Dancer', 'Sparkler', 'Balloon', 'Streamer', 'Cheers', 'Glow']
-
-function generatePartyName(): string {
-  const adj = adjectives[Math.floor(Math.random() * adjectives.length)]
-  const noun = nouns[Math.floor(Math.random() * nouns.length)]
-  const num = Math.floor(Math.random() * 100)
-  return `${adj}${noun}${num}`
-}
-
-function generateRoomCode(): string {
-  const code = Math.random().toString(36).substring(2, 6).toUpperCase()
-  return `PRTY-${code}`
-}
-
-function getPlayerColor(index: number): string {
-  return colors[index % colors.length]!
-}
-
-function getPlayerAvatar(index: number): string {
-  return avatars[index % avatars.length]!
-}
-
-export type PartyPhase =
-  | 'lobby'
-  | 'game_intro'
-  | 'round_start'
-  | 'round_active'
-  | 'round_reveal'
-  | 'round_scoreboard'
-  | 'game_results'
-
-export type MiniGameId = 'trivia' | 'voting' | 'drawing' | 'reaction'
-export type ControllerType = 'buttons' | 'draw' | 'text' | 'vote' | 'buzzer' | 'waiting'
-
-export interface PartyPlayer {
-  id: string
-  name: string
-  color: string
-  avatar: string
-  peer: Peer
-  isHost: boolean
-  isReady: boolean
-  score: number
-  roundScore: number
-  streak: number
-  connected: boolean
-  hasSubmitted: boolean
-  lastSubmission: unknown
-}
-
-export interface MiniGameState {
-  gameId: MiniGameId
-  round: number
-  totalRounds: number
-  prompt: unknown
-  correctAnswer?: unknown
-  submissions: Map<string, { answer: unknown; timestamp: number }>
-  turnPlayerId?: string
-  drawingData?: string[]
-}
-
-export interface PartyRoom {
-  id: string
-  players: Map<string, PartyPlayer>
-  maxPlayers: number
-  phase: PartyPhase
-  hostId: string | null
-  createdAt: Date
-
-  // Game playlist
-  games: MiniGameId[]
-  currentGameIndex: number
-
-  // Current mini-game state
-  miniGame: MiniGameState | null
-
-  // Timer state
-  timerEndTime: number | null
-  timerDuration: number
-
-  // Overall settings
-  roundsPerGame: number
-  roundDuration: number
-}
-
-class PartyManager {
-  private rooms: Map<string, PartyRoom> = new Map()
-  private playerToRoom: Map<string, string> = new Map()
-
-  createRoom(maxPlayers: number = 6): PartyRoom {
-    const id = generateRoomCode()
-    const room: PartyRoom = {
-      id,
-      players: new Map(),
-      maxPlayers,
+  constructor(code: string, midnight: number) {
+    this.view = {
+      code,
+      midnight,
+      celebrating: false,
+      guests: [],
       phase: 'lobby',
-      hostId: null,
-      createdAt: new Date(),
-      games: ['trivia', 'voting', 'reaction', 'drawing'], // Default game rotation
-      currentGameIndex: 0,
-      miniGame: null,
-      timerEndTime: null,
-      timerDuration: 0,
-      roundsPerGame: 3,
-      roundDuration: 30
+      round: 0,
+      rounds: 0,
+      serial: 0,
+      entries: [],
+      result: '',
+      end: 0,
+      duration: 0,
+      paused: null,
     }
-    this.rooms.set(id, room)
-    return room
   }
 
-  getRoom(roomId: string): PartyRoom | undefined {
-    return this.rooms.get(roomId)
-  }
-
-  joinRoom(roomId: string, peer: Peer, playerName?: string): PartyPlayer | null {
-    const room = this.rooms.get(roomId)
-    if (!room) return null
-    if (room.players.size - 1 >= room.maxPlayers) return null
-    if (room.phase !== 'lobby') return null
-
-    const playerId = peer.id || crypto.randomUUID()
-    const isHost = room.players.size === 0
-    const playerIndex = isHost ? 0 : room.players.size - 1
-
-    const player: PartyPlayer = {
-      id: playerId,
-      name: playerName || generatePartyName(),
-      color: getPlayerColor(playerIndex),
-      avatar: getPlayerAvatar(playerIndex),
-      peer,
-      isHost,
-      isReady: false,
+  add(name: string, face: string) {
+    const s = this.view
+    if (s.phase !== 'lobby') throw Error('Show in progress. Join the next one!')
+    if (s.guests.length >= capacity) throw Error('Room full')
+    if (!name || name.length > 16) throw Error('Enter a nickname')
+    if (s.guests.some((g) => g.name.toLowerCase() === name.toLowerCase())) throw Error('That name is taken')
+    const guest: Guest = {
+      id: crypto.randomUUID(),
+      name,
+      face: faces.includes(face) ? face : faces[0]!,
       score: 0,
-      roundScore: 0,
-      streak: 0,
-      connected: true,
-      hasSubmitted: false,
-      lastSubmission: null
+      gain: 0,
+      ready: false,
+      online: true,
     }
-
-    room.players.set(playerId, player)
-    if (isHost) {
-      room.hostId = playerId
-    }
-    this.playerToRoom.set(playerId, roomId)
-
-    return player
+    s.guests.push(guest)
+    return guest.id
   }
 
-  leaveRoom(playerId: string): { room: PartyRoom; wasHost: boolean } | null {
-    const roomId = this.playerToRoom.get(playerId)
-    if (!roomId) return null
+  private phase(phase: Phase, time: number, now: number) {
+    const s = this.view
+    s.phase = phase
+    s.serial++
+    s.duration = time * 1000
+    s.end = time ? now + s.duration : 0
+    s.paused = null
+    for (const g of s.guests) g.ready = false
+  }
 
-    const room = this.rooms.get(roomId)
-    if (!room) return null
+  lobby(now: number) {
+    const s = this.view
+    this.clearRound()
+    s.round = s.rounds = 0
+    s.card = undefined
+    s.guests.forEach((g) => {
+      g.score = 0
+    })
+    this.phase('lobby', 0, now)
+  }
 
-    const player = room.players.get(playerId)
-    const wasHost = player?.isHost || false
+  start(now: number) {
+    const s = this.view
+    if (s.phase !== 'lobby' || s.guests.length < 2 || s.guests.some((g) => !g.online)) return
+    this.deck = playlist(s.guests, this.deck)
+    s.rounds = this.deck.length
+    this.nextCard(now)
+  }
 
-    room.players.delete(playerId)
-    this.playerToRoom.delete(playerId)
+  private clearRound() {
+    this.answers.clear()
+    this.authors.clear()
+    this.votes.clear()
+    this.view.entries = []
+    this.view.result = ''
+    this.view.guests.forEach((g) => {
+      g.gain = 0
+    })
+  }
 
-    // If room is empty, delete it
-    if (room.players.size === 0) {
-      this.rooms.delete(roomId)
-      return { room, wasHost }
+  private nextCard(now: number) {
+    const s = this.view
+    if (s.round >= s.rounds) {
+      this.phase('final', 0, now)
+      return
     }
+    this.clearRound()
+    s.card = this.deck[s.round++]!
+    this.phase('play', seconds[s.card.act], now)
+  }
 
-    // If host left, assign new host
-    if (wasHost && room.players.size > 0) {
-      const newHost = room.players.values().next().value
-      if (newHost) {
-        newHost.isHost = true
-        room.hostId = newHost.id
-        // The display owns the prompts and timers. A new host starts from the lobby.
-        room.phase = 'lobby'
-        room.currentGameIndex = 0
-        room.miniGame = null
-        room.timerEndTime = null
-        for (const remaining of room.players.values()) remaining.isReady = false
+  pause(now: number) {
+    const s = this.view
+    if (!s.end || s.celebrating) return
+    if (s.paused === null) s.paused = Math.max(0, s.end - now)
+    else {
+      s.end = now + s.paused
+      s.paused = null
+    }
+  }
+
+  // The host's local midnight preempts play, preserving manual pauses.
+  tick(now: number) {
+    const s = this.view
+    if (now >= s.midnight - 10000 && now < s.midnight + 15000) {
+      if (!s.celebrating) {
+        this.beforeMidnight = s.paused === null && s.end ? Math.max(1000, s.end - now) : null
+        s.celebrating = true
+        return true
       }
+      return false
     }
-
-    return { room, wasHost }
-  }
-
-  setPlayerReady(playerId: string, ready: boolean): PartyRoom | null {
-    const roomId = this.playerToRoom.get(playerId)
-    if (!roomId) return null
-
-    const room = this.rooms.get(roomId)
-    if (!room) return null
-
-    const player = room.players.get(playerId)
-    if (player) {
-      player.isReady = ready
+    if (s.celebrating) {
+      s.celebrating = false
+      if (this.beforeMidnight !== null) s.end = now + this.beforeMidnight
+      return true
     }
-
-    return room
-  }
-
-  setPlayerDisconnected(playerId: string): PartyRoom | null {
-    const room = this.getPlayerRoom(playerId)
-    if (!room) return null
-
-    const player = room.players.get(playerId)
-    if (player) {
-      player.connected = false
+    if (s.end && s.paused === null && now >= s.end) {
+      this.advance(now)
+      return true
     }
-
-    return room
+    return false
   }
 
-  reconnectPlayer(playerId: string, peer: Peer): PartyRoom | null {
-    const room = this.getPlayerRoom(playerId)
-    if (!room) return null
-
-    const player = room.players.get(playerId)
-    if (player) {
-      player.connected = true
-      player.peer = peer
-    }
-
-    return room
+  mine(id: string) {
+    return this.view.phase === 'vote'
+      ? this.view.entries.find((e) => this.authors.get(e.key) === id)?.key
+      : undefined
   }
 
-  // Phase management
-  setPhase(roomId: string, phase: PartyPhase): PartyRoom | null {
-    const room = this.rooms.get(roomId)
-    if (!room) return null
-
-    room.phase = phase
-    return room
-  }
-
-  // Game flow
-  startParty(roomId: string): PartyRoom | null {
-    const room = this.rooms.get(roomId)
-    if (!room) return null
-    if (room.phase !== 'lobby') return null
-
-    // Shuffle games for variety
-    room.games = this.shuffleArray([...room.games])
-    room.currentGameIndex = 0
-    room.phase = 'game_intro'
-
-    // Reset all player scores
-    room.players.forEach(p => {
-      p.score = 0
-      p.roundScore = 0
-      p.streak = 0
-    })
-
-    return room
-  }
-
-  initMiniGame(roomId: string, gameId: MiniGameId, prompt: unknown): PartyRoom | null {
-    const room = this.rooms.get(roomId)
-    if (!room) return null
-
-    room.miniGame = {
-      gameId,
-      round: room.miniGame?.gameId === gameId ? room.miniGame.round : 1,
-      totalRounds: room.roundsPerGame,
-      prompt,
-      submissions: new Map()
-    }
-
-    // Reset player submission states
-    room.players.forEach(p => {
-      p.hasSubmitted = false
-      p.lastSubmission = null
-      p.roundScore = 0
-    })
-
-    return room
-  }
-
-  submitAnswer(playerId: string, answer: unknown): { room: PartyRoom; allSubmitted: boolean } | null {
-    const room = this.getPlayerRoom(playerId)
-    if (!room || !room.miniGame) return null
-
-    const player = room.players.get(playerId)
-    if (!player) return null
-
-    player.hasSubmitted = true
-    player.lastSubmission = answer
-    room.miniGame.submissions.set(playerId, {
-      answer,
-      timestamp: Date.now()
-    })
-
-    // Only check non-host players for "all submitted" since host doesn't play
-    const allSubmitted = Array.from(room.players.values())
-      .filter(p => p.connected && !p.isHost)
-      .every(p => p.hasSubmitted)
-
-    return { room, allSubmitted }
-  }
-
-  addDrawingStroke(roomId: string, strokeData: string): PartyRoom | null {
-    const room = this.rooms.get(roomId)
-    if (!room || !room.miniGame) return null
-
-    if (!room.miniGame.drawingData) {
-      room.miniGame.drawingData = []
-    }
-    room.miniGame.drawingData.push(strokeData)
-
-    return room
-  }
-
-  setTimer(roomId: string, duration: number): PartyRoom | null {
-    const room = this.rooms.get(roomId)
-    if (!room) return null
-
-    room.timerDuration = duration
-    room.timerEndTime = Date.now() + duration * 1000
-
-    return room
-  }
-
-  clearTimer(roomId: string): PartyRoom | null {
-    const room = this.rooms.get(roomId)
-    if (!room) return null
-
-    room.timerEndTime = null
-    room.timerDuration = 0
-
-    return room
-  }
-
-  // Scoring
-  updatePlayerScore(playerId: string, points: number, isCorrect: boolean = false): void {
-    const room = this.getPlayerRoom(playerId)
-    if (!room) return
-
-    const player = room.players.get(playerId)
-    if (player) {
-      player.roundScore = points
-      player.score += points
-      if (isCorrect) {
-        player.streak++
-      } else {
-        player.streak = 0
+  submit(id: string, answer: string, now: number) {
+    const s = this.view
+    const g = s.guests.find((p) => p.id === id)
+    const card = s.card
+    if (!g || g.ready || !card || s.paused !== null || s.celebrating || now >= s.end) return
+    if (s.phase === 'vote') {
+      if (!this.authors.has(answer) || this.mine(id) === answer) return
+      this.votes.set(id, answer)
+    } else if (s.phase === 'play') {
+      if (!answer) return
+      switch (card.act) {
+        case 'read':
+          if (!['0', '1'].includes(answer)) return
+          break
+        case 'draw':
+          if (answer.length > 170000 || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(answer)) return
+          break
+        case 'drop':
+          if (!/^\d{1,5}$/.test(answer) || Number(answer) > seconds.drop * 1000) return
+          break
+        default:
+          if (answer.length > 64) return
       }
-    }
+      this.answers.set(id, answer)
+    } else return
+    g.ready = true
+    // Keep a short beat for the last player to see their choice lock in.
+    if (s.guests.every((p) => p.ready || !p.online)) s.end = Math.min(s.end, now + 1200)
   }
 
-  advanceRound(roomId: string): { room: PartyRoom; isGameOver: boolean; isPartyOver: boolean } | null {
-    const room = this.rooms.get(roomId)
-    if (!room || !room.miniGame) return null
-
-    room.miniGame.round++
-    room.miniGame.submissions.clear()
-
-    // Reset player submission states
-    room.players.forEach(p => {
-      p.hasSubmitted = false
-      p.lastSubmission = null
-      p.roundScore = 0
-    })
-
-    const isGameOver = room.miniGame.round > room.miniGame.totalRounds
-
-    if (isGameOver) {
-      room.currentGameIndex++
-      room.miniGame = null
-    }
-
-    const isPartyOver = room.currentGameIndex >= room.games.length
-
-    return { room, isGameOver, isPartyOver }
-  }
-
-  getPlayerRoom(playerId: string): PartyRoom | undefined {
-    const roomId = this.playerToRoom.get(playerId)
-    if (!roomId) return undefined
-    return this.rooms.get(roomId)
-  }
-
-  broadcastToRoom(roomId: string, message: unknown, excludePlayer?: string): void {
-    const room = this.rooms.get(roomId)
-    if (!room) return
-
-    const data = JSON.stringify(message)
-    for (const [id, player] of room.players) {
-      if (excludePlayer && id === excludePlayer) continue
-      if (!player.connected) continue
-      try {
-        player.peer.send(data)
-      } catch (e) {
-        console.error(`Failed to send to player ${id}:`, e)
+  advance(now: number) {
+    const s = this.view
+    const card = s.card
+    if (!card || s.paused !== null || s.celebrating) return
+    if (s.phase === 'reveal') return this.nextCard(now)
+    if (s.phase !== 'play' && s.phase !== 'vote') return
+    if (card.act === 'read') {
+      const choice = this.answers.get(card.star!)
+      const star = s.guests.find((g) => g.id === card.star)!
+      s.result = choice
+        ? star.name + ' chose ' + card.choices![Number(choice)]
+        : star.name + ' sat this one out'
+      for (const g of s.guests) {
+        if (choice && g.id !== star.id && this.answers.get(g.id) === choice) g.gain = 2
       }
+    } else if (card.act === 'drop') {
+      const target = card.target! * 1000
+      const diff = (id: string) => Math.abs(Number(this.answers.get(id)) - target)
+      const ranked = [...this.answers.keys()].sort((a, b) => diff(a) - diff(b))
+      s.entries = ranked.map((id) => ({
+        key: id,
+        author: id,
+        value: (Number(this.answers.get(id)) / 1000).toFixed(3) + 's',
+      }))
+      s.result = ranked.length ? 'Closest by ' + diff(ranked[0]!) + ' ms' : 'Nobody dropped!'
+      for (const g of s.guests) {
+        if (this.answers.has(g.id)) g.gain = diff(g.id) === diff(ranked[0]!) ? 4 : diff(g.id) <= 500 ? 2 : 1
+      }
+    } else {
+      if (s.phase === 'play') {
+        s.entries = shuffle([...this.answers]).map(([id, value], i) => {
+          const key = String(i)
+          this.authors.set(key, id)
+          return { key, value }
+        })
+        if (s.entries.length > 1 && s.guests.length > 2) {
+          this.phase('vote', 10 + s.entries.length * 2, now)
+          return
+        }
+      }
+      for (const entry of s.entries) {
+        entry.author = this.authors.get(entry.key)
+        entry.votes = [...this.votes.values()].filter((key) => key === entry.key).length
+      }
+      s.entries.sort((a, b) => b.votes! - a.votes!)
+      const best = s.entries[0]?.votes || 0
+      for (const g of s.guests) {
+        const entry = s.entries.find((e) => e.author === g.id)
+        if (!entry) continue
+        const bonus = best && entry.votes === best ? 2 : 0
+        g.gain = (1 + entry.votes! + bonus) * (card.act === 'toast' ? 2 : 1)
+      }
+      s.result = best
+        ? s.entries[1]?.votes === best
+          ? 'Split decision!'
+          : 'Crowd favourite!'
+        : s.entries.length
+          ? 'Take a bow!'
+          : 'Tough crowd…'
     }
-  }
-
-  sendToPlayer(playerId: string, message: unknown): void {
-    const room = this.getPlayerRoom(playerId)
-    if (!room) return
-
-    const player = room.players.get(playerId)
-    if (!player || !player.connected) return
-
-    try {
-      player.peer.send(JSON.stringify(message))
-    } catch (e) {
-      console.error(`Failed to send to player ${playerId}:`, e)
-    }
-  }
-
-  getSerializablePlayers(room: PartyRoom): Array<{
-    id: string
-    name: string
-    color: string
-    avatar: string
-    isHost: boolean
-    isReady: boolean
-    score: number
-    roundScore: number
-    streak: number
-    connected: boolean
-    hasSubmitted: boolean
-    lastSubmission: unknown
-  }> {
-    return Array.from(room.players.values()).map(p => ({
-      id: p.id,
-      name: p.name,
-      color: p.color,
-      avatar: p.avatar,
-      isHost: p.isHost,
-      isReady: p.isReady,
-      score: p.score,
-      roundScore: p.roundScore,
-      streak: p.streak,
-      connected: p.connected,
-      hasSubmitted: p.hasSubmitted,
-      lastSubmission: p.lastSubmission
-    }))
-  }
-
-  getSerializableRoom(room: PartyRoom): {
-    id: string
-    phase: PartyPhase
-    players: ReturnType<PartyManager['getSerializablePlayers']>
-    maxPlayers: number
-    hostId: string | null
-    currentGame: MiniGameId | null
-    currentGameIndex: number
-    totalGames: number
-    miniGame: {
-      gameId: MiniGameId
-      round: number
-      totalRounds: number
-      prompt: unknown
-    } | null
-    timerEndTime: number | null
-    timerDuration: number
-  } {
-    return {
-      id: room.id,
-      phase: room.phase,
-      players: this.getSerializablePlayers(room),
-      maxPlayers: room.maxPlayers,
-      hostId: room.hostId,
-      currentGame: room.games[room.currentGameIndex] || null,
-      currentGameIndex: room.currentGameIndex,
-      totalGames: room.games.length,
-      miniGame: room.miniGame ? {
-        gameId: room.miniGame.gameId,
-        round: room.miniGame.round,
-        totalRounds: room.miniGame.totalRounds,
-        prompt: room.miniGame.prompt
-      } : null,
-      timerEndTime: room.timerEndTime,
-      timerDuration: room.timerDuration
-    }
-  }
-
-  private shuffleArray<T>(array: T[]): T[] {
-    const shuffled = [...array]
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!]
-    }
-    return shuffled
+    s.guests.forEach((g) => {
+      g.score += g.gain
+    })
+    this.phase('reveal', s.entries.length > 4 ? 12 : 8, now)
   }
 }
-
-// Singleton instance
-export const partyManager = new PartyManager()

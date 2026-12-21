@@ -61,18 +61,45 @@ try {
   host.send('leave_lobby')
   await host.receive('lobby_left')
 
-  host.send('create_party')
-  const { room } = await host.receive('party_created')
-  guest.send('join_party', { roomCode: room.id })
-  await guest.receive('party_joined')
-  guest.close()
-  const { players } = await host.receive('party_player_left')
-  assert.equal(players.length, 1)
-  assert.ok(players[0].isHost)
-  host.send('leave_party')
-  await host.receive('party_left')
-  console.log('Catalog, shared Snake match and party disconnect checks passed.')
 } finally {
   guest.close()
   host.close()
+}
+
+endpoint.pathname = '/_party'
+async function partyClient() {
+  const socket = new WebSocket(endpoint)
+  await once(socket, 'open', { signal })
+  const stream = on(socket, 'message', { signal })
+  return {
+    close: () => socket.close(),
+    send: data => socket.send(JSON.stringify(data)),
+    async receive() {
+      const { value: [event] } = await stream.next()
+      const data = JSON.parse(event.data)
+      assert.ok(!data.error, data.error)
+      return data
+    }
+  }
+}
+const tv = await partyClient()
+const phone = await partyClient()
+const replacement = await partyClient()
+try {
+  tv.send({ type: 'create', midnight: Date.now() + 3600000 })
+  await tv.receive()
+  const { show: { code } } = await tv.receive()
+  phone.send({ type: 'join', code, name: 'Guest' })
+  const { ticket, id } = await phone.receive()
+  assert.equal((await tv.receive()).show.guests.length, 1)
+  phone.close()
+  assert.equal((await tv.receive()).show.guests[0].online, false)
+  replacement.send({ type: 'resume', ticket, code })
+  assert.equal((await replacement.receive()).id, id)
+  assert.equal((await tv.receive()).show.guests[0].online, true)
+  console.log('Catalog, shared Snake match and party reconnect checks passed.')
+} finally {
+  tv.close()
+  phone.close()
+  replacement.close()
 }
