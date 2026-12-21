@@ -195,3 +195,49 @@ export function foodArt(c: Ctx, p: Point, kind: number, size: number) {
       )
   c.restore()
 }
+
+export function predator(c: Ctx, p: Point, kind: number, t: number) {
+  const a = Math.atan2(home.y - p.y, home.x - p.x)
+  if (kind === 3) {
+    insect(c, p.x, p.y, 1.9, a, '#dc352f', t)
+    return
+  }
+  c.save()
+  c.translate(p.x, p.y)
+  c.rotate(a)
+  const stride = Math.sin(t * 0.55)
+  oval(c, 0, 5, 34, 19, '#21161366')
+  if (kind === 4) {
+    oval(c, -54, 5, 42, 18, '#564539', -0.3)
+    oval(c, 0, 0, 49, 26, '#94826c')
+    for (const s of [-1, 1]) {
+      oval(c, 20 + s * stride * 7, s * 22, 14, 7, '#40352c')
+      oval(c, -28 - s * stride * 7, s * 20, 13, 6, '#665143')
+    }
+    line(c, '#332823', 13, -22, -9, 24, 7)
+    line(c, '#c7ae90', 5, -24, -17, 24, -1)
+    oval(c, 40, 0, 23, 14, '#635248')
+    oval(c, 59, 0, 29, 6, '#7c6756')
+    oval(c, 85, 0, 6, 5, '#221b19')
+    oval(c, 48, -7, 3, 3, '#201711')
+  } else if (kind === 2) {
+    for (let i = 0; i < 10; i++) {
+      const x = 27 - i * 7,
+        y = 5 * Math.sin(i + t / 5)
+      line(c, '#ffa648', 2, x + stride * 3, y - 11, x, y, x - stride * 3, y + 11)
+      oval(c, x, y, 6, 7, i ? '#78272a' : '#e55235')
+    }
+  } else {
+    for (const s of [-1, 1])
+      for (let i = 0; i < (kind === 0 ? 4 : 3); i++) {
+        const x = (i - 1.5) * 13
+        line(c, '#241822', 3, 0, 0, x, s * 19, x * 1.6 + stride * 5, s * 27)
+      }
+    oval(c, -7, 0, 19, 15, kind ? '#27485a' : '#362439')
+    oval(c, 12, 0, 10, 10, '#201923')
+    if (kind) line(c, '#81b5a2', 2, -24, 0, 5, 0)
+    else line(c, '#fb583a', 4, -13, -5, -3, 5, -3, -5, -13, 5)
+    for (const s of [-1, 1]) oval(c, 17, s * 4, 2, 2, '#ffb431')
+  }
+  c.restore()
+}

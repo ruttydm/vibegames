@@ -1,6 +1,6 @@
 import { Application, Particle, ParticleContainer, Texture, Rectangle } from 'pixi.js'
 import { surface, insect } from './art'
-import type { Colony } from './engine'
+import type { Colony, Ant } from './engine'
 
 // Two walking poses per caste, all backed by one texture source.
 export async function swarm(canvas: HTMLCanvasElement) {
@@ -20,12 +20,25 @@ export async function swarm(canvas: HTMLCanvasElement) {
   })
   app.stage.addChild(layer)
   const pool: Particle[] = []
-  function draw(g: Colony, x: number, y: number, z: number, w: number, h: number, alpha: number) {
+  const poses = new WeakMap<Ant, { x: number; y: number; fromX: number; fromY: number; tick: number }>()
+  function draw(g: Colony, x: number, y: number, z: number, w: number, h: number, blend: number) {
     if (app.screen.width !== w || app.screen.height !== h) app.renderer.resize(w, h)
     let i = 0
     for (const a of g.ants) {
-      const xx = (a.x - x) * z + w / 2,
-        yy = (a.y - y) * z + h / 2
+      let pose = poses.get(a)
+      if (!pose) {
+        pose = { x: a.x, y: a.y, fromX: a.x, fromY: a.y, tick: g.ticks }
+        poses.set(a, pose)
+      }
+      if (pose.tick !== g.ticks) {
+        pose.fromX = pose.x
+        pose.fromY = pose.y
+        pose.x = a.x
+        pose.y = a.y
+        pose.tick = g.ticks
+      }
+      const xx = (pose.fromX + (a.x - pose.fromX) * blend - x) * z + w / 2,
+        yy = (pose.fromY + (a.y - pose.fromY) * blend - y) * z + h / 2
       if (xx < -25 || yy < -25 || xx > w + 25 || yy > h + 25) continue
       let p = pool[i++]
       if (!p) {
@@ -37,7 +50,7 @@ export async function swarm(canvas: HTMLCanvasElement) {
       p.x = xx
       p.y = yy
       p.rotation = a.angle
-      p.alpha = alpha
+      p.alpha = 1
       p.scaleX = p.scaleY = z * (a.role === 3 ? 0.57 : a.role === 2 ? 0.48 : 0.37)
     }
     for (; i < pool.length; i++) pool[i]!.alpha = 0

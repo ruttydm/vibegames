@@ -19,7 +19,8 @@ import { View, pigments } from '~/games/antcolony/view'
 import { key, pack, unpack } from '~/games/antcolony/save'
 
 defineProps<{ isFullscreen?: boolean }>()
-const emit = defineEmits<{ score: [number]; 'game-over': [string | null] }>()
+const route = useRoute()
+const emit = defineEmits<{ fullscreen: []; score: [number]; 'game-over': [string | null] }>()
 const canvas = ref<HTMLCanvasElement>(),
   overlay = ref<HTMLCanvasElement>()
 const g = shallowRef(new Colony())
@@ -95,8 +96,8 @@ function sync() {
 }
 function command(op: string, i = 0, points?: Point[], value?: number) {
   const cmd: Command = { op, i, points, value }
-  if (online.value) socket?.send(JSON.stringify({ command: cmd }))
-  else g.value.command(cmd)
+  if (online.value && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ command: cmd }))
+  else if (!online.value) g.value.command(cmd)
   if (sound && op !== 'weight') void playSfx(op === 'build' ? 'ui.select' : 'ui.click')
   sync()
 }
@@ -121,7 +122,7 @@ function save() {
   }
 }
 function loop(t: number) {
-  const dt = Math.min(250, t - last)
+  const dt = last ? Math.min(250, t - last) : 0
   last = t
   if (!online.value && g.value.speed && g.value.hp) {
     elapsed += dt * g.value.speed
@@ -130,7 +131,11 @@ function loop(t: number) {
       elapsed -= 1000 / HZ
     }
   }
-  view.render(g.value, canvas.value!)
+  view.render(
+    g.value,
+    canvas.value!,
+    online.value || !g.value.speed || g.value.speed > 1 ? 1 : (elapsed * HZ) / 1000
+  )
   if (t - lastUI > 150) {
     sync()
     lastUI = t
@@ -198,6 +203,7 @@ function leave() {
   }
 }
 function resetView() {
+  view.lastFrame = ''
   below.value = view.below = false
   view.reset()
   tool.value = 0
@@ -208,7 +214,7 @@ function resetView() {
 function toggle(name: string) {
   panel.value = panel.value === name ? '' : name
   confirmed.value = ''
-  below.value = view.below = panel.value === 'Nest'
+  if (panel.value) below.value = view.below = panel.value === 'Nest'
 }
 function select(i: number) {
   tool.value = i
@@ -237,7 +243,7 @@ function point(e: PointerEvent) {
   return view.point(e.clientX - rect.left, e.clientY - rect.top)
 }
 function down(e: PointerEvent) {
-  if (drag || below.value) return
+  if (drag || below.value || !g.value.hp) return
   const p = point(e)
   if (tool.value === 8) {
     command('outpost', 0, [p])
@@ -285,10 +291,11 @@ function zoom(f: number) {
   view.zoom = clamp(view.zoom * f, 0.24, 3.8)
 }
 function keys(e: KeyboardEvent) {
-  if (e.target instanceof HTMLInputElement || e.repeat) return
+  if (e.target instanceof HTMLInputElement || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.key === 'Escape' && (panel.value || hidden.value)) {
     hidden.value = false
     toggle('')
+    below.value = view.below = false
     return
   }
   if (['Escape', 'p', 'P'].includes(e.key)) command('speed', g.value.speed ? 0 : 1)
@@ -298,6 +305,11 @@ function keys(e: KeyboardEvent) {
 onMounted(async () => {
   view = new View(canvas.value!.getContext('2d')!)
   restore()
+  if (route.query.create === '1' || typeof route.query.join === 'string') {
+    panel.value = 'Co-op'
+    join.value = String(route.query.join || '')
+    connect(route.query.create === '1')
+  }
   window.addEventListener('keydown', keys)
   window.addEventListener('pagehide', save)
   frame = requestAnimationFrame(loop)
@@ -388,6 +400,16 @@ onBeforeUnmount(() => {
             }}
           </div>
           <div class="camera">
+            <button title="Fullscreen" @click="emit('fullscreen')">
+              <Icon :name="isFullscreen ? 'mdi:fullscreen-exit' : 'mdi:fullscreen'" />
+            </button>
+            <button
+              title="Toggle underground"
+              :class="{ active: below }"
+              @click="view.below = below = !below"
+            >
+              <Icon name="mdi:layers-triple-outline" />
+            </button>
             <button title="Zoom in" @click="zoom(1.25)">+</button
             ><button title="Zoom out" @click="zoom(0.8)">−</button>
             <button title="Center nest" @click="view.reset()"><Icon name="mdi:crosshairs-gps" /></button>
@@ -457,7 +479,7 @@ onBeforeUnmount(() => {
               step="5"
               :value="g.weights[i]"
               @input="command('weight', i, undefined, Number(($event.target as HTMLInputElement).value))"
-            />
+            >
             <p v-else>Requires {{ i < 4 ? 'Barracks' : i === 4 ? 'Nursery' : 'Granary' }}</p>
           </label>
         </template>
@@ -536,7 +558,7 @@ onBeforeUnmount(() => {
               placeholder="Room code"
               maxlength="6"
               @keyup.enter="connect(false)"
-            />
+            >
             <button :disabled="join.trim().length !== 6" @click="connect(false)">Join room</button>
           </template>
           <template v-else>

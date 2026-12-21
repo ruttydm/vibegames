@@ -105,14 +105,14 @@ export class Colony {
   peaceful = false
   hp = 100
   energy = 100
-  stock: [number,number,number,number,number] = [35, 10, 6, 20, 0]
+  stock: [number, number, number, number, number] = [35, 10, 6, 20, 0]
   collected = 0
   minute = Array<number>(60).fill(0)
   ants: Ant[] = []
   eggs: { role: number; due: number }[] = []
-  weights: [number,number,number,number,number,number] = [60, 15, 10, 5, 5, 5]
-  rooms: [number,number,number,number,number,number] = [0, 0, 0, 0, 0, 0]
-  levels: [number,number,number,number,number,number] = [0, 0, 0, 0, 0, 0]
+  weights: [number, number, number, number, number, number] = [60, 15, 10, 5, 5, 5]
+  rooms: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0]
+  levels: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0]
   specialty = 0
   capacity = 60
   construction = -1
@@ -129,7 +129,8 @@ export class Colony {
   explored = new Uint8Array(SIZE)
   // Rebuilt on load, indexed by map cell.
   index: number[][] = []
-  counts: [number,number,number,number,number,number] = [0,0,0,0,0,0]
+  movedFood = false
+  counts: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0]
   event = 0
   message = 'Paint from the nest to the strawberry'
   noticeUntil = 160
@@ -174,6 +175,7 @@ export class Colony {
     return Math.floor(this.ticks / HZ)
   }
   get night() {
+    if (this.biome === 6) return true
     return this.seconds % 240 >= 180
   }
   get stores() {
@@ -189,7 +191,7 @@ export class Colony {
     return 300 - (this.seconds % 300)
   }
   get objective() {
-    if (!this.painted) return 'Draw a forage trail to the berry'
+    if (!this.painted) return 'Draw a forage trail to food'
     if (this.collected < 30) return 'Gather food · ' + this.collected + ' / 30'
     if (!this.rooms[0]) return 'Excavate a nursery · Nest'
     if (!this.rooms[2]) return 'Build barracks to train soldiers'
@@ -197,6 +199,7 @@ export class Colony {
     if (!this.specialty) return 'Choose a lineage · Evolve'
     if (!this.rooms[5]) return 'Dig a royal chamber'
     if (this.nests.length < 2) return 'Place a satellite nest · Nest'
+    if (this.capacity < 100) return 'Double population capacity · Nest'
     if (!this.won) return 'Raise 100 ants and bank 10 DNA'
     return 'Colony thriving · Launch a flight'
   }
@@ -300,7 +303,7 @@ export class Colony {
         break
       case 'build': {
         if (i > 5 || this.rooms[i]! || this.construction !== -1) return
-        const cost = chambers[i]![2]!
+        const cost = chambers[i]![2]
         if (this.stock[2] < cost) return this.say('Gather ' + cost + ' leaves to dig')
         this.stock[2] -= cost
         this.construction = i
@@ -317,14 +320,14 @@ export class Colony {
         if (i > 5 || !this.rooms[4] || this.levels[i]! >= 3 || this.stock[4] < this.evolveCost(i)) return
         this.stock[4] -= this.evolveCost(i)
         this.levels[i]!++
-        this.say(branches[i]![0]! + ' evolved')
+        this.say(branches[i]![0] + ' evolved')
         break
       }
       case 'specialize':
         if (this.rooms[4] && !this.specialty && (i === 1 || i === 2)) this.specialty = i
         break
       case 'outpost': {
-        const p = c.points?.[0]!
+        const p = c.points?.[0]
         if (
           !p ||
           !Number.isFinite(p.x) ||
@@ -400,7 +403,7 @@ export class Colony {
         ((tool === 0 && a.role !== 2 && a.cargo < 0) ||
           (tool === 3 && a.role === 1) ||
           (tool === 1 && a.role === 2)) &&
-        dist(a, points[0]!) < 190 ** 2
+        (tool === 1 || tool === 3 || dist(a, points[0]!) < 190 ** 2)
       ) {
         a.path = this.serial
         a.step = 0
@@ -415,10 +418,11 @@ export class Colony {
     this.energy = Math.min(100, this.energy + 0.12)
     if (this.construction >= 0) {
       this.progress +=
-        (1 + this.counts[5] * 0.22 + this.levels[5] * 0.5) / (HZ * 16 * (this.event === 1 ? 2 : 1))
+        (1 + this.counts[5] * 0.22 + this.levels[5] * 0.5) /
+        (HZ * 16 * (this.event === 1 && !this.levels[5] ? 2 : 1))
       if (this.progress >= 1) {
         this.rooms[this.construction] = 1
-        this.say(chambers[this.construction]![0]! + ' ready')
+        this.say(chambers[this.construction]![0] + ' ready')
         this.construction = -1
         this.progress = 0
       }
@@ -426,14 +430,15 @@ export class Colony {
     if (this.ticks >= this.nextEgg && this.ants.length + this.eggs.length < this.capacity) {
       const recovery = this.ants.length < 12
       const rich = this.stock[0] > 10 && this.stock[1] > 2
-      const batch = Math.min(24, 1 + Math.floor(this.ants.length / 90) + (this.levels[1] ? 1 : 0))
+      const batch = Math.min(40, 1 + Math.floor(this.ants.length / 90) + (this.levels[1] ? 1 : 0))
       for (let k = 0; k < batch && this.ants.length + this.eggs.length < this.capacity; k++) {
         if (!recovery && (!this.stock[0] || !this.stock[3])) break
         let best = -1,
           role = 0
         for (let i = 0; i < 6; i++) {
-          if (!this.unlocked(i) || (i >= 2 && !rich)) continue
-          const score = this.weights[i]! / (1 + this.counts[i]! + this.eggs.filter((e) => e.role === i).length)
+          if (!this.unlocked(i) || (i >= 2 && (!rich || !this.stock[1]))) continue
+          const score =
+            this.weights[i]! / (1 + this.counts[i]! + this.eggs.filter((e) => e.role === i).length)
           if (score > best) {
             best = score
             role = i
@@ -467,6 +472,10 @@ export class Colony {
       if (a.wait > 0) a.wait--
       else this.move(a)
     }
+    if (this.movedFood) {
+      this.reindex()
+      this.movedFood = false
+    }
     this.combat()
   }
   second() {
@@ -496,13 +505,25 @@ export class Colony {
     this.routes = this.routes.filter((r) => r.power > 0)
     for (const f of this.food) {
       if (f.until && this.ticks >= f.until) f.left = 0
+      if (f.kind === 7 && f.left && !this.peaceful) {
+        // Live prey wander and bite unescorted hunters.
+        const old = cell(f)
+        f.x = clamp(f.x + 7 * Math.cos(s + f.y), 30, W - 30)
+        f.y = clamp(f.y + 7 * Math.sin(s + f.x), 30, H - 30)
+        if (old !== cell(f)) this.movedFood = true
+        if (f.seen && s % 3 === 0 && !this.ants.some((a) => a.role === 2 && dist(a, f) < 75 ** 2)) {
+          const hunter = this.ants.find((a) => dist(a, f) < 38 ** 2)
+          if (hunter) hunter.life -= 250
+        }
+      }
       if (f.kind === 3 && s % 4 === 0) f.left = Math.min(f.max, f.left + 1 + this.levels[3])
     }
     if (s % 15 === 0) {
       const kind = [0, 5, 6, 7, 4, 1, 2, 5][Math.floor(s / 15) % 8]!
       this.scatter(kind)
       if (this.ants.length > 100)
-        for (let k = 0; k < Math.min(20, this.ants.length / 40); k++) this.scatter((k + s) % 8)
+        for (let k = 0; k < Math.min(20, this.ants.length / 40); k++)
+          this.scatter([0, 5, 6, 7, 4, 1, 2][(k + s) % 7]!)
       // Keep basic foraging within reach, even after a long, unattended session.
       for (const k of [0, 5, 6, 7]) {
         if (!this.food.some((f) => f.left && yields[f.kind]! === yields[k]! && dist(f, home) < 330 ** 2)) {
@@ -517,7 +538,12 @@ export class Colony {
       }
       this.reindex()
     }
-    if (this.rooms[3] && this.stock[2] > 0 && s % 3 === 0) {
+    if (
+      this.rooms[3] &&
+      this.stock[2] > 0 &&
+      (this.stock[0] < this.stores || this.stock[1] < this.stores) &&
+      s % 3 === 0
+    ) {
       this.stock[2]--
       this.credit(0, 3 + this.levels[3])
       this.credit(1, 1 + this.levels[3])
@@ -527,7 +553,7 @@ export class Colony {
     if (s % 10 === 0) {
       this.stock[3] = Math.max(
         0,
-        this.stock[3] - (this.event === 3 ? 4 : 1) * Math.ceil(this.ants.length / 100)
+        this.stock[3] - (this.event === 3 ? 4 : this.biome === 3 ? 2 : 1) * Math.ceil(this.ants.length / 100)
       )
       if (this.event === 4 && !this.rooms[1]) this.stock[0] = Math.max(0, this.stock[0] - 5)
       if (!this.peaceful && (!this.stock[3] || !this.stock[0])) this.hp = Math.max(0, this.hp - 2)
@@ -600,11 +626,21 @@ export class Colony {
         this.say(threats[e.kind]! + ' defeated')
         continue
       }
-      const d = Math.sqrt(dist(e, home))
+      // Raiders harvest exposed plots before approaching the queen.
+      let victim: Point = home
+      if (e.kind === 3) {
+        const plot = this.food.find((f) => f.left > 0 && dist(e, f) < 135 ** 2)
+        if (plot) {
+          victim = plot
+          if (dist(e, plot) < 38 ** 2) plot.left = Math.max(0, plot.left - 1)
+        }
+      }
+      const d = Math.sqrt(dist(e, victim))
       if (d > 38) {
-        e.x += ((home.x - e.x) / d) * 1.65
-        e.y += ((home.y - e.y) / d) * 1.65
-      } else if (this.ticks % HZ === 0) this.hp = Math.max(0, this.hp - (e.kind === 4 ? 10 : 3))
+        e.x += ((victim.x - e.x) / d) * 1.65
+        e.y += ((victim.y - e.y) / d) * 1.65
+      } else if (victim === home && this.ticks % HZ === 0)
+        this.hp = Math.max(0, this.hp - (e.kind === 4 ? 10 : 3))
       if (this.ticks % HZ === 0) {
         const prey = this.ants.find((a) => dist(a, e) < 35 ** 2)
         if (prey) prey.life -= prey.role === 2 ? 500 / (1 + this.levels[2]) : 5000
@@ -652,7 +688,7 @@ export class Colony {
       let best = Infinity
       for (const e of this.enemies) {
         const ds = dist(e, a)
-        if (ds < best) {
+        if (ds < best && (ds < 180 ** 2 || !this.routes.some((r) => r.tool === 1))) {
           best = ds
           target = e
         }
@@ -668,7 +704,7 @@ export class Colony {
           const v = this.routes[i]!
           if (
             (soldier ? v.tool === 1 : a.role === 1 ? v.tool === 3 : v.tool === 0) &&
-            dist(v.points[0]!, n) < 240 ** 2 &&
+            (soldier || v.tool === 3 || dist(v.points[0]!, n) < 240 ** 2) &&
             this.rand() < 0.45
           ) {
             r = v
@@ -686,7 +722,12 @@ export class Colony {
           target = undefined
           if (
             r.tool === 3 ||
-            !this.index[cell(a)]!.some((j) => this.food[j]!.left && dist(this.food[j]!, a) < 85 ** 2)
+            !this.index[cell(a)]!.some(
+              (j) =>
+                this.food[j]!.left &&
+                this.stock[yields[this.food[j]!.kind]!]! < this.stores &&
+                dist(this.food[j]!, a) < 85 ** 2
+            )
           ) {
             a.path = 0
             r.power -= 0.02
@@ -716,9 +757,11 @@ export class Colony {
             f.seen = true
             if (f.kind === 2 && dist(f, n) > 45 ** 2) {
               if (++f.team === 3 || (a.role === 3 && f.team === 2)) {
+                const before = cell(f)
                 const len = Math.sqrt(dist(f, n))
                 f.x += ((n.x - f.x) * 2) / len
                 f.y += ((n.y - f.y) * 2) / len
+                if (before !== cell(f)) this.movedFood = true
               }
               return
             }

@@ -1,4 +1,4 @@
-import { terrain, oval, line, foodArt, insect, type Ctx } from './art'
+import { predator, surface, terrain, oval, line, foodArt, insect, type Ctx } from './art'
 import {
   type Colony,
   type Point,
@@ -115,6 +115,11 @@ function underground(c: Ctx, g: Colony, w: number, h: number) {
   insect(c, -10, 0, 3, -0.3, '#c24c76', g.ticks / 8, true)
   for (let i = 0; i < Math.min(16, g.eggs.length); i++)
     oval(c, 34 + (i % 5) * 7, -9 + Math.floor(i / 5) * 7, 3, 5, '#fff2cb', 0.35)
+  if (g.event === 1 && !g.levels[5]) {
+    c.fillStyle = '#51bcdf66'
+    c.fillRect(-700, 130, 1400, 350)
+    tag(c, 0, 205, 'Flooding · dig speed halved')
+  }
   tag(c, 0, 40, 'Queen · ' + g.eggs.length + ' eggs')
   c.restore()
 }
@@ -130,6 +135,9 @@ export class View {
   tool = 0
   draft: Point[] = []
   backdrop?: HTMLCanvasElement
+  fog = surface(COLS, H / CELL)
+  lastFrame = ''
+  lastFog = -100
   seed = -1
   last = 0
   pop = 0
@@ -139,7 +147,7 @@ export class View {
   reset() {
     this.x = home.x
     this.y = home.y
-    this.zoom = Math.min(1.2, this.w / 620, this.h / 465)
+    this.zoom = Math.min(1.2, this.w / 600, this.h / 465)
     this.follow = 0
   }
   point(x: number, y: number) {
@@ -148,13 +156,13 @@ export class View {
       y: clamp(this.y + (y - this.h / 2) / this.zoom, 0, H - 1)
     }
   }
-  render(g: Colony, canvas: HTMLCanvasElement) {
+  render(g: Colony, canvas: HTMLCanvasElement, blend: number) {
     const c = this.c,
       w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
     if (this.w !== w || this.h !== h) {
-      const initial = this.w === 1
+      const initial = this.w === 1 || (w < 520 && this.w > 640)
       this.w = w
       this.h = h
       const dpr = Math.min(devicePixelRatio, w < 640 ? 1.5 : 2)
@@ -165,10 +173,34 @@ export class View {
     }
     if (this.seed !== g.seed) {
       this.seed = g.seed
+      this.lastFog = -100
+      this.pop = 0
       this.backdrop = terrain(g)
       this.reset()
       this.last = g.collected
     }
+    // Keep the expensive terrain layer static between simulation updates.
+    const state = [
+      g.seed,
+      g.ticks,
+      g.serial,
+      g.routes.length,
+      this.below,
+      this.x,
+      this.y,
+      this.zoom,
+      w,
+      h,
+      this.heat,
+      this.follow,
+      this.draft.length,
+      !!this.batch
+    ].join(',')
+    if (this.lastFrame === state && !this.draft.length) {
+      if (!this.below && g.hp && g.speed) this.batch?.draw(g, this.x, this.y, this.zoom, w, h, blend)
+      return
+    }
+    this.lastFrame = state
     c.fillStyle = '#23281f'
     c.fillRect(0, 0, w, h)
     if (this.below) {
@@ -196,21 +228,38 @@ export class View {
     for (const p of g.ponds)
       if (p.bridge)
         for (let j = -p.r; j <= p.r; j += 10) line(c, '#b67c4b', 9, p.x + j, p.y - 15, p.x + j, p.y + 15)
-    for (let i = 0; i < g.explored.length; i++) {
+    if (g.ticks - this.lastFog >= 5) {
+      const fog = this.fog.createImageData(COLS, H / CELL)
+      for (let i = 0; i < g.explored.length; i++) {
+        const pos = i * 4
+        fog.data[pos] = 10
+        fog.data[pos + 1] = 28
+        fog.data[pos + 2] = 37
+        fog.data[pos + 3] = g.explored[i] ? 0 : 194
+      }
+      this.fog.putImageData(fog, 0, 0)
+      this.lastFog = g.ticks
+    }
+    c.drawImage(this.fog.canvas, 0, 0, W, H)
+    for (let i = 0; i < g.trails.length; i++) {
+      const strength = g.trails[i]!
+      if (strength < 0.05 || !g.explored[i]) continue
       const x = (i % COLS) * CELL,
         y = Math.floor(i / COLS) * CELL
-      if (!g.explored[i]!) {
-        c.fillStyle = '#0a1c25ba'
-        c.fillRect(x, y, CELL + 0.5, CELL + 0.5)
-      } else if (g.trails[i]! > 0.05) {
-        c.globalAlpha = g.trails[i]! * (this.heat ? 0.86 : 0.36)
-        oval(c, x + 10, y + 10, this.heat ? 16 : 4, this.heat ? 16 : 4, this.heat ? '#ffc033' : '#a0f4be')
-        c.globalAlpha = 1
-      }
+      if (Math.abs(x - this.x) > dx + 20 || Math.abs(y - this.y) > dy + 20) continue
+      c.globalAlpha = strength * (this.heat ? 0.86 : 0.36)
+      oval(c, x + 10, y + 10, this.heat ? 16 : 4, this.heat ? 16 : 4, this.heat ? '#ffc033' : '#a0f4be')
     }
+    c.globalAlpha = 1
     for (const r of g.routes) trail(c, r.points, r.tool, Math.min(1, r.power * 2), g.ticks)
     for (const f of g.food) {
-      if (!f.left || (!f.seen && !g.explored[cell(f)]!)) continue
+      if (
+        Math.abs(f.x - this.x) > dx + 100 ||
+        Math.abs(f.y - this.y) > dy + 100 ||
+        !f.left ||
+        (!f.seen && !g.explored[cell(f)]!)
+      )
+        continue
       foodArt(c, f, f.kind, 0.5 + 0.6 * Math.sqrt(f.left / f.max))
       if (z > 0.72 || g.ticks < 300)
         tag(c, f.x, f.y - 38, goods[f.kind]! + ' · ' + f.left, pigments[yields[f.kind]!]!)
@@ -234,16 +283,7 @@ export class View {
       }
     }
     for (const e of g.enemies) {
-      insect(
-        c,
-        e.x,
-        e.y,
-        e.kind === 4 ? 6 : 3.2,
-        Math.atan2(home.y - e.y, home.x - e.x),
-        '#7a2032',
-        g.ticks,
-        true
-      )
+      predator(c, e, e.kind, g.ticks)
       tag(c, e.x, e.y - 40, threats[e.kind]! + ' · ' + Math.ceil(e.hp), '#ff927a')
     }
     if (this.last !== g.collected && g.ticks - this.popAt > 14) {
@@ -254,17 +294,21 @@ export class View {
     if (g.ticks - this.popAt < 14 && this.pop > 0)
       tag(c, home.x + 55, home.y - (g.ticks - this.popAt) * 2, '+' + this.pop, '#ceff6b')
     trail(c, this.draft, this.tool, 1, g.ticks)
+    if (g.event === 4 || g.event === 3) {
+      c.fillStyle = g.event === 4 ? '#c3eeff44' : '#f9a62133'
+      c.fillRect(0, 0, W, H)
+    }
     if (g.night) {
       c.fillStyle = '#10205570'
       c.fillRect(0, 0, W, H)
     }
     for (let i = 0; i < 60; i++) {
       const x = (i * 187 + g.ticks * 0.55) % W,
-        y = (i * 73 + g.ticks * (g.event === 1 ? 17 : 0.2)) % H
+        y = (i * 73 + g.ticks * (g.event === 1 ? 17 : g.event === 4 ? 3 : 0.2)) % H
       if (g.event === 1) line(c, '#bfeaff99', 2, x, y, x - 5, y + 22)
-      else oval(c, x, y, 2, 2, g.night ? '#ffeb87' : '#fff8c266')
+      else oval(c, x, y, 2, 2, g.event === 4 ? '#ffffff' : g.night ? '#ffeb87' : '#fff8c266')
     }
     c.restore()
-    this.batch?.draw(g, this.x, this.y, z, w, h, 1)
+    this.batch?.draw(g, this.x, this.y, z, w, h, blend)
   }
 }
