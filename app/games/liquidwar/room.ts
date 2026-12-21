@@ -1,4 +1,4 @@
-import type { Orders } from './battle'
+import type { Order, Orders } from './battle'
 import { MAX_TEAMS, type Rules } from './engine'
 
 /** What the host decides before a round */
@@ -22,9 +22,9 @@ export interface RoundStart extends Orders {
   team: number
 }
 
-/** One battle tick, with the keys that changed before it. */
+/** One battle tick, with the orders that changed before it. */
 export interface Beat {
-  keys: [team: number, keys: number][]
+  orders: [team: number, order: Order][]
 }
 
 export type FromRoom = { room: RoomState } | { start: RoundStart } | { beat: Beat } | { error: string }
@@ -36,6 +36,10 @@ const GENERALS = [
 ]
 
 const whole = (value: unknown, least: number, most: number) => Number.isInteger(value) && (value as number) >= least && (value as number) <= most
+
+/** Four keys as bits, or a spot on the map. */
+export const validOrder = (value: unknown): value is Order =>
+  whole(value, 0, 15) || (Array.isArray(value) && value.length === 2 && value.every(at => whole(at, 1, 4095)))
 
 /** Cleaned-up settings, or null when they make no sense. */
 export function validSetup(value: unknown): Setup | null {

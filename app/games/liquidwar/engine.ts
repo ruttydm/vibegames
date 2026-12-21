@@ -30,6 +30,8 @@ export interface Cursor {
   x: number
   y: number
   keys: number
+  /** A spot to walk to, at the same speed as the keys. */
+  aim?: { x: number; y: number }
   active: boolean
   value: number
 }
@@ -111,7 +113,7 @@ export class LiquidWar {
   }
 
   /** The floor closest to a point. */
-  private near(x: number, y: number): [number, number] {
+  near(x: number, y: number): [number, number] {
     if (this.open(x, y)) return [x, y]
     for (let r = 1; r < 100; r++) {
       for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) if (this.open(x + dx, y + dy)) return [x + dx, y + dy]
@@ -142,9 +144,12 @@ export class LiquidWar {
     for (let t = 0; t < teams; t++) {
       const c = this.cursors[t]!
       if (!c.active) continue
-      if (c.keys) {
-        const x = Math.min(w - 2, Math.max(1, c.x + (c.keys & RIGHT ? speed : 0) - (c.keys & LEFT ? speed : 0)))
-        const y = Math.min(h - 2, Math.max(1, c.y + (c.keys & DOWN ? speed : 0) - (c.keys & UP ? speed : 0)))
+      if (c.keys || c.aim) {
+        const step = (from: number, to: number) => Math.min(speed, Math.max(-speed, to - from))
+        const dx = c.aim ? step(c.x, c.aim.x) : (c.keys & RIGHT ? speed : 0) - (c.keys & LEFT ? speed : 0)
+        const dy = c.aim ? step(c.y, c.aim.y) : (c.keys & DOWN ? speed : 0) - (c.keys & UP ? speed : 0)
+        const x = Math.min(w - 2, Math.max(1, c.x + dx))
+        const y = Math.min(h - 2, Math.max(1, c.y + dy))
         const from = this.cell[c.y * w + c.x]!, to = this.cell[y * w + x]!
         if (from >= 0) mesh.seen[from * teams + t] = -1
         if (x !== c.x || y !== c.y || clock % 13 === 0) c.value--

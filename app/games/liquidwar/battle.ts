@@ -12,6 +12,8 @@ export interface Orders {
   rules: Rules
 }
 
+export type Order = number | [x: number, y: number]
+
 const WORD = (1n << 64n) - 1n
 interface Plan { x: number; y: number; go: number; rest: number }
 
@@ -33,6 +35,13 @@ export class Battle extends LiquidWar {
     this.seed ^= this.seed >> 7n
     this.seed ^= this.seed << 17n & WORD
     return Number(this.seed % BigInt(below))
+  }
+
+  /** What a player wants: keys to hold, or a spot to go to. */
+  lead(team: number, order: Order) {
+    const cursor = this.cursors[team]!
+    cursor.keys = typeof order === 'number' ? order : 0
+    cursor.aim = typeof order === 'number' ? undefined : { x: order[0], y: order[1] }
   }
 
   step() {

@@ -1,13 +1,13 @@
 import type { Peer } from 'crossws'
-import { RATE } from '../../app/games/liquidwar/battle'
+import { RATE, type Order } from '../../app/games/liquidwar/battle'
 import { MAX_TEAMS } from '../../app/games/liquidwar/engine'
-import { rollCall, validSetup, type FromRoom, type Setup } from '../../app/games/liquidwar/room'
+import { rollCall, validOrder, validSetup, type FromRoom, type Setup } from '../../app/games/liquidwar/room'
 
-// The server only deals out orders and key presses. Every browser runs the same battle from them.
+// The server only deals out what every player wants. Every browser runs the same battle from them.
 interface Seat { id: number; name: string; team: number }
 interface Round {
   timer: ReturnType<typeof setTimeout>
-  keys: Map<number, number>
+  orders: Map<number, Order>
 }
 interface Room {
   code: string
@@ -49,12 +49,12 @@ function start(room: Room) {
   const beat = () => {
     const round = room.round
     if (!round) return
-    const data = JSON.stringify({ beat: { keys: [...round.keys] } } satisfies FromRoom)
-    round.keys.clear()
+    const data = JSON.stringify({ beat: { orders: [...round.orders] } } satisfies FromRoom)
+    round.orders.clear()
     for (const [peer, seat] of room.seats) if (seat.team >= 0) peer.send(data)
   }
   room.round = {
-    keys: new Map(),
+    orders: new Map(),
     timer: setTimeout(() => {
       if (room.round) room.round.timer = setInterval(beat, 1000 / RATE)
     }, COUNT_IN)
@@ -107,7 +107,7 @@ export default defineWebSocketHandler({
     }
     const team = room.seats.get(peer)?.team ?? -1
     if (room.round) {
-      if (team >= 0 && Number.isInteger(data.keys) && data.keys >= 0 && data.keys < 16) room.round.keys.set(team, data.keys)
+      if (team >= 0 && validOrder(data.order)) room.round.orders.set(team, data.order)
       else if (data.done === true && team >= 0) {
         finish(room)
         show(room)
