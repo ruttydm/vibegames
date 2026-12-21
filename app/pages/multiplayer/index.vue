@@ -1,7 +1,6 @@
 <script setup lang="ts">
 const { getMultiplayerGames, getGameBySlug } = useGames()
 const { lobbies, fetchLobbies, subscribeToLobbies } = useLobbies()
-const multiplayer = useMultiplayer()
 
 const multiplayerGames = getMultiplayerGames()
 
@@ -16,65 +15,22 @@ onMounted(() => {
   subscribeToLobbies()
 })
 
-const createRoom = async () => {
-  if (!selectedGame.value) return
-  error.value = ''
-
+function createRoom() {
   const game = getGameBySlug(selectedGame.value)
   if (!game) return
-
-  try {
-    await multiplayer.createLobby(selectedGame.value, game.title, game.maxPlayers || 4)
-    showCreateModal.value = false
-    // Navigate to the game page
-    navigateTo(`/games/${selectedGame.value}`)
-  } catch (e) {
-    error.value = 'Failed to create room'
-  }
+  return navigateTo(game.slug === 'party' ? '/party' : '/games/snake?create=1')
 }
 
-const joinRoom = async (lobbyId: string, gameSlug: string) => {
-  error.value = ''
-  try {
-    await multiplayer.joinLobby(lobbyId)
-    navigateTo(`/games/${gameSlug}`)
-  } catch (e) {
-    error.value = 'Failed to join room'
-  }
+function joinRoom(lobbyId: string) {
+  return navigateTo({ path: '/games/snake', query: { join: lobbyId } })
 }
 
-const joinByCode = async () => {
-  if (!joinCode.value.trim()) {
-    error.value = 'Please enter a room code'
-    return
-  }
-  error.value = ''
-
-  // Find the lobby to get the game slug
-  const lobby = lobbies.value.find(l => l.id === joinCode.value.toUpperCase())
-  if (!lobby) {
-    // Try to join anyway - the server will tell us if it doesn't exist
-    try {
-      await multiplayer.joinLobby(joinCode.value.toUpperCase())
-      // We need to get the game slug from the lobby state after joining
-      if (multiplayer.lobby.gameSlug) {
-        navigateTo(`/games/${multiplayer.lobby.gameSlug}`)
-      }
-    } catch (e) {
-      error.value = 'Room not found'
-    }
-    return
-  }
-
-  await joinRoom(lobby.id, lobby.gameSlug)
+function joinByCode() {
+  const code = joinCode.value.trim().toUpperCase()
+  if (/^PRTY-[A-Z0-9]{4}$/.test(code)) return navigateTo(`/party/${code}/play`)
+  if (/^SNAK-[A-Z0-9]{4}$/.test(code)) return joinRoom(code)
+  error.value = 'Enter a code like SNAK-1234 or PRTY-1234'
 }
-
-// Watch for multiplayer errors
-watch(() => multiplayer.lobby.error, (err) => {
-  if (err) {
-    error.value = err
-  }
-})
 
 useSeoMeta({
   title: 'Multiplayer Games - Play With Friends | VibeGames',
@@ -113,7 +69,7 @@ useSeoMeta({
             placeholder="Enter room code..."
             class="flex-1 bg-arcade-bg border-2 border-arcade-border px-4 py-2 font-pixel text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-neon-cyan uppercase"
             @keyup.enter="joinByCode"
-          />
+          >
           <Button @click="joinByCode">
             <Icon name="mdi:login" class="mr-2" />
             Join
@@ -154,7 +110,7 @@ useSeoMeta({
                 size="sm"
                 variant="green"
                 :disabled="lobby.players >= lobby.maxPlayers"
-                @click="joinRoom(lobby.id, lobby.gameSlug)"
+                @click="joinRoom(lobby.id)"
               >
                 {{ lobby.players >= lobby.maxPlayers ? 'Full' : 'Join' }}
               </Button>

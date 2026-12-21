@@ -33,7 +33,6 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
         { rel: 'canonical', href: 'https://vibegames.io' }
       ]
     }
@@ -42,8 +41,7 @@ export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
     '@nuxt/fonts',
-    '@nuxt/icon',
-    '@nuxt/image'
+    '@nuxt/icon'
   ],
 
   css: ['~/assets/css/main.css'],

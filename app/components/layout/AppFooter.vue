@@ -2,8 +2,7 @@
 const currentYear = new Date().getFullYear()
 
 const socialLinks = [
-  { icon: 'mdi:github', href: '#', label: 'GitHub' },
-  { icon: 'mdi:twitter', href: '#', label: 'Twitter' }
+  { icon: 'mdi:github', href: 'https://github.com/ruttydm/vibegames', label: 'GitHub' }
 ]
 
 const footerLinks = [

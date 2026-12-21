@@ -22,14 +22,14 @@ export interface PartyPlayer {
   streak: number
   connected: boolean
   hasSubmitted: boolean
-  lastSubmission?: any
+  lastSubmission?: string | number | null
 }
 
 export interface MiniGameState {
   gameId: MiniGameId
   round: number
   totalRounds: number
-  prompt: any
+  prompt: { options?: string[], word?: string, type?: string, targetValue?: number }
 }
 
 export interface PartyRoom {
@@ -56,11 +56,26 @@ export interface PartyState {
   lastFeedback: 'correct' | 'wrong' | 'fastest' | null
 }
 
-type MessageHandler = (type: string, payload: any) => void
+type PartyEvent =
+  | { type: 'party_round_advanced', payload: { room: PartyRoom, isGameOver: boolean, isPartyOver: boolean } }
+  | { type: 'party_draw_stroke', payload: { playerId: string, stroke: string } }
+  | { type: 'party_guess_submitted', payload: { playerId: string, guess: string } }
+
+type PartyMessage = PartyEvent
+  | { type: 'party_created' | 'party_joined', payload: { room: PartyRoom, player: PartyPlayer } }
+  | { type: 'party_player_joined' | 'party_player_left' | 'party_player_ready_changed', payload: { players: PartyPlayer[], newHostId?: string, room?: PartyRoom } }
+  | { type: 'party_started' | 'party_sync' | 'party_returned_to_lobby' | 'party_phase_changed', payload: { room: PartyRoom } }
+  | { type: 'party_game_init', payload: { room: PartyRoom, controllerType: ControllerType } }
+  | { type: 'party_timer_started', payload: { endTime: number, duration: number } }
+  | { type: 'party_submission_update' | 'party_scoreboard' | 'party_ended', payload: { players: PartyPlayer[] } }
+  | { type: 'party_answer_revealed', payload: { players: PartyPlayer[], scores: Record<string, { correct: boolean }> } }
+  | { type: 'party_left' | 'party_answer_received' | 'party_vote_received' | 'party_drawing_received', payload: unknown }
+  | { type: 'party_kicked' | 'error', payload: { message: string } }
+
+type MessageHandler = (event: PartyEvent) => void
 
 // Singleton state - shared across all component instances
 let ws: WebSocket | null = null
-let isConnectedValue = false
 const messageHandlers = new Set<MessageHandler>()
 
 const sharedState = reactive<PartyState>({
@@ -74,7 +89,7 @@ const sharedState = reactive<PartyState>({
 })
 
 export function usePartyGame() {
-  const isConnected = computed(() => isConnectedValue)
+  const isConnected = computed(() => sharedState.status === 'connected')
   const state = sharedState
 
   // Computed helpers
@@ -115,13 +130,14 @@ export function usePartyGame() {
       ws = new WebSocket(wsUrl)
 
       ws.onopen = () => {
-        isConnectedValue = true
         sharedState.status = 'connected'
         resolve()
       }
 
+      const socket = ws
       ws.onclose = () => {
-        isConnectedValue = false
+        if (ws !== socket) return
+        resetState()
         sharedState.status = 'disconnected'
         ws = null
       }
@@ -133,8 +149,7 @@ export function usePartyGame() {
 
       ws.onmessage = (event) => {
         try {
-          const { type, payload } = JSON.parse(event.data)
-          handleMessage(type, payload)
+          handleMessage(JSON.parse(event.data))
         } catch (e) {
           console.error('Failed to parse message:', e)
         }
@@ -147,7 +162,6 @@ export function usePartyGame() {
       ws.close()
       ws = null
     }
-    isConnectedValue = false
     resetState()
   }
 
@@ -161,15 +175,18 @@ export function usePartyGame() {
     sharedState.lastFeedback = null
   }
 
-  function send(type: string, payload?: any) {
+  function send(type: string, payload?: unknown) {
     if (ws?.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ type, payload }))
     }
   }
 
-  function handleMessage(type: string, payload: any) {
-    // Notify all registered handlers
-    messageHandlers.forEach(handler => handler(type, payload))
+  function handleMessage(message: PartyMessage) {
+    if (message.type === 'party_draw_stroke' || message.type === 'party_guess_submitted') {
+      messageHandlers.forEach(handler => handler(message))
+      return
+    }
+    const { type, payload } = message
 
     switch (type) {
       case 'party_created':
@@ -185,12 +202,13 @@ export function usePartyGame() {
       case 'party_player_ready_changed':
         if (sharedState.room) {
           sharedState.room.players = payload.players
+          if (payload.room) sharedState.room = payload.room
           if (payload.newHostId && sharedState.currentPlayer) {
             sharedState.currentPlayer.isHost = sharedState.currentPlayer.id === payload.newHostId
           }
           // Sync currentPlayer with room players to keep all fields updated
           if (sharedState.currentPlayer) {
-            const updatedPlayer = payload.players.find((p: any) => p.id === sharedState.currentPlayer?.id)
+            const updatedPlayer = payload.players.find((p: PartyPlayer) => p.id === sharedState.currentPlayer?.id)
             if (updatedPlayer) {
               Object.assign(sharedState.currentPlayer, updatedPlayer)
             }
@@ -215,7 +233,6 @@ export function usePartyGame() {
 
       case 'party_phase_changed':
         if (sharedState.room) {
-          sharedState.room.phase = payload.phase
           sharedState.room = payload.room
         }
         break
@@ -245,6 +262,7 @@ export function usePartyGame() {
       case 'party_submission_update':
         if (sharedState.room) {
           sharedState.room.players = payload.players
+          sharedState.currentPlayer = payload.players.find(p => p.id === sharedState.currentPlayer?.id) ?? null
         }
         break
 
@@ -269,8 +287,10 @@ export function usePartyGame() {
 
       case 'party_round_advanced':
         sharedState.room = payload.room
+        sharedState.currentPlayer = payload.room.players.find(p => p.id === sharedState.currentPlayer?.id) ?? null
         sharedState.hasSubmitted = false
         sharedState.lastFeedback = null
+        messageHandlers.forEach(handler => handler(message))
         break
 
       case 'party_ended':
@@ -282,6 +302,7 @@ export function usePartyGame() {
 
       case 'party_returned_to_lobby':
         sharedState.room = payload.room
+        sharedState.currentPlayer = payload.room.players.find(p => p.id === sharedState.currentPlayer?.id) ?? null
         sharedState.hasSubmitted = false
         sharedState.lastFeedback = null
         sharedState.controllerType = 'waiting'
@@ -312,16 +333,8 @@ export function usePartyGame() {
   }
 
   async function joinParty(roomCode: string, playerName?: string) {
-    // If we're already in a different room, clear room state first (but keep connection)
-    if (sharedState.room && sharedState.room.id !== roomCode) {
-      console.log('[Party] Leaving old room:', sharedState.room.id, 'to join:', roomCode)
-      sharedState.room = null
-      sharedState.currentPlayer = null
-      sharedState.error = null
-      sharedState.controllerType = 'waiting'
-      sharedState.hasSubmitted = false
-      sharedState.lastFeedback = null
-    }
+    if (sharedState.room?.id === roomCode) return
+    if (sharedState.room) disconnect()
     await connect()
     console.log('[Party] Joining room:', roomCode, 'as:', playerName)
     send('join_party', { roomCode, playerName })
@@ -346,13 +359,13 @@ export function usePartyGame() {
   // Host-only Actions
   // ============================================
 
-  function setPhase(phase: PartyPhase, gameData?: any) {
+  function setPhase(phase: PartyPhase, gameData?: unknown) {
     if (isHost.value) {
       send('party_set_phase', { phase, gameData })
     }
   }
 
-  function initGame(gameId: MiniGameId, prompt: any, controllerType: ControllerType) {
+  function initGame(gameId: MiniGameId, prompt: unknown, controllerType: ControllerType) {
     if (isHost.value) {
       send('party_init_game', { gameId, prompt, controllerType })
     }
@@ -364,7 +377,7 @@ export function usePartyGame() {
     }
   }
 
-  function revealAnswer(correctAnswer: any, scores: Record<string, { points: number; correct: boolean }>) {
+  function revealAnswer(correctAnswer: unknown, scores: Record<string, { points: number; correct: boolean }>) {
     if (isHost.value) {
       send('party_reveal_answer', { correctAnswer, scores })
     }
@@ -404,7 +417,7 @@ export function usePartyGame() {
   // Player Actions
   // ============================================
 
-  function submitAnswer(answer: any) {
+  function submitAnswer(answer: unknown) {
     if (!sharedState.hasSubmitted) {
       send('party_submit_answer', { answer })
     }

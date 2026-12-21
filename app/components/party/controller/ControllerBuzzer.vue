@@ -83,12 +83,12 @@ watch(() => props.mode, () => {
     <!-- Tap Once Mode -->
     <template v-if="mode === 'tap_once'">
       <button
-        @click="handleTap"
         :disabled="disabled || hasSubmitted"
         class="w-48 h-48 rounded-full font-pixel text-2xl transition-all active:scale-90 disabled:opacity-50"
         :class="hasSubmitted
           ? 'bg-neon-green text-arcade-bg shadow-[0_0_50px_rgba(57,255,20,0.5)]'
           : 'bg-neon-pink text-arcade-bg animate-pulse shadow-[0_0_30px_rgba(255,46,99,0.5)]'"
+        @click="handleTap"
       >
         {{ hasSubmitted ? 'BUZZED!' : 'BUZZ!' }}
       </button>
@@ -102,9 +102,9 @@ watch(() => props.mode, () => {
       </div>
 
       <button
-        @click="handleTap"
         :disabled="disabled"
         class="w-40 h-40 rounded-full bg-neon-purple text-arcade-bg font-pixel text-xl transition-all active:scale-90 shadow-[0_0_30px_rgba(191,0,255,0.5)] disabled:opacity-50"
+        @click="handleTap"
       >
         TAP!
       </button>
@@ -122,11 +122,6 @@ watch(() => props.mode, () => {
       </div>
 
       <button
-        @touchstart.prevent="handleHoldStart"
-        @touchend.prevent="handleHoldEnd"
-        @mousedown="handleHoldStart"
-        @mouseup="handleHoldEnd"
-        @mouseleave="handleHoldEnd"
         :disabled="disabled || hasSubmitted"
         class="w-40 h-40 rounded-full font-pixel text-xl transition-all disabled:opacity-50"
         :class="isHolding
@@ -134,6 +129,11 @@ watch(() => props.mode, () => {
           : hasSubmitted
             ? 'bg-neon-cyan text-arcade-bg'
             : 'bg-neon-yellow text-arcade-bg shadow-[0_0_30px_rgba(255,215,0,0.5)]'"
+        @touchstart.prevent="handleHoldStart"
+        @touchend.prevent="handleHoldEnd"
+        @mousedown="handleHoldStart"
+        @mouseup="handleHoldEnd"
+        @mouseleave="handleHoldEnd"
       >
         {{ isHolding ? 'HOLDING...' : hasSubmitted ? 'DONE!' : 'HOLD' }}
       </button>

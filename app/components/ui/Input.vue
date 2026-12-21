@@ -7,7 +7,7 @@ interface Props extends /* @vue-ignore */ InputHTMLAttributes {
   modelValue?: string | number
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 defineEmits(['update:modelValue'])
 
 const attrs = useAttrs()
@@ -25,5 +25,5 @@ const attrs = useAttrs()
     :value="modelValue"
     v-bind="attrs"
     @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-  />
+  >
 </template>

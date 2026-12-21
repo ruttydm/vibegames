@@ -37,11 +37,11 @@ let terrainGraphics: PIXI.Graphics
 let splitX = 0
 
 // Entity arrays
-let ants: Ant[] = []
-let larvae: Larva[] = []
-let foods: Food[] = []
-let pheromones: Pheromone[] = []
-let particles: Particle[] = []
+const ants: Ant[] = []
+const larvae: Larva[] = []
+const foods: Food[] = []
+const pheromones: Pheromone[] = []
+const particles: Particle[] = []
 let queen: Queen | null = null
 
 // Grid for pheromone sensing
@@ -264,7 +264,7 @@ class Ant {
     // Interaction
     if (!this.hasFood) {
       for (let i = 0; i < foods.length; i++) {
-        const f = foods[i]
+        const f = foods[i]!
         const dx = f.x - this.x
         const dy = f.y - this.y
         if (dx * dx + dy * dy < 200) {
@@ -436,7 +436,7 @@ function addPheromone(x: number, y: number, type: 'food' | 'home') {
   const gy = Math.floor(y / CONFIG.gridSize)
   const idx = gy * gridWidth + gx
   if (idx >= 0 && idx < pheromoneGrid.length) {
-    pheromoneGrid[idx].push(p)
+    pheromoneGrid[idx]!.push(p)
   }
 }
 
@@ -596,8 +596,8 @@ function gameLoop() {
 
   // Update larvae
   for (let i = larvae.length - 1; i >= 0; i--) {
-    if (larvae[i].update()) {
-      ants.push(new Ant(larvae[i].x, larvae[i].y))
+    if (larvae[i]!.update()) {
+      ants.push(new Ant(larvae[i]!.x, larvae[i]!.y))
       larvae.splice(i, 1)
       updateUI()
     }
@@ -605,7 +605,7 @@ function gameLoop() {
 
   // Update ants
   for (let i = ants.length - 1; i >= 0; i--) {
-    if (ants[i].update()) {
+    if (ants[i]!.update()) {
       ants.splice(i, 1)
       updateUI()
     }
@@ -613,8 +613,8 @@ function gameLoop() {
 
   // Update particles
   for (let i = particles.length - 1; i >= 0; i--) {
-    if (particles[i].update()) {
-      particles[i].destroy()
+    if (particles[i]!.update()) {
+      particles[i]!.destroy()
       particles.splice(i, 1)
     }
   }
@@ -627,7 +627,7 @@ function gameLoop() {
 
   const decayRate = gameState.upgrades.pher.val
   for (let i = pheromones.length - 1; i >= 0; i--) {
-    const p = pheromones[i]
+    const p = pheromones[i]!
     p.life -= decayRate
 
     if (p.life <= 0) {
@@ -641,7 +641,7 @@ function gameLoop() {
       const gy = Math.floor(p.y / CONFIG.gridSize)
       const idx = gy * gridWidth + gx
       if (idx >= 0 && idx < pheromoneGrid.length) {
-        pheromoneGrid[idx].push(p)
+        pheromoneGrid[idx]!.push(p)
       }
     }
   }
@@ -681,9 +681,11 @@ defineExpose({ buyUpgrade })
     style="background-color: #111111"
   >
     <!-- HUD Top -->
-    <div class="absolute top-0 left-0 right-0 z-20 p-5 flex justify-between items-start pointer-events-none"
+    <div
+class="absolute top-0 left-0 right-0 z-20 p-5 flex justify-between items-start pointer-events-none"
          style="background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0) 100%);">
-      <div class="text-4xl text-emerald-400 font-bold px-5 py-2 rounded-xl pointer-events-auto"
+      <div
+class="text-4xl text-emerald-400 font-bold px-5 py-2 rounded-xl pointer-events-auto"
            style="background: rgba(0,0,0,0.6); border: 1px solid #4ade80; font-family: 'Righteous', cursive, sans-serif;">
         {{ biomass }} ☘
       </div>
@@ -695,7 +697,8 @@ defineExpose({ buyUpgrade })
 
     <!-- Tutorial -->
     <Transition name="fade">
-      <div v-if="showTutorial" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 text-center p-8 rounded-2xl pointer-events-none"
+      <div
+v-if="showTutorial" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 text-center p-8 rounded-2xl pointer-events-none"
            style="background: rgba(0,0,0,0.8); border: 1px solid #444;">
         <h1 class="text-2xl font-bold text-yellow-400 mb-2">Welcome, Overseer</h1>
         <p class="text-gray-300">Click anywhere to spawn Food.</p>
@@ -705,7 +708,8 @@ defineExpose({ buyUpgrade })
     </Transition>
 
     <!-- HUD Bottom - Upgrades -->
-    <div class="absolute bottom-0 left-0 right-0 z-20 p-5 flex gap-3 justify-center"
+    <div
+class="absolute bottom-0 left-0 right-0 z-20 p-5 flex gap-3 justify-center"
          style="background: linear-gradient(0deg, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%);">
       <button
         class="upgrade-btn"
@@ -753,7 +757,7 @@ defineExpose({ buyUpgrade })
     </div>
 
     <!-- Canvas Container -->
-    <div ref="canvasContainer" class="w-full h-full"></div>
+    <div ref="canvasContainer" class="w-full h-full"/>
   </div>
 </template>
 

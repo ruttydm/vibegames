@@ -19,33 +19,23 @@ const getModeLabel = (mode: Game['mode']) => {
   switch (mode) {
     case 'multiplayer': return 'Multiplayer'
     case 'singleplayer': return 'Solo'
+    case 'local': return 'Solo / Local 2P'
     default: return 'Solo / Multi'
   }
 }
 </script>
 
 <template>
-  <NuxtLink :to="`/games/${game.slug}`" class="block group">
+  <NuxtLink :to="game.slug === 'party' ? '/party' : `/games/${game.slug}`" class="block group">
     <Card class="overflow-hidden">
       <!-- Thumbnail -->
       <div class="relative aspect-video bg-arcade-bg overflow-hidden">
         <!-- Use regular img for SVGs to avoid Sharp processing issues -->
         <img
-          v-if="game.thumbnail?.endsWith('.svg')"
           :src="game.thumbnail"
           :alt="game.title"
           class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
-        <NuxtImg
-          v-else-if="game.thumbnail"
-          :src="game.thumbnail"
-          :alt="game.title"
-          class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-        />
-        <div v-else class="w-full h-full flex items-center justify-center">
-          <Icon name="mdi:gamepad-variant" class="text-5xl text-arcade-border" />
-        </div>
-
+        >
         <!-- Mode Badge -->
         <Badge :variant="getModeVariant(game.mode)" class="absolute top-2 right-2">
           {{ getModeLabel(game.mode) }}

@@ -3,9 +3,9 @@ import { Tone, getAudioEngine } from '~/audio/engine'
 /**
  * Play a one-shot sound effect
  */
-function playOneShot(
-  createSynth: () => Tone.Synth | Tone.NoiseSynth | Tone.PolySynth | Tone.MembraneSynth,
-  play: (synth: any) => void,
+function playOneShot<T extends Tone.Synth | Tone.NoiseSynth | Tone.PolySynth | Tone.MembraneSynth>(
+  createSynth: () => T,
+  play: (synth: T) => void,
   duration: number = 500
 ): void {
   const engine = getAudioEngine()

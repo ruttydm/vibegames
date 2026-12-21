@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type HTMLAttributes } from 'vue'
+import type { HTMLAttributes } from 'vue'
 import { cn } from '~/lib/utils'
 
 interface Props extends /* @vue-ignore */ HTMLAttributes {
@@ -8,6 +8,7 @@ interface Props extends /* @vue-ignore */ HTMLAttributes {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  class: '',
   hoverable: true
 })
 </script>

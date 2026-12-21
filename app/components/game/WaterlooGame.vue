@@ -177,16 +177,15 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch, shallowRef, nextTick } from 'vue'
 import {
+  type UNIT_TYPES,
   type GameState,
   type Unit,
-  type TerrainMap,
   Team,
   UnitState,
   CommandType,
   FormationType,
   TerrainType,
   CONFIG,
-  UNIT_TYPES,
   createInitialState,
   gameUpdate,
   selectUnitsInRect,
@@ -196,7 +195,6 @@ import {
   issueCommand,
   getTeamCounts,
   isDead,
-  dist,
   getFormationPositions
 } from '~/games/waterloo/engine'
 import { getAudioEngine } from '~/audio/engine'
@@ -227,15 +225,13 @@ const localTeam = ref(0)
 
 // Shared game state
 const gameState = shallowRef<GameState | null>(null)
-let phaserGame: any = null
+let phaserGame: Phaser.Game | null = null
 let phaserModule: typeof import('phaser') | null = null
 
 // Audio state
 const musicEnabled = ref(true)
 let audioInitialized = false
-let lastProjectileCount = 0
-let lastUnitCount = 0
-let routingUnitsPlayed = new Set<string>()
+const routingUnitsPlayed = new Set<string>()
 
 // Current formation type (changed via hotkeys 1-6)
 const currentFormationType = ref<FormationType>(FormationType.LINE)
@@ -342,7 +338,7 @@ function createBattleSceneClass(Phaser: typeof import('phaser')) {
 
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
-          const cell = cells[row][col]
+          const cell = cells[row]![col]!
           const color = terrainColors[cell.type]
 
           if (color.alpha > 0) {
@@ -561,21 +557,9 @@ function createBattleSceneClass(Phaser: typeof import('phaser')) {
       this.formationPreview.lineStyle(2, 0x00ff00, 0.8)
       this.formationPreview.strokeCircle(startX, startY, 8)
 
-      // Formation type label - show at start position
-      const formationLabels: Record<string, string> = {
-        [FormationType.LINE]: 'LINE',
-        [FormationType.COLUMN]: 'COLUMN',
-        [FormationType.SQUARE]: 'SQUARE',
-        [FormationType.WEDGE]: 'WEDGE',
-        [FormationType.SKIRMISH]: 'SKIRMISH',
-        [FormationType.HOLLOW_SQUARE]: 'HOLLOW □'
-      }
-
-      // Note: Text rendering in Phaser Graphics is limited, so we use a simple approach
-      // The formation name will be shown when command is issued as a particle
     }
 
-    update(_time: number, delta: number) {
+    override update(_time: number, delta: number) {
       if (!gameState.value || gameState.value.isGameOver) return
 
       const dt = delta / 1000
@@ -856,7 +840,7 @@ function createBattleSceneClass(Phaser: typeof import('phaser')) {
     resizeGame(width: number, height: number) {
       this.scale.resize(width, height)
       this.graphics.clear()
-      this.drawGrid()
+      this.drawTerrain()
 
       if (gameState.value) {
         gameState.value.width = width
@@ -893,8 +877,6 @@ async function startGame(multiplayer: boolean) {
   }
 
   // Reset audio tracking
-  lastProjectileCount = 0
-  lastUnitCount = 0
   routingUnitsPlayed.clear()
 
   // Dynamically import Phaser on client side
@@ -968,8 +950,8 @@ function handleResize() {
   const height = containerRef.value.clientHeight
 
   const scene = phaserGame.scene.getScene('BattleScene')
-  if (scene && 'resizeGame' in scene) {
-    (scene as any).resizeGame(width, height)
+  if (scene && 'resizeGame' in scene && typeof scene.resizeGame === 'function') {
+    scene.resizeGame(width, height)
   }
 }
 
@@ -1015,7 +997,7 @@ function changeFormation(type: FormationType, applyImmediately: boolean = true) 
   }
 
   // Calculate average facing angle
-  let avgAngle = selectedUnits.reduce((sum, u) => sum + u.angle, 0) / selectedUnits.length
+  const avgAngle = selectedUnits.reduce((sum, u) => sum + u.angle, 0) / selectedUnits.length
 
   // Get formation positions
   const positions = getFormationPositions(
@@ -1039,7 +1021,7 @@ function changeFormation(type: FormationType, applyImmediately: boolean = true) 
 
   // Assign each unit to its formation position
   sortedUnits.forEach((unit, i) => {
-    unit.targetPos = sortedPositions[i]
+    unit.targetPos = sortedPositions[i] ?? null
     unit.formationAngle = avgAngle
     unit.command = CommandType.MOVE
   })

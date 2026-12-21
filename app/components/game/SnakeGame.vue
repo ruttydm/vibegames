@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { SnakeGame, type Direction, type GameState } from '~/games/snake/engine'
+import { SnakeGame, type Direction, type GameState, type SnakeSnapshot } from '~/games/snake/engine'
 import { SnakeRenderer } from '~/games/snake/renderer'
 
 const { playSfx, startSong, stopSong } = useAudio()
 
 interface Props {
-  mode: 'singleplayer' | 'multiplayer'
+  snapshot?: SnakeSnapshot | null
+  mode?: 'singleplayer' | 'multiplayer'
   playerId?: string
   playerColor?: string
   players?: Array<{ id: string; color: string; name: string }>
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  snapshot: null,
+  players: undefined,
   mode: 'singleplayer',
   playerId: 'player1',
   playerColor: '#00fff5'
@@ -20,7 +23,7 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   (e: 'score', score: number): void
   (e: 'gameOver', winner: string | null): void
-  (e: 'action', action: string, data: any): void
+  (e: 'action', action: string, data: { direction: Direction }): void
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -29,7 +32,7 @@ const renderer = ref<SnakeRenderer | null>(null)
 const gameState = ref<GameState | null>(null)
 const isPaused = ref(false)
 const isStarted = ref(false)
-const countdown = ref(0)
+const countingDown = ref(false)
 const lastScore = ref(0)
 
 const config = {
@@ -88,6 +91,20 @@ onMounted(() => {
 
   // Initial render
   initializeGame()
+  if (props.mode === 'multiplayer') startGame()
+})
+
+watch(() => props.snapshot, snapshot => {
+  if (!snapshot || props.mode !== 'multiplayer') return
+  const snakes = new Map(snapshot.snakes.map(snake => [snake.id, snake]))
+  gameState.value = { ...snapshot, snakes }
+  renderer.value?.render(gameState.value)
+  emit('score', score.value)
+  if (snapshot.gameOver) {
+    stopSong()
+    playSfx('snake.die')
+    renderGameOver()
+  }
 })
 
 function initializeGame() {
@@ -104,18 +121,18 @@ function initializeGame() {
     })
   }
 
-  game.value.spawnFood(3)
+  if (props.mode === 'singleplayer') game.value.spawnFood(3)
   gameState.value = game.value.getState()
   renderer.value.render(gameState.value)
   isStarted.value = false
 }
 
 async function startGame() {
-  if (!game.value || isStarted.value) return
+  if (!game.value || isStarted.value || countingDown.value) return
+  countingDown.value = true
 
   // Countdown with audio
   for (let i = 3; i >= 0; i--) {
-    countdown.value = i
     renderer.value?.render(game.value.getState())
     renderer.value?.drawCountdown(i)
 
@@ -127,11 +144,13 @@ async function startGame() {
     }
 
     await new Promise(resolve => setTimeout(resolve, 800))
+    if (!game.value) return
   }
 
-  countdown.value = -1
+  countingDown.value = false
+  if (gameState.value?.gameOver) return
   isStarted.value = true
-  game.value.start()
+  if (props.mode === 'singleplayer') game.value.start()
 
   // Start theme song
   startSong('snake')
@@ -183,6 +202,8 @@ function handleKeydown(e: KeyboardEvent) {
     e.preventDefault()
   }
 
+  if (props.mode === 'multiplayer' || countingDown.value) return
+
   // Handle other keys
   if (e.key === ' ' || e.key === 'Enter') {
     e.preventDefault()
@@ -220,26 +241,10 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   game.value?.stop()
+  game.value = null
   stopSong()
 })
 
-// Expose methods for multiplayer control
-defineExpose({
-  game,
-  startGame,
-  restartGame,
-  setDirection: (playerId: string, direction: Direction) => {
-    game.value?.setDirection(playerId, direction)
-  },
-  applyRemoteState: (state: any) => {
-    if (game.value) {
-      game.value.applyState(state)
-      if (renderer.value) {
-        renderer.value.render(game.value.getState())
-      }
-    }
-  }
-})
 </script>
 
 <template>
@@ -257,7 +262,7 @@ defineExpose({
 
       <!-- Start Overlay -->
       <div
-        v-if="!isStarted && !gameState?.gameOver"
+        v-if="!isStarted && !countingDown && !gameState?.gameOver"
         class="absolute inset-0 flex items-center justify-center bg-arcade-bg/80"
       >
         <div class="text-center">
@@ -282,7 +287,7 @@ defineExpose({
 
       <div class="flex gap-2">
         <Button
-          v-if="isStarted && !gameState?.gameOver"
+          v-if="mode === 'singleplayer' && isStarted && !gameState?.gameOver"
           size="sm"
           variant="ghost"
           @click="togglePause"

@@ -88,7 +88,7 @@ useHead({
             type="text"
             placeholder="Search games..."
             class="w-full bg-arcade-surface border-2 border-arcade-border pl-10 pr-4 py-3 font-retro text-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-neon-cyan transition-colors"
-          />
+          >
         </div>
 
         <!-- Category Filter -->

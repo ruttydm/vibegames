@@ -169,7 +169,7 @@ function handleBackgroundClick(e: MouseEvent) {
     id: burstIdCounter++,
     x,
     y,
-    color: colors[Math.floor(Math.random() * colors.length)],
+    color: colors[Math.floor(Math.random() * colors.length)]!,
     angle: Math.random() * Math.PI * 2,
     velocity: 5 + Math.random() * 10
   }))
@@ -245,15 +245,15 @@ onUnmounted(() => {
             </h2>
 
             <button
-              @click="mode = 'create'"
               class="w-full py-4 px-6 bg-neon-pink/20 border-2 border-neon-pink text-neon-pink font-pixel text-sm rounded-lg hover:bg-neon-pink/30 hover:shadow-[0_0_20px_rgba(255,46,99,0.5)] transition-all"
+              @click="mode = 'create'"
             >
               HOST A PARTY
             </button>
 
             <button
-              @click="mode = 'join'"
               class="w-full py-4 px-6 bg-neon-cyan/20 border-2 border-neon-cyan text-neon-cyan font-pixel text-sm rounded-lg hover:bg-neon-cyan/30 hover:shadow-[0_0_20px_rgba(0,255,245,0.5)] transition-all"
+              @click="mode = 'join'"
             >
               JOIN A PARTY
             </button>
@@ -269,8 +269,8 @@ onUnmounted(() => {
           <!-- Create Party Form -->
           <div v-else-if="mode === 'create'" class="space-y-4">
             <button
-              @click="mode = 'select'"
               class="text-neon-cyan/70 hover:text-neon-cyan font-retro text-sm flex items-center gap-2"
+              @click="mode = 'select'"
             >
               <Icon name="mdi:arrow-left" class="w-4 h-4" />
               Back
@@ -285,11 +285,11 @@ onUnmounted(() => {
               <input
                 type="text"
                 :value="customName || playerName"
-                @input="handleNameChange"
                 maxlength="20"
                 class="w-full px-4 py-3 bg-arcade-bg border-2 border-neon-pink/50 rounded-lg text-white font-retro focus:border-neon-pink focus:outline-none"
                 placeholder="Enter your name..."
-              />
+                @input="handleNameChange"
+              >
             </div>
 
             <div v-if="error" class="text-red-400 font-retro text-sm text-center">
@@ -297,9 +297,9 @@ onUnmounted(() => {
             </div>
 
             <button
-              @click="createParty"
               :disabled="isLoading"
               class="w-full py-4 px-6 bg-neon-pink border-2 border-neon-pink text-arcade-bg font-pixel text-sm rounded-lg hover:bg-neon-pink/80 hover:shadow-[0_0_20px_rgba(255,46,99,0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              @click="createParty"
             >
               {{ isLoading ? 'CREATING...' : 'CREATE PARTY' }}
             </button>
@@ -312,8 +312,8 @@ onUnmounted(() => {
           <!-- Join Party Form -->
           <div v-else-if="mode === 'join'" class="space-y-4">
             <button
-              @click="mode = 'select'"
               class="text-neon-cyan/70 hover:text-neon-cyan font-retro text-sm flex items-center gap-2"
+              @click="mode = 'select'"
             >
               <Icon name="mdi:arrow-left" class="w-4 h-4" />
               Back
@@ -328,22 +328,22 @@ onUnmounted(() => {
               <input
                 type="text"
                 :value="customName || playerName"
-                @input="handleNameChange"
                 maxlength="20"
                 class="w-full px-4 py-3 bg-arcade-bg border-2 border-neon-cyan/50 rounded-lg text-white font-retro focus:border-neon-cyan focus:outline-none"
                 placeholder="Enter your name..."
-              />
+                @input="handleNameChange"
+              >
             </div>
 
             <div>
               <label class="block text-sm font-retro text-white/70 mb-2">Room Code</label>
               <input
-                type="text"
                 v-model="joinCode"
+                type="text"
                 maxlength="10"
                 class="w-full px-4 py-3 bg-arcade-bg border-2 border-neon-cyan/50 rounded-lg text-white font-pixel text-center text-xl tracking-widest uppercase focus:border-neon-cyan focus:outline-none"
                 placeholder="PRTY-XXXX"
-              />
+              >
             </div>
 
             <div v-if="error" class="text-red-400 font-retro text-sm text-center">
@@ -351,9 +351,9 @@ onUnmounted(() => {
             </div>
 
             <button
-              @click="joinParty"
               :disabled="isLoading || !joinCode.trim()"
               class="w-full py-4 px-6 bg-neon-cyan border-2 border-neon-cyan text-arcade-bg font-pixel text-sm rounded-lg hover:bg-neon-cyan/80 hover:shadow-[0_0_20px_rgba(0,255,245,0.5)] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              @click="joinParty"
             >
               {{ isLoading ? 'JOINING...' : 'JOIN PARTY' }}
             </button>

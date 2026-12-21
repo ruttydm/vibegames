@@ -31,11 +31,11 @@ const emit = defineEmits<{
 
     <!-- Ready Button -->
     <button
-      @click="emit('ready', !isReady)"
       class="w-full max-w-xs py-6 rounded-lg font-pixel text-xl transition-all active:scale-95"
       :class="isReady
         ? 'bg-neon-green text-arcade-bg border-2 border-neon-green shadow-[0_0_30px_rgba(57,255,20,0.5)]'
         : 'bg-arcade-surface border-2 border-neon-green/50 text-neon-green'"
+      @click="emit('ready', !isReady)"
     >
       {{ isReady ? 'READY!' : 'TAP WHEN READY' }}
     </button>

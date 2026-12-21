@@ -5,7 +5,7 @@ stack = "node"
 framework = "nuxt"
 serve = "proxy"                          # fpm | proxy | static | none
 run = "node .output/server/index.mjs"
-install = ["bun install"]
+install = ["bun install --frozen-lockfile"]
 build = ["bun run build"]
 
 [run_env]

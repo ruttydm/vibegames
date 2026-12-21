@@ -15,7 +15,7 @@ if (!game) {
 
 // Redirect party game to its dedicated route
 if (slug === 'party') {
-  navigateTo('/party')
+  await navigateTo('/party', { replace: true })
 }
 
 // Get related games from same categories
@@ -34,7 +34,7 @@ const currentScore = ref(0)
 const gameContainerRef = ref<HTMLElement | null>(null)
 
 // Multiplayer state
-const multiplayer = useMultiplayer()
+const multiplayer = reactive(useMultiplayer())
 const showCreateLobby = ref(false)
 const joinCode = ref('')
 const joinError = ref('')
@@ -63,6 +63,14 @@ const handleFullscreenChange = () => {
 // Initialize player and fullscreen listeners
 onMounted(() => {
   initPlayer()
+  if (slug === 'snake') {
+    if (typeof route.query.join === 'string') {
+      joinCode.value = route.query.join
+      joinLobby()
+    } else if (route.query.create === '1') {
+      createMultiplayerLobby()
+    }
+  }
   document.addEventListener('fullscreenchange', handleFullscreenChange)
 })
 
@@ -82,9 +90,7 @@ const openMultiplayerOptions = () => {
 // Multiplayer actions
 const createMultiplayerLobby = async () => {
   try {
-    await multiplayer.createLobby(slug, game.title, game.maxPlayers || 4, playerName.value)
-    gameMode.value = 'multiplayer'
-    showCreateLobby.value = false
+    await multiplayer.createLobby(playerName.value)
   } catch (e) {
     console.error('Failed to create lobby:', e)
   }
@@ -98,10 +104,8 @@ const joinLobby = async () => {
   joinError.value = ''
 
   try {
-    await multiplayer.joinLobby(joinCode.value.toUpperCase(), playerName.value)
-    gameMode.value = 'multiplayer'
-    showCreateLobby.value = false
-  } catch (e) {
+    await multiplayer.joinLobby(joinCode.value.trim().toUpperCase(), playerName.value)
+  } catch {
     joinError.value = 'Failed to join lobby'
   }
 }
@@ -114,18 +118,18 @@ const leaveLobby = () => {
 // Handle game events
 const handleScore = (score: number) => {
   currentScore.value = score
-  if (gameMode.value === 'multiplayer') {
-    multiplayer.updateScore(score)
-  }
 }
 
-const handleGameOver = (winner: string | null) => {
-  if (gameMode.value === 'multiplayer' && multiplayer.isHost) {
-    multiplayer.endGame(winner || undefined)
+watch(() => multiplayer.lobby.status, (status) => {
+  if (status === 'waiting') {
+    gameMode.value = 'multiplayer'
+    showCreateLobby.value = false
+  } else if (status === 'disconnected' && gameMode.value === 'multiplayer') {
+    gameMode.value = 'select'
   }
-}
+})
 
-const handleGameAction = (action: string, data: any) => {
+const handleGameAction = (action: string, data: unknown) => {
   if (gameMode.value === 'multiplayer') {
     multiplayer.sendGameAction(action, data)
   }
@@ -135,12 +139,8 @@ const handleGameAction = (action: string, data: any) => {
 watch(() => multiplayer.lobby.error, (error) => {
   if (error) {
     joinError.value = error
+    showCreateLobby.value = true
   }
-})
-
-// Check if game component exists for this slug
-const hasGameComponent = computed(() => {
-  return ['snake', 'evosim', 'antcolony', 'waterloo'].includes(slug)
 })
 
 const multiplayerPlayers = computed(() => {
@@ -233,7 +233,7 @@ useHead({
           <div class="flex flex-col sm:flex-row justify-center gap-4">
             <Button size="lg" @click="startSingleplayer">
               <Icon name="mdi:account" class="mr-2" />
-              Single Player
+              {{ game.mode === 'local' ? 'Solo or local multiplayer' : 'Single Player' }}
             </Button>
 
             <Button
@@ -317,9 +317,13 @@ useHead({
         </div>
       </div>
 
+      <div v-if="multiplayer.lobby.status === 'finished'" class="text-center mb-4">
+        <Button @click="leaveLobby">Back to game modes</Button>
+      </div>
+
       <!-- Game Container -->
       <div
-        v-if="gameMode !== 'select' && (gameMode === 'singleplayer' || multiplayer.lobby.status === 'playing')"
+        v-if="gameMode !== 'select' && (gameMode === 'singleplayer' || multiplayer.lobby.status === 'playing' || multiplayer.lobby.status === 'finished')"
         ref="gameContainerRef"
         :class="[
           'relative bg-arcade-bg',
@@ -333,37 +337,29 @@ useHead({
             :player-id="multiplayer.lobby.currentPlayer?.id || 'player1'"
             :player-color="multiplayer.lobby.currentPlayer?.color || '#00fff5'"
             :players="gameMode === 'multiplayer' ? multiplayerPlayers : undefined"
+            :snapshot="multiplayer.lobby.gameState"
             @score="handleScore"
-            @game-over="handleGameOver"
             @action="handleGameAction"
           />
         </div>
 
+        <div v-else-if="slug === 'asteroids'" class="flex justify-center p-4">
+          <AsteroidsGame mode="singleplayer" @score="handleScore" />
+        </div>
+
         <!-- EvoSim Game -->
         <div v-else-if="slug === 'evosim'" class="w-full h-full">
-          <EvoSimGame :is-fullscreen="isFullscreen" />
+          <LazyEvoSimGame :is-fullscreen="isFullscreen" />
         </div>
 
         <!-- Ant Colony Game -->
         <div v-else-if="slug === 'antcolony'" class="w-full h-full">
-          <AntColonyGame :is-fullscreen="isFullscreen" />
+          <LazyAntColonyGame :is-fullscreen="isFullscreen" />
         </div>
 
         <!-- Waterloo Mini Game -->
-        <div v-else-if="slug === 'waterloo'" class="w-full h-full" :class="isFullscreen ? '' : 'min-h-[600px]'">
-          <WaterlooGame :is-fullscreen="isFullscreen" />
-        </div>
-
-        <!-- Placeholder for other games -->
-        <div v-else class="aspect-video flex items-center justify-center">
-          <div class="text-center">
-            <Icon name="mdi:gamepad-variant" class="text-8xl text-arcade-border mb-4" />
-            <p class="font-pixel text-sm text-text-muted mb-4">Coming Soon!</p>
-            <Button @click="gameMode = 'select'">
-              <Icon name="mdi:arrow-left" class="mr-2" />
-              Back
-            </Button>
-          </div>
+        <div v-else-if="slug === 'waterloo'" class="w-full" :class="isFullscreen ? 'h-full' : 'h-[min(80vh,800px)] min-h-[600px]'">
+          <LazyWaterlooGame :is-fullscreen="isFullscreen" />
         </div>
 
         <!-- Fullscreen Controls -->
@@ -436,6 +432,7 @@ useHead({
             <Badge :variant="game.mode === 'multiplayer' ? 'multiplayer' : game.mode === 'both' ? 'cyan' : 'singleplayer'">
               <template v-if="game.mode === 'singleplayer'">Solo</template>
               <template v-else-if="game.mode === 'multiplayer'">Multiplayer</template>
+              <template v-else-if="game.mode === 'local'">Solo / Local 2P</template>
               <template v-else>Solo / Multi</template>
             </Badge>
             <span v-if="game.maxPlayers" class="font-retro text-sm text-text-muted">
@@ -509,7 +506,7 @@ useHead({
                     placeholder="Enter room code..."
                     class="w-full bg-arcade-bg border-2 border-arcade-border px-4 py-3 font-pixel text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-neon-cyan uppercase"
                     @keyup.enter="joinLobby"
-                  />
+                  >
                   <p v-if="joinError" class="font-retro text-sm text-neon-pink">{{ joinError }}</p>
                   <Button class="w-full" @click="joinLobby">
                     <Icon name="mdi:login" class="mr-2" />

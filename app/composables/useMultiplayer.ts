@@ -1,4 +1,6 @@
-export interface Player {
+import type { SnakeSnapshot } from '~/games/snake/engine'
+
+export interface LobbyPlayer {
   id: string
   name: string
   color: string
@@ -7,33 +9,29 @@ export interface Player {
   score: number
 }
 
-export interface LobbyInfo {
-  id: string
-  gameSlug: string
-  gameName: string
-  players: number
-  maxPlayers: number
-  status: string
-}
+type LobbyMessage =
+  | { type: 'lobby_created' | 'lobby_joined', payload: { lobbyId: string, gameSlug: string, gameName: string, maxPlayers: number, players: LobbyPlayer[], player: { id: string } } }
+  | { type: 'player_joined' | 'player_left' | 'player_ready_changed' | 'game_started' | 'game_ended', payload: { players: LobbyPlayer[] } }
+  | { type: 'lobby_left', payload: unknown }
+  | { type: 'game_state_sync', payload: { state: SnakeSnapshot } }
+  | { type: 'error', payload: { message: string } }
 
 export interface LobbyState {
   id: string | null
   gameSlug: string | null
   gameName: string | null
-  players: Player[]
+  players: LobbyPlayer[]
   maxPlayers: number
   status: 'disconnected' | 'connecting' | 'waiting' | 'playing' | 'finished'
-  currentPlayer: Player | null
-  gameState: Record<string, any>
+  currentPlayer: LobbyPlayer | null
+  gameState: SnakeSnapshot | null
   error: string | null
 }
 
-type MessageHandler = (type: string, payload: any) => void
 
 export function useMultiplayer() {
   const ws = ref<WebSocket | null>(null)
   const isConnected = ref(false)
-  const messageHandlers = ref<Set<MessageHandler>>(new Set())
 
   const lobby = reactive<LobbyState>({
     id: null,
@@ -43,7 +41,7 @@ export function useMultiplayer() {
     maxPlayers: 4,
     status: 'disconnected',
     currentPlayer: null,
-    gameState: {},
+    gameState: null,
     error: null
   })
 
@@ -78,7 +76,7 @@ export function useMultiplayer() {
 
       ws.value.onclose = () => {
         isConnected.value = false
-        lobby.status = 'disconnected'
+        resetLobby()
         ws.value = null
       }
 
@@ -89,8 +87,7 @@ export function useMultiplayer() {
 
       ws.value.onmessage = (event) => {
         try {
-          const { type, payload } = JSON.parse(event.data)
-          handleMessage(type, payload)
+          handleMessage(JSON.parse(event.data))
         } catch (e) {
           console.error('Failed to parse message:', e)
         }
@@ -115,20 +112,17 @@ export function useMultiplayer() {
     lobby.maxPlayers = 4
     lobby.status = 'disconnected'
     lobby.currentPlayer = null
-    lobby.gameState = {}
+    lobby.gameState = null
     lobby.error = null
   }
 
-  function send(type: string, payload?: any) {
+  function send(type: string, payload?: unknown) {
     if (ws.value?.readyState === WebSocket.OPEN) {
       ws.value.send(JSON.stringify({ type, payload }))
     }
   }
 
-  function handleMessage(type: string, payload: any) {
-    // Notify all registered handlers
-    messageHandlers.value.forEach(handler => handler(type, payload))
-
+  function handleMessage({ type, payload }: LobbyMessage) {
     switch (type) {
       case 'lobby_created':
       case 'lobby_joined':
@@ -137,18 +131,16 @@ export function useMultiplayer() {
         lobby.gameName = payload.gameName
         lobby.maxPlayers = payload.maxPlayers
         lobby.players = payload.players
-        lobby.currentPlayer = payload.player
+        lobby.currentPlayer = lobby.players.find(p => p.id === payload.player.id) ?? null
+        lobby.error = null
         lobby.status = 'waiting'
         break
 
       case 'player_joined':
       case 'player_left':
       case 'player_ready_changed':
-      case 'score_updated':
         lobby.players = payload.players
-        if (payload.newHostId && lobby.currentPlayer) {
-          lobby.currentPlayer.isHost = lobby.currentPlayer.id === payload.newHostId
-        }
+        lobby.currentPlayer = lobby.players.find(p => p.id === lobby.currentPlayer?.id) ?? null
         break
 
       case 'lobby_left':
@@ -158,7 +150,7 @@ export function useMultiplayer() {
       case 'game_started':
         lobby.status = 'playing'
         lobby.players = payload.players
-        lobby.gameState = payload.gameState
+        lobby.gameState = null
         break
 
       case 'game_state_sync':
@@ -176,15 +168,10 @@ export function useMultiplayer() {
     }
   }
 
-  function onMessage(handler: MessageHandler) {
-    messageHandlers.value.add(handler)
-    return () => messageHandlers.value.delete(handler)
-  }
-
   // Lobby actions
-  async function createLobby(gameSlug: string, gameName: string, maxPlayers: number = 4, playerName?: string) {
+  async function createLobby(playerName?: string) {
     await connect()
-    send('create_lobby', { gameSlug, gameName, maxPlayers, playerName })
+    send('create_lobby', { gameSlug: 'snake', playerName })
   }
 
   async function joinLobby(lobbyId: string, playerName?: string) {
@@ -207,26 +194,8 @@ export function useMultiplayer() {
     }
   }
 
-  function sendGameAction(action: string, data?: any) {
+  function sendGameAction(action: string, data?: unknown) {
     send('game_action', { action, data })
-  }
-
-  function updateGameState(state: Record<string, any>) {
-    if (isHost.value) {
-      send('game_state_update', { state })
-    }
-  }
-
-  function updateScore(score: number) {
-    send('update_score', { score })
-  }
-
-  function endGame(winner?: string) {
-    send('end_game', { winner })
-  }
-
-  function sendChatMessage(message: string) {
-    send('chat_message', { message })
   }
 
   // Cleanup on unmount
@@ -257,15 +226,6 @@ export function useMultiplayer() {
     startGame,
 
     // Game actions
-    sendGameAction,
-    updateGameState,
-    updateScore,
-    endGame,
-
-    // Chat
-    sendChatMessage,
-
-    // Event handling
-    onMessage
+    sendGameAction
   }
 }

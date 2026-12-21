@@ -22,7 +22,7 @@ import {
   type Camera
 } from '~/games/evosim/engine'
 import { NeuralNetwork } from '~/games/evosim/neural'
-import { INPUT_IDS, OUTPUT_IDS, NUM_INPUTS, NUM_OUTPUTS } from '~/games/evosim/genome'
+import { NUM_INPUTS, NUM_OUTPUTS } from '~/games/evosim/genome'
 
 Chart.register(...registerables)
 
@@ -30,7 +30,7 @@ const props = defineProps<{
   isFullscreen?: boolean
 }>()
 
-const emit = defineEmits<{
+defineEmits<{
   (e: 'score', score: number): void
   (e: 'gameOver', winner: string | null): void
 }>()
@@ -81,15 +81,15 @@ let lineTexture: PIXI.Texture
 
 let organisms: Organism[] = []
 let foods: Food[] = []
-let particles: Particle[] = []
+const particles: Particle[] = []
 let maxGen = 1
 let selectedOrganism: Organism | null = null
 
 const foodPool: Food[] = []
 const particlePool: Particle[] = []
 
-const foodGrid = new SpatialHash(250)
-const orgGrid = new SpatialHash(250)
+const foodGrid = new SpatialHash<Food>(250)
+const orgGrid = new SpatialHash<Organism>(250)
 
 const camera: Camera = {
   x: WORLD_W / 2,
@@ -117,7 +117,6 @@ class Organism {
   flash: number
   invuln: number
   dead: boolean
-  target: any
   speciesName: string
   reproCooldown: number
   brain: NeuralNetwork
@@ -156,7 +155,6 @@ class Organism {
     this.flash = 0
     this.invuln = 50
     this.dead = false
-    this.target = null
     this.speciesName = ''
     this.reproCooldown = 120 // Start with cooldown to prevent immediate spawn chains
   }
@@ -279,7 +277,7 @@ class Organism {
 
     // Neural network decision making
     const inputs = this.getSensorInputs()
-    const [turn, thrust] = this.brain.evaluate(inputs)
+    const [turn = 0, thrust = 0] = this.brain.evaluate(inputs)
 
     // Apply neural network outputs
     this.rotation += turn * this.stats.turnSpeed * 2 // turn is -1 to 1
@@ -626,9 +624,9 @@ function updateChart(preds: number) {
     chartInstance.data.datasets.forEach((d) => d.data.shift())
   }
   chartInstance.data.labels!.push(label)
-  chartInstance.data.datasets[0].data.push(organisms.length)
-  chartInstance.data.datasets[1].data.push(preds)
-  chartInstance.data.datasets[2].data.push(parseFloat(avg))
+  chartInstance.data.datasets[0]!.data.push(organisms.length)
+  chartInstance.data.datasets[1]!.data.push(preds)
+  chartInstance.data.datasets[2]!.data.push(parseFloat(avg))
   chartInstance.update('none')
 }
 
@@ -670,7 +668,7 @@ function drawMinimap() {
 
   ctx.fillStyle = '#064e3b'
   for (let i = 0; i < foods.length; i += 10) {
-    const f = foods[i]
+    const f = foods[i]!
     ctx.fillRect(f.x * sx, f.y * sy, 1, 1)
   }
 
@@ -795,7 +793,7 @@ function drawNeuralNetwork() {
     ctx.fillStyle = '#9ca3af'
     ctx.font = '8px monospace'
     ctx.textAlign = 'right'
-    ctx.fillText(inputLabels[i], pos.x - 8, pos.y + 3)
+    ctx.fillText(inputLabels[i] ?? '', pos.x - 8, pos.y + 3)
   }
 
   // Draw hidden neurons
@@ -841,7 +839,7 @@ function drawNeuralNetwork() {
     ctx.fillStyle = '#9ca3af'
     ctx.font = '9px monospace'
     ctx.textAlign = 'left'
-    ctx.fillText(outputLabels[i], pos.x + 10, pos.y + 3)
+    ctx.fillText(outputLabels[i] ?? '', pos.x + 10, pos.y + 3)
 
     // Value indicator
     ctx.fillStyle = '#6b7280'
@@ -1042,9 +1040,9 @@ async function initGame() {
     // Update foods
     let fc = foods.length
     for (let i = 0; i < fc; i++) {
-      const f = foods[i]
+      const f = foods[i]!
       if (f.dead) {
-        foods[i] = foods[fc - 1]
+        foods[i] = foods[fc - 1]!
         foods.pop()
         i--
         fc--
@@ -1061,7 +1059,7 @@ async function initGame() {
         for (let i = 0; i < count + 1; i++) {
           let fx: number, fy: number
           if (foods.length > 0 && Math.random() < 0.7) {
-            const p = foods[Math.floor(Math.random() * foods.length)]
+            const p = foods[Math.floor(Math.random() * foods.length)]!
             const a = Math.random() * Math.PI * 2
             const d = Math.random() * 60 + 20
             fx = p.x + Math.cos(a) * d
@@ -1080,10 +1078,10 @@ async function initGame() {
     // Update particles
     let pc = particles.length
     for (let i = 0; i < pc; i++) {
-      const p = particles[i]
+      const p = particles[i]!
       if (!p.update()) {
         particlePool.push(p)
-        particles[i] = particles[pc - 1]
+        particles[i] = particles[pc - 1]!
         particles.pop()
         i--
         pc--
@@ -1093,7 +1091,7 @@ async function initGame() {
     // Update organisms
     const preds = organisms.filter((o) => o.stats.damage > 0).length
     for (let i = organisms.length - 1; i >= 0; i--) {
-      const o = organisms[i]
+      const o = organisms[i]!
       o.update()
       orgGrid.add(o)
       if (o.dead) {
@@ -1250,7 +1248,7 @@ onUnmounted(() => {
               type="number"
               step="0.01"
               class="w-12 bg-gray-800 text-red-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-red-500"
-            />
+            >
           </div>
           <input
             v-model.number="metaRate"
@@ -1259,7 +1257,7 @@ onUnmounted(() => {
             max="0.20"
             step="0.01"
             class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-red-500"
-          />
+          >
         </div>
 
         <div>
@@ -1270,7 +1268,7 @@ onUnmounted(() => {
               type="number"
               step="0.001"
               class="w-12 bg-gray-800 text-orange-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-orange-500"
-            />
+            >
           </div>
           <input
             v-model.number="cellRate"
@@ -1279,7 +1277,7 @@ onUnmounted(() => {
             max="0.03"
             step="0.001"
             class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-          />
+          >
         </div>
 
         <div>
@@ -1289,7 +1287,7 @@ onUnmounted(() => {
               v-model.number="foodRate"
               type="number"
               class="w-12 bg-gray-800 text-emerald-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-emerald-500"
-            />
+            >
           </div>
           <input
             v-model.number="foodRate"
@@ -1298,7 +1296,7 @@ onUnmounted(() => {
             max="12"
             step="1"
             class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
-          />
+          >
         </div>
 
         <div>
@@ -1308,7 +1306,7 @@ onUnmounted(() => {
               v-model.number="foodVal"
               type="number"
               class="w-12 bg-gray-800 text-emerald-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-emerald-500"
-            />
+            >
           </div>
           <input
             v-model.number="foodVal"
@@ -1317,7 +1315,7 @@ onUnmounted(() => {
             max="200"
             step="5"
             class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
-          />
+          >
         </div>
 
         <div>
@@ -1327,7 +1325,7 @@ onUnmounted(() => {
               v-model.number="mutRate"
               type="number"
               class="w-12 bg-gray-800 text-blue-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-blue-500"
-            />
+            >
           </div>
           <input
             v-model.number="mutRate"
@@ -1336,7 +1334,7 @@ onUnmounted(() => {
             max="50"
             step="1"
             class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
-          />
+          >
         </div>
 
         <div>
@@ -1346,7 +1344,7 @@ onUnmounted(() => {
               v-model.number="batteryCapRef"
               type="number"
               class="w-12 bg-gray-800 text-yellow-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-yellow-500"
-            />
+            >
           </div>
           <input
             v-model.number="batteryCapRef"
@@ -1355,7 +1353,7 @@ onUnmounted(() => {
             max="100"
             step="5"
             class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-yellow-500"
-          />
+          >
         </div>
 
         <div>
@@ -1366,7 +1364,7 @@ onUnmounted(() => {
               type="number"
               step="0.01"
               class="w-12 bg-gray-800 text-lime-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-lime-500"
-            />
+            >
           </div>
           <input
             v-model.number="trophicEffRef"
@@ -1375,14 +1373,14 @@ onUnmounted(() => {
             max="0.25"
             step="0.01"
             class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-lime-500"
-          />
+          >
         </div>
       </div>
 
       <div class="border-t border-gray-700 pt-2 mt-1">
         <h2 class="text-xs font-semibold text-gray-400 mb-2">History</h2>
         <div class="relative h-[140px] w-full">
-          <canvas ref="chartCanvas"></canvas>
+          <canvas ref="chartCanvas"/>
         </div>
       </div>
     </div>
@@ -1408,13 +1406,13 @@ onUnmounted(() => {
         <span class="text-gray-400">Energy:</span>
         <span class="text-emerald-400">{{ insNrg }}</span>
         <span class="text-gray-400">{{ insSpecies }}</span>
-        <span class="text-purple-300"></span>
+        <span class="text-purple-300"/>
         <span class="text-gray-400">Brain:</span>
         <span class="text-cyan-300">{{ insBrain }}</span>
       </div>
       <!-- Neural Network Visualization -->
       <div class="border-t border-gray-600 pt-2">
-        <canvas ref="neuralCanvas" width="256" height="160" class="w-full rounded" style="background: rgba(0,0,0,0.3);"></canvas>
+        <canvas ref="neuralCanvas" width="256" height="160" class="w-full rounded" style="background: rgba(0,0,0,0.3);"/>
       </div>
     </div>
 
@@ -1426,11 +1424,11 @@ onUnmounted(() => {
         border: 2px solid #374151;
       "
     >
-      <canvas ref="minimapCanvas" width="160" height="160"></canvas>
+      <canvas ref="minimapCanvas" width="160" height="160"/>
     </div>
 
     <!-- Canvas Container -->
-    <div ref="canvasContainer" class="w-full h-full"></div>
+    <div ref="canvasContainer" class="w-full h-full"/>
   </div>
 </template>
 

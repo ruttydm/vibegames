@@ -52,7 +52,7 @@ const copyToClipboard = async () => {
         :src="qrCodeDataUrl"
         alt="QR Code to join party"
         class="w-48 h-48"
-      />
+      >
       <div v-else class="w-48 h-48 flex items-center justify-center">
         <Icon name="mdi:loading" class="w-8 h-8 text-neon-cyan animate-spin" />
       </div>
@@ -64,9 +64,9 @@ const copyToClipboard = async () => {
       <div class="flex items-center gap-2">
         <span class="text-3xl font-pixel text-neon-yellow tracking-wider">{{ roomCode }}</span>
         <button
-          @click="copyToClipboard"
           class="p-2 text-neon-cyan/70 hover:text-neon-cyan transition-colors"
           title="Copy join link"
+          @click="copyToClipboard"
         >
           <Icon name="mdi:content-copy" class="w-5 h-5" />
         </button>

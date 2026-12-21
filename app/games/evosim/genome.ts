@@ -153,6 +153,7 @@ function addConnection(brain: BrainGenome): boolean {
     const to = toNeurons[Math.floor(Math.random() * toNeurons.length)]
 
     // Can't connect to itself
+    if (!from || !to) return false
     if (from.id === to.id) continue
 
     // Check if connection exists
@@ -186,7 +187,7 @@ function addNeuron(brain: BrainGenome): boolean {
   if (enabledConnections.length === 0) return false
 
   // Pick random connection to split
-  const conn = enabledConnections[Math.floor(Math.random() * enabledConnections.length)]
+  const conn = enabledConnections[Math.floor(Math.random() * enabledConnections.length)]!
 
   // Disable original connection
   conn.enabled = false
@@ -228,7 +229,7 @@ function removeConnection(brain: BrainGenome): boolean {
   const enabledConnections = brain.connections.filter(c => c.enabled)
   if (enabledConnections.length <= 2) return false // Keep at least some connections
 
-  const conn = enabledConnections[Math.floor(Math.random() * enabledConnections.length)]
+  const conn = enabledConnections[Math.floor(Math.random() * enabledConnections.length)]!
   conn.enabled = false
   return true
 }
@@ -239,7 +240,7 @@ function removeConnection(brain: BrainGenome): boolean {
 function toggleConnection(brain: BrainGenome): boolean {
   if (brain.connections.length === 0) return false
 
-  const conn = brain.connections[Math.floor(Math.random() * brain.connections.length)]
+  const conn = brain.connections[Math.floor(Math.random() * brain.connections.length)]!
   conn.enabled = !conn.enabled
   return true
 }

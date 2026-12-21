@@ -168,7 +168,7 @@ useHead({
           <NuxtLink
             v-for="lobby in lobbies"
             :key="lobby.id"
-            :to="`/games/${lobby.gameSlug}`"
+            :to="{ path: '/games/snake', query: { join: lobby.id } }"
             class="flex items-center justify-between p-4 bg-arcade-surface border-2 border-arcade-border hover:border-neon-green transition-colors"
           >
             <div class="flex items-center gap-4">
@@ -182,7 +182,7 @@ useHead({
               <span class="font-retro text-sm text-text-secondary">
                 {{ lobby.players }}/{{ lobby.maxPlayers }} players
               </span>
-              <Button size="sm" variant="green" @click.prevent>Join</Button>
+              <Button size="sm" variant="green" as="span">Join</Button>
             </div>
           </NuxtLink>
 
