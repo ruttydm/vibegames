@@ -21,11 +21,11 @@ function generateRoomCode(): string {
 }
 
 function getPlayerColor(index: number): string {
-  return colors[index % colors.length]
+  return colors[index % colors.length]!
 }
 
 function getPlayerAvatar(index: number): string {
-  return avatars[index % avatars.length]
+  return avatars[index % avatars.length]!
 }
 
 export type PartyPhase =
@@ -53,16 +53,16 @@ export interface PartyPlayer {
   streak: number
   connected: boolean
   hasSubmitted: boolean
-  lastSubmission: any
+  lastSubmission: unknown
 }
 
 export interface MiniGameState {
   gameId: MiniGameId
   round: number
   totalRounds: number
-  prompt: any
-  correctAnswer?: any
-  submissions: Map<string, { answer: any; timestamp: number }>
+  prompt: unknown
+  correctAnswer?: unknown
+  submissions: Map<string, { answer: unknown; timestamp: number }>
   turnPlayerId?: string
   drawingData?: string[]
 }
@@ -123,12 +123,12 @@ class PartyManager {
   joinRoom(roomId: string, peer: Peer, playerName?: string): PartyPlayer | null {
     const room = this.rooms.get(roomId)
     if (!room) return null
-    if (room.players.size >= room.maxPlayers) return null
+    if (room.players.size - 1 >= room.maxPlayers) return null
     if (room.phase !== 'lobby') return null
 
     const playerId = peer.id || crypto.randomUUID()
     const isHost = room.players.size === 0
-    const playerIndex = room.players.size
+    const playerIndex = isHost ? 0 : room.players.size - 1
 
     const player: PartyPlayer = {
       id: playerId,
@@ -180,6 +180,12 @@ class PartyManager {
       if (newHost) {
         newHost.isHost = true
         room.hostId = newHost.id
+        // The display owns the prompts and timers. A new host starts from the lobby.
+        room.phase = 'lobby'
+        room.currentGameIndex = 0
+        room.miniGame = null
+        room.timerEndTime = null
+        for (const remaining of room.players.values()) remaining.isReady = false
       }
     }
 
@@ -256,13 +262,13 @@ class PartyManager {
     return room
   }
 
-  initMiniGame(roomId: string, gameId: MiniGameId, prompt: any): PartyRoom | null {
+  initMiniGame(roomId: string, gameId: MiniGameId, prompt: unknown): PartyRoom | null {
     const room = this.rooms.get(roomId)
     if (!room) return null
 
     room.miniGame = {
       gameId,
-      round: 1,
+      round: room.miniGame?.gameId === gameId ? room.miniGame.round : 1,
       totalRounds: room.roundsPerGame,
       prompt,
       submissions: new Map()
@@ -278,7 +284,7 @@ class PartyManager {
     return room
   }
 
-  submitAnswer(playerId: string, answer: any): { room: PartyRoom; allSubmitted: boolean } | null {
+  submitAnswer(playerId: string, answer: unknown): { room: PartyRoom; allSubmitted: boolean } | null {
     const room = this.getPlayerRoom(playerId)
     if (!room || !room.miniGame) return null
 
@@ -367,6 +373,7 @@ class PartyManager {
 
     if (isGameOver) {
       room.currentGameIndex++
+      room.miniGame = null
     }
 
     const isPartyOver = room.currentGameIndex >= room.games.length
@@ -380,7 +387,7 @@ class PartyManager {
     return this.rooms.get(roomId)
   }
 
-  broadcastToRoom(roomId: string, message: any, excludePlayer?: string): void {
+  broadcastToRoom(roomId: string, message: unknown, excludePlayer?: string): void {
     const room = this.rooms.get(roomId)
     if (!room) return
 
@@ -396,7 +403,7 @@ class PartyManager {
     }
   }
 
-  sendToPlayer(playerId: string, message: any): void {
+  sendToPlayer(playerId: string, message: unknown): void {
     const room = this.getPlayerRoom(playerId)
     if (!room) return
 
@@ -422,7 +429,7 @@ class PartyManager {
     streak: number
     connected: boolean
     hasSubmitted: boolean
-    lastSubmission: any
+    lastSubmission: unknown
   }> {
     return Array.from(room.players.values()).map(p => ({
       id: p.id,
@@ -443,7 +450,7 @@ class PartyManager {
   getSerializableRoom(room: PartyRoom): {
     id: string
     phase: PartyPhase
-    players: ReturnType<typeof this.getSerializablePlayers>
+    players: ReturnType<PartyManager['getSerializablePlayers']>
     maxPlayers: number
     hostId: string | null
     currentGame: MiniGameId | null
@@ -453,7 +460,7 @@ class PartyManager {
       gameId: MiniGameId
       round: number
       totalRounds: number
-      prompt: any
+      prompt: unknown
     } | null
     timerEndTime: number | null
     timerDuration: number
@@ -482,7 +489,7 @@ class PartyManager {
     const shuffled = [...array]
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
-      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+      ;[shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!]
     }
     return shuffled
   }

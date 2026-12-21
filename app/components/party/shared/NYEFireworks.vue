@@ -27,7 +27,7 @@ const colors = ['#ff2e63', '#00fff5', '#ffd700', '#39ff14', '#bf00ff', '#ff6b35'
 
 function createFirework(x: number, y: number) {
   const particleCount = props.intensity === 'high' ? 50 : props.intensity === 'medium' ? 30 : 15
-  const color = colors[Math.floor(Math.random() * colors.length)]
+  const color = colors[Math.floor(Math.random() * colors.length)]!
 
   for (let i = 0; i < particleCount; i++) {
     const angle = (Math.PI * 2 / particleCount) * i + Math.random() * 0.3
@@ -60,7 +60,7 @@ function createConfetti() {
       y: -20,
       vx: (Math.random() - 0.5) * 2,
       vy: 2 + Math.random() * 3,
-      color: colors[Math.floor(Math.random() * colors.length)],
+      color: colors[Math.floor(Math.random() * colors.length)]!,
       size: 5 + Math.random() * 10,
       life: 200 + Math.random() * 100,
       maxLife: 200 + Math.random() * 100,
@@ -78,7 +78,7 @@ function animate() {
 
   // Update and draw particles
   for (let i = particles.value.length - 1; i >= 0; i--) {
-    const p = particles.value[i]
+    const p = particles.value[i]!
 
     // Update position
     p.x += p.vx

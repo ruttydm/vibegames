@@ -31,7 +31,6 @@ function vibrate() {
     <button
       v-for="(option, index) in options"
       :key="index"
-      @click="handleSelect(index); vibrate()"
       :disabled="disabled || selectedIndex !== undefined"
       class="relative rounded-xl font-pixel text-arcade-bg transition-all active:scale-95 disabled:opacity-50 flex flex-col items-center justify-center gap-2 min-h-[120px]"
       :class="[
@@ -39,6 +38,7 @@ function vibrate() {
         selectedIndex === index ? 'ring-4 ring-white ring-offset-2 ring-offset-arcade-bg scale-105' : '',
         selectedIndex !== undefined && selectedIndex !== index ? 'opacity-30' : ''
       ]"
+      @click="handleSelect(index); vibrate()"
     >
       <span class="text-4xl font-bold">{{ buttonLabels[index] }}</span>
       <span class="text-xs px-2 text-center leading-tight">{{ option }}</span>

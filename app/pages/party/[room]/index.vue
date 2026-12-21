@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePartyGame, type PartyPhase, type MiniGameId, type ControllerType } from '~/composables/usePartyGame'
+import { usePartyGame, type ControllerType } from '~/composables/usePartyGame'
 import { usePlayer } from '~/composables/usePlayer'
 import {
   getRandomTrivia,
@@ -95,8 +95,7 @@ const currentPromptIndex = ref(0)
 
 // Current game state
 const showingAnswer = ref(false)
-const correctAnswer = ref<any>(null)
-const currentSubmissions = ref<Map<string, any>>(new Map())
+const correctAnswer = ref<string | string[] | null | undefined>(null)
 const timerInterval = ref<ReturnType<typeof setInterval> | null>(null)
 const timerDisplay = ref(0)
 
@@ -104,6 +103,18 @@ const timerDisplay = ref(0)
 const drawingGuess = ref('')
 const drawingGuessResult = ref<'correct' | 'wrong' | null>(null)
 const drawingRoundEnded = ref(false)
+
+const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
+function schedule(callback: () => void, delay: number) {
+  const timer = setTimeout(() => {
+    pendingTimers.delete(timer)
+    callback()
+  }, delay)
+  pendingTimers.add(timer)
+}
+onUnmounted(() => {
+  for (const timer of pendingTimers) clearTimeout(timer)
+})
 
 // Initialize connection
 onMounted(async () => {
@@ -141,13 +152,20 @@ watch(() => party.state.error, (error) => {
   }
 })
 
+onUnmounted(() => unsubscribe())
+onBeforeRouteLeave(() => party.disconnect())
+
 // Listen for player submissions
-party.onMessage((type, payload) => {
-  if (type === 'party_submission_update') {
-    // Update UI to show who has submitted
-  }
+const unsubscribe = party.onMessage(({ type, payload }) => {
   if (type === 'party_guess_submitted') {
     handleGuess(payload.playerId, payload.guess)
+  } else if (type === 'party_round_advanced') {
+    if (payload.isPartyOver) party.endParty()
+    else if (payload.isGameOver) schedule(startNextGame, 2000)
+    else {
+      currentPromptIndex.value++
+      startRound()
+    }
   }
 })
 
@@ -166,7 +184,7 @@ function startParty() {
   party.startParty()
 
   // After brief intro, start first game
-  setTimeout(() => {
+  schedule(() => {
     startNextGame()
   }, 3000)
 }
@@ -182,7 +200,7 @@ function startNextGame() {
   party.setPhase('game_intro', { game: currentGame })
 
   // After intro, start first round
-  setTimeout(() => {
+  schedule(() => {
     startRound()
   }, 4000)
 }
@@ -193,14 +211,13 @@ function startRound() {
 
   showingAnswer.value = false
   correctAnswer.value = null
-  currentSubmissions.value = new Map()
 
   // Reset drawing game state
   drawingGuess.value = ''
   drawingGuessResult.value = null
   drawingRoundEnded.value = false
 
-  let prompt: any
+  let prompt: TriviaQuestion | ReactionChallenge | { text?: string } | { word?: string } | undefined
   let controllerType: ControllerType = 'buttons'
   let duration = 30
 
@@ -223,10 +240,11 @@ function startRound() {
     case 'reaction':
       prompt = reactionChallenges.value[currentPromptIndex.value]
       controllerType = 'buzzer'
-      duration = prompt.duration || 10
+      duration = prompt?.duration || 10
       break
   }
 
+  if (!prompt) return
   party.initGame(currentGame, prompt, controllerType)
   party.setPhase('round_active')
   party.startTimer(duration)
@@ -261,6 +279,7 @@ function endRound() {
   switch (currentGame) {
     case 'trivia': {
       const question = triviaQuestions.value[currentPromptIndex.value]
+      if (!question) return
       correctAnswer.value = question.options[question.correctIndex]
 
       players.forEach(p => {
@@ -277,7 +296,7 @@ function endRound() {
       // Count votes for each player
       const voteCounts: Record<string, number> = {}
       players.forEach(p => {
-        if (p.hasSubmitted && p.lastSubmission) {
+        if (p.hasSubmitted && typeof p.lastSubmission === 'string') {
           voteCounts[p.lastSubmission] = (voteCounts[p.lastSubmission] || 0) + 1
         }
       })
@@ -299,7 +318,7 @@ function endRound() {
       // Score: points for receiving votes + bonus for voting with majority
       players.forEach(p => {
         const votesReceived = voteCounts[p.id] || 0
-        const votedForWinner = winners.includes(p.lastSubmission)
+        const votedForWinner = typeof p.lastSubmission === 'string' && winners.includes(p.lastSubmission)
         scores[p.id] = {
           points: (votesReceived * 20) + (votedForWinner ? 50 : 0),
           correct: votesReceived > 0
@@ -309,6 +328,7 @@ function endRound() {
     }
     case 'reaction': {
       const challenge = reactionChallenges.value[currentPromptIndex.value]
+      if (!challenge) return
 
       if (challenge.type === 'mash_buttons') {
         // Score by tap count (stored as submission)
@@ -325,7 +345,7 @@ function endRound() {
         const targetTime = challenge.targetValue || 0
         players.forEach(p => {
           if (p.hasSubmitted) {
-            const diff = Math.abs((p.lastSubmission || 0) - targetTime)
+            const diff = Math.abs(Number(p.lastSubmission) - targetTime)
             const points = Math.max(0, 100 - Math.floor(diff / 100))
             scores[p.id] = {
               points,
@@ -356,48 +376,27 @@ function endRound() {
   party.revealAnswer(correctAnswer.value, scores)
 
   // After reveal, show scoreboard
-  setTimeout(() => {
+  schedule(() => {
     party.setPhase('round_scoreboard')
     party.showScoreboard()
 
     // Then advance to next round or game
-    setTimeout(() => {
+    schedule(() => {
       advanceGame()
     }, 5000)
   }, 4000)
 }
 
 function advanceGame() {
-  currentPromptIndex.value++
-
-  const totalRounds = 3 // Rounds per mini-game
-  const miniGame = party.state.room?.miniGame
-
-  if (currentPromptIndex.value >= totalRounds) {
-    // This mini-game is done, advance to next
-    party.advanceRound()
-
-    // Check if party is over
-    const room = party.state.room
-    if (room && room.currentGameIndex >= room.totalGames) {
-      // Party over!
-      party.endParty()
-    } else {
-      // Start next mini-game
-      setTimeout(() => {
-        startNextGame()
-      }, 2000)
-    }
-  } else {
-    // Continue with next round
-    startRound()
-  }
+  // Wait for the server to confirm the new round before selecting its prompt.
+  party.advanceRound()
 }
 
 function handleGuess(playerId: string, guess: string) {
   // For drawing game - check if guess matches word
   if (party.state.room?.currentGame === 'drawing' && !drawingRoundEnded.value) {
-    const currentWord = drawingPrompts.value[currentPromptIndex.value].toLowerCase()
+    const currentWord = drawingPrompts.value[currentPromptIndex.value]?.toLowerCase()
+    if (!currentWord) return
     if (guess.toLowerCase().includes(currentWord)) {
       // Correct guess!
       drawingRoundEnded.value = true
@@ -411,10 +410,10 @@ function handleGuess(playerId: string, guess: string) {
         clearInterval(timerInterval.value)
         timerInterval.value = null
       }
-      setTimeout(() => {
+      schedule(() => {
         party.setPhase('round_scoreboard')
         party.showScoreboard()
-        setTimeout(() => advanceGame(), 3000)
+        schedule(() => advanceGame(), 3000)
       }, 2000)
     }
   }
@@ -423,7 +422,8 @@ function handleGuess(playerId: string, guess: string) {
 function submitDrawingGuess() {
   if (!drawingGuess.value.trim() || drawingRoundEnded.value) return
 
-  const currentWord = drawingPrompts.value[currentPromptIndex.value].toLowerCase()
+  const currentWord = drawingPrompts.value[currentPromptIndex.value]?.toLowerCase()
+  if (!currentWord) return
   const guess = drawingGuess.value.trim().toLowerCase()
 
   if (guess === currentWord || currentWord.includes(guess) || guess.includes(currentWord)) {
@@ -443,14 +443,14 @@ function submitDrawingGuess() {
       clearInterval(timerInterval.value)
       timerInterval.value = null
     }
-    setTimeout(() => {
+    schedule(() => {
       party.setPhase('round_scoreboard')
       party.showScoreboard()
-      setTimeout(() => advanceGame(), 3000)
+      schedule(() => advanceGame(), 3000)
     }, 2000)
   } else {
     drawingGuessResult.value = 'wrong'
-    setTimeout(() => {
+    schedule(() => {
       drawingGuessResult.value = null
     }, 1500)
   }
@@ -488,7 +488,7 @@ watch(() => party.phase.value, (phase) => {
     // Show brief fireworks on reveal
     fireworksIntensity.value = 'low'
     showFireworks.value = true
-    setTimeout(() => {
+    schedule(() => {
       if (party.phase.value !== 'game_results') {
         showFireworks.value = false
       }
@@ -683,10 +683,10 @@ const currentPrompt = computed(() => {
               placeholder="Type a guess..."
               class="flex-1 px-4 py-3 bg-arcade-surface border-2 border-neon-cyan/30 rounded-lg font-retro text-white focus:border-neon-cyan focus:outline-none"
               @keyup.enter="submitDrawingGuess"
-            />
+            >
             <button
-              @click="submitDrawingGuess"
               class="px-6 py-3 bg-neon-cyan/20 border-2 border-neon-cyan text-neon-cyan font-pixel rounded-lg hover:bg-neon-cyan/30 transition-all"
+              @click="submitDrawingGuess"
             >
               GUESS
             </button>
@@ -757,7 +757,7 @@ const currentPrompt = computed(() => {
     <!-- SCOREBOARD PHASE -->
     <div v-else-if="party.phase.value === 'round_scoreboard'" class="animate-fade-in">
       <PartyScoreboard
-        :players="party.players.value"
+        :players="party.gamePlayers.value"
         :title="`Round ${currentPromptIndex + 1} Results`"
         show-round-score
       />
@@ -770,13 +770,13 @@ const currentPrompt = computed(() => {
       </h1>
 
       <PartyScoreboard
-        :players="party.players.value"
+        :players="party.gamePlayers.value"
         title="Final Scores"
       />
 
       <button
-        @click="returnToLobby"
         class="mt-8 px-8 py-4 bg-neon-cyan/20 border-2 border-neon-cyan text-neon-cyan font-pixel text-lg rounded-lg hover:bg-neon-cyan/30 transition-all"
+        @click="returnToLobby"
       >
         PLAY AGAIN
       </button>

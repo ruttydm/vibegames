@@ -280,9 +280,9 @@ export function createNapoleonicMarch(): NapoleonicMarch {
   let snareDrum: Tone.NoiseSynth | null = null
   let bassDrum: Tone.MembraneSynth | null = null
   let fife: Tone.Synth | null = null
-  let snarePattern: Tone.Pattern<string> | null = null
+  let snarePattern: Tone.Sequence<boolean> | null = null
   let bassPattern: Tone.Sequence<number> | null = null
-  let melodyPart: Tone.Part<{ time: number; note: string; duration: string }> | null = null
+  let melodyPart: Tone.Part<{ time: string; note: string; duration: string }> | null = null
 
   // Military march in D major, 4/4 time at 120 BPM
   // Melody inspired by period military marches

@@ -1,6 +1,5 @@
 import type { Game, Category } from '~/types/game'
 
-// Sample games data - replace with actual games as you build them
 const games: Game[] = [
   {
     slug: 'snake',
@@ -19,36 +18,6 @@ const games: Game[] = [
     featured: true
   },
   {
-    slug: 'pong',
-    title: 'Pong',
-    description: 'The classic table tennis game. First to 10 wins!',
-    thumbnail: '/games/pong/thumbnail.png',
-    categories: ['arcade', 'classic', 'sports'],
-    mode: 'both',
-    controls: [
-      { key: 'W/S', action: 'Player 1 Move' },
-      { key: 'Up/Down', action: 'Player 2 Move' }
-    ],
-    minPlayers: 1,
-    maxPlayers: 2,
-    featured: true
-  },
-  {
-    slug: 'tetris',
-    title: 'Block Drop',
-    description: 'Stack the falling blocks. Clear lines to score!',
-    thumbnail: '/games/tetris/thumbnail.png',
-    categories: ['puzzle', 'classic'],
-    mode: 'singleplayer',
-    controls: [
-      { key: 'Left/Right', action: 'Move' },
-      { key: 'Up', action: 'Rotate' },
-      { key: 'Down', action: 'Soft Drop' },
-      { key: 'Space', action: 'Hard Drop' }
-    ],
-    featured: true
-  },
-  {
     slug: 'asteroids',
     title: 'Asteroids',
     description: 'Blast through space! Destroy asteroids, avoid collisions, and survive as long as you can in this classic arcade shooter.',
@@ -61,56 +30,6 @@ const games: Game[] = [
       { key: 'P / Escape', action: 'Pause' }
     ],
     featured: true
-  },
-  {
-    slug: 'breakout',
-    title: 'Breakout',
-    description: 'Break all the bricks with your ball and paddle.',
-    thumbnail: '/games/breakout/thumbnail.png',
-    categories: ['arcade', 'classic'],
-    mode: 'singleplayer',
-    controls: [
-      { key: 'Left/Right', action: 'Move Paddle' },
-      { key: 'Space', action: 'Launch Ball' }
-    ]
-  },
-  {
-    slug: 'space-invaders',
-    title: 'Space Invaders',
-    description: 'Defend Earth from waves of alien invaders!',
-    thumbnail: '/games/space-invaders/thumbnail.png',
-    categories: ['arcade', 'shooter', 'classic'],
-    mode: 'singleplayer',
-    controls: [
-      { key: 'Left/Right', action: 'Move' },
-      { key: 'Space', action: 'Shoot' }
-    ]
-  },
-  {
-    slug: 'memory',
-    title: 'Memory Match',
-    description: 'Find matching pairs. Test your memory!',
-    thumbnail: '/games/memory/thumbnail.png',
-    categories: ['puzzle', 'card'],
-    mode: 'both',
-    controls: [
-      { key: 'Mouse', action: 'Click to flip cards' }
-    ],
-    minPlayers: 1,
-    maxPlayers: 4
-  },
-  {
-    slug: 'racing',
-    title: 'Pixel Racer',
-    description: 'Race against time on endless tracks.',
-    thumbnail: '/games/racing/thumbnail.png',
-    categories: ['racing', 'arcade'],
-    mode: 'singleplayer',
-    controls: [
-      { key: 'Left/Right', action: 'Steer' },
-      { key: 'Up', action: 'Accelerate' },
-      { key: 'Down', action: 'Brake' }
-    ]
   },
   {
     slug: 'evosim',
@@ -145,7 +64,7 @@ const games: Game[] = [
     description: 'Command your Napoleonic army in epic tactical battles! Deploy infantry, cavalry, and artillery in formation combat.',
     thumbnail: '/games/waterloo/thumbnail.svg',
     categories: ['strategy', 'simulation'],
-    mode: 'both',
+    mode: 'local',
     controls: [
       { key: 'Left-Click / Drag', action: 'Select units' },
       { key: 'Right-Click', action: 'Move / Attack' },
@@ -174,12 +93,8 @@ const games: Game[] = [
 
 const categories: Category[] = [
   { slug: 'arcade', name: 'Arcade', icon: 'mdi:pac-man' },
-  { slug: 'puzzle', name: 'Puzzle', icon: 'mdi:puzzle' },
-  { slug: 'racing', name: 'Racing', icon: 'mdi:car-sports' },
   { slug: 'shooter', name: 'Shooter', icon: 'mdi:target' },
   { slug: 'classic', name: 'Classic', icon: 'mdi:gamepad-classic' },
-  { slug: 'sports', name: 'Sports', icon: 'mdi:basketball' },
-  { slug: 'card', name: 'Card', icon: 'mdi:cards' },
   { slug: 'strategy', name: 'Strategy', icon: 'mdi:chess-knight' },
   { slug: 'party', name: 'Party', icon: 'mdi:party-popper' },
   { slug: 'simulation', name: 'Simulation', icon: 'mdi:dna' }

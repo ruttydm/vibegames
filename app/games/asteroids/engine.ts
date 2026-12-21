@@ -247,15 +247,15 @@ export class AsteroidsEngine {
 
     // Bullet vs Asteroid
     for (let i = bullets.length - 1; i >= 0; i--) {
-      const bullet = bullets[i]
+      const bullet = bullets[i]!
       for (let j = asteroids.length - 1; j >= 0; j--) {
-        const asteroid = asteroids[j]
+        const asteroid = asteroids[j]!
         if (this.distance(bullet, asteroid) < asteroid.radius) {
           // Remove bullet
           bullets.splice(i, 1)
           // Handle asteroid destruction
           this.destroyAsteroid(j)
-          this.onSound?.('asteroids.explosion')
+          this.onSound?.('score.up')
           break
         }
       }
@@ -273,7 +273,7 @@ export class AsteroidsEngine {
   }
 
   private destroyAsteroid(index: number): void {
-    const asteroid = this.state.asteroids[index]
+    const asteroid = this.state.asteroids[index]!
     this.state.score += this.config.asteroidPoints[asteroid.size]
     this.createExplosion(asteroid.x, asteroid.y, 10 + Math.floor(asteroid.radius / 2))
 
@@ -308,7 +308,7 @@ export class AsteroidsEngine {
 
   private shipHit(): void {
     this.createExplosion(this.state.ship.x, this.state.ship.y, 20, '#0ff')
-    this.onSound?.('asteroids.death')
+    this.onSound?.('snake.die')
     this.state.lives--
 
     if (this.state.lives <= 0) {
@@ -383,7 +383,7 @@ export class AsteroidsEngine {
 
     // Update bullets
     for (let i = bullets.length - 1; i >= 0; i--) {
-      const bullet = bullets[i]
+      const bullet = bullets[i]!
       bullet.x += bullet.vx * dt
       bullet.y += bullet.vy * dt
       bullet.life -= dt
@@ -396,7 +396,7 @@ export class AsteroidsEngine {
 
     // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
-      const particle = particles[i]
+      const particle = particles[i]!
       particle.x += particle.vx * dt
       particle.y += particle.vy * dt
       particle.life -= dt
@@ -423,7 +423,7 @@ export class AsteroidsEngine {
     // Brief invulnerability on new level
     this.state.ship.invulnerable = true
     this.state.ship.invulnerableTime = 2
-    this.onSound?.('asteroids.levelup')
+    this.onSound?.('powerup')
   }
 
   private gameLoop = (timestamp: number): void => {
@@ -494,7 +494,7 @@ export class AsteroidsEngine {
       life: this.config.bulletLife
     })
 
-    this.onSound?.('asteroids.shoot')
+    this.onSound?.('ui.click')
   }
 
   getState(): GameState {

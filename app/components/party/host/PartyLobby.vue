@@ -56,9 +56,9 @@ const emit = defineEmits<{
           <!-- Kick button (host only) -->
           <button
             v-if="isHost"
-            @click="emit('kick', player.id)"
             class="absolute -top-2 -left-2 p-1 bg-red-500/20 hover:bg-red-500/40 border border-red-500/50 rounded-full transition-colors"
             title="Remove player"
+            @click="emit('kick', player.id)"
           >
             <Icon name="mdi:close" class="w-3 h-3 text-red-400" />
           </button>
@@ -102,9 +102,9 @@ const emit = defineEmits<{
     <!-- Start Button (Host only) -->
     <button
       v-if="isHost"
-      @click="emit('start')"
       :disabled="!canStart"
       class="px-12 py-4 bg-neon-green/20 border-2 border-neon-green text-neon-green font-pixel text-lg rounded-lg transition-all disabled:opacity-30 disabled:cursor-not-allowed hover:enabled:bg-neon-green/30 hover:enabled:shadow-[0_0_30px_rgba(57,255,20,0.5)]"
+      @click="emit('start')"
     >
       {{ gamePlayers.length < 1 ? 'WAITING FOR PLAYERS...' : canStart ? 'START PARTY!' : 'WAITING FOR READY...' }}
     </button>

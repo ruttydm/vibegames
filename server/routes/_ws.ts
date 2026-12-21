@@ -1,9 +1,41 @@
 import { lobbyManager } from '../utils/lobbyManager'
 import { partyManager, type PartyPhase, type MiniGameId, type ControllerType } from '../utils/partyManager'
 
-interface WSMessage {
-  type: string
-  payload?: any
+import type { Direction } from '../../app/games/snake/engine'
+
+type WSMessage =
+  | { type: 'create_lobby', payload: { gameSlug: string, playerName?: string } }
+  | { type: 'join_lobby', payload: { lobbyId: string, playerName?: string } }
+  | { type: 'player_ready' | 'party_player_ready', payload: { ready: boolean } }
+  | { type: 'game_action', payload: { action: string, data: { direction: Direction } } }
+  | { type: 'chat_message', payload: { message: string } }
+  | { type: 'create_party', payload: { hostName?: string, maxPlayers?: number } }
+  | { type: 'join_party', payload: { roomCode: string, playerName?: string } }
+  | { type: 'party_set_phase', payload: { phase: PartyPhase, gameData?: unknown } }
+  | { type: 'party_init_game', payload: { gameId: MiniGameId, prompt: unknown, controllerType: ControllerType } }
+  | { type: 'party_start_timer', payload: { duration: number } }
+  | { type: 'party_submit_answer', payload: { answer: unknown } }
+  | { type: 'party_cast_vote' | 'party_kick_player', payload: { targetPlayerId: string } }
+  | { type: 'party_draw_stroke', payload: { stroke: string } }
+  | { type: 'party_submit_drawing', payload: { drawingData: string } }
+  | { type: 'party_submit_guess', payload: { guess: string } }
+  | { type: 'party_reveal_answer', payload: { correctAnswer: unknown, scores: Record<string, { points: number, correct: boolean }> } }
+  | { type: 'get_lobbies' | 'leave_lobby' | 'start_game' | 'leave_party' | 'start_party' | 'party_buzz_in'
+      | 'party_show_scoreboard' | 'party_advance_round' | 'party_end' | 'party_return_to_lobby' | 'party_sync_request', payload?: never }
+
+function leaveParty(playerId: string) {
+  const result = partyManager.leaveRoom(playerId)
+  if (!result) return
+  const { room, wasHost } = result
+  partyManager.broadcastToRoom(room.id, {
+    type: 'party_player_left',
+    payload: {
+      playerId,
+      players: partyManager.getSerializablePlayers(room),
+      newHostId: wasHost ? room.hostId : null,
+      room: wasHost ? partyManager.getSerializableRoom(room) : undefined
+    }
+  })
 }
 
 export default defineWebSocketHandler({
@@ -14,7 +46,7 @@ export default defineWebSocketHandler({
   close(peer) {
     console.log(`[WS] Client disconnected: ${peer.id}`)
 
-    // Handle player leaving
+    leaveParty(peer.id!)
     const result = lobbyManager.leaveLobby(peer.id!)
     if (result) {
       const { lobby, wasHost } = result
@@ -40,13 +72,17 @@ export default defineWebSocketHandler({
   message(peer, message) {
     let data: WSMessage
     try {
-      data = JSON.parse(message.text())
+      const parsed = JSON.parse(message.text())
+      if (typeof parsed?.type !== 'string') throw new Error('Missing message type')
+      data = { type: parsed.type, payload: parsed.payload ?? {} }
     } catch {
       peer.send(JSON.stringify({ type: 'error', payload: { message: 'Invalid JSON' } }))
       return
     }
 
     const { type, payload } = data
+    if (['create_lobby', 'join_lobby'].includes(type) && lobbyManager.getPlayerLobby(peer.id!)) return
+    if (['create_party', 'join_party'].includes(type) && partyManager.getPlayerRoom(peer.id!)) return
 
     switch (type) {
       case 'get_lobbies': {
@@ -59,8 +95,12 @@ export default defineWebSocketHandler({
       }
 
       case 'create_lobby': {
-        const { gameSlug, gameName, maxPlayers, playerName } = payload
-        const lobby = lobbyManager.createLobby(gameSlug, gameName, maxPlayers || 4)
+        const { gameSlug, playerName } = payload
+        if (gameSlug !== 'snake') {
+          peer.send(JSON.stringify({ type: 'error', payload: { message: 'Unsupported online game' } }))
+          return
+        }
+        const lobby = lobbyManager.createLobby('snake', 'Snake', 4)
         const player = lobbyManager.joinLobby(lobby.id, peer, playerName)
 
         if (player) {
@@ -217,84 +257,24 @@ export default defineWebSocketHandler({
           return
         }
 
-        lobbyManager.startGame(lobby.id)
+        if (!lobbyManager.startGame(lobby.id)) return
 
         lobbyManager.broadcastToLobby(lobby.id, {
           type: 'game_started',
           payload: {
-            players: lobbyManager.getSerializablePlayers(lobby),
-            gameState: lobby.gameState
+            players: lobbyManager.getSerializablePlayers(lobby)
           }
         })
         break
       }
 
       case 'game_action': {
-        // Forward game-specific actions to all players
         const lobby = lobbyManager.getPlayerLobby(peer.id!)
-        if (!lobby || lobby.status !== 'playing') return
-
-        lobbyManager.broadcastToLobby(lobby.id, {
-          type: 'game_action',
-          payload: {
-            playerId: peer.id,
-            action: payload.action,
-            data: payload.data
-          }
-        }, peer.id)
-        break
-      }
-
-      case 'game_state_update': {
-        // Host sends game state updates
-        const lobby = lobbyManager.getPlayerLobby(peer.id!)
-        if (!lobby) return
-
-        const player = lobby.players.get(peer.id!)
-        if (!player?.isHost) return
-
-        lobbyManager.updateGameState(lobby.id, payload.state)
-
-        lobbyManager.broadcastToLobby(lobby.id, {
-          type: 'game_state_sync',
-          payload: {
-            state: lobby.gameState
-          }
-        }, peer.id)
-        break
-      }
-
-      case 'update_score': {
-        const { score } = payload
-        lobbyManager.updatePlayerScore(peer.id!, score)
-
-        const lobby = lobbyManager.getPlayerLobby(peer.id!)
-        if (lobby) {
-          lobbyManager.broadcastToLobby(lobby.id, {
-            type: 'score_updated',
-            payload: {
-              playerId: peer.id,
-              score,
-              players: lobbyManager.getSerializablePlayers(lobby)
-            }
-          })
+        const direction = payload.data?.direction
+        if (lobby?.status === 'playing' && payload.action === 'direction'
+          && ['up', 'down', 'left', 'right'].includes(direction)) {
+          lobby.match?.setDirection(peer.id!, direction)
         }
-        break
-      }
-
-      case 'end_game': {
-        const lobby = lobbyManager.getPlayerLobby(peer.id!)
-        if (!lobby) return
-
-        lobbyManager.endGame(lobby.id)
-
-        lobbyManager.broadcastToLobby(lobby.id, {
-          type: 'game_ended',
-          payload: {
-            players: lobbyManager.getSerializablePlayers(lobby),
-            winner: payload.winner
-          }
-        })
         break
       }
 
@@ -323,7 +303,7 @@ export default defineWebSocketHandler({
 
       case 'create_party': {
         const { hostName, maxPlayers } = payload
-        const room = partyManager.createRoom(maxPlayers || 6)
+        const room = partyManager.createRoom(Math.min(6, Math.max(1, Number(maxPlayers) || 6)))
         const player = partyManager.joinRoom(room.id, peer, hostName)
 
         if (player) {
@@ -372,7 +352,7 @@ export default defineWebSocketHandler({
           return
         }
 
-        if (room.players.size >= room.maxPlayers) {
+        if (room.players.size - 1 >= room.maxPlayers) {
           peer.send(JSON.stringify({
             type: 'error',
             payload: { message: 'Party is full' }
@@ -423,27 +403,8 @@ export default defineWebSocketHandler({
       }
 
       case 'leave_party': {
-        const result = partyManager.leaveRoom(peer.id!)
-        if (result) {
-          const { room, wasHost } = result
-
-          peer.send(JSON.stringify({
-            type: 'party_left',
-            payload: { success: true }
-          }))
-
-          // Notify remaining players
-          if (room.players.size > 0) {
-            partyManager.broadcastToRoom(room.id, {
-              type: 'party_player_left',
-              payload: {
-                playerId: peer.id,
-                players: partyManager.getSerializablePlayers(room),
-                newHostId: wasHost ? room.hostId : null
-              }
-            })
-          }
-        }
+        leaveParty(peer.id!)
+        peer.send(JSON.stringify({ type: 'party_left', payload: { success: true } }))
         break
       }
 
@@ -721,7 +682,7 @@ export default defineWebSocketHandler({
 
         // Update player scores
         if (scores) {
-          for (const [playerId, scoreData] of Object.entries(scores as Record<string, { points: number; correct: boolean }>)) {
+          for (const [playerId, scoreData] of Object.entries(scores)) {
             partyManager.updatePlayerScore(playerId, scoreData.points, scoreData.correct)
           }
         }

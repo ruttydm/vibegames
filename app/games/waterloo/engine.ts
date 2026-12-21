@@ -236,7 +236,7 @@ export interface UnitStats {
   melee: number
 }
 
-export const UNIT_TYPES: Record<string, UnitStats> = {
+export const UNIT_TYPES: Record<'INFANTRY' | 'CAVALRY' | 'ARTILLERY', UnitStats> = {
   INFANTRY: {
     name: 'Line Infantry',
     speed: 8,
@@ -713,7 +713,7 @@ export function getTerrainAt(terrain: TerrainMap, x: number, y: number): Terrain
   const col = Math.floor(x / terrain.cellSize)
   const row = Math.floor(y / terrain.cellSize)
   if (row >= 0 && row < terrain.rows && col >= 0 && col < terrain.cols) {
-    return terrain.cells[row][col]
+    return terrain.cells[row]![col]!
   }
   // Default to grass for out-of-bounds
   return { type: TerrainType.GRASS, elevation: 0 }
@@ -770,7 +770,7 @@ export function generateTerrain(width: number, height: number): TerrainMap {
   for (let row = 0; row < rows; row++) {
     cells[row] = []
     for (let col = 0; col < cols; col++) {
-      cells[row][col] = { type: TerrainType.GRASS, elevation: 0 }
+      cells[row]![col] = { type: TerrainType.GRASS, elevation: 0 }
     }
   }
 
@@ -786,8 +786,8 @@ export function generateTerrain(width: number, height: number): TerrainMap {
       if (r >= 0 && r < rows && c >= 0 && c < cols) {
         const d = Math.sqrt(dx * dx + dy * dy)
         if (d <= hillRadius) {
-          cells[r][c].type = TerrainType.HILL
-          cells[r][c].elevation = d < hillRadius * 0.5 ? 2 : 1
+          cells[r]![c]!.type = TerrainType.HILL
+          cells[r]![c]!.elevation = d < hillRadius * 0.5 ? 2 : 1
         }
       }
     }
@@ -810,8 +810,8 @@ export function generateTerrain(width: number, height: number): TerrainMap {
           const d = Math.sqrt(dx * dx + dy * dy)
           if (d <= forestRadius && Math.random() > 0.2) {
             // Don't overwrite hills
-            if (cells[r][c].type !== TerrainType.HILL) {
-              cells[r][c].type = TerrainType.FOREST
+            if (cells[r]![c]!.type !== TerrainType.HILL) {
+              cells[r]![c]!.type = TerrainType.FOREST
             }
           }
         }
@@ -826,8 +826,8 @@ export function generateTerrain(width: number, height: number): TerrainMap {
     const c = roadCol + wobble
     if (c >= 0 && c < cols) {
       // Road only on grass (avoids hills and forests)
-      if (cells[row][c].type === TerrainType.GRASS) {
-        cells[row][c].type = TerrainType.ROAD
+      if (cells[row]![c]!.type === TerrainType.GRASS) {
+        cells[row]![c]!.type = TerrainType.ROAD
       }
     }
   }
@@ -845,8 +845,8 @@ export function generateTerrain(width: number, height: number): TerrainMap {
         const c = Math.floor(mudCol + dx)
         if (r >= 0 && r < rows && c >= 0 && c < cols) {
           const d = Math.sqrt(dx * dx + dy * dy)
-          if (d <= mudRadius && cells[r][c].type === TerrainType.GRASS) {
-            cells[r][c].type = TerrainType.MUD
+          if (d <= mudRadius && cells[r]![c]!.type === TerrainType.GRASS) {
+            cells[r]![c]!.type = TerrainType.MUD
           }
         }
       }
@@ -854,11 +854,11 @@ export function generateTerrain(width: number, height: number): TerrainMap {
   }
 
   // Optional: Add 1 building (farmhouse)
-  if (Math.random() > 0.5) {
+  if (rows && cols && Math.random() > 0.5) {
     const buildingCol = Math.floor(cols * 0.3 + Math.random() * cols * 0.4)
     const buildingRow = Math.floor(rows * 0.4 + Math.random() * rows * 0.2)
-    if (cells[buildingRow][buildingCol].type === TerrainType.GRASS) {
-      cells[buildingRow][buildingCol].type = TerrainType.BUILDING
+    if (cells[buildingRow]![buildingCol]!.type === TerrainType.GRASS) {
+      cells[buildingRow]![buildingCol]!.type = TerrainType.BUILDING
     }
   }
 
@@ -1419,7 +1419,7 @@ export function updateUnit(
   unit.y = Math.max(20, Math.min(state.height - 20, unit.y))
 
   // Combat logic when not moving
-  if (!moveTarget && unit.state !== UnitState.ROUTING) {
+  if (!moveTarget) {
     let shootTarget: Unit | null = null
 
     if (unit.command === CommandType.ATTACK && unit.targetUnitId) {
@@ -1589,7 +1589,7 @@ function findPriorityTarget(unit: Unit, state: GameState): Unit | null {
   // Priority 1: Enemy artillery (high value target)
   const artillery = enemies.filter(e => e.typeStr === 'ARTILLERY')
   if (artillery.length > 0) {
-    let nearest = artillery[0]
+    let nearest = artillery[0]!
     let minDist = dist(unit, nearest)
     for (const a of artillery) {
       const d = dist(unit, a)
@@ -1601,7 +1601,7 @@ function findPriorityTarget(unit: Unit, state: GameState): Unit | null {
   // Priority 2: Low HP enemies (easy kills)
   const wounded = enemies.filter(e => e.currentHp < e.stats.hp * 0.5)
   if (wounded.length > 0) {
-    let nearest = wounded[0]
+    let nearest = wounded[0]!
     let minDist = dist(unit, nearest)
     for (const w of wounded) {
       const d = dist(unit, w)
@@ -1618,7 +1618,7 @@ function findDensestEnemyCluster(state: GameState, aiTeam: Team, radius: number)
   const enemies = state.units.filter(u => u.team !== aiTeam && !isDead(u) && !isRouting(u))
   if (enemies.length === 0) return null
 
-  let bestCluster = { center: enemies[0], count: 1, unit: enemies[0] }
+  let bestCluster: { center: Vector2, count: number, unit: Unit } = { center: enemies[0]!, count: 1, unit: enemies[0]! }
   for (const e of enemies) {
     let count = 0
     for (const other of enemies) {
@@ -1813,7 +1813,7 @@ export function updateAI(state: GameState, dt: number, aiTeam: Team): void {
               u.team !== aiTeam && u.typeStr === 'CAVALRY' && !isDead(u) && !isRouting(u)
             )
             if (enemyCav.length > 0) {
-              let nearest = enemyCav[0]
+              let nearest = enemyCav[0]!
               let minDist = dist(art, nearest)
               for (const c of enemyCav) {
                 const d = dist(art, c)
@@ -2053,7 +2053,6 @@ export function issueCommand(
     state.particles.push(createParticle(endX, endY - 20, 'text', 'ATTACK!', '#ff0'))
   } else {
     // Move command with formation
-    const unitWidth = CONFIG.formationUnitWidth
 
     if (d < CONFIG.formationDragThreshold) {
       // CLICK-MOVE: Preserve current formation, just translate to new position
@@ -2119,8 +2118,8 @@ export function issueCommand(
 
       // Assign units to positions
       for (let i = 0; i < sortedUnits.length && i < sortedPositions.length; i++) {
-        const u = sortedUnits[i]
-        const point = sortedPositions[i]
+        const u = sortedUnits[i]!
+        const point = sortedPositions[i]!
         u.command = CommandType.MOVE
         u.targetUnitId = null
         u.targetPos = { x: point.x, y: point.y }

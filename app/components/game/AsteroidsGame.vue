@@ -2,16 +2,17 @@
 import { AsteroidsEngine, type GameState } from '~/games/asteroids/engine'
 import { AsteroidsRenderer } from '~/games/asteroids/renderer'
 
-const { playSfx, startSong, stopSong } = useAudio()
+const { playSfx } = useAudio()
 
 interface Props {
-  mode: 'singleplayer' | 'multiplayer'
+  mode?: 'singleplayer' | 'multiplayer'
   playerId?: string
   playerColor?: string
   players?: Array<{ id: string; color: string; name: string }>
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  players: undefined,
   mode: 'singleplayer',
   playerId: 'player1',
   playerColor: '#00fff5'
@@ -20,7 +21,6 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   (e: 'score', score: number): void
   (e: 'gameOver', winner: string | null): void
-  (e: 'action', action: string, data: any): void
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -30,7 +30,7 @@ const renderer = ref<AsteroidsRenderer | null>(null)
 const gameState = ref<GameState | null>(null)
 const isPaused = ref(false)
 const isStarted = ref(false)
-const countdown = ref(0)
+const countingDown = ref(false)
 const lastScore = ref(0)
 const animationId = ref<number | null>(null)
 
@@ -82,9 +82,8 @@ onMounted(() => {
     renderer.value?.render(state)
   })
 
-  game.value.setOnGameOver((finalScore) => {
-    stopSong()
-    playSfx('asteroids.gameover')
+  game.value.setOnGameOver(() => {
+    playSfx('game.over')
     emit('gameOver', null)
   })
 
@@ -104,14 +103,15 @@ function initializeGame() {
   isStarted.value = false
   isPaused.value = false
   lastScore.value = 0
+  emit('score', 0)
 }
 
 async function startGame() {
-  if (!game.value || !renderer.value || isStarted.value) return
+  if (!game.value || !renderer.value || isStarted.value || countingDown.value) return
+  countingDown.value = true
 
   // Countdown
   for (let i = 3; i >= 0; i--) {
-    countdown.value = i
     renderer.value.render(game.value.getState())
     renderer.value.drawCountdown(canvasSize.value.width, canvasSize.value.height, i)
 
@@ -122,17 +122,16 @@ async function startGame() {
     }
 
     await new Promise(resolve => setTimeout(resolve, 800))
+    if (!game.value) return
   }
 
-  countdown.value = -1
+  countingDown.value = false
   isStarted.value = true
   game.value.start()
 
   // Start game loop for input handling
   startInputLoop()
 
-  // Start theme song
-  startSong('asteroids')
 }
 
 function startInputLoop() {
@@ -166,7 +165,8 @@ function startInputLoop() {
 }
 
 function restartGame() {
-  if (!game.value) return
+  if (!game.value || countingDown.value) return
+  if (animationId.value !== null) cancelAnimationFrame(animationId.value)
   game.value.stop()
   initializeGame()
   startGame()
@@ -179,13 +179,11 @@ function togglePause() {
 
   if (isPaused.value) {
     game.value.pause()
-    stopSong()
     if (renderer.value && gameState.value) {
       renderer.value.render(gameState.value)
     }
   } else {
     game.value.resume()
-    startSong('asteroids')
   }
 }
 
@@ -267,7 +265,7 @@ onUnmounted(() => {
     cancelAnimationFrame(animationId.value)
   }
   game.value?.stop()
-  stopSong()
+  game.value = null
 })
 
 // Expose methods for external control
@@ -293,7 +291,7 @@ defineExpose({
 
       <!-- Start Overlay -->
       <div
-        v-if="!isStarted && !gameState?.isGameOver"
+        v-if="!isStarted && !countingDown && !gameState?.isGameOver"
         class="absolute inset-0 flex items-center justify-center bg-black/80"
       >
         <div class="text-center">

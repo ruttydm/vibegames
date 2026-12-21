@@ -52,9 +52,11 @@ function getPosition(e: TouchEvent | MouseEvent): { x: number; y: number } {
   const rect = canvas.getBoundingClientRect()
 
   if ('touches' in e) {
+    const touch = e.touches[0] ?? e.changedTouches[0]
+    if (!touch) return { x: 0, y: 0 }
     return {
-      x: e.touches[0].clientX - rect.left,
-      y: e.touches[0].clientY - rect.top
+      x: touch.clientX - rect.left,
+      y: touch.clientY - rect.top
     }
   } else {
     return {
@@ -152,10 +154,10 @@ function vibrate() {
         <button
           v-for="color in colors"
           :key="color"
-          @click="currentColor = color; vibrate()"
           class="w-8 h-8 rounded-full border-2 transition-all"
           :class="currentColor === color ? 'scale-110 border-white' : 'border-transparent'"
           :style="{ backgroundColor: color }"
+          @click="currentColor = color; vibrate()"
         />
       </div>
 
@@ -163,8 +165,8 @@ function vibrate() {
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-2">
           <button
-            @click="brushSize = Math.max(2, brushSize - 2); vibrate()"
             class="p-2 text-white/70 hover:text-white"
+            @click="brushSize = Math.max(2, brushSize - 2); vibrate()"
           >
             <Icon name="mdi:minus" class="w-5 h-5" />
           </button>
@@ -179,24 +181,24 @@ function vibrate() {
             />
           </div>
           <button
-            @click="brushSize = Math.min(20, brushSize + 2); vibrate()"
             class="p-2 text-white/70 hover:text-white"
+            @click="brushSize = Math.min(20, brushSize + 2); vibrate()"
           >
             <Icon name="mdi:plus" class="w-5 h-5" />
           </button>
         </div>
 
         <button
-          @click="clearCanvas(); vibrate()"
           class="px-4 py-2 bg-red-500/20 border border-red-500/50 text-red-400 font-retro text-sm rounded-lg"
+          @click="clearCanvas(); vibrate()"
         >
           Clear
         </button>
 
         <button
-          @click="submitDrawing()"
           :disabled="disabled"
           class="px-4 py-2 bg-neon-green/20 border border-neon-green text-neon-green font-pixel text-sm rounded-lg disabled:opacity-50"
+          @click="submitDrawing()"
         >
           Done
         </button>

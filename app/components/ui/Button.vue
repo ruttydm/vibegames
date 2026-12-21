@@ -38,6 +38,8 @@ interface Props extends /* @vue-ignore */ HTMLAttributes {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  variant: 'default',
+  size: 'default',
   as: 'button'
 })
 

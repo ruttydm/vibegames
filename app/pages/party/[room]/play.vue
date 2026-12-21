@@ -24,12 +24,13 @@ const feedback = ref<'correct' | 'wrong' | 'waiting' | null>(null)
 // Initialize
 onMounted(async () => {
   initPlayer()
+  if (party.roomCode.value === roomCode) return
 
   try {
     await party.joinParty(roomCode, playerName.value)
     // Wait for room to be set before hiding loading
     // The joinParty sends a message but response comes async
-  } catch (e) {
+  } catch {
     error.value = 'Failed to join party'
     isLoading.value = false
   }
@@ -42,6 +43,14 @@ watch(() => party.state.room, (room) => {
     playSfx('party.join')
   }
 }, { immediate: true })
+
+watch(party.isHost, (isHost) => {
+  if (isHost) router.replace(`/party/${roomCode}`)
+})
+
+onBeforeRouteLeave(to => {
+  if (to.path !== `/party/${roomCode}`) party.disconnect()
+})
 
 // Handle errors
 watch(() => party.state.error, (newError) => {
@@ -76,7 +85,7 @@ onMounted(() => {
 
   // Keep screen awake if possible
   if ('wakeLock' in navigator) {
-    (navigator as any).wakeLock.request('screen').catch(() => {})
+    navigator.wakeLock.request('screen').catch(() => {})
   }
 
   onUnmounted(() => {
@@ -153,13 +162,6 @@ const currentPrompt = computed(() => {
   return party.state.room?.miniGame?.prompt
 })
 
-// Timer display
-const timerDisplay = computed(() => {
-  if (!party.state.room?.timerEndTime) return 0
-  const remaining = Math.max(0, party.state.room.timerEndTime - Date.now())
-  return Math.ceil(remaining / 1000)
-})
-
 // Refresh timer every second
 const displayTimer = ref(0)
 let timerInterval: ReturnType<typeof setInterval> | null = null
@@ -183,7 +185,7 @@ onUnmounted(() => {
 // Watch for answer feedback
 watch(() => party.state.lastFeedback, (fb) => {
   if (fb) {
-    feedback.value = fb
+    feedback.value = fb === 'fastest' ? 'correct' : fb
     vibrate(fb === 'correct' ? 100 : 50)
     playSfx(fb === 'correct' ? 'party.correct' : 'party.wrong')
 
@@ -264,16 +266,11 @@ const gameInfo = computed(() => {
 
       <!-- Main Content -->
       <div class="flex-1 flex flex-col overflow-hidden">
-        <!-- Debug info -->
-        <div class="p-2 bg-arcade-surface text-xs font-mono text-white/50">
-          Phase: {{ party.phase.value }} | Player: {{ party.state.currentPlayer?.name }} | Room: {{ party.state.room?.id }}
-        </div>
-
         <!-- LOBBY PHASE -->
         <ControllerWaiting
           v-if="party.phase.value === 'lobby'"
           :player="party.state.currentPlayer"
-          :players="party.players.value"
+          :players="party.gamePlayers.value"
           :is-ready="party.state.currentPlayer?.isReady || false"
           @ready="setReady"
         />
@@ -292,19 +289,19 @@ const gameInfo = computed(() => {
           <!-- Trivia - Buttons -->
           <ControllerButtons
             v-if="party.state.controllerType === 'buttons' && currentPrompt"
-            :options="currentPrompt.options"
+            :options="currentPrompt.options ?? []"
             :disabled="party.state.hasSubmitted"
-            :selected-index="party.state.currentPlayer?.hasSubmitted ? party.state.currentPlayer.lastSubmission : undefined"
+            :selected-index="party.state.hasSubmitted && typeof party.state.currentPlayer?.lastSubmission === 'number' ? party.state.currentPlayer.lastSubmission : undefined"
             @select="submitAnswer"
           />
 
           <!-- Voting -->
           <ControllerVoting
             v-else-if="party.state.controllerType === 'vote'"
-            :players="party.players.value"
+            :players="party.gamePlayers.value"
             :current-player-id="party.state.currentPlayer?.id || ''"
             :disabled="party.state.hasSubmitted"
-            :selected-id="party.state.hasSubmitted ? party.state.currentPlayer?.lastSubmission : undefined"
+            :selected-id="party.state.hasSubmitted && typeof party.state.currentPlayer?.lastSubmission === 'string' ? party.state.currentPlayer.lastSubmission : undefined"
             @vote="castVote"
           />
 
@@ -366,7 +363,7 @@ const gameInfo = computed(() => {
           <h3 class="font-pixel text-neon-yellow mb-4">SCORES</h3>
           <div class="w-full max-w-xs space-y-2">
             <div
-              v-for="(player, index) in [...party.players.value].sort((a, b) => b.score - a.score)"
+              v-for="(player, index) in [...party.gamePlayers.value].sort((a, b) => b.score - a.score)"
               :key="player.id"
               class="flex items-center gap-3 p-2 rounded-lg"
               :class="player.id === party.state.currentPlayer?.id ? 'bg-neon-cyan/20 border border-neon-cyan/30' : 'bg-arcade-surface/50'"
@@ -387,7 +384,7 @@ const gameInfo = computed(() => {
           <div class="text-center mb-6">
             <p class="font-retro text-white/70">You finished</p>
             <p class="text-4xl font-pixel text-neon-green">
-              #{{ [...party.players.value].sort((a, b) => b.score - a.score).findIndex(p => p.id === party.state.currentPlayer?.id) + 1 }}
+              #{{ [...party.gamePlayers.value].sort((a, b) => b.score - a.score).findIndex(p => p.id === party.state.currentPlayer?.id) + 1 }}
             </p>
           </div>
 

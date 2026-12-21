@@ -1,3 +1,4 @@
+import { SnakeGame, type SnakeSnapshot } from '../../app/games/snake/engine'
 import type { Peer } from 'crossws'
 
 // Player names generator
@@ -19,7 +20,7 @@ function generateRoomCode(gameSlug: string): string {
 }
 
 function getPlayerColor(index: number): string {
-  return colors[index % colors.length]
+  return colors[index % colors.length]!
 }
 
 export interface Player {
@@ -32,10 +33,6 @@ export interface Player {
   score: number
 }
 
-export interface GameState {
-  [key: string]: any
-}
-
 export interface Lobby {
   id: string
   gameSlug: string
@@ -44,7 +41,8 @@ export interface Lobby {
   maxPlayers: number
   status: 'waiting' | 'playing' | 'finished'
   createdAt: Date
-  gameState: GameState
+  match?: SnakeGame
+  countdown?: ReturnType<typeof setTimeout>
   hostId: string | null
 }
 
@@ -62,7 +60,6 @@ class LobbyManager {
       maxPlayers,
       status: 'waiting',
       createdAt: new Date(),
-      gameState: {},
       hostId: null
     }
     this.lobbies.set(id, lobby)
@@ -134,11 +131,15 @@ class LobbyManager {
     const player = lobby.players.get(playerId)
     const wasHost = player?.isHost || false
 
+    const snake = lobby.match?.state.snakes.get(playerId)
+    if (snake) snake.alive = false
     lobby.players.delete(playerId)
     this.playerToLobby.delete(playerId)
 
     // If lobby is empty, delete it
     if (lobby.players.size === 0) {
+      clearTimeout(lobby.countdown)
+      lobby.match?.stop()
       this.lobbies.delete(lobbyId)
       return { lobby, wasHost }
     }
@@ -175,37 +176,29 @@ class LobbyManager {
     if (!lobby) return null
     if (lobby.status !== 'waiting') return null
 
+    const match = new SnakeGame()
+    lobby.match = match
     lobby.status = 'playing'
+    for (const player of lobby.players.values()) match.addSnake(player.id, player.color)
+    match.spawnFood(3)
+
+    // One clock and food supply for all players, including the host.
+    match.setOnUpdate(state => {
+      const snapshot: SnakeSnapshot = { ...state, snakes: Array.from(state.snakes.values()) }
+      for (const player of lobby.players.values()) {
+        player.score = state.snakes.get(player.id)?.score ?? 0
+      }
+      this.broadcastToLobby(lobby.id, { type: 'game_state_sync', payload: { state: snapshot } })
+    })
+    match.setOnGameOver(winner => {
+      lobby.status = 'finished'
+      this.broadcastToLobby(lobby.id, {
+        type: 'game_ended',
+        payload: { players: this.getSerializablePlayers(lobby), winner }
+      })
+    })
+    lobby.countdown = setTimeout(() => match.start(), 3200)
     return lobby
-  }
-
-  endGame(lobbyId: string): Lobby | null {
-    const lobby = this.lobbies.get(lobbyId)
-    if (!lobby) return null
-
-    lobby.status = 'finished'
-    return lobby
-  }
-
-  updateGameState(lobbyId: string, state: GameState): Lobby | null {
-    const lobby = this.lobbies.get(lobbyId)
-    if (!lobby) return null
-
-    lobby.gameState = { ...lobby.gameState, ...state }
-    return lobby
-  }
-
-  updatePlayerScore(playerId: string, score: number): void {
-    const lobbyId = this.playerToLobby.get(playerId)
-    if (!lobbyId) return
-
-    const lobby = this.lobbies.get(lobbyId)
-    if (!lobby) return
-
-    const player = lobby.players.get(playerId)
-    if (player) {
-      player.score = score
-    }
   }
 
   getPlayerLobby(playerId: string): Lobby | undefined {
@@ -214,7 +207,7 @@ class LobbyManager {
     return this.lobbies.get(lobbyId)
   }
 
-  broadcastToLobby(lobbyId: string, message: any, excludePlayer?: string): void {
+  broadcastToLobby(lobbyId: string, message: unknown, excludePlayer?: string): void {
     const lobby = this.lobbies.get(lobbyId)
     if (!lobby) return
 

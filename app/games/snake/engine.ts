@@ -37,6 +37,8 @@ export interface GameState {
   tick: number
 }
 
+export type SnakeSnapshot = Omit<GameState, 'snakes'> & { snakes: Snake[] }
+
 const DEFAULT_CONFIG: GameConfig = {
   gridWidth: 30,
   gridHeight: 20,
@@ -49,7 +51,7 @@ const DEFAULT_CONFIG: GameConfig = {
 export class SnakeGame {
   config: GameConfig
   state: GameState
-  private intervalId: number | null = null
+  private intervalId: ReturnType<typeof setInterval> | null = null
   private onUpdate: ((state: GameState) => void) | null = null
   private onGameOver: ((winner: string | null) => void) | null = null
   private speed: number
@@ -86,11 +88,11 @@ export class SnakeGame {
         { x: Math.floor(this.config.gridWidth / 2), y: 5 },
         { x: Math.floor(this.config.gridWidth / 2), y: this.config.gridHeight - 6 }
       ]
-      pos = positions[snakeCount % positions.length]
+      pos = positions[snakeCount % positions.length]!
     }
 
     const directions: Direction[] = ['right', 'left', 'down', 'up']
-    const direction = directions[this.state.snakes.size % directions.length]
+    const direction = directions[this.state.snakes.size % directions.length]!
 
     const snake: Snake = {
       id,
@@ -177,6 +179,7 @@ export class SnakeGame {
 
     snake.direction = snake.nextDirection
     const head = snake.body[0]
+    if (!head) return
     const newHead: Position = { ...head }
 
     switch (snake.direction) {
@@ -199,7 +202,7 @@ export class SnakeGame {
 
     // Check self collision
     for (let i = 0; i < snake.body.length - 1; i++) {
-      if (snake.body[i].x === newHead.x && snake.body[i].y === newHead.y) {
+      if (snake.body[i]!.x === newHead.x && snake.body[i]!.y === newHead.y) {
         snake.alive = false
         return
       }
@@ -286,7 +289,7 @@ export class SnakeGame {
       this.spawnFood(3)
     }
 
-    this.intervalId = window.setInterval(() => this.tick(), this.speed)
+    this.intervalId = setInterval(() => this.tick(), this.speed)
   }
 
   stop() {
@@ -315,21 +318,6 @@ export class SnakeGame {
 
   setOnGameOver(callback: (winner: string | null) => void) {
     this.onGameOver = callback
-  }
-
-  // For multiplayer sync
-  applyState(state: Partial<GameState>) {
-    if (state.food) this.state.food = state.food
-    if (state.gameOver !== undefined) this.state.gameOver = state.gameOver
-    if (state.winner !== undefined) this.state.winner = state.winner
-    if (state.tick !== undefined) this.state.tick = state.tick
-  }
-
-  updateSnakeFromRemote(id: string, data: Partial<Snake>) {
-    const snake = this.state.snakes.get(id)
-    if (snake) {
-      Object.assign(snake, data)
-    }
   }
 
   getCanvasSize() {

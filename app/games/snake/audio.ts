@@ -215,13 +215,13 @@ export function createSnakeSong() {
   // Create sequences
   const melodyPart = new Tone.Part((time, event) => {
     melodySynth.triggerAttackRelease(event.note, event.duration, time)
-  }, melodyNotes.map(n => [n.time, n]))
+  }, melodyNotes)
   melodyPart.loop = true
   melodyPart.loopEnd = '4:0:0'
 
   const bassPart = new Tone.Part((time, event) => {
     bassSynth.triggerAttackRelease(event.note, event.duration, time)
-  }, bassNotes.map(n => [n.time, n]))
+  }, bassNotes)
   bassPart.loop = true
   bassPart.loopEnd = '4:0:0'
 
@@ -231,7 +231,7 @@ export function createSnakeSong() {
     } else {
       snareSynth.triggerAttackRelease('8n', time)
     }
-  }, drumPattern.map(d => [d.time, d]))
+  }, drumPattern)
   drumPart.loop = true
   drumPart.loopEnd = '4:0:0'
 

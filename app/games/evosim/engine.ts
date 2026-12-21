@@ -1,4 +1,3 @@
-import * as PIXI from 'pixi.js'
 import { generateInitialBrain, mutateBrain, type BrainGenome } from './genome'
 
 // Re-export brain types
@@ -47,9 +46,11 @@ export const TYPE_DEFS = {
 }
 
 // Spatial Hash for efficient collision detection
-export class SpatialHash {
+type Point = { x: number, y: number }
+
+export class SpatialHash<T extends Point | { pos: Point }> {
   cellSize: number
-  grid: Map<string, any[]>
+  grid: Map<string, T[]>
 
   constructor(cellSize: number) {
     this.cellSize = cellSize
@@ -64,18 +65,16 @@ export class SpatialHash {
     this.grid.clear()
   }
 
-  add(item: any): void {
-    const ix = item.pos ? item.pos.x : item.x
-    const iy = item.pos ? item.pos.y : item.y
-    const k = this.key(ix, iy)
+  add(item: T): void {
+    const { x, y } = 'pos' in item ? item.pos : item
+    const k = this.key(x, y)
     if (!this.grid.has(k)) this.grid.set(k, [])
     this.grid.get(k)!.push(item)
   }
 
-  remove(item: any): void {
-    const ix = item.pos ? item.pos.x : item.x
-    const iy = item.pos ? item.pos.y : item.y
-    const k = this.key(ix, iy)
+  remove(item: T): void {
+    const { x, y } = 'pos' in item ? item.pos : item
+    const k = this.key(x, y)
     if (this.grid.has(k)) {
       const arr = this.grid.get(k)!
       const idx = arr.indexOf(item)
@@ -83,8 +82,8 @@ export class SpatialHash {
     }
   }
 
-  query(x: number, y: number, range: number): any[] {
-    const res: any[] = []
+  query(x: number, y: number, range: number): T[] {
+    const res: T[] = []
     const cx = Math.floor(x / this.cellSize)
     const cy = Math.floor(y / this.cellSize)
     for (let i = cx - range; i <= cx + range; i++) {
@@ -92,7 +91,7 @@ export class SpatialHash {
         const k = `${i},${j}`
         if (this.grid.has(k)) {
           const cell = this.grid.get(k)!
-          for (let l = 0; l < cell.length; l++) res.push(cell[l])
+          for (const item of cell) res.push(item)
         }
       }
     }
@@ -123,7 +122,7 @@ export function generateRandomGenome(depth = 0): GenomeNode {
   }
 
   const weights = [1, 1, 2, 2, 3, 3, 4, 4, 5, 6]
-  const type = weights[Math.floor(Math.random() * weights.length)]
+  const type = weights[Math.floor(Math.random() * weights.length)]!
 
   const children: GenomeNode[] = []
   if (depth < 3 && Math.random() < 0.4) {
@@ -207,13 +206,13 @@ export function mutate(dna: DNA): DNA {
 
     if (Math.random() < 0.02) {
       const types = [1, 2, 3, 4, 5, 6]
-      node.type = types[Math.floor(Math.random() * types.length)]
+      node.type = types[Math.floor(Math.random() * types.length)]!
     }
 
     if (node.children.length < 3 && Math.random() < 0.05) {
       const types = [1, 2, 3, 4, 5, 6]
       node.children.push({
-        type: types[Math.floor(Math.random() * types.length)],
+        type: types[Math.floor(Math.random() * types.length)]!,
         angle: (Math.random() - 0.5) * 2,
         length: 10,
         children: []

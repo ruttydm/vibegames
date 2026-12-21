@@ -2,7 +2,6 @@
 // Efficient feedforward evaluation with variable topology
 
 import type { BrainGenome, NeuronGene, ConnectionGene } from './genome'
-import { NUM_INPUTS, NUM_OUTPUTS } from './genome'
 
 export class NeuralNetwork {
   private neurons: Map<number, NeuronGene>
@@ -133,7 +132,7 @@ export class NeuralNetwork {
   evaluate(inputs: number[]): number[] {
     // Set input values
     for (let i = 0; i < inputs.length && i < this.inputIds.length; i++) {
-      this.values.set(this.inputIds[i], inputs[i])
+      this.values.set(this.inputIds[i]!, inputs[i] ?? 0)
     }
 
     // Forward pass in topological order

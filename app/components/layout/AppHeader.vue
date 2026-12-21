@@ -83,7 +83,7 @@ const handleBackdropClick = () => {
               type="text"
               placeholder="Search games..."
               class="w-48 lg:w-64 bg-arcade-surface border border-arcade-border pl-10 pr-4 py-2 font-retro text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-neon-cyan transition-colors"
-            />
+            >
           </div>
 
           <!-- Mute Toggle -->
@@ -167,7 +167,7 @@ const handleBackdropClick = () => {
               type="text"
               placeholder="Search games..."
               class="w-full bg-arcade-bg border border-arcade-border pl-10 pr-4 py-2 font-retro text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-neon-cyan transition-colors"
-            />
+            >
           </div>
 
           <!-- Mobile Navigation Links -->
@@ -224,7 +224,7 @@ const handleBackdropClick = () => {
                   placeholder="Enter your name..."
                   class="w-full bg-arcade-bg border-2 border-arcade-border px-4 py-3 font-pixel text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-neon-pink transition-colors"
                   @keyup.enter="saveName"
-                />
+                >
                 <p class="font-retro text-xs text-text-muted mt-1">Max 20 characters</p>
               </div>
 

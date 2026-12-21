@@ -138,7 +138,7 @@ export class AsteroidsRenderer {
     const numVertices = vertices.length
     for (let i = 0; i <= numVertices; i++) {
       const angle = (i / numVertices) * Math.PI * 2
-      const r = radius * vertices[i % numVertices]
+      const r = radius * (vertices[i % numVertices] ?? 1)
       const vx = Math.cos(angle) * r
       const vy = Math.sin(angle) * r
 

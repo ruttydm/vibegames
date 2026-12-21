@@ -67,7 +67,7 @@ function handleStroke(playerId: string, strokeData: string) {
 }
 
 // Listen for drawing strokes from WebSocket
-const unsubscribe = party.onMessage((type, payload) => {
+const unsubscribe = party.onMessage(({ type, payload }) => {
   if (type === 'party_draw_stroke') {
     handleStroke(payload.playerId, payload.stroke)
   }

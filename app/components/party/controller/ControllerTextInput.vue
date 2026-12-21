@@ -40,17 +40,17 @@ watch(() => props.disabled, () => {
         type="text"
         :placeholder="placeholder || 'Type your answer...'"
         :disabled="disabled || hasSubmitted"
-        @keyup.enter="handleSubmit"
         class="w-full px-6 py-4 bg-arcade-bg border-2 border-neon-cyan/50 rounded-xl text-white font-retro text-lg text-center focus:border-neon-cyan focus:outline-none disabled:opacity-50"
-      />
+        @keyup.enter="handleSubmit"
+      >
 
       <button
-        @click="handleSubmit"
         :disabled="disabled || !inputText.trim() || hasSubmitted"
         class="mt-4 w-full py-4 rounded-xl font-pixel text-lg transition-all active:scale-95 disabled:opacity-50"
         :class="hasSubmitted
           ? 'bg-neon-green text-arcade-bg'
           : 'bg-neon-cyan/20 border-2 border-neon-cyan text-neon-cyan'"
+        @click="handleSubmit"
       >
         {{ hasSubmitted ? 'SUBMITTED!' : (submitLabel || 'SUBMIT') }}
       </button>

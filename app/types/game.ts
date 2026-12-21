@@ -2,9 +2,9 @@ export interface Game {
   slug: string
   title: string
   description: string
-  thumbnail?: string
+  thumbnail: string
   categories: string[]
-  mode: 'singleplayer' | 'multiplayer' | 'both'
+  mode: 'singleplayer' | 'multiplayer' | 'both' | 'local'
   controls: GameControl[]
   minPlayers?: number
   maxPlayers?: number
