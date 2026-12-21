@@ -19,11 +19,13 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.)
 - `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, useMultiplayer, usePlayer, useAudio)
+- `app/composables/useGameRoom.ts` - Socket and invite link for a game with its own room route
 - `app/utils/rooms.ts` - Which game a room code belongs to
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
 - `app/pages/games/[slug].vue` - Game page: details, Snake waiting room and the play stage
 - `server/routes/_ws.ts` - WebSocket handler for multiplayer
+- `server/routes/liquidroom.ts`, `moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
 - `server/utils/lobbyManager.ts` - Multiplayer lobby management
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
 
@@ -66,8 +68,8 @@ Game components in `app/components/game/` must:
 
 ## Play and URLs
 
-- Solo play is `?play=1` on the game page, so the browser back button leaves the game. Ant Colony and EvoSim
-  also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+- Solo play is `?play=1` on the game page, so the browser back button leaves the game. Ant Colony, EvoSim,
+  Liquid War and Lunar also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - Snake rooms use `?join=SNAK-XXXX`. Party phones use `/party/XXXX/play`. Keep these links working.
 
 ## Multiplayer

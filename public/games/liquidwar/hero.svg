@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -10 440 190" preserveAspectRatio="xMaxYMax" role="img" aria-label="A drop of water in a general’s hat leading an army of smaller drops">
+<path fill="#ff8fc0" d="M0 0h320v180H0z"/>
+<path d="M330 190V120Q306 112 296 128Q284 132 288 148Q272 156 282 172Q276 182 284 190Z" fill="#151a2e" transform="translate(-3 4)"/>
+<path d="M330 190V120Q306 112 296 128Q284 132 288 148Q272 156 282 172Q276 182 284 190Z" fill="#d92b1e"/>
+<g fill="#fdfaf0"><circle cx="300" cy="142" r="6"/><circle cx="315" cy="139" r="6"/></g><g fill="#151a2e"><circle cx="297" cy="143" r="3"/><circle cx="312" cy="140" r="3"/></g>
+<path d="M-760 190V158Q-420 146-160 154Q-60 142 20 150Q70 138 118 146Q170 132 214 146Q246 150 262 164Q272 176 262 190Z" fill="#151a2e" transform="translate(3 5)"/>
+<path d="M-760 190V158Q-420 146-160 154Q-60 142 20 150Q70 138 118 146Q170 132 214 146Q246 150 262 164Q272 176 262 190Z" fill="#1f6fd6"/>
+<path d="M0-20C9-8 14-1 14 7A14 14 0 0 1-14 7C-14-1-9-8 0-20Z" fill="#151a2e" transform="translate(106 131) scale(1.15)"/><path d="M0-20C9-8 14-1 14 7A14 14 0 0 1-14 7C-14-1-9-8 0-20Z" fill="#1f6fd6" transform="translate(106 128) scale(1.15)"/><circle cx="101.4" cy="134.9" r="3.7" fill="#fdfaf0"/><circle cx="111.8" cy="134.9" r="3.7" fill="#fdfaf0"/><circle cx="102.5" cy="134.9" r="1.8" fill="#151a2e"/><circle cx="112.9" cy="134.9" r="1.8" fill="#151a2e"/>
+<path d="M176 38C200 70 216 86 216 110A40 40 0 0 1 136 110C136 86 152 70 176 38Z" fill="#151a2e" transform="translate(4 5)"/>
+<path d="M176 38C200 70 216 86 216 110A40 40 0 0 1 136 110C136 86 152 70 176 38Z" fill="#1f6fd6"/>
+<path d="M146 112Q148 134 168 141" fill="none" stroke="#fdfaf0" stroke-width="5" stroke-linecap="round"/>
+<circle cx="172" cy="96" r="10" fill="#fdfaf0"/><circle cx="197" cy="96" r="10" fill="#fdfaf0"/>
+<circle cx="175" cy="97" r="5" fill="#151a2e"/><circle cx="200" cy="97" r="5" fill="#151a2e"/>
+<path d="M160 83l18 5M208 82l-17 6" stroke="#151a2e" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M176 120q10 7 20-1" fill="none" stroke="#151a2e" stroke-width="4" stroke-linecap="round"/>
+<path d="M118 76Q134 70 144 48Q176 8 208 46Q218 66 236 70Q206 86 176 80Q146 86 118 76Z" fill="#151a2e"/>
+<path d="M126 74Q142 68 152 52Q178 22 200 50Q210 66 226 70" fill="none" stroke="#ffcf21" stroke-width="3"/>
+<circle cx="177" cy="54" r="10" fill="#d92b1e"/><circle cx="177" cy="54" r="6" fill="#fdfaf0"/><circle cx="177" cy="54" r="2.600" fill="#1f6fd6"/>
+<path d="M212 118L268 62" stroke="#151a2e" stroke-width="9" stroke-linecap="round"/><path d="M214 116L268 62" stroke="#fdfaf0" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M210 106l16 16" stroke="#ffcf21" stroke-width="6" stroke-linecap="round"/><circle cx="211" cy="119" r="8" fill="#164fa0"/>
+<g fill="#1f6fd6"><circle cx="244" cy="126" r="4"/><circle cx="256" cy="140" r="3"/></g>
+</svg>

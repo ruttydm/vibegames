@@ -174,3 +174,56 @@ ${wheel(112, 122, 36)}
 <path fill="${SUN}" d="${star(48, 48, 14)}${star(270, 36, 17)}${star(252, 146, 11)}${star(74, 140, 12)}"/>
 <path fill="#ff74b8" d="${star(28, 108, 8)}${star(292, 98, 9)}${star(98, 24, 6)}"/>`)
 }
+
+// Liquid War: a drop of water in a general's hat, with its puddle of an army.
+{
+  const B = '#1f6fd6', D = '#164fa0'
+  const drop = (x, y, s, fill = B) => `<path d="M0-20C9-8 14-1 14 7A14 14 0 0 1-14 7C-14-1-9-8 0-20Z" fill="${fill}" transform="translate(${x} ${y}) scale(${s})"/>`
+  const recruit = (x, y, s) => drop(x, y + 3, s, INK) + drop(x, y, s) +
+    [[-4, 3.2, PAPER], [5, 3.2, PAPER], [-3, 1.6, INK], [6, 1.6, INK]].map(([dx, r, c]) => `<circle cx="${f(x + dx * s)}" cy="${f(y + 6 * s)}" r="${f(r * s)}" fill="${c}"/>`).join('')
+  const pool = 'M-760 190V158Q-420 146-160 154Q-60 142 20 150Q70 138 118 146Q170 132 214 146Q246 150 262 164Q272 176 262 190Z'
+  save('liquidwar', 'A drop of water in a general’s hat leading an army of smaller drops', `
+<path fill="#ff8fc0" d="M0 0h320v180H0z"/>
+<path d="M330 190V120Q306 112 296 128Q284 132 288 148Q272 156 282 172Q276 182 284 190Z" fill="${INK}" transform="translate(-3 4)"/>
+<path d="M330 190V120Q306 112 296 128Q284 132 288 148Q272 156 282 172Q276 182 284 190Z" fill="${RED}"/>
+<g fill="${PAPER}"><circle cx="300" cy="142" r="6"/><circle cx="315" cy="139" r="6"/></g><g fill="${INK}"><circle cx="297" cy="143" r="3"/><circle cx="312" cy="140" r="3"/></g>
+<path d="${pool}" fill="${INK}" transform="translate(3 5)"/>
+<path d="${pool}" fill="${B}"/>
+<g data-label>${recruit(28, 126, 1.25)}${recruit(70, 112, .95)}</g>
+${recruit(106, 128, 1.15)}
+<path d="M176 38C200 70 216 86 216 110A40 40 0 0 1 136 110C136 86 152 70 176 38Z" fill="${INK}" transform="translate(4 5)"/>
+<path d="M176 38C200 70 216 86 216 110A40 40 0 0 1 136 110C136 86 152 70 176 38Z" fill="${B}"/>
+<path d="M146 112Q148 134 168 141" fill="none" stroke="${PAPER}" stroke-width="5" stroke-linecap="round"/>
+<circle cx="172" cy="96" r="10" fill="${PAPER}"/><circle cx="197" cy="96" r="10" fill="${PAPER}"/>
+<circle cx="175" cy="97" r="5" fill="${INK}"/><circle cx="200" cy="97" r="5" fill="${INK}"/>
+<path d="M160 83l18 5M208 82l-17 6" stroke="${INK}" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M176 120q10 7 20-1" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+<path d="M118 76Q134 70 144 48Q176 8 208 46Q218 66 236 70Q206 86 176 80Q146 86 118 76Z" fill="${INK}"/>
+<path d="M126 74Q142 68 152 52Q178 22 200 50Q210 66 226 70" fill="none" stroke="${SUN}" stroke-width="3"/>
+<circle cx="177" cy="54" r="10" fill="${RED}"/><circle cx="177" cy="54" r="6" fill="${PAPER}"/><circle cx="177" cy="54" r="2.600" fill="${B}"/>
+<path d="M212 118L268 62" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M214 116L268 62" stroke="${PAPER}" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M210 106l16 16" stroke="${SUN}" stroke-width="6" stroke-linecap="round"/><circle cx="211" cy="119" r="8" fill="${D}"/>
+<g fill="${B}"><circle cx="244" cy="126" r="4"/><circle cx="256" cy="140" r="3"/></g>`, 440)
+}
+
+// Lunar: a lander on its last burn above a striped deck.
+{
+  const M = '#fff0c9', C = '#e0b96f'
+  const ground = 'M-760 190V214Q-300 128 40 138Q90 140 116 146H232Q262 138 330 142V190Z'
+  save('lunar', 'A moon lander firing its engine just above a landing deck', `
+<path fill="#f58220" d="M0 0h320v180H0z"/>
+<g fill="${INK}"><path d="${star(66, 40, 10)}"/><path d="${star(288, 82, 8)}"/><circle cx="104" cy="70" r="2.500"/><circle cx="246" cy="24" r="2.500"/><circle cx="302" cy="122" r="2"/><g data-label><path d="${star(24, 92, 7)}"/><circle cx="28" cy="30" r="2.500"/></g></g>
+<circle cx="276" cy="40" r="19" fill="${SUN}"/>
+<path d="${ground}" fill="${INK}" transform="translate(0 -4)"/>
+<path d="${ground}" fill="${M}"/>
+<g fill="${C}"><ellipse cx="62" cy="160" rx="26" ry="8"/><ellipse cx="286" cy="164" rx="22" ry="7"/><ellipse cx="172" cy="172" rx="30" ry="6"/><ellipse cx="-60" cy="158" rx="30" ry="7"/></g>
+<path d="M118 146h112" stroke="${INK}" stroke-width="13"/><path d="M122 146h104" stroke="${SUN}" stroke-width="7" stroke-dasharray="13 10"/>
+<path d="M161 100h26l-13 44z" fill="${RED}"/><path d="M167 100h14l-7 26z" fill="${SUN}"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M150 82L126 118M198 82L222 118M116 118h20M212 118h20" stroke="${INK}" stroke-width="12"/><path d="M150 82L126 118M198 82L222 118M116 118h20M212 118h20" stroke="${PAPER}" stroke-width="5"/></g>
+<path d="M164 90h20l6 14h-32z" fill="#5b6484" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+<path d="M134 66h80v26h-80z" fill="${RED}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+<path d="M144 79h12M192 79h12" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+<path d="M150 65L141 46L158 20H190L207 46L198 65Z" fill="${PAPER}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="174" cy="43" r="13" fill="${INK}"/><circle cx="174" cy="43" r="8.500" fill="#8fd8ff"/><path d="M169 42q1-4 5-5" fill="none" stroke="${PAPER}" stroke-width="2.500" stroke-linecap="round"/>
+<path d="M174 20V6M174 6l12 4-12 4" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`, 460)
+}

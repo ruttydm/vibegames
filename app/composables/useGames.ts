@@ -88,6 +88,50 @@ const games: Game[] = [
     company: 'Solo or co-op'
   },
   {
+    slug: 'liquidwar',
+    title: 'Liquid War',
+    label: 'Liquid War',
+    tagline: 'Your army is a puddle',
+    description: 'Thousands of fighters flow after your cursor like water. Lead them round the walls, surround the other armies and swallow them until one colour is left. There are 179 maps.',
+    thumbnail: '/games/liquidwar/thumbnail.svg',
+    categories: ['strategy', 'arcade', 'classic'],
+    mode: 'coop',
+    minPlayers: 1,
+    maxPlayers: 8,
+    controls: [
+      { key: 'Click / Tap', action: 'Send your army there' },
+      { key: 'Arrow Keys / WASD', action: 'Steer it yourself' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    ground: '#ff8fc0',
+    on: 'ink',
+    plays: ['keyboard', 'touch', 'mouse'],
+    company: 'Solo or online'
+  },
+  {
+    slug: 'lunar',
+    title: 'Lunar',
+    label: 'Lunar',
+    tagline: 'Down gently, on nine worlds',
+    description: 'Turn, burn and set your lander down on a deck in one piece. Then lift off, swing into orbit and do it again, from tiny Enceladus to heavy Mars. Friends can fly along.',
+    thumbnail: '/games/lunar/thumbnail.svg',
+    categories: ['arcade', 'simulation', 'classic'],
+    mode: 'coop',
+    minPlayers: 1,
+    maxPlayers: 8,
+    controls: [
+      { key: 'A D / ← →', action: 'Turn' },
+      { key: 'W / ↑', action: 'Thrust' },
+      { key: 'S / ↓', action: 'Brake: turn the engine against your flight' },
+      { key: 'Space / F', action: 'Boost, fire' },
+      { key: 'M / P', action: 'Map, pause and all keys' }
+    ],
+    ground: '#f58220',
+    on: 'ink',
+    plays: ['keyboard', 'touch'],
+    company: 'Solo or online'
+  },
+  {
     slug: 'waterloo',
     title: 'Waterloo Mini',
     label: 'Waterloo',

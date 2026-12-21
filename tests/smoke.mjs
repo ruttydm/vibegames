@@ -13,7 +13,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -180,4 +180,59 @@ try {
 } finally {
   evoHost.close()
   evoGuest.close()
+}
+
+const general = await simulationPeer('/liquidroom')
+const rival = await simulationPeer('/liquidroom')
+try {
+  const setup = { map: 'world1', bots: 1, minutes: 2 }
+  general.send({ create: true, name: 'Ann', setup })
+  const { room } = await general.read()
+  assert.match(room.code, /^LIQ-[A-Z0-9]{4}$/)
+  rival.send({ join: room.code, name: 'Bo' })
+  assert.equal((await rival.read()).room.host, room.you)
+  assert.equal((await general.read()).room.people.length, 2)
+  general.send({ start: true })
+  assert.ok((await general.read()).room.running)
+  assert.ok((await rival.read()).room.running)
+  const { start } = await general.read()
+  assert.equal(start.names.length, 3)
+  assert.deepEqual((await rival.read()).start, { ...start, team: 1 })
+  rival.send({ keys: 2 })
+  const beat = await general.read()
+  assert.deepEqual(beat, { beat: { keys: [[1, 2]], gone: [] } })
+  assert.deepEqual(await rival.read(), beat)
+  rival.close()
+  for (;;) {
+    const { beat } = await general.read()
+    if (!beat?.gone.length) continue
+    assert.deepEqual(beat.gone, [1])
+    break
+  }
+  console.log('Liquid War orders, keys and a dropped team synchronized.')
+} finally {
+  general.close()
+  rival.close()
+}
+
+const pilot = await simulationPeer('/moonroom')
+const wingman = await simulationPeer('/moonroom')
+try {
+  pilot.send({ create: true, name: 'Ann', body: 'mars' })
+  const { room } = await pilot.read()
+  assert.match(room.code, /^MOON-[A-Z0-9]{4}$/)
+  wingman.send({ join: room.code, name: 'Bo' })
+  assert.equal((await wingman.read()).room.body, 'mars')
+  assert.equal((await pilot.read()).room.people.length, 2)
+  const at = [100, 200, 3, 4, 0.5, 100, 0.8, 250, 1]
+  wingman.send({ at: [...at.slice(0, 8), 99] })
+  wingman.send({ at })
+  assert.deepEqual(await pilot.read(), { at, by: 2 })
+  wingman.send({ body: 'moon' })
+  wingman.send({ shot: [1, 2, 3, 4] })
+  assert.deepEqual(await pilot.read(), { shot: [1, 2, 3, 4] })
+  console.log('Lunar positions and shots passed on, bad reports dropped.')
+} finally {
+  pilot.close()
+  wingman.close()
 }

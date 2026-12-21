@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="A moon lander firing its engine just above a landing deck">
+<path fill="#f58220" d="M0 0h320v180H0z"/>
+<g fill="#151a2e"><path d="M66 30L68.3 37.7L76 40L68.3 42.3L66 50L63.7 42.3L56 40L63.7 37.7Z"/><path d="M288 74L289.8 80.2L296 82L289.8 83.8L288 90L286.2 83.8L280 82L286.2 80.2Z"/><circle cx="104" cy="70" r="2.500"/><circle cx="246" cy="24" r="2.500"/><circle cx="302" cy="122" r="2"/><g><path d="M24 85L25.6 90.4L31 92L25.6 93.6L24 99L22.4 93.6L17 92L22.4 90.4Z"/><circle cx="28" cy="30" r="2.500"/></g></g>
+<circle cx="276" cy="40" r="19" fill="#ffcf21"/>
+<path d="M-760 190V214Q-300 128 40 138Q90 140 116 146H232Q262 138 330 142V190Z" fill="#151a2e" transform="translate(0 -4)"/>
+<path d="M-760 190V214Q-300 128 40 138Q90 140 116 146H232Q262 138 330 142V190Z" fill="#fff0c9"/>
+<g fill="#e0b96f"><ellipse cx="62" cy="160" rx="26" ry="8"/><ellipse cx="286" cy="164" rx="22" ry="7"/><ellipse cx="172" cy="172" rx="30" ry="6"/><ellipse cx="-60" cy="158" rx="30" ry="7"/></g>
+<path d="M118 146h112" stroke="#151a2e" stroke-width="13"/><path d="M122 146h104" stroke="#ffcf21" stroke-width="7" stroke-dasharray="13 10"/>
+<path d="M161 100h26l-13 44z" fill="#d92b1e"/><path d="M167 100h14l-7 26z" fill="#ffcf21"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M150 82L126 118M198 82L222 118M116 118h20M212 118h20" stroke="#151a2e" stroke-width="12"/><path d="M150 82L126 118M198 82L222 118M116 118h20M212 118h20" stroke="#fdfaf0" stroke-width="5"/></g>
+<path d="M164 90h20l6 14h-32z" fill="#5b6484" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"/>
+<path d="M134 66h80v26h-80z" fill="#d92b1e" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"/>
+<path d="M144 79h12M192 79h12" stroke="#151a2e" stroke-width="4" stroke-linecap="round"/>
+<path d="M150 65L141 46L158 20H190L207 46L198 65Z" fill="#fdfaf0" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="174" cy="43" r="13" fill="#151a2e"/><circle cx="174" cy="43" r="8.500" fill="#8fd8ff"/><path d="M169 42q1-4 5-5" fill="none" stroke="#fdfaf0" stroke-width="2.500" stroke-linecap="round"/>
+<path d="M174 20V6M174 6l12 4-12 4" fill="none" stroke="#151a2e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

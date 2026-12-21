@@ -4,6 +4,8 @@ export function roomPath(input: string): string | null {
   if (/^SNAK-[A-Z0-9]{4}$/.test(code)) return `/games/snake?join=${code}`
   if (/^EVO-[A-F0-9]{5}$/.test(code)) return `/games/evosim?join=${code}`
   if (/^[A-F0-9]{6}$/.test(code)) return `/games/antcolony?join=${code}`
+  if (/^LIQ-[A-Z0-9]{4}$/.test(code)) return `/games/liquidwar?join=${code}`
+  if (/^MOON-[A-Z0-9]{4}$/.test(code)) return `/games/lunar?join=${code}`
   const party = code.match(/^(?:PRTY-)?([A-Z0-9]{4})$/)
   return party ? `/party/${party[1]}/play` : null
 }
