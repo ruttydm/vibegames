@@ -1,5 +1,7 @@
 import { createColonySong } from '~/games/antcolony/audio'
 import { getAudioEngine } from '../engine'
+import { createLiquidWarSong } from '~/games/liquidwar/audio'
+import { createLunarSong } from '~/games/lunar/audio'
 import { createSnakeSong } from '~/games/snake/audio'
 
 /**
@@ -10,6 +12,8 @@ import { createSnakeSong } from '~/games/snake/audio'
 
 const songs = {
   antcolony: createColonySong,
+  liquidwar: createLiquidWarSong,
+  lunar: createLunarSong,
   snake: createSnakeSong,
 } as const
 

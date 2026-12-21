@@ -42,6 +42,10 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
             <dt>Source</dt>
             <dd>The code is on <a class="link" href="https://github.com/ruttydm/vibegames" target="_blank" rel="noopener">GitHub</a>, built with Nuxt, canvas and a lot of WebSockets.</dd>
           </div>
+          <div>
+            <dt>Liquid War</dt>
+            <dd>Our version follows <a class="link" href="https://ufoot.org/liquidwar/v5" target="_blank" rel="noopener">Liquid War 5</a> by Thomas Colcombet and Christian Mauduit, with maps by its players. That part is free software under the <a class="link" href="https://github.com/ruttydm/vibegames/blob/main/app/games/liquidwar/LICENSE.md" target="_blank" rel="noopener">GPL</a>.</dd>
+          </div>
         </dl>
       </div>
     </div>

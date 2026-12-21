@@ -38,7 +38,7 @@ const primary = computed(() => {
 const people = computed(() => lobby.players.map(p => ({ id: p.id, color: p.color, name: p.name })))
 const waitingFor = computed(() => lobby.players.filter(p => !p.isHost && !p.isReady).length)
 
-const examples: Record<string, string> = { snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE' }
+const examples: Record<string, string> = { snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B' }
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -141,7 +141,7 @@ useHead({
     v-if="solo || matchOn"
     v-slot="{ isFullscreen, toggleFullscreen }"
     :title="game.title"
-    :score="slug === 'snake' || slug === 'asteroids' ? score : undefined"
+    :score="['snake', 'asteroids', 'lunar'].includes(slug) ? score : undefined"
     @exit="leave"
   >
     <SnakeGame
@@ -158,6 +158,8 @@ useHead({
     <AsteroidsGame v-else-if="slug === 'asteroids'" @score="score = $event" @exit="leave" />
     <LazyEvoSimGame v-else-if="slug === 'evosim'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
     <LazyAntColonyGame v-else-if="slug === 'antcolony'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
+    <LazyLiquidWarGame v-else-if="slug === 'liquidwar'" @exit="leave" />
+    <LazyLunarGame v-else-if="slug === 'lunar'" @score="score = $event" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" :is-fullscreen="isFullscreen" @exit="leave" />
   </PlayStage>
 
@@ -232,6 +234,7 @@ useHead({
           </dl>
           <p v-if="slug === 'snake'" class="touch">On a phone, swipe on the board or use the arrows under it.</p>
           <p v-if="slug === 'asteroids'" class="touch">On a phone, use the buttons under the screen.</p>
+          <p v-if="slug === 'lunar'" class="touch">On a phone, use the buttons on the screen. Pause shows every key on a computer.</p>
         </div>
         <div>
           <h2>In the box</h2>

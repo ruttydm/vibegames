@@ -1,4 +1,6 @@
 import { Tone, getAudioEngine } from './engine'
+import { playGulp } from '~/games/liquidwar/audio'
+import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
 import {
   playSnakeEat,
   playSnakeDie,
@@ -196,6 +198,13 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.die': playSnakeDie,
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
+
+  // Liquid War and Lunar
+  'liquidwar.gulp': playGulp,
+  'lunar.touchdown': playTouchdown,
+  'lunar.thud': playThud,
+  'lunar.shot': playShot,
+  'lunar.alarm': playAlarm,
 
   // Generic
   'score.up': playScoreUp,

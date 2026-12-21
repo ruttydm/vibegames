@@ -30,7 +30,7 @@ const clock = computed(() => [
 ] as const)
 
 usePageTheme('drawer')
-useSiteMeta('Small games, open one and play', 'Free browser games for one to ten players. Snake, Asteroids, an ant colony, an evolution lab, a tiny Waterloo and a New Year’s party. No account, no download.')
+useSiteMeta('Small games, open one and play', 'Free browser games for one to ten players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo and a New Year’s party. No account, no download.')
 useHead({
   script: [{
     type: 'application/ld+json',
@@ -108,11 +108,12 @@ useHead({
 }
 .intro {
   grid-column: span 2;
+  grid-row: span 2;
   align-self: center;
   padding-right: 24px;
 }
 h1 {
-  font-size: clamp(36px, 4.5vw, 66px);
+  font-size: clamp(36px, 5.6vw, 84px);
   max-width: 8.6em;
 }
 .intro > p {
@@ -177,6 +178,7 @@ h2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .intro {
+    grid-row: auto;
     padding-block: 12px 10px;
   }
 }
