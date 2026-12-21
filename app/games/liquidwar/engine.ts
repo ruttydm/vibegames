@@ -4,9 +4,20 @@ import { Mesh } from './mesh'
 import { CLOSE, DIR_X, DIR_Y, DIRS, FILL, TRIES } from './tables'
 
 export const UP = 1, RIGHT = 2, DOWN = 4, LEFT = 8
-export const MAX_TEAMS = 8
+export const MAX_TEAMS = 32
 export const FULL = 16384
 const WALL = -1
+
+/** Liquid War 5's settings. Each runs from 0 to 32, and the cursor from 1 to 5 pixels a tick. */
+export interface Rules {
+  attack: number
+  defense: number
+  health: number
+  influence: number
+  army: number
+  speed: number
+}
+export const CLASSIC: Rules = { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 }
 
 export interface Floor {
   w: number
@@ -40,7 +51,7 @@ export class LiquidWar {
   health = new Int16Array(0)
   team = new Int8Array(0)
 
-  constructor(readonly floor: Floor, readonly teams: number, size = 16) {
+  constructor(readonly floor: Floor, readonly teams: number, readonly rules: Rules = { ...CLASSIC }) {
     const { w, h, open } = floor
     this.w = w
     this.h = h
@@ -54,7 +65,7 @@ export class LiquidWar {
       room += s * s
       for (let j = 0; j < s; j++) this.cell.fill(n, (y + j) * w + x, (y + j) * w + x + s)
     }
-    const each = Math.max(1, Math.trunc(Math.max(1, Math.trunc(room * FILL[size]! / 100)) / teams))
+    const each = Math.max(1, Math.trunc(Math.max(1, Math.trunc(room * FILL[rules.army]! / 100)) / teams))
     this.fx = new Int16Array(each * teams)
     this.fy = new Int16Array(each * teams)
     this.health = new Int16Array(each * teams).fill(FULL - 1)
@@ -100,16 +111,16 @@ export class LiquidWar {
   }
 
   /** The floor closest to a point. */
-  near(x: number, y: number): [number, number] {
+  private near(x: number, y: number): [number, number] {
     if (this.open(x, y)) return [x, y]
-    for (let r = 1; r < Math.max(this.w, this.h); r++) {
+    for (let r = 1; r < 100; r++) {
       for (let dx = -r; dx <= r; dx++) for (const dy of [-r, r]) if (this.open(x + dx, y + dy)) return [x + dx, y + dy]
       for (let dy = -r + 1; dy < r; dy++) for (const dx of [-r, r]) if (this.open(x + dx, y + dy)) return [x + dx, y + dy]
     }
     return [x, y]
   }
 
-  /** Teams seven and eight start as far from everyone else as they can. */
+  /** From the seventh on, teams start as far from everyone else as they can. */
   private farthest(): [number, number] {
     let best: [number, number] = [Math.trunc(this.w / 2), Math.trunc(this.h / 2)], most = 0
     for (let y = 2; y < this.h - 2; y += 4) {
@@ -127,12 +138,13 @@ export class LiquidWar {
 
   tick() {
     const { w, h, mesh, teams, clock } = this
+    const { speed } = this.rules
     for (let t = 0; t < teams; t++) {
       const c = this.cursors[t]!
       if (!c.active) continue
       if (c.keys) {
-        const x = Math.min(w - 2, Math.max(1, c.x + (c.keys & RIGHT ? 1 : 0) - (c.keys & LEFT ? 1 : 0)))
-        const y = Math.min(h - 2, Math.max(1, c.y + (c.keys & DOWN ? 1 : 0) - (c.keys & UP ? 1 : 0)))
+        const x = Math.min(w - 2, Math.max(1, c.x + (c.keys & RIGHT ? speed : 0) - (c.keys & LEFT ? speed : 0)))
+        const y = Math.min(h - 2, Math.max(1, c.y + (c.keys & DOWN ? speed : 0) - (c.keys & UP ? speed : 0)))
         const from = this.cell[c.y * w + c.x]!, to = this.cell[y * w + x]!
         if (from >= 0) mesh.seen[from * teams + t] = -1
         if (x !== c.x || y !== c.y || clock % 13 === 0) c.value--
@@ -158,13 +170,13 @@ export class LiquidWar {
 
   private march() {
     const { w, mesh, teams, clock, cell, standing, fx, fy, health, team: side, army } = this
-    const { attack, defense, fresh } = STRENGTH
+    const strength = Array.from({ length: teams }, (_, t) => this.strength(t))
     const tries = TRIES[Math.trunc(clock / 3) % 2]!
     let sense = 0
     let start = Math.trunc(clock / 6) % DIRS
     this.count.fill(0)
 
-    const hit = (at: number, team: number, damage: number) => {
+    const hit = (at: number, team: number, damage: number, fresh: number) => {
       const foe = cell[at]! < 0 ? -1 : standing[at]!
       if (foe < 0 || side[foe] === team) return false
       let left = health[foe]! - damage
@@ -178,6 +190,7 @@ export class LiquidWar {
 
     for (let f = 0; f < army; f++) {
       const team = side[f]!
+      const { attack, defense, fresh } = strength[team]!
       this.count[team]!++
       start = start < DIRS - 1 ? start + 1 : 0
       const x = fx[f]!, y = fy[f]!
@@ -214,23 +227,25 @@ export class LiquidWar {
 
       // Boxed in: fight what is ahead, then what is beside it, else patch up the friend in front.
       const ahead = here + DIR_Y[tries[row]!]! * w + DIR_X[tries[row]!]!
-      if (hit(ahead, team, attack)) continue
-      if (hit(here + DIR_Y[tries[row + 1]!]! * w + DIR_X[tries[row + 1]!]!, team, attack >> 4)) continue
-      if (hit(here + DIR_Y[tries[row + 2]!]! * w + DIR_X[tries[row + 2]!]!, team, attack >> 4)) continue
+      if (hit(ahead, team, attack, fresh)) continue
+      if (hit(here + DIR_Y[tries[row + 1]!]! * w + DIR_X[tries[row + 1]!]!, team, Math.max(1, attack >> 4), fresh)) continue
+      if (hit(here + DIR_Y[tries[row + 2]!]! * w + DIR_X[tries[row + 2]!]!, team, Math.max(1, attack >> 4), fresh)) continue
       const friend = cell[ahead]! < 0 ? -1 : standing[ahead]!
       if (friend >= 0) health[friend] = Math.min(FULL - 1, health[friend]! + defense)
     }
   }
 
-  /** The only team with fighters left, or -1 while the battle goes on. */
-  winner() {
-    let last = -1
-    for (let t = 0; t < this.teams; t++) {
-      if (!this.count[t]) continue
-      if (last >= 0) return -1
-      last = t
-    }
-    return last
+  /** How hard a team hits, mends and converts. With any influence but 8, the size of its army matters too. */
+  private strength(team: number) {
+    const { rules, teams, army } = this
+    const bias = rules.influence - 8
+    let share = Math.min(256, Math.trunc((this.count[team]! * teams - army) * 256 / army))
+    share = Math.trunc(share * bias * bias / 64)
+    if (bias < 0) share = -share
+    if (share < 0) share = Math.trunc(share / 2)
+    share += 256
+    const scale = (setting: number, by: number) => Math.min(FULL - 1, Math.max(1, Math.trunc(share * root4(setting) / (256 * by))))
+    return { attack: scale(rules.attack, 8), defense: scale(rules.defense, 256), fresh: scale(rules.health, 4) }
   }
 
   /** A number that differs as soon as two battles differ. */
@@ -246,13 +261,8 @@ export class LiquidWar {
   }
 }
 
-/** Liquid War 5's strengths at the default settings, where every team fights equally well. */
+/** The fourth root of a power of two, in the 16.16 numbers of the original. */
 const root4 = (power: number) => {
-  const fixed = (v: number) => Math.trunc(Math.sqrt(v / 65536) * 65536)
-  return fixed(fixed(2 ** power))
-}
-const STRENGTH = {
-  attack: Math.min(FULL - 1, Math.trunc(root4(8) / 8)),
-  defense: Math.max(1, Math.trunc(root4(8) / 256)),
-  fresh: Math.min(FULL - 1, Math.trunc(root4(8) / 4))
+  const fixed = (v: number) => v <= 0 ? 0 : Math.trunc(Math.sqrt(v / 65536) * 65536)
+  return fixed(fixed(1 << power))
 }

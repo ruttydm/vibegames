@@ -1,5 +1,5 @@
 import { Tone, getAudioEngine } from './engine'
-import { playGulp } from '~/games/liquidwar/audio'
+import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
 import {
   playSnakeEat,
@@ -200,7 +200,7 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.speedup': playSnakeSpeedup,
 
   // Liquid War and Lunar
-  'liquidwar.gulp': playGulp,
+  ...liquidWarSfx,
   'lunar.touchdown': playTouchdown,
   'lunar.thud': playThud,
   'lunar.shot': playShot,

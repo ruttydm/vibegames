@@ -185,7 +185,8 @@ try {
 const general = await simulationPeer('/liquidroom')
 const rival = await simulationPeer('/liquidroom')
 try {
-  const setup = { map: 'world1', bots: 1, minutes: 2 }
+  const rules = { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 }
+  const setup = { map: 'world1', bots: 1, rules }
   general.send({ create: true, name: 'Ann', setup })
   const { room } = await general.read()
   assert.match(room.code, /^LIQ-[A-Z0-9]{4}$/)
@@ -200,16 +201,17 @@ try {
   assert.deepEqual((await rival.read()).start, { ...start, team: 1 })
   rival.send({ keys: 2 })
   const beat = await general.read()
-  assert.deepEqual(beat, { beat: { keys: [[1, 2]], gone: [] } })
+  assert.deepEqual(beat, { beat: { keys: [[1, 2]] } })
   assert.deepEqual(await rival.read(), beat)
   rival.close()
   for (;;) {
-    const { beat } = await general.read()
-    if (!beat?.gone.length) continue
-    assert.deepEqual(beat.gone, [1])
+    const { room } = await general.read()
+    if (!room) continue
+    assert.ok(room.running && room.people.length === 1)
     break
   }
-  console.log('Liquid War orders, keys and a dropped team synchronized.')
+  assert.deepEqual((await general.read()).beat, { keys: [] })
+  console.log('Liquid War orders and keys synchronized, and the round outlived a dropped player.')
 } finally {
   general.close()
   rival.close()

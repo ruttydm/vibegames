@@ -89,7 +89,8 @@ Game components in `app/components/game/` must:
 
 ## Audio System
 
-The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed.
+The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed. Liquid War is the exception: it plays its
+original recordings from `public/games/liquidwar/`. Its gameplay follows the original exactly, so change only its menus.
 
 - `useAudio()` composable provides: `playSfx()`, `startSong()`, `stopSong()`, `toggleMute()`
 - Generic SFX are in `app/audio/sfx.ts` with names like `'countdown.beep'`, `'ui.click'`

@@ -1,15 +1,13 @@
 import type { Peer } from 'crossws'
 import { RATE } from '../../app/games/liquidwar/battle'
 import { MAX_TEAMS } from '../../app/games/liquidwar/engine'
-import { BEAT, rollCall, validSetup, type FromRoom, type Setup } from '../../app/games/liquidwar/room'
+import { rollCall, validSetup, type FromRoom, type Setup } from '../../app/games/liquidwar/room'
 
 // The server only deals out orders and key presses. Every browser runs the same battle from them.
 interface Seat { id: number; name: string; team: number }
 interface Round {
   timer: ReturnType<typeof setTimeout>
-  left: number
   keys: Map<number, number>
-  gone: number[]
 }
 interface Room {
   code: string
@@ -41,9 +39,9 @@ function finish(room: Room) {
 
 function start(room: Room) {
   const seats = [...room.seats]
-  const names = rollCall(seats.map(([, seat]) => seat.name), room.setup.bots, MAX_TEAMS)
+  const names = rollCall(seats.map(([, seat]) => seat.name), room.setup.bots)
   if (names.length < 2) return
-  const { map, minutes } = room.setup
+  const { map, rules } = room.setup
   const seed = Math.floor(Math.random() * 2147483646) + 1
   seats.forEach(([, seat], team) => {
     seat.team = team
@@ -51,31 +49,23 @@ function start(room: Room) {
   const beat = () => {
     const round = room.round
     if (!round) return
-    const data = JSON.stringify({ beat: { keys: [...round.keys], gone: round.gone.splice(0) } } satisfies FromRoom)
+    const data = JSON.stringify({ beat: { keys: [...round.keys] } } satisfies FromRoom)
     round.keys.clear()
     for (const [peer, seat] of room.seats) if (seat.team >= 0) peer.send(data)
-    round.left -= BEAT
-    if (round.left <= 0) {
-      finish(room)
-      show(room)
-    }
   }
   room.round = {
-    left: minutes * 60 * RATE,
     keys: new Map(),
-    gone: [],
     timer: setTimeout(() => {
-      if (room.round) room.round.timer = setInterval(beat, 1000 * BEAT / RATE)
+      if (room.round) room.round.timer = setInterval(beat, 1000 / RATE)
     }, COUNT_IN)
   }
   show(room)
-  for (const [peer, { team }] of seats) tell(peer, { start: { seed, names, people: seats.length, minutes, map, team } })
+  for (const [peer, { team }] of seats) tell(peer, { start: { seed, names, people: seats.length, rules, map, team } })
 }
 
 function leave(peer: Peer) {
   const room = joined.get(peer)
   if (!room) return
-  const team = room.seats.get(peer)?.team ?? -1
   joined.delete(peer)
   room.seats.delete(peer)
   if (!room.seats.size) {
@@ -83,11 +73,8 @@ function leave(peer: Peer) {
     rooms.delete(room.code)
     return
   }
-  if (room.round) {
-    room.round.keys.delete(team)
-    if (team >= 0) room.round.gone.push(team)
-    if (![...room.seats.values()].some(seat => seat.team >= 0)) finish(room)
-  }
+  // An army whose leader left fights on where it stands.
+  if (room.round && ![...room.seats.values()].some(seat => seat.team >= 0)) finish(room)
   show(room)
 }
 
@@ -121,7 +108,7 @@ export default defineWebSocketHandler({
     const team = room.seats.get(peer)?.team ?? -1
     if (room.round) {
       if (team >= 0 && Number.isInteger(data.keys) && data.keys >= 0 && data.keys < 16) room.round.keys.set(team, data.keys)
-      else if (data.done === true && host(room) === peer) {
+      else if (data.done === true && team >= 0) {
         finish(room)
         show(room)
       }

@@ -1,10 +1,11 @@
 import type { Orders } from './battle'
+import { MAX_TEAMS, type Rules } from './engine'
 
 /** What the host decides before a round */
 export interface Setup {
   map: string
   bots: number
-  minutes: number
+  rules: Rules
 }
 
 export interface RoomState extends Setup {
@@ -21,30 +22,31 @@ export interface RoundStart extends Orders {
   team: number
 }
 
-/** Three battle ticks: key changes first, then teams the computer takes over. */
+/** One battle tick, with the keys that changed before it. */
 export interface Beat {
   keys: [team: number, keys: number][]
-  gone: number[]
 }
 
 export type FromRoom = { room: RoomState } | { start: RoundStart } | { beat: Beat } | { error: string }
 
-export const BEAT = 3
-export const MINUTES = [2, 3, 5]
-export const GENERALS = ['Napoleon', 'Cleopatra', 'Attila', 'Boudicca', 'Hannibal', 'Ramses', 'Geronimo', 'Shaka']
+const GENERALS = [
+  'Napoleon', 'Clovis', 'Henri IV', 'Cesar', 'Geronimo', 'Attila', 'Genghis', 'Cleopatra', 'Alexander', 'Hannibal', 'Spartacus',
+  'Boudicca', 'Saladin', 'Charlemagne', 'Leonidas', 'Ramses', 'Montezuma', 'Tokugawa', 'Bismarck', 'Victoria', 'Shaka',
+  'Suleiman', 'Cyrus', 'Pachacuti', 'Ragnar', 'Tamerlane', 'Darius', 'Barbarossa', 'Ashoka', 'Cortez', 'Drake', 'Bolivar'
+]
+
+const whole = (value: unknown, least: number, most: number) => Number.isInteger(value) && (value as number) >= least && (value as number) <= most
 
 /** Cleaned-up settings, or null when they make no sense. */
 export function validSetup(value: unknown): Setup | null {
   if (!value || typeof value !== 'object') return null
-  const { map, bots, minutes } = value as Record<string, unknown>
+  const { map, bots, rules } = value as Record<string, unknown>
   if (typeof map !== 'string' || !/^[a-z0-9-]{1,40}$/.test(map)) return null
-  if (!Number.isInteger(bots) || (bots as number) < 0 || (bots as number) > 7) return null
-  if (!MINUTES.includes(minutes as number)) return null
-  return { map, bots: bots as number, minutes: minutes as number }
+  if (!whole(bots, 0, MAX_TEAMS - 1) || !rules || typeof rules !== 'object') return null
+  const { attack, defense, health, influence, army, speed } = rules as Rules
+  if (![attack, defense, health, influence, army].every(rule => whole(rule, 0, 32)) || !whole(speed, 1, 5)) return null
+  return { map, bots: bots as number, rules: { attack, defense, health, influence, army, speed } }
 }
 
-export function rollCall(people: string[], bots: number, seats: number) {
-  const names = people.slice(0, seats)
-  const spare = GENERALS.filter(name => !names.includes(name))
-  return [...names, ...spare.slice(0, Math.min(bots, seats - names.length))]
-}
+/** People first, then generals on the seats that are left. */
+export const rollCall = (people: string[], bots: number) => [...people, ...GENERALS.slice(people.length, people.length + bots)]

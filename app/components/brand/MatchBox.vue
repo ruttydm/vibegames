@@ -18,7 +18,7 @@ withDefaults(defineProps<{ game: Game; dim?: boolean; heading?: 'h2' | 'h3' }>()
     </div>
     <span class="drawer">
       <span class="facts"><b>{{ playerRange(game) }}</b>{{ game.company }}</span>
-      <span class="sticks" :class="{ many: (game.maxPlayers || 1) > 4 }"><MatchStick v-for="i in game.maxPlayers || 1" :key="i" /></span>
+      <span class="sticks" :class="{ many: (game.maxPlayers || 1) > 4, full: (game.maxPlayers || 1) > 10 }"><MatchStick v-for="i in game.maxPlayers || 1" :key="i" /></span>
     </span>
   </NuxtLink>
 </template>
@@ -102,6 +102,9 @@ img {
 }
 .many .match {
   margin-inline: -2.5px;
+}
+.full .match {
+  margin-inline: -4.8px;
 }
 .box:hover .sleeve,
 .box:focus-visible .sleeve {
