@@ -60,5 +60,5 @@ test('the player picker finds games that seat the group', () => {
   expect(fits(1)).not.toContain('party')
   expect(fits(2)).not.toContain('asteroids')
   expect(fits(5)).toEqual(['liquidwar', 'lunar', 'party'])
-  expect(fits(9)).toEqual(['party'])
+  expect(fits(9)).toEqual(['liquidwar', 'party'])
 })

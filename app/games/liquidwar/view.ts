@@ -1,97 +1,105 @@
 import type { Battle } from './battle'
-import { FULL, type Floor } from './engine'
+import { FULL, MAX_TEAMS } from './engine'
 
-/** Blue, red, yellow, green, violet, teal, orange, pink */
-export const INKS = ['#4a9dff', '#f0402f', '#ffd12b', '#5fc93a', '#a978ff', '#27d3c3', '#ff8c26', '#ff86c3']
-const FLOOR = '#0c0f1a', WALL = '#39415f', EDGE = '#56608a'
-const SHADES = 5
+const hsl = (hue: number, s = 0.75, l = 0.55) => '#' + [0, 8, 4].map((n) => {
+  const k = (n + hue / 30) % 12
+  return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0')
+}).join('')
+
+/** The original team colours: blue, red, green, yellow, purple and cyan, then evenly spread hues. */
+export const INKS = [
+  '#4287f5', '#f54242', '#42f560', '#f5d742', '#dc42f5', '#42f5e6',
+  ...Array.from({ length: MAX_TEAMS - 6 }, (_, i) => hsl((i * 360 / (MAX_TEAMS - 6) + 15) % 360))
+]
+/** Black or white, whichever reads best on each colour. */
+export const TEXTS = INKS.map((ink) => {
+  const [r, g, b] = [1, 3, 5].map(i => (parseInt(ink.slice(i, i + 2), 16) / 255) ** 2.2) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#0c0f1a' : '#ffffff'
+})
+const SHADES = 7
+const POINTER = 24
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
-const pack = ([r, g, b]: number[]) => (255 << 24 | b! << 16 | g! << 8 | r!) >>> 0
-const ground = rgb(FLOOR)
 const shades = Uint32Array.from(INKS.flatMap(ink => Array.from({ length: SHADES }, (_, i) => {
-  const k = 0.42 + 0.58 * i / (SHADES - 1)
-  return pack(rgb(ink).map((v, c) => Math.round(ground[c]! + (v - ground[c]!) * k)))
+  const [r, g, b] = rgb(ink).map(v => Math.round(v * (0.4 + 0.6 * i / (SHADES - 1)))) as [number, number, number]
+  return (255 << 24 | b << 16 | g << 8 | r) >>> 0
 })))
 
-/** The bare map: dark floor, slate walls with a lit upper edge. */
-export function plate({ w, h, open }: Floor) {
-  const pixels = new Uint32Array(w * h)
-  const [floor, wall, edge] = [FLOOR, WALL, EDGE].map(c => pack(rgb(c)))
-  for (let i = 0; i < pixels.length; i++) pixels[i] = open[i] ? floor! : i >= w && open[i - w] ? edge! : wall!
-  return pixels
-}
-
-export function stamp(canvas: HTMLCanvasElement, floor: Floor) {
-  canvas.width = floor.w
-  canvas.height = floor.h
-  const image = new ImageData(floor.w, floor.h)
-  new Uint32Array(image.data.buffer).set(plate(floor))
-  canvas.getContext('2d')?.putImageData(image, 0, 0)
+/** The original red arrow in every team's colour. */
+function arrows(image: HTMLImageElement, teams: number) {
+  return INKS.slice(0, teams).map((ink) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height), { data } = pixels, team = rgb(ink)
+    for (let i = 0; i < data.length; i += 4) {
+      const most = Math.max(data[i]!, data[i + 1]!, data[i + 2]!), least = Math.min(data[i]!, data[i + 1]!, data[i + 2]!)
+      // Its background is almost black, so only the arrow itself stays.
+      data[i + 3] = (most - 40) * 6
+      for (let c = 0; c < 3; c++) data[i + c] = 1.2 * (least + (most - least) * team[c]! / 255)
+    }
+    ctx.putImageData(pixels, 0, 0)
+    return canvas
+  })
 }
 
 export class BattleView {
   private ctx: CanvasRenderingContext2D
   private sheet = document.createElement('canvas')
   private sheetCtx = this.sheet.getContext('2d')!
-  private bare: Uint32Array
   private image: ImageData
   private pixels: Uint32Array
+  private arrows: HTMLCanvasElement[]
+  private painted = -1
 
-  constructor(private canvas: HTMLCanvasElement, private battle: Battle) {
+  constructor(private canvas: HTMLCanvasElement, private battle: Battle, private bare: Uint32Array, pointer: HTMLImageElement) {
     this.ctx = canvas.getContext('2d')!
     const { w, h } = battle
     this.sheet.width = w
     this.sheet.height = h
-    this.bare = plate(battle.floor)
     this.image = this.sheetCtx.createImageData(w, h)
     this.pixels = new Uint32Array(this.image.data.buffer)
+    this.arrows = arrows(pointer, battle.teams)
   }
 
-  draw(me: number, target: { x: number; y: number } | null) {
-    const { canvas, ctx, battle, pixels } = this
-    const width = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2))
-    const height = Math.round(canvas.clientHeight * Math.min(devicePixelRatio, 2))
-    if (canvas.width !== width || canvas.height !== height) {
+  draw(me: number) {
+    const { canvas, ctx, battle } = this
+    const dpr = Math.min(devicePixelRatio, 2)
+    const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr)
+    const resized = canvas.width !== width || canvas.height !== height
+    if (!resized && this.painted === battle.clock) return
+    if (resized) {
       canvas.width = width
       canvas.height = height
     }
-    pixels.set(this.bare)
-    const { army, w, fx, fy, health, team } = battle
-    for (let f = 0; f < army; f++) {
-      pixels[fy[f]! * w + fx[f]!] = shades[team[f]! * SHADES + Math.floor(health[f]! * SHADES / FULL)]!
-    }
-    this.sheetCtx.putImageData(this.image, 0, 0)
+    if (this.painted !== battle.clock) this.paint()
     ctx.imageSmoothingEnabled = false
     ctx.drawImage(this.sheet, 0, 0, width, height)
 
-    const k = width / w, unit = Math.max(1, width / 900)
-    if (target) {
-      ctx.strokeStyle = '#fdfaf0'
-      ctx.lineWidth = 2 * unit
-      ctx.setLineDash([5 * unit, 5 * unit])
+    const size = POINTER * dpr
+    battle.cursors.forEach((cursor, team) => {
+      if (!cursor.active) return
+      const x = cursor.x * width / battle.w, y = cursor.y * height / battle.h
+      ctx.drawImage(this.arrows[team]!, x, y, size, size)
+      if (team !== me) return
+      ctx.strokeStyle = '#fff'
+      ctx.lineWidth = 2 * dpr
       ctx.beginPath()
-      ctx.arc((target.x + 0.5) * k, (target.y + 0.5) * k, 8 * unit, 0, Math.PI * 2)
+      ctx.arc(x + size / 2, y + size / 2, size / 2 + 4 * dpr, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.setLineDash([])
-    }
-    battle.cursors.forEach((c, t) => {
-      if (!c.active) return
-      const mine = t === me, r = (mine ? 13 : 8) * unit
-      ctx.save()
-      ctx.translate((c.x + 0.5) * k, (c.y + 0.5) * k)
-      for (const [ink, line] of [['#0c0f1a', mine ? 9 : 6], [mine ? '#ffffff' : INKS[t]!, mine ? 4 : 3]] as const) {
-        ctx.strokeStyle = ink
-        ctx.lineWidth = line * unit
-        ctx.beginPath()
-        ctx.arc(0, 0, r, 0, Math.PI * 2)
-        ctx.stroke()
-      }
-      ctx.fillStyle = INKS[t]!
-      ctx.beginPath()
-      ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.restore()
     })
+  }
+
+  private paint() {
+    const { battle, pixels } = this
+    const { army, w, fx, fy, health, team } = battle
+    pixels.set(this.bare)
+    for (let f = 0; f < army; f++) {
+      pixels[fy[f]! * w + fx[f]!] = shades[team[f]! * SHADES + Math.floor(health[f]! * (SHADES - 1) / (FULL - 1))]!
+    }
+    this.sheetCtx.putImageData(this.image, 0, 0)
+    this.painted = battle.clock
   }
 }

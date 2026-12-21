@@ -7,6 +7,8 @@ export interface BattleMap {
   licence: string
   w: number
   h: number
+  /** File in paintings/, for maps that came with their own picture */
+  painting?: string
   /** Pixels a fighter can stand on */
   open: number
   /** One bit per pixel, deflated, base64 */

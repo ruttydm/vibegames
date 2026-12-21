@@ -1,20 +1,27 @@
 # Liquid War in VibeGames
 
-The code in this folder (`app/games/liquidwar`) and the maps in `public/games/liquidwar/maps.json` are free
-software. You can redistribute and change them under the terms of the GNU General Public License as published by
-the Free Software Foundation, version 2 or, at your option, any later version. Most maps were given out under
-version 3 or later, so the game as a whole is distributed under version 3. There is no warranty.
+The code in this folder (`app/games/liquidwar`) and the maps, pictures, sounds and music in
+`public/games/liquidwar` are free software. You can redistribute and change them under the terms of the GNU General
+Public License as published by the Free Software Foundation, version 2 or, at your option, any later version. Most
+maps were given out under version 3 or later, so the game as a whole is distributed under version 3. There is no
+warranty.
 
 ## Credits
 
-- Liquid War 5 is copyright (C) Christian Mauduit. The rules and the original algorithm are by Thomas
-  Colcombet. <https://ufoot.org/liquidwar/v5>
+- Liquid War 5 is copyright (C) 1998-2025 Christian Mauduit, and given out under version 2 or later. The rules and
+  the original algorithm are by Thomas Colcombet. <https://ufoot.org/liquidwar/v5>
 - `tables.ts`, `mesh.ts` and `engine.ts` follow the engine of Liquid War 5, by way of the Rust port in
   <https://github.com/ruttydm/liquidwar-io>. They were rewritten in TypeScript for VibeGames in December 2026.
 - Every map names its author and licence in the `by` and `licence` fields of `maps.json`, and the game shows the
-  author next to the map. The maps come from Liquid War 5. For VibeGames they were reduced to walls and floor, the
-  largest were scaled down, and floor that no army can reach was filled in.
-- Original textures, sounds and music are not included.
+  author next to the map. The maps come from Liquid War. For VibeGames they were reduced to walls and floor.
+- `paintings/` holds the pictures that came with maps of Liquid War 5. Most are by Kasper Hviid; others are by
+  Thomas Colcombet, Christian Mauduit, Joey Dodson and N, the makers of those maps. The author of `sonnesystem`
+  is not recorded.
+- `tiles/` holds the wall and floor textures of Liquid War 5, `sfx/` and `water/` its sounds. The
+  pictures were converted to PNG; the sounds are unchanged. `cursor.png` comes from liquidwar-io.
+- `music/` holds the seven MIDI files Tim Chadburn wrote for Liquid War 5. Each MP3 next to them is the same piece,
+  played with the FluidR3 GM sound font by Frank Wen (MIT licence). They were recorded for VibeGames in December
+  2026.
 
 The rest of VibeGames only passes messages to this game and starts it.
 

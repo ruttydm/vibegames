@@ -8,7 +8,7 @@ VibeGames is a set of small browser games built with Nuxt 4, Vue, Tailwind CSS, 
 | Asteroids | Rotate and thrust with the arrow keys or WASD. Press Space to fire. |
 | EvoSim: Nodes | Design a swimmer, release it and watch it evolve. Share an ocean or race designs online. |
 | Ant Colony Tycoon | Paint scent trails, dig chambers and grow the colony, alone or with up to four people. |
-| Liquid War | Lead a liquid army around the walls and swallow the others. Alone or in a room of up to eight. |
+| Liquid War | Lead a liquid army around the walls and swallow the others. Alone or in a room of up to 32. |
 | Lunar | Land on a deck, lift off, reach orbit and land again, on nine worlds. Up to eight pilots in a room. |
 | Waterloo Mini | Command units in a solo battle or play locally with a second player. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
@@ -38,4 +38,4 @@ With a built instance running, use `node tests/smoke.mjs <base-url>` to check th
 
 ## Licences
 
-`app/games/liquidwar` and its maps derive from Liquid War 5 and are free software under the GNU GPL, version 2 or later. See `app/games/liquidwar/LICENSE.md` for the credits and the full text.
+`app/games/liquidwar` and `public/games/liquidwar` (maps, textures, sounds and music) derive from Liquid War 5 and are free software under the GNU GPL, version 2 or later. See `app/games/liquidwar/LICENSE.md` for the credits and the full text.

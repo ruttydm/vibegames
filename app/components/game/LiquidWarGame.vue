@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { Battle, heading, RATE } from '~/games/liquidwar/battle'
-import { DOWN, LEFT, RIGHT, UP } from '~/games/liquidwar/engine'
+import { Battle, RATE } from '~/games/liquidwar/battle'
+import { CLASSIC, DOWN, LEFT, MAX_TEAMS, RIGHT, UP, type Rules } from '~/games/liquidwar/engine'
+import { picture, plate, tilesOf } from '~/games/liquidwar/look'
 import { floorOf, loadMaps, type BattleMap } from '~/games/liquidwar/maps'
-import { BEAT, MINUTES, rollCall, type Beat, type FromRoom, type RoomState, type RoundStart, type Setup } from '~/games/liquidwar/room'
-import { BattleView, INKS } from '~/games/liquidwar/view'
+import { rollCall, type Beat, type FromRoom, type RoomState, type RoundStart, type Setup } from '~/games/liquidwar/room'
+import { BattleView, INKS, TEXTS } from '~/games/liquidwar/view'
+
+const STICK = 60
+const RULES: [keyof Rules, string][] = [
+  ['attack', 'Attack'], ['defense', 'Defence'], ['health', 'New health'], ['influence', 'Number influence'], ['army', 'Army size'], ['speed', 'Cursor speed']
+]
 
 const emit = defineEmits<{ exit: [] }>()
 const route = useRoute()
@@ -15,15 +21,17 @@ const phase = ref<Phase>('setup')
 const count = ref(3)
 const maps = shallowRef<BattleMap[]>([])
 const trouble = ref('')
-const setup = reactive<Setup>({ map: '2d', bots: 3, minutes: 3 })
+const setup = reactive<Setup>({ map: '2d', bots: 1, rules: { ...CLASSIC } })
 const showAll = ref(false)
 const search = ref('')
 
 const room = shallowRef<RoomState | null>(null)
 const link = useGameRoom<FromRoom>('/liquidroom', (message) => {
   if ('room' in message) {
+    if (room.value && message.room.people.length > room.value.people.length) playSfx('liquidwar.join')
     room.value = message.room
-    Object.assign(setup, { map: message.room.map, bots: message.room.bots, minutes: message.room.minutes })
+    const { map, bots, rules } = message.room
+    Object.assign(setup, { map, bots, rules: { ...rules } })
   } else if ('start' in message) void begin(message.start)
   else if ('beat' in message) {
     beats.push(message.beat)
@@ -32,10 +40,12 @@ const link = useGameRoom<FromRoom>('/liquidroom', (message) => {
 })
 const { copied, invite } = useInvite()
 const hosting = computed(() => !room.value || room.value.host === room.value.you)
+const classic = computed(() => RULES.every(([rule]) => setup.rules[rule] === CLASSIC[rule]))
 const seats = computed(() => room.value?.people.length ?? 1)
 const ready = computed(() => maps.value.length > 0 && seats.value + setup.bots > 1)
 
 const canvas = ref<HTMLCanvasElement>()
+const frameTile = ref<{ url: string; size: number }>()
 const chosen = computed(() => maps.value.find(map => map.id === setup.map) ?? maps.value[0])
 const arena = shallowRef<BattleMap>()
 const shown = computed(() => {
@@ -44,9 +54,9 @@ const shown = computed(() => {
   return showAll.value ? maps.value : maps.value.slice(0, 12)
 })
 
-/** What the bars show; refreshed a few times a second. */
-const armies = shallowRef<{ name: string; ink: string; share: number; you: boolean; out: boolean }[]>([])
-const left = ref(0)
+/** What the bar shows; refreshed a few times a second. */
+const armies = shallowRef<{ name: string; ink: string; share: number; you: boolean }[]>([])
+const lost = ref(false)
 const outcome = ref({ title: '', text: '' })
 const online = ref(false)
 
@@ -55,11 +65,10 @@ let beats: Beat[] = []
 let me = 0, frame = 0, last = 0, due = 0, sent = 0, refreshed = 0
 let alive: boolean[] = []
 let counter: ReturnType<typeof setInterval> | undefined
-let target: { x: number; y: number } | null = null
 const held = new Set<number>()
-
-const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value % 60).padStart(2, '0')}`)
-const ranked = computed(() => [...armies.value].sort((a, b) => b.share - a.share))
+/** Where the mouse button or finger went down, and which way it was dragged from there. */
+const stick = ref<{ x: number; y: number; dx: number; dy: number; touch: boolean }>()
+let dragged = 0
 
 onMounted(async () => {
   initPlayer()
@@ -92,18 +101,18 @@ watch(link.status, (status) => {
   room.value = null
   if (online.value) toSetup()
 })
-watch(() => ({ ...setup }), (now) => {
+watch(setup, ({ map, bots, rules }) => {
   const r = room.value
-  if (r && hosting.value && (now.map !== r.map || now.bots !== r.bots || now.minutes !== r.minutes)) link.send({ setup: now })
+  if (r && hosting.value && (map !== r.map || bots !== r.bots || RULES.some(([rule]) => rules[rule] !== r.rules[rule]))) link.send({ setup })
 })
 
 function start() {
   if (room.value) return link.send({ start: true })
   void begin({
     seed: Math.floor(Math.random() * 2 ** 31),
-    names: rollCall([playerName.value], setup.bots, 8),
+    names: rollCall([playerName.value], setup.bots),
     people: 1,
-    minutes: setup.minutes,
+    rules: { ...setup.rules },
     map: chosen.value!.id,
     team: 0
   })
@@ -117,33 +126,43 @@ async function begin(orders: RoundStart) {
   online.value = !!room.value
   me = orders.team
   sent = 0
-  target = null
-  held.clear()
+  lost.value = false
+  letGo()
   arena.value = map
+  trouble.value = ''
   phase.value = 'count'
   count.value = 3
-  const floor = await floorOf(map)
-  battle = new Battle(floor, orders)
-  alive = orders.names.map(() => true)
-  await nextTick()
-  if (!canvas.value) return
-  view = new BattleView(canvas.value, battle)
-  refresh()
-  playSfx('countdown.beep')
+  playSfx('liquidwar.count')
   counter = setInterval(() => {
-    count.value--
-    playSfx(count.value ? 'countdown.beep' : 'countdown.go')
-    if (count.value) return
+    if (--count.value > 0) return
     clearInterval(counter)
     phase.value = 'fight'
+    playSfx('liquidwar.go')
     startSong('liquidwar')
   }, 1000)
+  let floor, bare, pointer, wall
+  try {
+    floor = await floorOf(map)
+    ;[bare, pointer, wall] = await Promise.all([plate(map, floor), picture('cursor.png'), picture(tilesOf(map).wall)])
+  } catch {
+    trouble.value = 'The battlefield didn’t load. Check your connection and try again.'
+    return toSetup()
+  }
+  await nextTick()
+  if (!canvas.value || arena.value !== map) return
+  battle = new Battle(floor, orders)
+  alive = orders.names.map(() => true)
+  view = new BattleView(canvas.value, battle, bare, pointer)
+  // The wall texture carries on around the map, at the same scale.
+  frameTile.value = { url: wall.src, size: wall.width / map.w }
+  refresh()
   last = performance.now()
   due = 0
   frame = requestAnimationFrame(loop)
 }
 
 function halt() {
+  battle = undefined
   cancelAnimationFrame(frame)
   clearInterval(counter)
   stopSong()
@@ -160,11 +179,8 @@ function loop(now: number) {
     if (online.value) {
       // Play what arrived at the normal pace, and hurry when a pile builds up.
       if (beats.length > 4) due += beats.length - 4
-      while (due >= BEAT && beats.length) {
-        playBeat()
-        due -= BEAT
-      }
-      if (!beats.length) due = Math.min(due, BEAT)
+      for (; due >= 1 && beats.length; due--) playBeat()
+      if (!beats.length) due = Math.min(due, 1)
     } else {
       for (; due >= 1; due--) battle.step()
     }
@@ -174,27 +190,21 @@ function loop(now: number) {
     }
     if (battle.won >= 0) decide()
   }
-  view.draw(me, phase.value === 'fight' ? target : null)
+  view.draw(me)
 }
 
 function playBeat() {
   const beat = beats.shift()
   if (!battle || !beat) return
   for (const [team, keys] of beat.keys) battle.cursors[team]!.keys = keys
-  for (const team of beat.gone) battle.enlist(team)
-  for (let i = 0; i < BEAT; i++) battle.step()
+  battle.step()
 }
 
-/** Turn held keys or the pointed-at spot into the four directions the engine knows. */
 function steer() {
-  const cursor = battle?.cursors[me]
-  if (!cursor) return
-  let keys = 0
-  if (target) {
-    keys = heading(target.x - cursor.x, target.y - cursor.y, online.value ? 6 : 0)
-    if (!keys) target = null
-  } else for (const key of held) keys |= key
-  if (!online.value) cursor.keys = keys
+  if (!battle) return
+  let keys = dragged
+  for (const key of held) keys |= key
+  if (!online.value) battle.cursors[me]!.keys = keys
   else if (keys !== sent) link.send({ keys: sent = keys })
 }
 
@@ -202,44 +212,31 @@ function refresh() {
   if (!battle) return
   const { names } = battle.orders
   // The engine counts while it ticks, so before the first tick everyone is equal.
-  const size = battle.army, counts = battle.played ? battle.count : names.map(() => size / names.length)
-  armies.value = names.map((name, i) => ({ name, ink: INKS[i]!, share: counts[i]! / size, you: i === me, out: !counts[i] }))
-  left.value = Math.max(0, Math.ceil((battle.limit - battle.played) / RATE))
+  const begun = battle.clock > 2, counts = begun ? battle.count : names.map(() => 1), size = begun ? battle.army : names.length
+  armies.value = names.map((name, i) => ({ name, ink: INKS[i]!, share: counts[i]! / size, you: i === me }))
   names.forEach((_, i) => {
     if (!alive[i] || counts[i]) return
     alive[i] = false
-    playSfx('liquidwar.gulp')
+    playSfx('liquidwar.lost')
   })
-  // Alone against the computer there is nothing left to wait for.
-  if (!online.value && !alive[me] && battle.won < 0) decide()
+  lost.value = !alive[me]
 }
 
 function decide() {
   if (!battle || phase.value === 'over') return
   const { won } = battle
-  const byClock = battle.winner() < 0
   phase.value = 'over'
+  letGo()
   stopSong()
-  if (room.value && hosting.value) link.send({ done: true })
-  const mine = Math.round((armies.value[me]?.share ?? 0) * 100)
-  if (won === me) {
-    playSfx('victory')
-    outcome.value = {
-      title: 'The field is yours',
-      text: byClock ? `Time ran out and your army was the biggest, with ${mine}% of all fighters.` : 'Every last drop fights under your colour now.'
-    }
-  } else {
-    playSfx('game.over')
-    outcome.value = {
-      title: won < 0 ? 'Swallowed whole' : `${battle.orders.names[won]} wins`,
-      text: won < 0 || !alive[me] ? 'Nobody fights for you any more. Next time, slip round behind them.' : `Time ran out. You held on to ${mine}% of all fighters.`
-    }
-  }
+  playSfx('liquidwar.won')
+  if (online.value) link.send({ done: true })
+  outcome.value = won === me
+    ? { title: 'The field is yours', text: 'Every last drop fights under your colour now.' }
+    : { title: `${battle.orders.names[won]} wins`, text: 'Nobody fights for you any more. Next time, slip round behind them.' }
 }
 
 function toSetup() {
   halt()
-  battle = undefined
   phase.value = 'setup'
 }
 function pause() {
@@ -249,6 +246,7 @@ function pause() {
   stopSong()
 }
 function resume() {
+  if (battle) battle.rules.speed = setup.rules.speed
   phase.value = 'fight'
   startSong('liquidwar')
 }
@@ -257,6 +255,7 @@ function hidden() {
 }
 function letGo() {
   held.clear()
+  drop()
 }
 
 const keyFor: Record<string, number> = {
@@ -273,20 +272,31 @@ function keydown(event: KeyboardEvent) {
   if (!key || phase.value === 'setup' || phase.value === 'over') return
   event.preventDefault()
   held.add(key)
-  target = null
 }
 function keyup(event: KeyboardEvent) {
   held.delete(keyFor[event.code] ?? 0)
 }
-function point(event: PointerEvent) {
-  if (!battle || !canvas.value || (event.type === 'pointermove' && !event.buttons)) return
-  const box = canvas.value.getBoundingClientRect()
-  // An army can't gather inside a wall, so a tap on one means the floor beside it.
-  const [x, y] = battle.near(
-    Math.min(battle.w - 2, Math.max(1, Math.floor((event.clientX - box.left) / box.width * battle.w))),
-    Math.min(battle.h - 2, Math.max(1, Math.floor((event.clientY - box.top) / box.height * battle.h)))
-  )
-  target = { x, y }
+/** Hold and drag, as in the original: 18 pixels off the spot for the mouse, a joystick under the finger for touch. */
+function grab(event: PointerEvent) {
+  if (phase.value !== 'fight' || event.button) return
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  stick.value = { x: event.clientX - box.left, y: event.clientY - box.top, dx: 0, dy: 0, touch: event.pointerType !== 'mouse' }
+}
+function drag(event: PointerEvent) {
+  const from = stick.value
+  if (!from) return
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const dx = event.clientX - box.left - from.x, dy = event.clientY - box.top - from.y, far = Math.hypot(dx, dy)
+  const reach = Math.min(1, STICK / (far || 1))
+  stick.value = { ...from, dx: dx * reach, dy: dy * reach }
+  // Eight directions of 45 degrees each on the joystick; the mouse looks at each axis by itself.
+  const [x, y, slack] = from.touch ? [dx / (far || 1), dy / (far || 1), far < STICK * 0.15 ? 1 : Math.sin(Math.PI / 8)] : [dx, dy, 18]
+  dragged = (y < -slack ? UP : 0) | (y > slack ? DOWN : 0) | (x > slack ? RIGHT : 0) | (x < -slack ? LEFT : 0)
+}
+function drop() {
+  stick.value = undefined
+  dragged = 0
 }
 const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
 </script>
@@ -314,22 +324,23 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
 
         <fieldset :disabled="!hosting">
           <legend>Computer generals</legend>
-          <div class="picks">
-            <label v-for="n in 8" :key="n">
-              <input v-model="setup.bots" type="radio" name="bots" :value="n - 1">
-              <span>{{ n - 1 }}</span>
-            </label>
-          </div>
+          <label class="dial">
+            <input v-model.number="setup.bots" type="range" min="0" :max="MAX_TEAMS - 1" aria-label="Computer generals">
+            <output>{{ setup.bots }}</output>
+          </label>
         </fieldset>
-        <fieldset :disabled="!hosting">
-          <legend>Round length</legend>
-          <div class="picks">
-            <label v-for="n in MINUTES" :key="n">
-              <input v-model="setup.minutes" type="radio" name="minutes" :value="n">
-              <span>{{ n }} min</span>
+        <details class="rules">
+          <summary>Rules: {{ classic ? 'classic' : 'your own' }}</summary>
+          <fieldset :disabled="!hosting">
+            <legend class="sr-only">Rules</legend>
+            <label v-for="[rule, name] in RULES" :key="rule" class="dial">
+              <span>{{ name }}</span>
+              <input v-model.number="setup.rules[rule]" type="range" :min="rule === 'speed' ? 1 : 0" :max="rule === 'speed' ? 5 : 32">
+              <output>{{ setup.rules[rule] }}</output>
             </label>
-          </div>
-        </fieldset>
+            <Button v-if="!classic && hosting" variant="line" @click="Object.assign(setup.rules, CLASSIC)">Classic rules</Button>
+          </fieldset>
+        </details>
 
         <div class="go">
           <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room?.running" @click="start">Start the battle</Button>
@@ -351,45 +362,54 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
         <fieldset v-if="hosting" class="maps">
           <legend class="sr-only">Map</legend>
           <label v-for="map in shown" :key="map.id">
-            <input v-model="setup.map" type="radio" name="map" :value="map.id">
+            <input v-model="setup.map" type="radio" name="map" :value="map.id" @change="playSfx('liquidwar.splash')">
             <span class="sheet"><MapStamp :map="map" /></span>
             <span class="name">{{ map.name }}</span>
           </label>
         </fieldset>
         <p v-if="hosting && maps.length && !shown.length">No map has that name.</p>
         <figure v-if="!hosting && chosen" class="chosen"><MapStamp :map="chosen" /></figure>
-        <p v-if="chosen" class="by"><b>{{ chosen.name }}</b> by {{ chosen.by }}. Liquid War 5 was made by Thomas Colcombet and Christian Mauduit; this version is free software under the GPL.</p>
+        <p v-if="chosen" class="by"><b>{{ chosen.name }}</b> by {{ chosen.by }}.</p>
+        <p class="by">Liquid War 5 © 1998–2025 Christian Mauduit. Rules by Thomas Colcombet, music by Tim Chadburn, painted maps by Kasper Hviid and others. The game, its maps, textures, sounds and music are free software under the <a class="link" href="https://github.com/ruttydm/vibegames/blob/main/app/games/liquidwar/LICENSE.md" target="_blank" rel="noopener">GNU GPL</a>, without warranty.</p>
       </section>
     </div>
   </div>
 
   <div v-else class="field-of-war">
-    <div class="hud">
-      <div class="bar" aria-hidden="true">
-        <i v-for="army in armies" :key="army.name" :style="{ flexGrow: army.share, background: army.ink }" />
-      </div>
-      <ul>
-        <li v-for="army in armies" :key="army.name" :class="{ out: army.out, you: army.you }">
-          <i :style="{ background: army.ink }" /><span class="who">{{ army.you ? 'You' : army.name }}</span> <b>{{ Math.round(army.share * 100) }}%</b>
-        </li>
-      </ul>
-      <time :class="{ late: left <= 20 }">{{ clock }}</time>
-      <button v-if="!online" class="hold" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
-    </div>
-    <div class="board">
+    <div
+      class="board"
+      :style="{ '--r': arena && arena.w / arena.h, '--wall': frameTile && `url(${frameTile.url})`, '--tile': frameTile?.size }"
+      @pointerdown="grab"
+      @pointermove="drag"
+      @pointerup="drop"
+      @pointercancel="drop"
+    >
       <canvas
         ref="canvas"
-        :style="arena && { aspectRatio: `${arena.w} / ${arena.h}`, '--r': arena.w / arena.h }"
+        :style="arena && { aspectRatio: `${arena.w} / ${arena.h}` }"
         :aria-label="`Battlefield: ${arena?.name}`"
         role="img"
-        @pointerdown="point"
-        @pointermove="point"
       />
+      <span v-if="stick?.touch" class="stick" :style="{ left: `${stick.x}px`, top: `${stick.y}px` }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></span>
+      <p v-if="lost && phase === 'fight'" class="lost" role="status">Your army is gone. The battle goes on until one is left.</p>
+    </div>
+    <div class="hud">
+      <ul>
+        <li v-for="(army, i) in armies" :key="i" :style="{ flexGrow: army.share, background: army.ink, color: TEXTS[i] }">
+          <span>{{ army.you ? 'You' : army.name }}</span> <b>{{ Math.round(army.share * 100) }}%</b>
+        </li>
+      </ul>
+      <button v-if="!online" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
     </div>
     <CountIn v-if="phase === 'count'" :count="count">
-      <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Tap, click or use the arrow keys to lead your army.</p>
+      <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Hold and drag, or use the arrow keys, to lead your army.</p>
     </CountIn>
     <PlayCard v-if="phase === 'paused'" title="Paused">
+      <label class="dial">
+        <span>Cursor speed</span>
+        <input v-model.number="setup.rules.speed" type="range" min="1" max="5">
+        <output>{{ setup.rules.speed }}</output>
+      </label>
       <template #actions>
         <Button icon="mdi:play" @click="resume">Keep fighting</Button>
         <Button variant="line" @click="toSetup">Change map</Button>
@@ -397,9 +417,6 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
     </PlayCard>
     <PlayCard v-if="phase === 'over'" :title="outcome.title">
       <p>{{ outcome.text }}</p>
-      <ol class="ranks">
-        <li v-for="army in ranked" :key="army.name"><i :style="{ background: army.ink }" />{{ army.you ? 'You' : army.name }} <b>{{ Math.round(army.share * 100) }}%</b></li>
-      </ol>
       <template #actions>
         <Button v-if="hosting" icon="mdi:restart" @click="start">Fight again</Button>
         <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change map' }}</Button>
@@ -459,9 +476,7 @@ h2 {
   margin-left: auto;
   color: var(--color-stage-dim);
 }
-.people i,
-.ranks i,
-.hud li i {
+.people i {
   flex: none;
   width: 14px;
   height: 14px;
@@ -474,13 +489,38 @@ legend {
   font-weight: 700;
   margin-bottom: 8px;
 }
-.picks {
+.dial {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
 }
-.picks label {
+.dial span {
+  flex: 0 0 9.5em;
+  text-align: left;
+}
+.dial input {
   flex: 1;
-  position: relative;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--color-sulphur);
+}
+.dial output {
+  min-width: 2ch;
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rules {
+  margin-top: 14px;
+}
+summary {
+  padding-block: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rules fieldset {
+  margin-top: 0;
 }
 input[type="radio"] {
   position: absolute;
@@ -490,29 +530,9 @@ input[type="radio"] {
   opacity: 0;
   cursor: pointer;
 }
-.picks span {
-  display: grid;
-  place-items: center;
-  height: 44px;
-  font-weight: 700;
-  background: var(--color-stage-panel);
-  border: 1px solid var(--color-stage-line);
-  border-radius: 4px;
-}
-.picks input:checked + span {
-  background: var(--color-paper);
-  color: var(--color-ink);
-}
-.picks input:focus-visible + span,
 .maps input:focus-visible + .sheet {
   outline: 3px solid var(--color-sulphur);
   outline-offset: 2px;
-}
-fieldset:disabled input {
-  cursor: default;
-}
-fieldset:disabled input:not(:checked) + span {
-  opacity: 0.45;
 }
 .go {
   display: grid;
@@ -598,94 +618,105 @@ fieldset:disabled input:not(:checked) + span {
   flex-direction: column;
   height: 100%;
 }
-.hud {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
-}
-.bar {
-  grid-column: 1 / -1;
-  display: flex;
-  height: 16px;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.bar i {
-  flex: 0 0 0;
-  transition: flex-grow 0.15s linear;
-}
-.hud ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-}
-.hud li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-.hud li.you .who {
-  font-weight: 700;
-}
-.hud li.out {
-  color: var(--color-stage-dim);
-  text-decoration: line-through;
-}
-time {
-  font: 400 26px/1 var(--font-display);
-  font-variant-numeric: tabular-nums;
-}
-time.late {
-  color: var(--color-sulphur);
-}
-.hold {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  font-size: 26px;
-  border-radius: 4px;
-}
-.hold:hover {
-  background: var(--color-stage-panel);
-  color: var(--color-sulphur);
-}
 .board {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
   place-items: center;
-  margin: 0 max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  overflow: hidden;
   container-type: size;
+  touch-action: none;
+  user-select: none;
+  cursor: none;
+}
+.board::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--wall, none);
+  background-size: calc(min(100cqw, 100cqh * var(--r)) * var(--tile)) auto;
+  image-rendering: pixelated;
 }
 .board canvas {
+  position: relative;
   width: min(100cqw, 100cqh * var(--r));
+}
+.stick {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  margin: -60px;
+  border: 3px solid #fdfaf0;
+  border-radius: 50%;
+  background: #10131f66;
+  pointer-events: none;
+}
+.stick i {
+  position: absolute;
+  inset: 30px;
+  border-radius: 50%;
+  background: #fdfaf0;
+}
+.lost {
+  position: absolute;
+  top: 10px;
+  max-width: calc(100% - 20px);
+  padding: 8px 14px;
+  background: var(--color-stage);
   border-radius: 4px;
-  touch-action: none;
-  cursor: crosshair;
+}
+.hud {
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--color-stage);
+}
+.hud ul {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  height: 40px;
+}
+.hud li {
+  flex: 0 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+  container-type: inline-size;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: flex-grow 0.15s linear;
+}
+.hud span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 110px) {
+  .hud span {
+    display: none;
+  }
+}
+@container (max-width: 38px) {
+  .hud b {
+    display: none;
+  }
+}
+.hud button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 40px;
+  font-size: 26px;
+}
+.hud button:hover {
+  background: var(--color-stage-panel);
+  color: var(--color-sulphur);
 }
 .lead {
   max-width: 34ch;
   padding-inline: 16px;
-}
-.ranks {
-  display: inline-grid;
-  gap: 2px;
-  margin-top: 14px;
-  text-align: left;
-}
-.ranks li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.ranks b {
-  margin-left: auto;
-  padding-left: 20px;
 }
 @media (max-width: 760px) {
   .tent {
@@ -701,26 +732,11 @@ time.late {
   .sheet {
     height: 76px;
   }
-  .hud ul {
-    gap: 0 12px;
-  }
-  .hud li {
-    font-size: 16px;
-  }
 }
 @media (max-height: 480px) {
-  .hud {
-    padding-block: 4px;
-    gap: 2px 14px;
-  }
-  .bar {
-    height: 8px;
-  }
-  .hold {
-    height: 34px;
-  }
-  time {
-    font-size: 20px;
+  .hud ul,
+  .hud button {
+    height: 30px;
   }
 }
 </style>
