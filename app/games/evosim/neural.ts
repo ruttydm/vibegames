@@ -1,194 +1,121 @@
-// Neural Network Runtime for EvoSim
-// Efficient feedforward evaluation with variable topology
-
-import type { BrainGenome, NeuronGene, ConnectionGene } from './genome'
-
-export class NeuralNetwork {
-  private neurons: Map<number, NeuronGene>
-  private connectionsByTarget: Map<number, ConnectionGene[]>
-  private values: Map<number, number>
-  private evaluationOrder: number[]
-  private inputIds: number[]
-  private outputIds: number[]
-
-  constructor(genome: BrainGenome) {
-    this.neurons = new Map()
-    this.connectionsByTarget = new Map()
-    this.values = new Map()
-    this.evaluationOrder = []
-    this.inputIds = []
-    this.outputIds = []
-
-    this.buildFromGenome(genome)
-  }
-
-  /**
-   * Build the network structure from genome
-   */
-  private buildFromGenome(genome: BrainGenome): void {
-    // Index neurons
-    for (const neuron of genome.neurons) {
-      this.neurons.set(neuron.id, neuron)
-      this.values.set(neuron.id, 0)
-
-      if (neuron.type === 'input') {
-        this.inputIds.push(neuron.id)
-      } else if (neuron.type === 'output') {
-        this.outputIds.push(neuron.id)
-      }
-    }
-
-    // Sort input/output IDs for consistent ordering
-    this.inputIds.sort((a, b) => a - b)
-    this.outputIds.sort((a, b) => a - b)
-
-    // Index enabled connections by target neuron
-    for (const conn of genome.connections) {
-      if (!conn.enabled) continue
-
-      if (!this.connectionsByTarget.has(conn.to)) {
-        this.connectionsByTarget.set(conn.to, [])
-      }
-      this.connectionsByTarget.get(conn.to)!.push(conn)
-    }
-
-    // Compute evaluation order using topological sort
-    this.computeEvaluationOrder()
-  }
-
-  /**
-   * Topological sort to determine evaluation order
-   * Ensures neurons are evaluated after their inputs
-   */
-  private computeEvaluationOrder(): void {
-    const order: number[] = []
-    const visited = new Set<number>()
-    const visiting = new Set<number>()
-
-    const visit = (id: number): void => {
-      if (visited.has(id)) return
-      if (visiting.has(id)) {
-        // Cycle detected - skip (recurrent connections not supported in this simple impl)
-        return
-      }
-
-      const neuron = this.neurons.get(id)
-      if (!neuron) return
-
-      // Input neurons don't need dependencies
-      if (neuron.type === 'input') {
-        visited.add(id)
-        return
-      }
-
-      visiting.add(id)
-
-      // Visit all neurons that feed into this one
-      const connections = this.connectionsByTarget.get(id) || []
-      for (const conn of connections) {
-        visit(conn.from)
-      }
-
-      visiting.delete(id)
-      visited.add(id)
-      order.push(id)
-    }
-
-    // Start from output neurons and work backwards
-    for (const outputId of this.outputIds) {
-      visit(outputId)
-    }
-
-    // Also visit any hidden neurons not reachable from outputs
-    for (const [id, neuron] of this.neurons) {
-      if (neuron.type === 'hidden' && !visited.has(id)) {
-        visit(id)
-      }
-    }
-
-    this.evaluationOrder = order
-  }
-
-  /**
-   * Activation functions
-   */
-  private activate(value: number, neuron: NeuronGene): number {
-    switch (neuron.activation) {
-      case 'sigmoid':
-        return 1 / (1 + Math.exp(-value))
-      case 'tanh':
-        return Math.tanh(value)
-      case 'relu':
-        return Math.max(0, value)
-      default:
-        return Math.tanh(value)
-    }
-  }
-
-  /**
-   * Evaluate the network with given inputs
-   * Returns array of output values
-   */
-  evaluate(inputs: number[]): number[] {
-    // Set input values
-    for (let i = 0; i < inputs.length && i < this.inputIds.length; i++) {
-      this.values.set(this.inputIds[i]!, inputs[i] ?? 0)
-    }
-
-    // Forward pass in topological order
-    for (const neuronId of this.evaluationOrder) {
-      const neuron = this.neurons.get(neuronId)
-      if (!neuron) continue
-
-      // Sum weighted inputs
-      let sum = 0
-      const connections = this.connectionsByTarget.get(neuronId) || []
-      for (const conn of connections) {
-        const inputValue = this.values.get(conn.from) || 0
-        sum += inputValue * conn.weight
-      }
-
-      // Apply activation
-      this.values.set(neuronId, this.activate(sum, neuron))
-    }
-
-    // Return output values
-    return this.outputIds.map(id => this.values.get(id) || 0)
-  }
-
-  /**
-   * Get current value of a specific neuron (for debugging/visualization)
-   */
-  getNeuronValue(id: number): number {
-    return this.values.get(id) || 0
-  }
-
-  /**
-   * Get network statistics
-   */
-  getStats(): { inputs: number; outputs: number; hidden: number; connections: number } {
-    let hidden = 0
-    for (const neuron of this.neurons.values()) {
-      if (neuron.type === 'hidden') hidden++
-    }
-
-    let connections = 0
-    for (const conns of this.connectionsByTarget.values()) {
-      connections += conns.length
-    }
-
-    return {
-      inputs: this.inputIds.length,
-      outputs: this.outputIds.length,
-      hidden,
-      connections
-    }
-  }
+// Inputs, hidden units and outputs occupy consecutive ranges. Only forward
+// edges are allowed, so a genome can be evaluated in one ordered pass.
+export const inputs = [
+  'Food bearing',
+  'Food proximity',
+  'Prey bearing',
+  'Prey proximity',
+  'Threat bearing',
+  'Danger',
+  'Energy',
+  'Injury',
+  'Light',
+  'Heat',
+  'Flow',
+  'Kin',
+  'Scent',
+  'Memory',
+  'Bias'
+]
+export const outputs = ['Turn', 'Swim', 'Bite', 'Flee', 'Divide', 'Signal', 'Share', 'Cloak', 'Attach']
+export const N = inputs.length,
+  M = outputs.length
+export type Wire = [from: number, to: number, weight: number]
+export interface Brain {
+  hidden: number
+  wires: Wire[]
 }
-
-/**
- * Create a neural network from a brain genome
- */
-export function createNetwork(genome: BrainGenome): NeuralNetwork {
-  return new NeuralNetwork(genome)
+export function brain(hunter: boolean): Brain {
+  const w: Wire[] = [
+    [0, N, hunter ? 0.35 : 3.5],
+    [2, N, hunter ? 3.5 : 0],
+    [4, N, -2],
+    [10, N, -0.22],
+    [12, N, 0.55],
+    [13, N, 0.2],
+    [14, N + 1, 0.9],
+    [6, N + 1, -0.45],
+    [5, N + 1, 1.3],
+    [3, N + 2, 3],
+    [5, N + 3, 2],
+    [7, N + 3, 1],
+    [6, N + 4, 2],
+    [14, N + 4, -0.7],
+    [1, N + 5, 2],
+    [6, N + 6, 1],
+    [11, N + 6, 1],
+    [5, N + 7, 2],
+    [11, N + 8, 1]
+  ]
+  return { hidden: 0, wires: w }
+}
+export function validBrain(b: Brain) {
+  return (
+    !!b &&
+    Number.isInteger(b.hidden) &&
+    b.hidden >= 0 &&
+    b.hidden <= 12 &&
+    Array.isArray(b.wires) &&
+    b.wires.length <= 96 &&
+    b.wires.every(
+      (w) =>
+        Array.isArray(w) &&
+        w.length === 3 &&
+        Number.isInteger(w[0]) &&
+        Number.isInteger(w[1]) &&
+        w[0] >= 0 &&
+        w[0] < N + b.hidden &&
+        w[1] >= N &&
+        w[0] < w[1] &&
+        w[1] < N + b.hidden + M &&
+        Number.isFinite(w[2]) &&
+        Math.abs(w[2]) <= 5
+    )
+  )
+}
+export function evolveBrain(b: Brain, r: () => number) {
+  const wire = b.wires[Math.floor(r() * b.wires.length)]
+  if (!wire) return
+  const roll = r()
+  if (roll < 0.08 && b.hidden < 12 && b.wires.length < 96) {
+    // Insert before the destination, which may itself be a hidden unit.
+    const at = Math.min(wire[1], N + b.hidden++)
+    for (const w of b.wires) {
+      if (w[0] >= at) w[0]++
+      if (w[1] >= at) w[1]++
+    }
+    b.wires.push([wire[0], at, 1])
+    wire[0] = at
+  } else if (roll < 0.24 && b.wires.length < 96) {
+    const to = N + Math.floor(r() * (M + b.hidden))
+    b.wires.push([Math.floor(r() * Math.min(to, N + b.hidden)), to, r() * 2 - 1])
+  } else if (roll < 0.28 && b.wires.length > 6) b.wires.splice(b.wires.indexOf(wire), 1)
+  else wire[2] = Math.max(-5, Math.min(5, wire[2] + r() * 1.4 - 0.7))
+}
+export class Circuit {
+  from: Uint8Array
+  weight: Float32Array
+  end: Uint8Array
+  signal: Float32Array
+  constructor(b: Brain) {
+    const ordered = [...b.wires].sort((a, b) => a[1] - b[1])
+    this.from = Uint8Array.from(ordered, (w) => w[0])
+    this.weight = Float32Array.from(ordered, (w) => w[2])
+    this.signal = new Float32Array(N + b.hidden + M)
+    this.end = new Uint8Array(this.signal.length)
+    let k = 0
+    for (let i = N; i < this.end.length; i++) {
+      while (ordered[k]?.[1] === i) k++
+      this.end[i] = k
+    }
+  }
+  evaluate() {
+    let k = 0
+    for (let i = N; i < this.signal.length; i++) {
+      let sum = 0
+      for (; k < this.end[i]!; k++) sum += this.signal[this.from[k]!]! * this.weight[k]!
+      this.signal[i] = Math.tanh(sum)
+    }
+    return this.signal.length - M
+  }
 }

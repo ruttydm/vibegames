@@ -18,6 +18,7 @@ onMounted(() => {
 function createRoom() {
   const game = getGameBySlug(selectedGame.value)
   if (!game) return
+  if (game.slug === 'evosim') return navigateTo('/games/evosim?create=1')
   if (game.slug === 'antcolony') return navigateTo('/games/antcolony?create=1')
   return navigateTo(game.slug === 'party' ? '/party' : '/games/snake?create=1')
 }
@@ -30,8 +31,9 @@ function joinByCode() {
   const code = joinCode.value.trim().toUpperCase()
   if (/^PRTY-[A-Z0-9]{4}$/.test(code)) return navigateTo(`/party/${code}/play`)
   if (/^SNAK-[A-Z0-9]{4}$/.test(code)) return joinRoom(code)
+  if (/^EVO-[A-F0-9]{5}$/.test(code)) return navigateTo({ path: '/games/evosim', query: { join: code } })
   if (/^[A-F0-9]{6}$/.test(code)) return navigateTo({ path: '/games/antcolony', query: { join: code } })
-  error.value = 'Enter a code like SNAK-1234, PRTY-1234 or A1B2C3'
+  error.value = 'Enter a code like SNAK-1234, PRTY-1234, A1B2C3 or EVO-12345'
 }
 
 useSeoMeta({

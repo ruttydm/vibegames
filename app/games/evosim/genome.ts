@@ -1,315 +1,144 @@
-// Neural Network Genome for EvoSim
-// NEAT-inspired variable topology neural networks
-
-export interface NeuronGene {
-  id: number
-  type: 'input' | 'hidden' | 'output'
-  activation: 'sigmoid' | 'tanh' | 'relu'
-}
-
-export interface ConnectionGene {
-  from: number
-  to: number
-  weight: number
-  enabled: boolean
-  innovation: number
-}
-
-export interface BrainGenome {
-  neurons: NeuronGene[]
-  connections: ConnectionGene[]
-  nextNeuronId: number
-  nextInnovation: number
-}
-
-// Input neuron IDs (0-7)
-export const INPUT_IDS = {
-  FOOD_DIST: 0,
-  FOOD_ANGLE: 1,
-  PREY_DIST: 2,
-  PREY_ANGLE: 3,
-  PREDATOR_NEAR: 4,
-  ENERGY: 5,
-  SPEED: 6,
-  BIAS: 7
-}
-
-// Output neuron IDs (8-9)
-export const OUTPUT_IDS = {
-  TURN: 8,
-  THRUST: 9
-}
-
-export const NUM_INPUTS = 8
-export const NUM_OUTPUTS = 2
-
-// Global innovation counter for tracking gene history
-let globalInnovation = 0
-
-export function getNextInnovation(): number {
-  return globalInnovation++
-}
-
-export function resetInnovationCounter(): void {
-  globalInnovation = 0
-}
-
-/**
- * Generate initial brain with minimal topology
- * 8 inputs -> 2 outputs with random sparse connections
- */
-export function generateInitialBrain(): BrainGenome {
-  const neurons: NeuronGene[] = []
-  const connections: ConnectionGene[] = []
-
-  // Create input neurons (IDs 0-7)
-  for (let i = 0; i < NUM_INPUTS; i++) {
-    neurons.push({
-      id: i,
-      type: 'input',
-      activation: 'sigmoid' // Not used for inputs
-    })
-  }
-
-  // Create output neurons (IDs 8-9)
-  for (let i = 0; i < NUM_OUTPUTS; i++) {
-    neurons.push({
-      id: NUM_INPUTS + i,
-      type: 'output',
-      activation: 'tanh' // tanh for -1 to 1 range
-    })
-  }
-
-  // Create random initial connections (8-16 connections)
-  const numConnections = Math.floor(Math.random() * 9) + 8
-
-  for (let i = 0; i < numConnections; i++) {
-    const fromId = Math.floor(Math.random() * NUM_INPUTS) // Random input
-    const toId = NUM_INPUTS + Math.floor(Math.random() * NUM_OUTPUTS) // Random output
-
-    // Check if connection already exists
-    const exists = connections.some(c => c.from === fromId && c.to === toId)
-    if (!exists) {
-      connections.push({
-        from: fromId,
-        to: toId,
-        weight: (Math.random() - 0.5) * 4, // -2 to 2
-        enabled: true,
-        innovation: getNextInnovation()
-      })
-    }
-  }
-
+import { brain, evolveBrain, validBrain, type Brain } from './neural'
+export const parts = [
+  ['Mouth', '#72f0bc', 'Collect algae', 1.2],
+  ['Flagellum', '#68c5ff', 'Drive forward', 1.8],
+  ['Spike', '#ff8079', 'Attack nearby rivals', 2],
+  ['Battery', '#ffc767', 'Store extra energy', 0.8],
+  ['Armor', '#be9cff', 'Absorb damage', 2.4],
+  ['Eye', '#e5fbff', 'Sense farther', 0.9],
+  ['Chloroplast', '#b4f277', 'Harvest sunlight', 1.3],
+  ['Venom', '#e08cff', 'Poison on contact', 2.2],
+  ['Jet', '#45ebe7', 'Burst away from danger', 2.4],
+  ['Brood', '#ffa4ce', 'Divide sooner', 1.4],
+  ['Stomach', '#ffac6a', 'Improve digestion', 1],
+  ['Gland', '#949aff', 'Signal and share with kin', 1.1]
+] as const
+export type Gene = { type: number; x: number; y: number; size: number }
+export type DNA = { name: string; hue: number; cells: Gene[]; brain: Brain }
+export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
+export const pick = (length: number, r: () => number) => Math.floor(r() * length)
+export function template(i = 0): DNA {
+  const [name, hue, types] = (
+    [
+      ['Aurelia', 167, [0, 5, 6, 1, 6]],
+      ['Vesper', 12, [2, 2, 5, 1, 1, 8, 7]],
+      ['Luma', 84, [6, 6, 0, 3, 1, 9]],
+      ['Nacre', 277, [0, 4, 10, 1, 11, 6]],
+      ['Cirrus', 199, [0, 5, 8, 1, 1, 11]]
+    ] as const
+  )[i]!
   return {
-    neurons,
-    connections,
-    nextNeuronId: NUM_INPUTS + NUM_OUTPUTS,
-    nextInnovation: globalInnovation
+    name,
+    hue,
+    cells: types.map((type, j) => {
+      const a = (j * Math.PI * 2) / types.length
+      return { type, x: Math.round(17 * Math.cos(a)), y: Math.round(17 * Math.sin(a)), size: 6 }
+    }),
+    brain: brain(i === 1)
   }
 }
-
-/**
- * Deep clone a brain genome
- */
-export function cloneBrain(brain: BrainGenome): BrainGenome {
+export function validDNA(d: DNA) {
+  return (
+    !!d &&
+    typeof d.name === 'string' &&
+    d.name.trim().length > 0 &&
+    d.name.length <= 28 &&
+    Number.isFinite(d.hue) &&
+    d.hue >= 0 &&
+    d.hue < 360 &&
+    Array.isArray(d.cells) &&
+    d.cells.length <= 18 &&
+    d.cells.length > 0 &&
+    d.cells.every(
+      (p) =>
+        p &&
+        Number.isInteger(p.type) &&
+        p.type >= 0 &&
+        p.type < parts.length &&
+        Number.isFinite(p.x) &&
+        Number.isFinite(p.y) &&
+        Math.hypot(p.x, p.y) <= 49 &&
+        Number.isFinite(p.size) &&
+        p.size >= 3 &&
+        p.size <= 10
+    ) &&
+    validBrain(d.brain)
+  )
+}
+export function mutate(parent: DNA, r: () => number) {
+  const d = structuredClone(parent)
+  d.hue = (d.hue + 342 + 36 * r()) % 360
+  const i = pick(d.cells.length, r),
+    p = d.cells[i]!
+  const roll = r()
+  if (roll < 0.16 && d.cells.length < 18) {
+    const a = r() * Math.PI * 2
+    d.cells.push({ type: pick(parts.length, r), x: Math.cos(a) * 25, y: Math.sin(a) * 25, size: 5 })
+  } else if (roll < 0.26 && d.cells.length > 1) d.cells.splice(i, 1)
+  else if (roll < 0.47) p.type = pick(parts.length, r)
+  else if (roll < 0.7) {
+    const a = Math.atan2(p.y, p.x) + r() - 0.5,
+      len = clamp(Math.hypot(p.x, p.y) + r() * 8 - 4, 9, 47)
+    p.x = Math.cos(a) * len
+    p.y = Math.sin(a) * len
+    p.size = clamp(p.size + r() * 3 - 1.5, 3, 10)
+  }
+  evolveBrain(d.brain, r)
+  return d
+}
+export function traits(d: DNA) {
+  const a = Array<number>(parts.length).fill(0)
+  let mass = 6,
+    reach = 10
+  for (const p of d.cells) {
+    const scale = p.size / 6
+    a[p.type]! += scale
+    mass += parts[p.type]![3] * scale * scale
+    reach = Math.max(reach, Math.hypot(p.x, p.y) + p.size)
+  }
+  const [
+    mouth = 0,
+    fin = 0,
+    spike = 0,
+    battery = 0,
+    armor = 0,
+    eye = 0,
+    leaf = 0,
+    venom = 0,
+    jet = 0,
+    brood = 0,
+    gut = 0,
+    gland = 0
+  ] = a
   return {
-    neurons: brain.neurons.map(n => ({ ...n })),
-    connections: brain.connections.map(c => ({ ...c })),
-    nextNeuronId: brain.nextNeuronId,
-    nextInnovation: brain.nextInnovation
+    mouth,
+    fin,
+    spike,
+    armor,
+    leaf,
+    venom,
+    jet,
+    gland,
+    mass,
+    reach,
+    mouths: d.cells.filter((p) => p.type === 0),
+    spikes: d.cells.filter((p) => p.type === 2),
+    max: 145 + 40 * battery + mass,
+    threshold: Math.max(85, 125 + mass - 15 * brood),
+    speed: clamp(((1.5 + fin * 2.7) * 14) / mass, 0.5, 9),
+    vision: Math.min(300, 88 + eye * 66),
+    digest: Math.min(1, 0.65 + 0.12 * gut),
+    cost: 0.065 + mass * 0.008 + d.brain.wires.length * 0.00055
   }
 }
-
-/**
- * Mutate weights of existing connections
- */
-function mutateWeights(brain: BrainGenome, power: number): void {
-  for (const conn of brain.connections) {
-    if (Math.random() < 0.1) {
-      // 10% chance to completely reset weight
-      conn.weight = (Math.random() - 0.5) * 4
-    } else {
-      // 90% chance to perturb
-      conn.weight += (Math.random() - 0.5) * 2 * power
-      // Clamp weights
-      conn.weight = Math.max(-4, Math.min(4, conn.weight))
-    }
-  }
-}
-
-/**
- * Add a new connection between two unconnected neurons
- */
-function addConnection(brain: BrainGenome): boolean {
-  // Get all possible from neurons (inputs + hidden)
-  const fromNeurons = brain.neurons.filter(n => n.type !== 'output')
-  // Get all possible to neurons (hidden + outputs)
-  const toNeurons = brain.neurons.filter(n => n.type !== 'input')
-
-  // Try to find an unconnected pair
-  const attempts = 20
-  for (let i = 0; i < attempts; i++) {
-    const from = fromNeurons[Math.floor(Math.random() * fromNeurons.length)]
-    const to = toNeurons[Math.floor(Math.random() * toNeurons.length)]
-
-    // Can't connect to itself
-    if (!from || !to) return false
-    if (from.id === to.id) continue
-
-    // Check if connection exists
-    const exists = brain.connections.some(
-      c => c.from === from.id && c.to === to.id
-    )
-
-    if (!exists) {
-      brain.connections.push({
-        from: from.id,
-        to: to.id,
-        weight: (Math.random() - 0.5) * 4,
-        enabled: true,
-        innovation: getNextInnovation()
-      })
-      return true
-    }
-  }
-
-  return false
-}
-
-/**
- * Add a new neuron by splitting an existing connection
- * Old: A -> B
- * New: A -> C -> B (where C is new hidden neuron)
- */
-function addNeuron(brain: BrainGenome): boolean {
-  // Get enabled connections
-  const enabledConnections = brain.connections.filter(c => c.enabled)
-  if (enabledConnections.length === 0) return false
-
-  // Pick random connection to split
-  const conn = enabledConnections[Math.floor(Math.random() * enabledConnections.length)]!
-
-  // Disable original connection
-  conn.enabled = false
-
-  // Create new hidden neuron
-  const newNeuronId = brain.nextNeuronId++
-  brain.neurons.push({
-    id: newNeuronId,
-    type: 'hidden',
-    activation: Math.random() < 0.5 ? 'tanh' : 'relu'
+export function differences(a: DNA, b: DNA) {
+  const changes: string[] = []
+  const count = (d: DNA, i: number) => d.cells.filter((c) => c.type === i).length
+  parts.forEach(([name], i) => {
+    const delta = count(b, i) - count(a, i)
+    if (delta) changes.push((delta > 0 ? '+' : '') + delta + ' ' + name)
   })
-
-  // Create two new connections
-  // A -> C with weight 1 (preserves signal)
-  brain.connections.push({
-    from: conn.from,
-    to: newNeuronId,
-    weight: 1,
-    enabled: true,
-    innovation: getNextInnovation()
-  })
-
-  // C -> B with original weight (preserves behavior initially)
-  brain.connections.push({
-    from: newNeuronId,
-    to: conn.to,
-    weight: conn.weight,
-    enabled: true,
-    innovation: getNextInnovation()
-  })
-
-  return true
-}
-
-/**
- * Remove a connection by disabling it
- */
-function removeConnection(brain: BrainGenome): boolean {
-  const enabledConnections = brain.connections.filter(c => c.enabled)
-  if (enabledConnections.length <= 2) return false // Keep at least some connections
-
-  const conn = enabledConnections[Math.floor(Math.random() * enabledConnections.length)]!
-  conn.enabled = false
-  return true
-}
-
-/**
- * Toggle a connection's enabled state
- */
-function toggleConnection(brain: BrainGenome): boolean {
-  if (brain.connections.length === 0) return false
-
-  const conn = brain.connections[Math.floor(Math.random() * brain.connections.length)]!
-  conn.enabled = !conn.enabled
-  return true
-}
-
-export interface BrainMutationRates {
-  weightMutation: number    // Chance to mutate weights (0.8)
-  addConnection: number     // Chance to add connection (0.05)
-  addNeuron: number         // Chance to add neuron (0.03)
-  removeConnection: number  // Chance to remove connection (0.02)
-  toggleConnection: number  // Chance to toggle connection (0.01)
-  weightPower: number       // Mutation strength for weights (0.5)
-}
-
-export const DEFAULT_MUTATION_RATES: BrainMutationRates = {
-  weightMutation: 0.8,
-  addConnection: 0.05,
-  addNeuron: 0.03,
-  removeConnection: 0.02,
-  toggleConnection: 0.01,
-  weightPower: 0.5
-}
-
-/**
- * Mutate a brain genome
- */
-export function mutateBrain(
-  brain: BrainGenome,
-  rates: BrainMutationRates = DEFAULT_MUTATION_RATES
-): BrainGenome {
-  const newBrain = cloneBrain(brain)
-
-  // Weight mutations (most common)
-  if (Math.random() < rates.weightMutation) {
-    mutateWeights(newBrain, rates.weightPower)
-  }
-
-  // Structural mutations (less common)
-  if (Math.random() < rates.addConnection) {
-    addConnection(newBrain)
-  }
-
-  if (Math.random() < rates.addNeuron) {
-    addNeuron(newBrain)
-  }
-
-  if (Math.random() < rates.removeConnection) {
-    removeConnection(newBrain)
-  }
-
-  if (Math.random() < rates.toggleConnection) {
-    toggleConnection(newBrain)
-  }
-
-  return newBrain
-}
-
-/**
- * Get statistics about a brain genome
- */
-export function getBrainStats(brain: BrainGenome): {
-  neurons: number
-  hiddenNeurons: number
-  connections: number
-  enabledConnections: number
-} {
-  return {
-    neurons: brain.neurons.length,
-    hiddenNeurons: brain.neurons.filter(n => n.type === 'hidden').length,
-    connections: brain.connections.length,
-    enabledConnections: brain.connections.filter(c => c.enabled).length
-  }
+  if (!changes.length && JSON.stringify(a.cells) !== JSON.stringify(b.cells)) changes.push('Cell geometry')
+  if (JSON.stringify(a.brain) !== JSON.stringify(b.brain)) changes.push('Neural wiring')
+  return changes.join(' · ') || 'Founder'
 }

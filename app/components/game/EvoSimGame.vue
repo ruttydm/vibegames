@@ -1,1468 +1,1504 @@
 <script setup lang="ts">
-import * as PIXI from 'pixi.js'
-import { Chart, registerables } from 'chart.js'
 import {
-  WORLD_W,
-  WORLD_H,
-  CONFIG,
-  TYPE_DEFS,
-  SpatialHash,
-  generateRandomGenome,
-  hslToHex,
-  getRoleName,
-  createPredatorGenome,
-  createPreyGenome,
-  mutate,
-  generateInitialBrain,
-  getBrainStats,
-  type DNA,
-  type GenomeNode,
-  type OrganismStats,
-  type Cell,
-  type Camera
+  type State,
+  type Point,
+  type Mode,
+  type Brush,
+  type Start,
+  HZ,
+  W,
+  H,
+  tile,
+  habitats,
+  goals,
+  tools,
+  maps,
+  modes,
+  defaultSettings
 } from '~/games/evosim/engine'
-import { NeuralNetwork } from '~/games/evosim/neural'
-import { NUM_INPUTS, NUM_OUTPUTS } from '~/games/evosim/genome'
+import { template, type DNA, traits, clamp } from '~/games/evosim/genome'
+import type { Frame, Request } from '~/games/evosim/worker'
+import { read, write, download, validWorld, validExperiment } from '~/games/evosim/vault'
+import { Microscope } from '~/games/evosim/view'
+import CreatureLab from '~/games/evosim/CreatureLab.vue'
+import StrainPortrait from '~/games/evosim/StrainPortrait.vue'
+import BrainPanel from '~/games/evosim/BrainPanel.vue'
 
-Chart.register(...registerables)
-
-const props = defineProps<{
-  isFullscreen?: boolean
-}>()
-
-defineEmits<{
-  (e: 'score', score: number): void
-  (e: 'gameOver', winner: string | null): void
-}>()
-
-// Refs
-const canvasContainer = ref<HTMLElement | null>(null)
-const minimapCanvas = ref<HTMLCanvasElement | null>(null)
-const chartCanvas = ref<HTMLCanvasElement | null>(null)
-
-// State
-const popCount = ref(0)
-const predCount = ref(0)
-const genRecord = ref(0)
-const avgSize = ref('0')
-const fpsCounter = ref(60)
-
-// Inspector state
-const showInspector = ref(false)
-const insId = ref('')
-const insGen = ref(0)
-const insNrg = ref(0)
-const insState = ref('')
-const insSpecies = ref('')
-const insBrain = ref('')
-
-// Config refs for sliders (defaults centered at ~50% of range)
-const metaRate = ref(0.10)
-const cellRate = ref(0.015)
-const foodRate = ref(5)
-const foodVal = ref(100)        // Match CONFIG.foodValue
-const mutRate = ref(25)
-const batteryCapRef = ref(50)   // Battery capacity
-const trophicEffRef = ref(0.15) // Plant→Herbivore efficiency
-
-// Neural network canvas
-const neuralCanvas = ref<HTMLCanvasElement | null>(null)
-
-// Game state
-let app: PIXI.Application | null = null
-let worldContainer: PIXI.Container
-let foodLayer: PIXI.Container
-let particleLayer: PIXI.Container
-let organismLayer: PIXI.Container
-let uiLayer: PIXI.Container
-
-let circleTexture: PIXI.Texture
-let lineTexture: PIXI.Texture
-
-let organisms: Organism[] = []
-let foods: Food[] = []
-const particles: Particle[] = []
-let maxGen = 1
-let selectedOrganism: Organism | null = null
-
-const foodPool: Food[] = []
-const particlePool: Particle[] = []
-
-const foodGrid = new SpatialHash<Food>(250)
-const orgGrid = new SpatialHash<Organism>(250)
-
-const camera: Camera = {
-  x: WORLD_W / 2,
-  y: WORLD_H / 2,
-  zoom: 0.4,
-  targetZoom: 0.4,
-  dragging: false
+defineProps<{ isFullscreen?: boolean }>()
+const emit = defineEmits<{ fullscreen: []; score: [number] }>()
+const route = useRoute()
+const { playSfx } = useAudio()
+const canvas = ref<HTMLCanvasElement>(),
+  mini = ref<HTMLCanvasElement>(),
+  overlay = ref<HTMLCanvasElement>()
+const s = shallowRef<State>(),
+  speed = ref(1),
+  selected = ref(0),
+  signals = shallowRef<number[]>([])
+const panel = ref(''),
+  hidden = ref(false),
+  tracking = ref(false),
+  inherit = ref(true)
+const active = ref(0),
+  radius = ref(88),
+  map = ref(0),
+  location = ref('Sun lagoon'),
+  zoom = ref(1)
+const seed = ref(Math.floor(Math.random() * 1e8)),
+  mode = ref<Mode>('Sandbox'),
+  challenge = ref(0)
+const design = shallowRef(template()),
+  rival = shallowRef(template(3)),
+  draft = shallowRef(design.value)
+const settings = ref({ ...defaultSettings }),
+  strainId = ref(0),
+  query = ref(''),
+  onlyAlive = ref(true)
+const message = ref(''),
+  fatal = ref(''),
+  saveLabel = ref('Local')
+const code = ref(''),
+  room = ref(''),
+  seat = ref(0),
+  count = ref(0),
+  online = ref(false),
+  roomMode = ref(''),
+  connecting = ref(false)
+const remembered = ref<string[]>([]),
+  replay = ref(false),
+  background = ref(false)
+const slots = ['Autosave', 'World 1', 'World 2', 'World 3', 'Checkpoint A', 'Checkpoint B', 'Checkpoint C']
+const saved = ref<Record<string, string>>({})
+const tabs = [
+  ['Lab', 'flask-round-bottom-outline'],
+  ['Life', 'family-tree'],
+  ['World', 'earth'],
+  ['Archive', 'archive-outline'],
+  ['Play', 'controller-classic-outline']
+]
+const icons = [
+  'cursor-default-outline',
+  'sprout',
+  'terrain',
+  'fire',
+  'snowflake',
+  'waves',
+  'radioactive',
+  'dna',
+  'virus-outline',
+  'meteor',
+  'shield-outline',
+  'plus-circle-outline'
+]
+const hints = [
+  'Tap a swimmer to inspect · Drag to pan',
+  'Grow edible algae',
+  'Toggle a rock barrier',
+  'Heat the water',
+  'Chill the water',
+  'Drag to direct a current',
+  'Raise local mutation rates',
+  'Mutate swimmers now',
+  'Spread an infection',
+  'Strike the habitat',
+  'Toggle protection',
+  'Place your lab design'
+]
+const modeText = [
+  'Paint habitats, experiment and release custom organisms.',
+  'Raise one founder to generation 100 without intervention.',
+  'Choose a goal. Habitat editing is disabled.',
+  'Two lineages compete for 120 seconds. Most survivors win.'
+]
+const speeds = [0, 1, 2, 5, 10, 50]
+const population = computed(() => s.value?.animals.length ?? 0)
+const living = computed(() => s.value?.strains.filter((v) => v.pop > 0) ?? [])
+const animal = computed(() => s.value?.animals.find((a) => a.id === selected.value))
+const strain = computed(() => s.value?.strains[strainId.value])
+const current = computed(() => s.value?.strains[animal.value?.group ?? -1])
+const almanac = computed(() =>
+  (onlyAlive.value ? living.value : (s.value?.strains ?? []))
+    .filter((v) => v.name.toLowerCase().includes(query.value.toLowerCase()))
+    .sort((a, b) => b.pop - a.pop || b.id - a.id)
+    .slice(0, 100)
+)
+const editable = computed(() => s.value?.mode === 'Sandbox' && !replay.value)
+const objective = computed(() => {
+  const world = s.value
+  if (!world) return 'Seeding the ocean…'
+  if (world.result) return world.result
+  if (world.mode === 'Arena') {
+    const left = living.value.reduce((v, k) => v + (k.team === 0 ? k.pop : 0), 0)
+    return (
+      'A · ' +
+      left +
+      '   vs   B · ' +
+      (world.animals.length - left) +
+      '   /   ' +
+      Math.ceil(120 - world.tick / HZ) +
+      's'
+    )
+  }
+  if (world.mode === 'Challenge') return goals[world.challenge]
+  if (world.mode === 'Evolution')
+    return (
+      'Generation ' + world.record + ' / 100 · ' + (world.record >= 100 ? 'Goal reached' : 'One ancestor')
+    )
+  return world.events[0]
+})
+const ancestry = computed(() => {
+  const all = s.value?.strains ?? [],
+    chain = []
+  let v = strain.value
+  while (v && chain.length < 80) {
+    chain.unshift(v)
+    v = all[v.parent]
+  }
+  return chain
+})
+const personal = computed(() => {
+  const w = s.value,
+    items = []
+  if (!w || !animal.value) return []
+  let i = animal.value.id
+  for (let k = 0; k < 32 && i; k++) {
+    items.unshift(i)
+    i = w.parents[i] ?? 0
+  }
+  return items
+})
+const elapsed = computed(() => {
+  const seconds = Math.floor((s.value?.tick ?? 0) / HZ)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+})
+let worker: Worker | undefined,
+  scope: Microscope,
+  frame = 0,
+  lastPaint = 0,
+  lastSave = 0,
+  toastTimer: ReturnType<typeof setTimeout>,
+  closed = false
+let socket: WebSocket | undefined,
+  wasRunning = 0
+let drag: { id: number; x: number; y: number; start: Point; moved: boolean; pan: boolean } | undefined
+let solo: State | undefined
+const history: State[] = []
+const playIndex = ref(0), playing = ref(false)
+let present: State | undefined, playback: ReturnType<typeof setInterval> | undefined
+let lastChange = 0, keepHistory = false
+function send(m: Request) {
+  worker?.postMessage(m)
 }
-
-let chartInstance: Chart | null = null
-
-// Classes
-class Organism {
-  pos: { x: number; y: number }
-  vel: { x: number; y: number }
-  rotation: number
-  dna: DNA
-  generation: number
-  age: number
-  id: number
-  stats: OrganismStats
-  cells: Cell[]
-  container: PIXI.Container
-  energy: number
-  flash: number
-  invuln: number
-  dead: boolean
-  speciesName: string
-  reproCooldown: number
-  brain: NeuralNetwork
-
-  constructor(x: number, y: number, dna?: DNA, generation = 1) {
-    this.pos = { x, y }
-    this.vel = { x: 0, y: 0 }
-    this.rotation = Math.random() * Math.PI * 2
-    this.dna = dna || { hue: Math.random() * 360, root: generateRandomGenome(), brain: generateInitialBrain() }
-    this.generation = generation
-    this.age = 0
-    this.id = Math.floor(Math.random() * 100000)
-    this.brain = new NeuralNetwork(this.dna.brain)
-
-    this.stats = {
-      mass: 0,
-      maxEnergy: 100,
-      damage: 0,
-      sensor: 0,
-      speed: 0,
-      mouthCount: 0,
-      battery: 0,
-      reproThreshold: 0,
-      turnSpeed: 0
-    }
-    this.cells = []
-
-    this.container = new PIXI.Container()
-    this.container.x = x
-    this.container.y = y
-    organismLayer.addChild(this.container)
-
-    this.buildBody()
-
-    this.energy = CONFIG.startEnergy
-    this.flash = 0
-    this.invuln = 50
-    this.dead = false
-    this.speciesName = ''
-    this.reproCooldown = 120 // Start with cooldown to prevent immediate spawn chains
+function notify(t: string) {
+  message.value = t
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => (message.value = ''), 4400)
+}
+function toggle(name: string) {
+  if (replay.value) {
+    resumePresent()
+    if (!name || name === 'Archive') return
   }
-
-  buildBody() {
-    this.container.removeChildren()
-    this.cells = []
-
-    const stats = { mass: 0, damage: 0, sensor: 100, battery: 0, speedMod: 0, mouth: 0, armor: 0 }
-    const coreColor = hslToHex(this.dna.hue, 75, 55)
-
-    const buildNode = (node: GenomeNode, parentRef: { x: number; y: number; absAngle: number }) => {
-      const def = Object.values(TYPE_DEFS).find((t) => t.id === node.type)!
-
-      stats.mass += def.size
-      if (node.type === TYPE_DEFS.MOVER.id) stats.speedMod += 1
-      if (node.type === TYPE_DEFS.SPIKE.id) stats.damage += 4
-      if (node.type === TYPE_DEFS.MOUTH.id) {
-        stats.mouth++
-        stats.sensor += 40
-      }
-      if (node.type === TYPE_DEFS.EYE.id) {
-        stats.sensor += 150
-        stats.mass -= 2
-      }
-      if (node.type === TYPE_DEFS.BATTERY.id) stats.battery += 1
-      if (node.type === TYPE_DEFS.ARMOR.id) {
-        stats.armor += 1
-        stats.mass += 5
-      }
-
-      let newRef: { x: number; y: number; absAngle: number }
-
-      if (node.length > 0) {
-        const connector = new PIXI.Sprite(lineTexture)
-        connector.anchor.set(0, 0.5)
-        connector.width = node.length
-        connector.height = 4
-        connector.tint = coreColor
-        connector.alpha = 0.8
-
-        const absAngle = parentRef.absAngle + node.angle
-
-        connector.position.set(parentRef.x, parentRef.y)
-        connector.rotation = absAngle
-        this.container.addChildAt(connector, 0)
-
-        const lx = parentRef.x + Math.cos(absAngle) * node.length
-        const ly = parentRef.y + Math.sin(absAngle) * node.length
-
-        newRef = { x: lx, y: ly, absAngle: absAngle }
-      } else {
-        newRef = { x: 0, y: 0, absAngle: 0 }
-      }
-
-      const sprite = new PIXI.Sprite(circleTexture)
-      sprite.anchor.set(0.5)
-      sprite.width = def.size * 2
-      sprite.height = def.size * 2
-
-      let color = coreColor
-      if (node.type === TYPE_DEFS.MOUTH.id) color = TYPE_DEFS.MOUTH.color
-      if (node.type === TYPE_DEFS.SPIKE.id) color = TYPE_DEFS.SPIKE.color
-      if (node.type === TYPE_DEFS.BATTERY.id) color = TYPE_DEFS.BATTERY.color
-      if (node.type === TYPE_DEFS.EYE.id) color = TYPE_DEFS.EYE.color
-      if (node.type === TYPE_DEFS.ARMOR.id) color = TYPE_DEFS.ARMOR.color
-      if (node.type === TYPE_DEFS.MOVER.id) color = TYPE_DEFS.MOVER.color
-
-      sprite.tint = color
-      sprite.position.set(newRef.x, newRef.y)
-      sprite.rotation = newRef.absAngle
-      this.container.addChild(sprite)
-
-      this.cells.push({
-        x: newRef.x,
-        y: newRef.y,
-        size: def.size,
-        type: node.type
-      })
-
-      if (node.children) {
-        for (const child of node.children) {
-          buildNode(child, newRef)
-        }
-      }
-    }
-
-    buildNode(this.dna.root, { x: 0, y: 0, absAngle: 0 })
-
-    this.stats.mass = stats.mass
-    this.stats.damage = stats.damage
-    this.stats.sensor = stats.sensor
-    this.stats.battery = stats.battery
-    this.stats.mouthCount = stats.mouth
-    // Battery cells add extra energy storage capacity
-    this.stats.maxEnergy = 100 + stats.mass * 2 + stats.armor * 20 + stats.battery * CONFIG.batteryCapacity
-    this.stats.reproThreshold = this.stats.maxEnergy * 0.9
-
-    const baseSpeed = CONFIG.baseSpeed + stats.speedMod * 0.15
-    const drag = stats.mass * 0.002
-    this.stats.speed = Math.max(0.05, baseSpeed - drag)
-    this.stats.turnSpeed = Math.max(0.01, 0.1 - stats.mass * 0.0005)
-
-    this.speciesName = getRoleName(stats)
-  }
-
-  update() {
-    if (this.dead) return
-    this.age++
-    if (this.invuln > 0) this.invuln--
-    if (this.reproCooldown > 0) this.reproCooldown--
-
-    let cost = CONFIG.metabolismBase + this.cells.length * CONFIG.metabolismPerCell
-    if (this.stats.damage > 0) cost *= 0.6
-
-    this.energy -= cost
-    if (this.energy > this.stats.maxEnergy) this.energy = this.stats.maxEnergy
-    if (this.energy <= 0) return this.die()
-    if (this.energy >= this.stats.reproThreshold && this.reproCooldown <= 0) this.reproduce()
-
-    // Neural network decision making
-    const inputs = this.getSensorInputs()
-    const [turn = 0, thrust = 0] = this.brain.evaluate(inputs)
-
-    // Apply neural network outputs
-    this.rotation += turn * this.stats.turnSpeed * 2 // turn is -1 to 1
-    const thrustAmount = (thrust + 1) / 2 // Convert -1..1 to 0..1
-
-    this.vel.x += Math.cos(this.rotation) * this.stats.speed * thrustAmount
-    this.vel.y += Math.sin(this.rotation) * this.stats.speed * thrustAmount
-
-    this.pos.x += this.vel.x
-    this.pos.y += this.vel.y
-
-    this.vel.x *= CONFIG.friction
-    this.vel.y *= CONFIG.friction
-
-    if (this.pos.x < 0) this.pos.x = WORLD_W
-    if (this.pos.x > WORLD_W) this.pos.x = 0
-    if (this.pos.y < 0) this.pos.y = WORLD_H
-    if (this.pos.y > WORLD_H) this.pos.y = 0
-
-    this.container.x = this.pos.x
-    this.container.y = this.pos.y
-    this.container.rotation = this.rotation
-
-    const visible =
-      Math.abs(this.pos.x - camera.x) < window.innerWidth / camera.zoom &&
-      Math.abs(this.pos.y - camera.y) < window.innerHeight / camera.zoom
-    this.container.renderable = visible
-
-    if (this.flash > 0) {
-      this.flash--
-      this.container.tint = 0xff9999
-    } else {
-      this.container.tint = 0xffffff
-    }
-
-    this.checkCollisions()
-  }
-
-  /**
-   * Get sensor inputs for neural network
-   * Returns: [foodDist, foodAngle, preyDist, preyAngle, predatorNear, energy, speed, bias]
-   */
-  getSensorInputs(): number[] {
-    const sensorRange = this.stats.sensor
-    const range = 2
-
-    // Query spatial grids
-    const nearbyFood = foodGrid.query(this.pos.x, this.pos.y, range)
-    const nearbyOrgs = orgGrid.query(this.pos.x, this.pos.y, range)
-
-    // Find nearest food
-    let foodDist = 1
-    let foodAngle = 0
-    for (const f of nearbyFood) {
-      if (f.dead) continue
-      const d = Math.hypot(f.x - this.pos.x, f.y - this.pos.y)
-      if (d < foodDist * sensorRange) {
-        foodDist = d / sensorRange
-        foodAngle = this.relativeAngle(f.x, f.y)
-      }
-    }
-
-    // Find nearest organism + check if predator
-    let preyDist = 1
-    let preyAngle = 0
-    let predatorNear = 0
-    for (const o of nearbyOrgs) {
-      if (o === this || o.dead) continue
-      const d = Math.hypot(o.pos.x - this.pos.x, o.pos.y - this.pos.y)
-      if (d < preyDist * sensorRange) {
-        preyDist = d / sensorRange
-        preyAngle = this.relativeAngle(o.pos.x, o.pos.y)
-        predatorNear = o.stats.damage > this.stats.damage ? 1 : 0
-      }
-    }
-
-    // Compute current speed
-    const currentSpeed = Math.hypot(this.vel.x, this.vel.y)
-    const maxSpeed = this.stats.speed * 2
-
-    return [
-      foodDist,                                    // 0: Distance to nearest food (0-1)
-      foodAngle / Math.PI,                        // 1: Angle to food (-1 to 1)
-      preyDist,                                    // 2: Distance to nearest organism (0-1)
-      preyAngle / Math.PI,                        // 3: Angle to organism (-1 to 1)
-      predatorNear,                               // 4: Is nearest organism dangerous? (0 or 1)
-      this.energy / this.stats.maxEnergy,         // 5: Own energy level (0-1)
-      Math.min(1, currentSpeed / maxSpeed),       // 6: Current velocity (0-1)
-      1                                           // 7: Bias (always 1)
-    ]
-  }
-
-  /**
-   * Calculate relative angle to a point
-   */
-  relativeAngle(tx: number, ty: number): number {
-    const targetAngle = Math.atan2(ty - this.pos.y, tx - this.pos.x)
-    let diff = targetAngle - this.rotation
-    while (diff < -Math.PI) diff += Math.PI * 2
-    while (diff > Math.PI) diff -= Math.PI * 2
-    return diff
-  }
-
-  checkCollisions() {
-    if (this.stats.mouthCount > 0) {
-      const localFood = foodGrid.query(this.pos.x, this.pos.y, 1)
-      const broadPhase = 30 + this.stats.mass * 0.1
-
-      for (const f of localFood) {
-        if (f.dead) continue
-        if (Math.abs(this.pos.x - f.x) > broadPhase || Math.abs(this.pos.y - f.y) > broadPhase) continue
-
-        const cos = Math.cos(this.rotation)
-        const sin = Math.sin(this.rotation)
-
-        for (const c of this.cells) {
-          if (c.type !== TYPE_DEFS.MOUTH.id) continue
-          const wx = this.pos.x + (c.x * cos - c.y * sin)
-          const wy = this.pos.y + (c.x * sin + c.y * cos)
-
-          if (Math.hypot(wx - f.x, wy - f.y) < c.size + f.size) {
-            // Ecological efficiency: herbivores extract ~15% of plant energy
-            const energyGained = CONFIG.foodValue * CONFIG.efficiencyPlantToHerbivore
-            this.energy += energyGained
-            createSparks(f.x, f.y, 0x10b981)
-            killFood(f)
-            break
-          }
-        }
-      }
-    }
-
-    if (this.stats.damage > 0) {
-      const localPrey = orgGrid.query(this.pos.x, this.pos.y, 1)
-      const cos = Math.cos(this.rotation)
-      const sin = Math.sin(this.rotation)
-
-      for (const o of localPrey) {
-        if (o === this || o.dead || o.invuln > 0) continue
-        const isPredatorVsPredator = o.stats.damage > 0
-
-        for (const c of this.cells) {
-          if (c.type !== TYPE_DEFS.SPIKE.id) continue
-          const wx = this.pos.x + (c.x * cos - c.y * sin)
-          const wy = this.pos.y + (c.x * sin + c.y * cos)
-
-          const dist = Math.hypot(wx - o.pos.x, wy - o.pos.y)
-          if (dist < c.size + o.stats.mass * 0.2) {
-            const dmg = this.stats.damage * 2
-            o.takeDamage(dmg)
-
-            // Ecological efficiency based on trophic level (10% rule)
-            // Energy gained is based on PREY'S energy, not damage dealt
-            if (isPredatorVsPredator) {
-              // Predator vs Predator: only 5% efficiency (apex predator inefficiency)
-              // Plus combat has metabolic cost
-              const energyStolen = o.energy * CONFIG.efficiencyPredatorToPredator * 0.1
-              const combatCost = dmg * 0.3
-              this.energy += energyStolen - combatCost
-            } else {
-              // Predator vs Herbivore/Plant: 10% of prey's energy per hit
-              const energyStolen = o.energy * CONFIG.efficiencyHerbivoreToPredator
-              this.energy += energyStolen
-            }
-            createSparks(wx, wy, 0xef4444)
-
-            // Knockback to separate fighters
-            const force = 8
-            o.vel.x += Math.cos(this.rotation) * force
-            o.vel.y += Math.sin(this.rotation) * force
-            this.vel.x -= Math.cos(this.rotation) * force * 0.3 // Recoil
-            this.vel.y -= Math.sin(this.rotation) * force * 0.3
-            break // Only one hit per target per frame
-          }
-        }
-      }
-    }
-  }
-
-  reproduce() {
-    this.energy *= 0.4 // Parent keeps only 40% energy (was 50%)
-    this.reproCooldown = 300 // ~5 seconds cooldown at 60fps
-    const newDNA = mutate(this.dna)
-    // Spawn child at a larger offset to avoid clustering
-    const angle = Math.random() * Math.PI * 2
-    const offsetX = Math.cos(angle) * 60
-    const offsetY = Math.sin(angle) * 60
-    const child = new Organism(this.pos.x + offsetX, this.pos.y + offsetY, newDNA, this.generation + 1)
-    child.energy = CONFIG.startEnergy * 0.6 // Children start with less energy
-    child.invuln = 120 // Longer invulnerability to escape the cluster
-    organisms.push(child)
-    if (child.generation > maxGen) maxGen = child.generation
-  }
-
-  takeDamage(amt: number) {
-    this.energy -= amt
-    this.flash = 4
-    if (this.energy <= 0) this.die()
-  }
-
-  die() {
-    this.dead = true
-    for (let i = 0; i < Math.min(5, this.cells.length); i++) {
-      spawnFood(this.pos.x + (Math.random() - 0.5) * 20, this.pos.y + (Math.random() - 0.5) * 20)
-    }
-    this.container.destroy({ children: true })
-    createSparks(this.pos.x, this.pos.y, 0xffffff)
+  panel.value = panel.value === name ? '' : name
+  if (name === 'Lab') draft.value = design.value
+  if (name === 'Life') strainId.value = animal.value?.group ?? living.value[0]?.id ?? 0
+  if (name) void playSfx('ui.click')
+}
+function choose(id: number, follow = false) {
+  selected.value = id
+  tracking.value = follow
+  send({ op: 'select', id, follow: inherit.value })
+  if (id) {
+    panel.value = 'Inspect'
+    active.value = 0
   }
 }
-
-class Particle {
-  x: number = 0
-  y: number = 0
-  angle: number = 0
-  speed: number = 0
-  life: number = 1
-  decay: number = 0
-  sprite: PIXI.Sprite
-
-  constructor() {
-    this.sprite = new PIXI.Sprite(circleTexture)
-    this.sprite.anchor.set(0.5)
+function switchTool(i: number) {
+  active.value = i
+  if (i !== 0) {
+    tracking.value = false
+    panel.value = ''
   }
-
-  reset(x: number, y: number, color: number) {
-    this.x = x
-    this.y = y
-    this.angle = Math.random() * Math.PI * 2
-    this.speed = Math.random() * 4
-    this.life = 1.0
-    this.decay = Math.random() * 0.05 + 0.02
-    this.sprite.tint = color
-    this.sprite.scale.set(0.15)
-    this.sprite.x = x
-    this.sprite.y = y
-    this.sprite.alpha = 1
-    particleLayer.addChild(this.sprite)
+}
+function findLife(id: number) {
+  const a = s.value?.animals.find((v) => v.group === id)
+  if (a) {
+    choose(a.id, true)
+    scope.z = Math.max(scope.z, 2)
   }
-
-  update(): boolean {
-    this.x += Math.cos(this.angle) * this.speed
-    this.y += Math.sin(this.angle) * this.speed
-    this.life -= this.decay
-    this.sprite.x = this.x
-    this.sprite.y = this.y
-    this.sprite.alpha = this.life
-    if (this.life <= 0) {
-      particleLayer.removeChild(this.sprite)
-      return false
+}
+function edit(dna: DNA) {
+  draft.value = dna
+  panel.value = 'Lab'
+}
+function founder(d: DNA) {
+  design.value = d
+  panel.value = 'Play'
+  notify(d.name + ' chosen for the next world')
+}
+function release(d: DNA) {
+  design.value = d
+  switchTool(11)
+  notify('Tap the water to release ' + d.name)
+}
+function frameReceived(f: Frame) {
+  const w = f.state
+  if (!f.reset && s.value) {
+    const before = s.value
+    for (const v of f.updates) {
+      before.strains[v.id] = { ...v, dna: before.strains[v.id]!.dna }
     }
-    return true
-  }
-}
-
-class Food {
-  x: number = 0
-  y: number = 0
-  size: number = 0
-  growth: number = 0
-  dead: boolean = false
-  sprite: PIXI.Sprite
-
-  constructor() {
-    this.sprite = new PIXI.Sprite(circleTexture)
-    this.sprite.anchor.set(0.5)
-    this.sprite.tint = 0x10b981
-  }
-
-  reset(x: number, y: number) {
-    this.x = x
-    this.y = y
-    this.size = Math.random() * 3 + 3
-    this.growth = 0
-    this.dead = false
-    this.sprite.x = x
-    this.sprite.y = y
-    this.sprite.scale.set(0)
-    foodLayer.addChild(this.sprite)
-    foodGrid.add(this)
-  }
-
-  update() {
-    if (this.growth < 1) {
-      this.growth += 0.1
-      this.sprite.scale.set((this.size / 16) * this.growth)
-    }
-  }
-
-  kill() {
-    this.dead = true
-    foodLayer.removeChild(this.sprite)
-    foodGrid.remove(this)
-  }
-}
-
-function spawnFood(x: number, y: number) {
-  let f: Food
-  if (foodPool.length > 0) f = foodPool.pop()!
-  else f = new Food()
-  f.reset(x, y)
-  foods.push(f)
-}
-
-function killFood(f: Food) {
-  f.kill()
-  foodPool.push(f)
-}
-
-function createSparks(x: number, y: number, color: number) {
-  for (let i = 0; i < 3; i++) {
-    let p: Particle
-    if (particlePool.length > 0) p = particlePool.pop()!
-    else p = new Particle()
-    p.reset(x, y, color)
-    particles.push(p)
-  }
-}
-
-function spawnPredator() {
-  const dna = createPredatorGenome()
-  const p = new Organism(Math.random() * WORLD_W, Math.random() * WORLD_H, dna)
-  p.energy = 400
-  p.stats.maxEnergy = 500
-  organisms.push(p)
-}
-
-function spawnPrey() {
-  const dna = createPreyGenome()
-  const p = new Organism(Math.random() * WORLD_W, Math.random() * WORLD_H, dna)
-  organisms.push(p)
-}
-
-function updateChart(preds: number) {
-  if (!chartInstance || organisms.length === 0) return
-
-  const avg = organisms.length > 0
-    ? (organisms.reduce((a, b) => a + b.cells.length, 0) / organisms.length).toFixed(1)
-    : '0'
-
-  const label = new Date().toLocaleTimeString().split(' ')[0]
-  // Keep 60 data points (1 minute of history at 1 update/sec)
-  if (chartInstance.data.labels!.length > 60) {
-    chartInstance.data.labels!.shift()
-    chartInstance.data.datasets.forEach((d) => d.data.shift())
-  }
-  chartInstance.data.labels!.push(label)
-  chartInstance.data.datasets[0]!.data.push(organisms.length)
-  chartInstance.data.datasets[1]!.data.push(preds)
-  chartInstance.data.datasets[2]!.data.push(parseFloat(avg))
-  chartInstance.update('none')
-}
-
-function updateStats(preds: number) {
-  popCount.value = organisms.length
-  predCount.value = preds
-  fpsCounter.value = Math.round(app?.ticker.FPS || 60)
-  genRecord.value = maxGen
-
-  const avg =
-    organisms.length > 0
-      ? (organisms.reduce((a, b) => a + b.cells.length, 0) / organisms.length).toFixed(1)
-      : '0'
-  avgSize.value = avg
-
-  if (selectedOrganism && !selectedOrganism.dead) {
-    showInspector.value = true
-    insId.value = selectedOrganism.speciesName
-    insGen.value = selectedOrganism.generation
-    insNrg.value = Math.floor(selectedOrganism.energy)
-    insState.value = 'Neural'
-    insSpecies.value = 'Mass: ' + Math.floor(selectedOrganism.stats.mass)
-    const brainInfo = getBrainStats(selectedOrganism.dna.brain)
-    insBrain.value = `${brainInfo.hiddenNeurons}h/${brainInfo.enabledConnections}c`
-    drawNeuralNetwork()
+    before.strains.push(...w.strains)
+    w.strains = before.strains
+    before.parents.push(...w.parents)
+    w.parents = before.parents
   } else {
-    showInspector.value = false
+    if (!keepHistory) history.length = 0
+    keepHistory = false
+    lastSave = w.tick
+    lastChange = w.tick
+    tracking.value = false
+    strainId.value = 0
+    active.value = 0
+    settings.value = { ...w.settings }
+    seed.value = w.seed
+    mode.value = w.mode
+    challenge.value = w.challenge
+    if (!online.value && w.strains[0]) {
+      design.value = w.strains[0].dna
+      if (w.mode === 'Arena' && w.strains[1]) rival.value = w.strains[1].dna
+    }
+  }
+  if (f.selected !== selected.value && !f.selected && panel.value === 'Inspect') panel.value = 'Life'
+  selected.value = f.selected
+  signals.value = f.signals
+  speed.value = f.speed
+  s.value = w
+  scope.update(w, f.reset)
+  if (!online.value) {
+    if (w.tick - lastChange >= HZ * 12 || !history.length) {
+      lastChange = w.tick
+      // Each frame replaces whole strain records. DNA and previous frames stay immutable.
+      history.push({ ...w, strains: w.strains.slice(), parents: w.parents.slice() })
+      if (history.length > 10) history.shift()
+    }
+    if (w.tick - lastSave >= HZ * 20 || (w.result && lastSave !== w.tick)) {
+      lastSave = w.tick
+      persist('Autosave')
+    }
+    const awards = w.awards.filter((a) => !remembered.value.includes(a))
+    if (awards.length) {
+      remembered.value.push(...awards)
+      void write('discoveries', [...remembered.value]).catch(() => {})
+      notify('Discovery · ' + awards[0])
+      void playSfx('countdown.go')
+    }
+  }
+  emit('score', w.record)
+}
+async function persist(slot: string, world = s.value) {
+  if (!world || online.value) return
+  const label = world.mode + ' · Gen ' + world.record + ' · ' + world.animals.length + ' alive'
+  try {
+    // Strain and ancestry arrays are appended to in place on subsequent frames.
+    const snapshot = structuredClone(world)
+    await write(slot, snapshot)
+    saved.value[slot] = label
+    await write('slots', { ...saved.value })
+    saveLabel.value = 'Saved'
+    if (slot !== 'Autosave') notify('Saved ' + slot)
+  } catch {
+    saveLabel.value = 'Save failed'
+    notify('Storage unavailable · export the world to keep it')
   }
 }
-
-function drawMinimap() {
-  const canvas = minimapCanvas.value
-  if (!canvas) return
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#0f172a'
-  ctx.fillRect(0, 0, 160, 160)
-  const sx = 160 / WORLD_W
-  const sy = 160 / WORLD_H
-
-  ctx.fillStyle = '#064e3b'
-  for (let i = 0; i < foods.length; i += 10) {
-    const f = foods[i]!
-    ctx.fillRect(f.x * sx, f.y * sy, 1, 1)
-  }
-
-  organisms.forEach((o) => {
-    ctx.fillStyle = o.stats.damage > 0 ? '#ef4444' : '#34d399'
-    ctx.fillRect(o.pos.x * sx, o.pos.y * sy, 2, 2)
-  })
-
-  ctx.strokeStyle = 'white'
-  ctx.lineWidth = 1
-  const w = window.innerWidth / camera.zoom
-  const h = window.innerHeight / camera.zoom
-  ctx.strokeRect((camera.x - w / 2) * sx, (camera.y - h / 2) * sy, w * sx, h * sy)
+function autosave() {
+  void persist('Autosave', present ?? s.value)
 }
-
-function drawNeuralNetwork() {
-  const canvas = neuralCanvas.value
-  if (!canvas || !selectedOrganism) return
-
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  const W = canvas.width
-  const H = canvas.height
-
-  // Clear
-  ctx.clearRect(0, 0, W, H)
-
-  const genome = selectedOrganism.dna.brain
-  const network = selectedOrganism.brain
-
-  // Layout constants
-  const leftMargin = 50
-  const rightMargin = 45
-  const inputX = leftMargin
-  const outputX = W - rightMargin
-  const middleX = W / 2
-
-  // Input labels
-  const inputLabels = ['food↔', 'food∠', 'prey↔', 'prey∠', 'danger', 'energy', 'speed', 'bias']
-  const outputLabels = ['turn', 'thrust']
-
-  // Calculate Y positions for neurons
-  const inputPositions: Map<number, { x: number; y: number }> = new Map()
-  const outputPositions: Map<number, { x: number; y: number }> = new Map()
-  const hiddenPositions: Map<number, { x: number; y: number }> = new Map()
-
-  // Input neurons (IDs 0-7)
-  for (let i = 0; i < NUM_INPUTS; i++) {
-    const y = 15 + (i * (H - 30)) / (NUM_INPUTS - 1)
-    inputPositions.set(i, { x: inputX, y })
+function restore(world: State) {
+  if (!validWorld(world)) {
+    notify('Invalid EvoSim world')
+    return
   }
-
-  // Output neurons (IDs 8-9)
-  for (let i = 0; i < NUM_OUTPUTS; i++) {
-    const y = H / 2 - 20 + i * 40
-    outputPositions.set(NUM_INPUTS + i, { x: outputX, y })
-  }
-
-  // Hidden neurons - arrange in layers based on depth
-  const hiddenNeurons = genome.neurons.filter(n => n.type === 'hidden')
-  const numHidden = hiddenNeurons.length
-
-  if (numHidden > 0) {
-    // Simple layout: spread hidden neurons vertically in the middle
-    const rows = Math.ceil(Math.sqrt(numHidden))
-    const cols = Math.ceil(numHidden / rows)
-
-    hiddenNeurons.forEach((n, idx) => {
-      const col = Math.floor(idx / rows)
-      const row = idx % rows
-      const xSpread = (outputX - inputX - 60) / (cols + 1)
-      const x = inputX + 30 + xSpread * (col + 1)
-      const ySpread = (H - 40) / (rows + 1)
-      const y = 20 + ySpread * (row + 1)
-      hiddenPositions.set(n.id, { x, y })
-    })
-  }
-
-  // Helper to get neuron position
-  const getPos = (id: number) => {
-    return inputPositions.get(id) || outputPositions.get(id) || hiddenPositions.get(id) || { x: middleX, y: H / 2 }
-  }
-
-  // Draw connections first (behind nodes)
-  for (const conn of genome.connections) {
-    if (!conn.enabled) continue
-
-    const from = getPos(conn.from)
-    const to = getPos(conn.to)
-
-    // Color based on weight
-    const weight = conn.weight
-    const absWeight = Math.abs(weight)
-    const alpha = Math.min(0.3 + absWeight * 0.2, 0.9)
-
-    ctx.beginPath()
-    ctx.moveTo(from.x, from.y)
-    ctx.lineTo(to.x, to.y)
-    ctx.strokeStyle = weight > 0
-      ? `rgba(16, 185, 129, ${alpha})`  // emerald for positive
-      : `rgba(239, 68, 68, ${alpha})`    // red for negative
-    ctx.lineWidth = Math.min(1 + absWeight * 0.5, 3)
-    ctx.stroke()
-  }
-
-  // Draw input neurons with labels
-  for (let i = 0; i < NUM_INPUTS; i++) {
-    const pos = inputPositions.get(i)!
-    const value = network.getNeuronValue(i)
-
-    // Node circle
-    ctx.beginPath()
-    ctx.arc(pos.x, pos.y, 5, 0, Math.PI * 2)
-    const brightness = Math.floor(80 + value * 175)
-    ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`
-    ctx.fill()
-    ctx.strokeStyle = '#6b7280'
-    ctx.lineWidth = 1
-    ctx.stroke()
-
-    // Label
-    ctx.fillStyle = '#9ca3af'
-    ctx.font = '8px monospace'
-    ctx.textAlign = 'right'
-    ctx.fillText(inputLabels[i] ?? '', pos.x - 8, pos.y + 3)
-  }
-
-  // Draw hidden neurons
-  for (const [id, pos] of hiddenPositions) {
-    const value = network.getNeuronValue(id)
-
-    ctx.beginPath()
-    ctx.arc(pos.x, pos.y, 6, 0, Math.PI * 2)
-    const brightness = Math.floor(80 + Math.abs(value) * 175)
-    ctx.fillStyle = value >= 0
-      ? `rgb(${brightness}, ${brightness}, ${Math.floor(brightness * 0.8)})`
-      : `rgb(${brightness}, ${Math.floor(brightness * 0.8)}, ${brightness})`
-    ctx.fill()
-    ctx.strokeStyle = '#8b5cf6'
-    ctx.lineWidth = 1
-    ctx.stroke()
-  }
-
-  // Draw output neurons with labels
-  for (let i = 0; i < NUM_OUTPUTS; i++) {
-    const id = NUM_INPUTS + i
-    const pos = outputPositions.get(id)!
-    const value = network.getNeuronValue(id)
-
-    // Node circle (larger)
-    ctx.beginPath()
-    ctx.arc(pos.x, pos.y, 7, 0, Math.PI * 2)
-
-    // Color based on output value (-1 to 1)
-    if (value > 0) {
-      const intensity = Math.floor(value * 200)
-      ctx.fillStyle = `rgb(${80 + intensity}, 255, ${80 + intensity})`
-    } else {
-      const intensity = Math.floor(Math.abs(value) * 200)
-      ctx.fillStyle = `rgb(255, ${80 + 175 - intensity}, ${80 + 175 - intensity})`
+  stopPlayback()
+  present = undefined
+  replay.value = false
+  panel.value = ''
+  active.value = 0
+  send({ op: 'restore', state: world })
+  notify('Restored paused · press 1× to continue')
+}
+async function load(slot: string) {
+  try {
+    const world = await read<State>(slot)
+    if (world) {
+      if (s.value) await persist('Checkpoint C')
+      restore(world)
     }
-    ctx.fill()
-    ctx.strokeStyle = '#fbbf24'
-    ctx.lineWidth = 2
-    ctx.stroke()
-
-    // Label
-    ctx.fillStyle = '#9ca3af'
-    ctx.font = '9px monospace'
-    ctx.textAlign = 'left'
-    ctx.fillText(outputLabels[i] ?? '', pos.x + 10, pos.y + 3)
-
-    // Value indicator
-    ctx.fillStyle = '#6b7280'
-    ctx.font = '7px monospace'
-    ctx.fillText(value.toFixed(2), pos.x + 10, pos.y + 12)
+  } catch {
+    notify('Could not read that save')
   }
 }
-
-function initChart() {
-  const canvas = chartCanvas.value
-  if (!canvas) return
-  const ctx = canvas.getContext('2d')!
-  chartInstance = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: [],
-      datasets: [
-        {
-          label: 'Pop',
-          data: [],
-          borderColor: '#10b981',
-          borderWidth: 2,
-          pointRadius: 0,
-          tension: 0.4
-        },
-        {
-          label: 'Pred',
-          data: [],
-          borderColor: '#ef4444',
-          borderWidth: 2,
-          pointRadius: 0,
-          tension: 0.4
-        },
-        {
-          label: 'Avg Cells',
-          data: [],
-          borderColor: '#3b82f6',
-          borderWidth: 2,
-          pointRadius: 0,
-          tension: 0.4,
-          yAxisID: 'y1'
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: false,
-      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
-      scales: {
-        x: { display: false },
-        y: {
-          type: 'linear',
-          display: true,
-          position: 'left',
-          grid: { color: '#374151' },
-          ticks: { color: '#9ca3af', font: { size: 9 } }
-        },
-        y1: {
-          type: 'linear',
-          display: true,
-          position: 'right',
-          grid: { drawOnChartArea: false },
-          ticks: { color: '#60a5fa', font: { size: 9 } }
-        }
-      }
-    }
-  })
+function stopPlayback() {
+  clearInterval(playback)
+  playing.value = false
 }
-
-function resetGame() {
-  organisms.forEach((o) => o.container.destroy({ children: true }))
-  foods.forEach((f) => {
-    f.dead = true
-    foodGrid.remove(f)
-    foodLayer.removeChild(f.sprite)
-  })
-  organisms = []
-  foods = []
-  foodPool.length = 0
-  maxGen = 1
-  selectedOrganism = null
-}
-
-function spawnOrganism() {
-  organisms.push(new Organism(camera.x, camera.y))
-}
-
-async function initGame() {
-  if (!canvasContainer.value) return
-
-  app = new PIXI.Application()
-  await app.init({
-    background: '#0f172a',
-    resizeTo: canvasContainer.value,
-    antialias: false,
-    autoDensity: true,
-    resolution: window.devicePixelRatio || 1
-  })
-
-  canvasContainer.value.appendChild(app.canvas)
-
-  // Create textures
-  const circleGraph = new PIXI.Graphics()
-  circleGraph.circle(0, 0, 16)
-  circleGraph.fill(0xffffff)
-  circleTexture = app.renderer.generateTexture(circleGraph)
-
-  const lineGraph = new PIXI.Graphics()
-  lineGraph.rect(0, 0, 1, 1)
-  lineGraph.fill(0xffffff)
-  lineTexture = app.renderer.generateTexture(lineGraph)
-
-  // Setup layers
-  worldContainer = new PIXI.Container()
-  app.stage.addChild(worldContainer)
-
-  foodLayer = new PIXI.Container()
-  particleLayer = new PIXI.Container()
-  organismLayer = new PIXI.Container()
-  uiLayer = new PIXI.Container()
-
-  worldContainer.addChild(foodLayer, particleLayer, organismLayer, uiLayer)
-
-  // Border
-  const borderGraph = new PIXI.Graphics()
-  borderGraph.rect(0, 0, WORLD_W, WORLD_H)
-  borderGraph.stroke({ width: 20, color: 0x1e293b })
-  worldContainer.addChild(borderGraph)
-
-  // Input handling
-  const view = app.canvas
-  view.addEventListener('wheel', (e) => {
-    e.preventDefault()
-    const delta = e.deltaY > 0 ? 0.9 : 1.1
-    camera.targetZoom = Math.min(Math.max(camera.targetZoom * delta, 0.05), 4)
-  })
-
-  view.addEventListener('mousedown', (e) => {
-    const rect = view.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    if (e.button === 0 || e.button === 1) {
-      camera.dragging = true
-      camera.lastMouse = { x, y }
-    } else if (e.button === 2) {
-      const wx = (x - view.width / 2) / camera.zoom + camera.x
-      const wy = (y - view.height / 2) / camera.zoom + camera.y
-      let clicked = false
-      for (const o of organisms) {
-        if (Math.hypot(wx - o.pos.x, wy - o.pos.y) < 40) {
-          selectedOrganism = o
-          clicked = true
-          break
-        }
-      }
-      if (!clicked) {
-        for (let i = 0; i < 5; i++) {
-          spawnFood(wx + (Math.random() - 0.5) * 50, wy + (Math.random() - 0.5) * 50)
-        }
-      }
-    }
-  })
-
-  window.addEventListener('mousemove', (e) => {
-    if (camera.dragging && camera.lastMouse) {
-      const rect = view.getBoundingClientRect()
-      const x = e.clientX - rect.left
-      const y = e.clientY - rect.top
-      const dx = x - camera.lastMouse.x
-      const dy = y - camera.lastMouse.y
-      camera.x -= dx / camera.zoom
-      camera.y -= dy / camera.zoom
-      camera.lastMouse = { x, y }
-    }
-  })
-
-  window.addEventListener('mouseup', () => {
-    camera.dragging = false
-  })
-
-  view.addEventListener('contextmenu', (e) => e.preventDefault())
-
-  // Game loop
-  let frameCount = 0
-  app.ticker.add(() => {
-    if (Math.abs(camera.targetZoom - camera.zoom) > 0.001) {
-      camera.zoom += (camera.targetZoom - camera.zoom) * 0.1
-    }
-
-    worldContainer.position.set(view.width / 2, view.height / 2)
-    worldContainer.scale.set(camera.zoom)
-    worldContainer.pivot.set(camera.x, camera.y)
-
-    foodGrid.clear()
-    orgGrid.clear()
-
-    // Update foods
-    let fc = foods.length
-    for (let i = 0; i < fc; i++) {
-      const f = foods[i]!
-      if (f.dead) {
-        foods[i] = foods[fc - 1]!
-        foods.pop()
-        i--
-        fc--
-        continue
-      }
-      f.update()
-      foodGrid.add(f)
-    }
-
-    // Spawn food
-    if (foods.length < CONFIG.maxFood) {
-      const count = Math.floor(CONFIG.foodSpawnRate * 0.5)
-      if (Math.random() < CONFIG.foodSpawnRate * 0.1) {
-        for (let i = 0; i < count + 1; i++) {
-          let fx: number, fy: number
-          if (foods.length > 0 && Math.random() < 0.7) {
-            const p = foods[Math.floor(Math.random() * foods.length)]!
-            const a = Math.random() * Math.PI * 2
-            const d = Math.random() * 60 + 20
-            fx = p.x + Math.cos(a) * d
-            fy = p.y + Math.sin(a) * d
-          } else {
-            fx = Math.random() * WORLD_W
-            fy = Math.random() * WORLD_H
-          }
-          fx = Math.max(10, Math.min(WORLD_W - 10, fx))
-          fy = Math.max(10, Math.min(WORLD_H - 10, fy))
-          spawnFood(fx, fy)
-        }
-      }
-    }
-
-    // Update particles
-    let pc = particles.length
-    for (let i = 0; i < pc; i++) {
-      const p = particles[i]!
-      if (!p.update()) {
-        particlePool.push(p)
-        particles[i] = particles[pc - 1]!
-        particles.pop()
-        i--
-        pc--
-      }
-    }
-
-    // Update organisms
-    const preds = organisms.filter((o) => o.stats.damage > 0).length
-    for (let i = organisms.length - 1; i >= 0; i--) {
-      const o = organisms[i]!
-      o.update()
-      orgGrid.add(o)
-      if (o.dead) {
-        if (selectedOrganism === o) selectedOrganism = null
-        organisms.splice(i, 1)
-      }
-    }
-
-    // Update chart every 60 frames (1 second)
-    frameCount++
-    if (frameCount % 60 === 0) {
-      updateChart(preds)
-    }
-
-    // Auto-balance every 3 seconds (180 frames) and update stats display
-    if (frameCount % 180 === 0) {
-      if (preds < CONFIG.minPredators) spawnPredator()
-      if (organisms.length - preds < CONFIG.minPrey) spawnPrey()
-      updateStats(preds)
-    }
-
-    drawMinimap()
-
-    // Update inspector and neural network when organism selected
-    if (selectedOrganism && !selectedOrganism.dead) {
-      // Show inspector immediately (not just every 180 frames)
-      if (!showInspector.value) {
-        showInspector.value = true
-        insId.value = selectedOrganism.speciesName
-        insGen.value = selectedOrganism.generation
-        insSpecies.value = 'Mass: ' + Math.floor(selectedOrganism.stats.mass)
-        const brainInfo = getBrainStats(selectedOrganism.dna.brain)
-        insBrain.value = `${brainInfo.hiddenNeurons}h/${brainInfo.enabledConnections}c`
-      }
-      insNrg.value = Math.floor(selectedOrganism.energy)
-      // Draw neural network every frame for live updates
-      drawNeuralNetwork()
-    } else if (showInspector.value && (!selectedOrganism || selectedOrganism.dead)) {
-      showInspector.value = false
-    }
-
-    // Selection UI
-    uiLayer.removeChildren()
-    if (selectedOrganism && !selectedOrganism.dead) {
-      const r = new PIXI.Graphics()
-      r.circle(0, 0, 50 + selectedOrganism.stats.mass * 0.2)
-      r.stroke({ width: 2, color: 0xffffff, alpha: 0.6 })
-      r.position.set(selectedOrganism.pos.x, selectedOrganism.pos.y)
-      uiLayer.addChild(r)
-    }
-  })
-
-  // Initialize
-  initChart()
-  for (let i = 0; i < CONFIG.startPop; i++) {
-    organisms.push(new Organism(Math.random() * WORLD_W, Math.random() * WORLD_H))
+function preview(n: number) {
+  const snapshot = history[n]
+  if (!snapshot || online.value || socket) return
+  if (!replay.value) {
+    send({ op: 'speed', speed: 0 })
+    present = s.value
   }
-  for (let i = 0; i < 500; i++) {
-    spawnFood(Math.random() * WORLD_W, Math.random() * WORLD_H)
+  playIndex.value = n
+  replay.value = true
+  s.value = snapshot
+  scope.update(snapshot, false)
+  selected.value = 0
+  tracking.value = false
+}
+function timeLapse() {
+  if (playing.value) return stopPlayback()
+  if (!replay.value || playIndex.value === history.length - 1) preview(0)
+  playing.value = true
+  playback = setInterval(() => {
+    if (playIndex.value + 1 < history.length) preview(playIndex.value + 1)
+    if (playIndex.value + 1 >= history.length) stopPlayback()
+  }, 750)
+}
+function resumePresent() {
+  if (!present) return
+  keepHistory = true
+  restore(present)
+}
+function branch() {
+  if (!present || !s.value) return
+  void persist('Checkpoint C', present)
+  restore(s.value)
+}
+function experiment(): Start {
+  return {
+    seed: Math.floor(clamp(Number(seed.value) || 1, 1, 2147483647)),
+    mode: mode.value,
+    challenge: challenge.value,
+    dna: design.value,
+    rival: rival.value,
+    settings: mode.value === 'Sandbox' ? { ...settings.value } : { ...defaultSettings }
   }
 }
-
-// Watchers for config
-watch(metaRate, (val) => (CONFIG.metabolismBase = val))
-watch(cellRate, (val) => (CONFIG.metabolismPerCell = val))
-watch(foodRate, (val) => (CONFIG.foodSpawnRate = val))
-watch(foodVal, (val) => (CONFIG.foodValue = val))
-watch(mutRate, (val) => (CONFIG.mutationRate = val / 100))
-watch(batteryCapRef, (val) => (CONFIG.batteryCapacity = val))
-watch(trophicEffRef, (val) => (CONFIG.efficiencyPlantToHerbivore = val))
-
-// Watch fullscreen changes and resize
-watch(() => props.isFullscreen, () => {
-  nextTick(() => {
-    if (app && canvasContainer.value) {
-      app.renderer.resize(canvasContainer.value.clientWidth, canvasContainer.value.clientHeight)
+async function start() {
+  if (online.value || replay.value) return
+  if (s.value) await persist('Checkpoint C')
+  send({ op: 'start', options: experiment() })
+  panel.value = ''
+  map.value = 0
+  notify('New ' + mode.value + ' · previous world in Checkpoint C')
+}
+async function importFile(e: Event) {
+  const input = e.target as HTMLInputElement,
+    f = input.files?.[0]
+  if (!f) return
+  try {
+    if (f.size > 50000000) throw Error()
+    const data = JSON.parse(await f.text())
+    if (validWorld(data)) {
+      await persist('Checkpoint C')
+      restore(data)
+    } else if (validExperiment(data)) {
+      seed.value = data.seed
+      mode.value = data.mode
+      challenge.value = clamp(Math.trunc(data.challenge ?? 0), 0, goals.length - 1)
+      design.value = data.dna ?? template()
+      rival.value = data.rival ?? template(3)
+      settings.value = data.settings ?? { ...defaultSettings }
+      panel.value = 'Play'
+      notify('Experiment loaded · start when ready')
+    } else throw Error()
+  } catch {
+    notify('Choose a valid EvoSim world or experiment')
+  }
+  input.value = ''
+}
+function configure() {
+  if (!online.value && editable.value) send({ op: 'settings', settings: { ...settings.value } })
+}
+function rate(n: number) {
+  if (!online.value && !replay.value) send({ op: 'speed', speed: n })
+}
+function connect(create?: 'Arena' | 'Sandbox') {
+  if (socket) return
+  connecting.value = true
+  const ws = (socket = new WebSocket(
+    (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + '/evoroom'
+  ))
+  ws.onopen = () =>
+    ws.send(JSON.stringify({ create, join: room.value.trim().toUpperCase(), dna: design.value }))
+  ws.onmessage = (e) => {
+    if (socket !== ws) return
+    const m = JSON.parse(e.data)
+    if (m.error) {
+      notify(m.error)
+      leave()
+      return
     }
-  })
+    if (m.code) {
+      code.value = m.code
+      roomMode.value = m.mode
+      seat.value = m.seat
+      connecting.value = false
+    }
+    if (m.count) count.value = m.count
+    if (m.start) {
+      solo = s.value
+      autosave()
+      online.value = true
+      panel.value = ''
+      send({ op: 'start', options: m.start, online: true })
+    }
+    if (m.steps && online.value) send({ op: 'steps', steps: m.steps, brushes: m.brushes })
+  }
+  ws.onclose = () => {
+    if (ws === socket) {
+      leave()
+      notify('Room disconnected')
+    }
+  }
+}
+function startRoom() {
+  socket?.send(JSON.stringify({ start: true }))
+}
+function leave() {
+  const ws = socket
+  socket = undefined
+  ws?.close()
+  code.value = ''
+  connecting.value = false
+  if (online.value && solo) {
+    restore(solo)
+    solo = undefined
+  }
+  online.value = false
+}
+function point(e: PointerEvent) {
+  const r = canvas.value!.getBoundingClientRect()
+  return scope.point(e.clientX - r.left, e.clientY - r.top)
+}
+function paint(p: Point, angle = 0) {
+  if (!editable.value || !active.value) return
+  const brush: Brush = {
+    ...p,
+    angle,
+    tool: active.value,
+    radius: radius.value,
+    dna: active.value === 11 ? design.value : undefined
+  }
+  if (online.value) socket?.send(JSON.stringify({ brush }))
+  else send({ op: 'paint', brush })
+}
+function down(e: PointerEvent) {
+  if (drag || !s.value || replay.value) return
+  const p = point(e)
+  if (e.button === 2) {
+    choose(scope.nearest(p)?.id ?? 0)
+    return
+  }
+  drag = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    start: p,
+    moved: false,
+    pan: e.shiftKey || !active.value || e.button === 1
+  }
+  canvas.value!.setPointerCapture(e.pointerId)
+  if (!drag.pan && active.value !== 5) paint(p)
+}
+function move(e: PointerEvent) {
+  const p = point(e)
+  scope.cursor = p
+  if (!drag || drag.id !== e.pointerId) return
+  const dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return
+  drag.moved = true
+  if (drag.pan) {
+    tracking.value = false
+    scope.x -= dx / scope.z
+    scope.y -= dy / scope.z
+  } else if ([1, 3, 4, 5, 6].includes(active.value) && performance.now() - lastPaint > 75) {
+    paint(p, Math.atan2(dy, dx))
+    lastPaint = performance.now()
+  }
+  drag.x = e.clientX
+  drag.y = e.clientY
+}
+function up(e: PointerEvent) {
+  if (!drag || drag.id !== e.pointerId) return
+  const p = point(e)
+  if (!drag.moved && drag.pan) {
+    const a = scope.nearest(p)
+    if (a) choose(a.id)
+    else {
+      choose(0)
+      panel.value = ''
+    }
+  }
+  if (!drag.pan && active.value === 5) paint(drag.start, Math.atan2(p.y - drag.start.y, p.x - drag.start.x))
+  drag = undefined
+}
+function scroll(e: WheelEvent) {
+  const r = canvas.value!.getBoundingClientRect()
+  scope.zoom(e.deltaY < 0 ? 1.15 : 0.87, e.clientX - r.left, e.clientY - r.top)
+}
+function jump(e: PointerEvent) {
+  const r = mini.value!.getBoundingClientRect()
+  tracking.value = false
+  scope.x = ((e.clientX - r.left) * W) / r.width
+  scope.y = ((e.clientY - r.top) * H) / r.height
+}
+function key(e: KeyboardEvent) {
+  if (
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLSelectElement ||
+    e.repeat ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey
+  )
+    return
+  if (e.key === 'Escape' && (panel.value || hidden.value)) {
+    hidden.value = false
+    toggle('')
+    return
+  }
+  if (['p', 'P', 'Escape'].includes(e.key)) rate(speed.value ? 0 : 1)
+  if (e.key.toLowerCase() === 'h') hidden.value = !hidden.value
+  if (e.key === '.' && !online.value && !replay.value) send({ op: 'step' })
+}
+function visibility() {
+  if (document.hidden) {
+    autosave()
+    if (!background.value && !online.value && !replay.value) {
+      wasRunning = speed.value
+      rate(0)
+    }
+  } else if (wasRunning) {
+    rate(wasRunning)
+    wasRunning = 0
+  }
+}
+function render(t: number) {
+  if (s.value) {
+    scope.draw(
+      s.value,
+      selected.value,
+      tracking.value,
+      map.value,
+      radius.value,
+      active.value,
+      t,
+      hidden.value
+    )
+    location.value = habitats[s.value.land[tile(scope.x, scope.y)]!.zone]![0]
+    zoom.value = scope.z
+  }
+  frame = requestAnimationFrame(render)
+}
+onMounted(async () => {
+  scope = new Microscope(canvas.value!.getContext('2d')!, mini.value!.getContext('2d')!)
+  worker = new Worker(new URL('../../games/evosim/worker.ts', import.meta.url), { type: 'module' })
+  worker.onerror = () => {
+    fatal.value = 'The simulation stopped. Reload to restore your last save.'
+  }
+  worker.onmessage = ({ data: f }: MessageEvent<Frame>) => {
+    if (!replay.value) frameReceived(f)
+  }
+  let existing: State | undefined
+  try {
+    existing = await read<State>('Autosave')
+    saved.value = (await read<Record<string, string>>('slots')) ?? {}
+    remembered.value = (await read<string[]>('discoveries')) ?? []
+  } catch {
+    notify('Local storage unavailable')
+  }
+  if (closed) return
+  if (existing && validWorld(existing)) restore(existing)
+  else send({ op: 'start', options: experiment() })
+  frame = requestAnimationFrame(render)
+  window.addEventListener('keydown', key)
+  window.addEventListener('pagehide', autosave)
+  document.addEventListener('visibilitychange', visibility)
+  if (route.query.create || typeof route.query.join === 'string') {
+    panel.value = 'Play'
+    if (typeof route.query.join === 'string') {
+      room.value = route.query.join
+      connect()
+    }
+  }
+  try {
+    const { makeSprites } = await import('~/games/evosim/sprites')
+    if (closed) return
+    const renderer = await makeSprites(overlay.value!)
+    if (closed) renderer.destroy()
+    else scope.sprites = renderer
+  } catch {
+    /* Canvas draws the same genomes if WebGL is unavailable. */
+  }
 })
-
-onMounted(() => {
-  initGame()
-})
-
-onUnmounted(() => {
-  if (chartInstance) {
-    chartInstance.destroy()
-    chartInstance = null
-  }
-  if (app) {
-    app.destroy(true, { children: true })
-    app = null
-  }
+onBeforeUnmount(() => {
+  closed = true
+  stopPlayback()
+  autosave()
+  worker?.terminate()
+  socket?.close()
+  socket = undefined
+  cancelAnimationFrame(frame)
+  clearTimeout(toastTimer)
+  scope?.sprites?.destroy()
+  window.removeEventListener('keydown', key)
+  window.removeEventListener('pagehide', autosave)
+  document.removeEventListener('visibilitychange', visibility)
 })
 </script>
-
 <template>
-  <div
-    class="evosim-game relative w-full"
-    :class="props.isFullscreen ? 'h-full' : 'h-[800px]'"
-    style="background-color: #0f172a"
-  >
-    <!-- Control Panel -->
-    <div
-      class="absolute top-4 left-4 z-20 w-80 rounded-xl p-4 flex flex-col gap-3 select-none pointer-events-auto max-h-[90vh] overflow-y-auto"
-      style="
-        background: rgba(15, 23, 42, 0.9);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(75, 85, 99, 0.5);
-        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
-      "
-    >
-      <div class="flex justify-between items-center border-b border-gray-700 pb-2">
-        <h1 class="text-lg font-bold text-emerald-400 tracking-wide">EvoSim: Nodes</h1>
-        <span class="text-[10px] text-gray-500 uppercase font-mono">v4.3</span>
+  <section class="evo" :class="{ full: isFullscreen }">
+    <header v-show="!hidden">
+      <div class="row brand">
+        <Icon name="mdi:atom-variant" /><b>EvoSim</b><small>{{ online ? 'Live' : s?.mode }}</small>
       </div>
-
-      <div class="grid grid-cols-2 gap-y-1 text-xs text-gray-300 font-mono">
-        <span class="text-gray-500">Population</span>
-        <span class="text-white text-right">{{ popCount }}</span>
-        <span class="text-gray-500">Predators</span>
-        <span class="text-red-400 text-right">{{ predCount }}</span>
-        <span class="text-gray-500">Max Gen</span>
-        <span class="text-yellow-400 text-right">{{ genRecord }}</span>
-        <span class="text-gray-500">Avg Cells</span>
-        <span class="text-blue-300 text-right">{{ avgSize }}</span>
-        <span class="text-gray-500">FPS</span>
-        <span class="text-gray-500 text-right">{{ fpsCounter }}</span>
+      <div class="counters">
+        <span
+          ><b>{{ population }}</b> alive</span
+        ><span
+          ><b>{{ living.length }}</b> strains</span
+        ><span
+          >Gen <b>{{ s?.record }}</b></span
+        ><span>{{ elapsed }}</span>
       </div>
-
-      <div class="flex gap-2 mt-1">
+      <div v-if="!online && !replay" class="row clock">
         <button
-          class="flex-1 py-1.5 bg-emerald-700 hover:bg-emerald-600 rounded text-xs font-bold text-white transition shadow"
-          @click="spawnOrganism"
+          v-for="n in speeds"
+          :key="n"
+          :aria-label="n ? n + 'x speed' : 'Pause'"
+          :class="{ on: speed === n }"
+          @click="rate(n)"
         >
-          SPAWN
+          {{ n ? n + '×' : 'Ⅱ' }}
         </button>
-        <button
-          class="flex-1 py-1.5 bg-red-900 hover:bg-red-800 rounded text-xs font-bold text-white transition shadow"
-          @click="resetGame"
-        >
-          RESET
+        <button title="Single step (.)" @click="send({ op: 'step' })">
+          <Icon name="mdi:step-forward" />
         </button>
       </div>
-      <div class="text-[10px] text-center text-gray-500 mt-1">Left-Click Pan • Right-Click Interact</div>
-
-      <!-- Sliders (ranges centered around stable defaults) -->
-      <div class="border-t border-gray-700 pt-2 mt-1 space-y-3">
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-[10px] text-gray-400">Hunger Rate (Base)</label>
-            <input
-              v-model.number="metaRate"
-              type="number"
-              step="0.01"
-              class="w-12 bg-gray-800 text-red-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-red-500"
-            >
+      <button v-else-if="online" @click="leave">Leave · {{ count }} {{ count === 1 ? 'player' : 'players' }}</button>
+      <button v-else @click="branch">Branch here</button>
+    </header>
+    <div class="field">
+      <div class="water">
+        <canvas
+          ref="canvas"
+          class="map"
+          aria-label="EvoSim ocean"
+          @pointerdown="down"
+          @pointermove="move"
+          @pointerup="up"
+          @pointercancel="drag = undefined"
+          @pointerleave="scope.cursor = undefined"
+          @wheel.prevent="scroll"
+          @contextmenu.prevent
+        />
+        <canvas ref="overlay" class="sprites" />
+        <div v-show="!hidden" class="hud">
+          <div class="badge">
+            {{ location }} <span>· {{ zoom.toFixed(1) }}×</span>
           </div>
-          <input
-            v-model.number="metaRate"
-            type="range"
-            min="0.02"
-            max="0.20"
-            step="0.01"
-            class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-red-500"
-          >
-        </div>
-
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-[10px] text-gray-400">Metabolism (Per Cell)</label>
-            <input
-              v-model.number="cellRate"
-              type="number"
-              step="0.001"
-              class="w-12 bg-gray-800 text-orange-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-orange-500"
-            >
+          <div class="notice" :class="{ alert: !!s?.result }">
+            {{
+              fatal ||
+              message ||
+              (replay ? 'History preview' : s?.result || (!speed ? 'Paused · 1× to resume' : objective))
+            }}
           </div>
-          <input
-            v-model.number="cellRate"
-            type="range"
-            min="0.005"
-            max="0.03"
-            step="0.001"
-            class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-orange-500"
-          >
-        </div>
-
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-[10px] text-gray-400">Plant Growth Rate</label>
-            <input
-              v-model.number="foodRate"
-              type="number"
-              class="w-12 bg-gray-800 text-emerald-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-emerald-500"
+          <div class="camera">
+            <button title="Fullscreen" @click="emit('fullscreen')">
+              <Icon :name="isFullscreen ? 'mdi:fullscreen-exit' : 'mdi:fullscreen'" />
+            </button>
+            <button title="Zoom in" @click="scope.zoom(1.3)">+</button>
+            <button title="Zoom out" @click="scope.zoom(0.77)">−</button>
+            <button
+              title="Center habitat"
+              @click="tracking = false; scope.reset()"
             >
+              <Icon name="mdi:crosshairs-gps" />
+            </button>
+            <button title="Cinema (H)" @click="hidden = true"><Icon name="mdi:eye-outline" /></button>
           </div>
-          <input
-            v-model.number="foodRate"
-            type="range"
-            min="1"
-            max="12"
-            step="1"
-            class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
-          >
+          <canvas ref="mini" width="192" height="128" class="mini" aria-label="Minimap" @pointerdown="jump" />
+          <div class="hint">{{ hints[active] }}</div>
+          <select v-model.number="map" class="layer" aria-label="Map overlay">
+            <option v-for="(label, i) in maps" :key="label" :value="i">{{ label }}</option>
+          </select>
         </div>
-
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-[10px] text-gray-400">Food Energy</label>
-            <input
-              v-model.number="foodVal"
-              type="number"
-              class="w-12 bg-gray-800 text-emerald-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-emerald-500"
-            >
-          </div>
-          <input
-            v-model.number="foodVal"
-            type="range"
-            min="50"
-            max="200"
-            step="5"
-            class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
-          >
-        </div>
-
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-[10px] text-gray-400">Mutation Rate (%)</label>
-            <input
-              v-model.number="mutRate"
-              type="number"
-              class="w-12 bg-gray-800 text-blue-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-blue-500"
-            >
-          </div>
-          <input
-            v-model.number="mutRate"
-            type="range"
-            min="5"
-            max="50"
-            step="1"
-            class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
-          >
-        </div>
-
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-[10px] text-gray-400">Battery Capacity</label>
-            <input
-              v-model.number="batteryCapRef"
-              type="number"
-              class="w-12 bg-gray-800 text-yellow-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-yellow-500"
-            >
-          </div>
-          <input
-            v-model.number="batteryCapRef"
-            type="range"
-            min="20"
-            max="100"
-            step="5"
-            class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-yellow-500"
-          >
-        </div>
-
-        <div>
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-[10px] text-gray-400">Trophic Efficiency</label>
-            <input
-              v-model.number="trophicEffRef"
-              type="number"
-              step="0.01"
-              class="w-12 bg-gray-800 text-lime-400 text-xs border border-gray-600 rounded px-1 text-right focus:outline-none focus:border-lime-500"
-            >
-          </div>
-          <input
-            v-model.number="trophicEffRef"
-            type="range"
-            min="0.05"
-            max="0.25"
-            step="0.01"
-            class="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-lime-500"
-          >
-        </div>
+        <button v-if="hidden" class="back" @click="hidden = false">Show HUD</button>
       </div>
-
-      <div class="border-t border-gray-700 pt-2 mt-1">
-        <h2 class="text-xs font-semibold text-gray-400 mb-2">History</h2>
-        <div class="relative h-[140px] w-full">
-          <canvas ref="chartCanvas"/>
+      <aside v-if="panel && !hidden && s" :key="panel">
+        <div class="row spread">
+          <h3>{{ panel === 'Life' ? 'Tree of life' : panel === 'Lab' ? 'Creature lab' : panel }}</h3>
+          <button aria-label="Close panel" @click="toggle('')">✕</button>
         </div>
-      </div>
+        <CreatureLab
+          v-if="panel === 'Lab'"
+          :dna="draft"
+          :can-release="editable"
+          @use="founder"
+          @release="release"
+          @rival="rival = $event; panel = 'Play'; notify('Rival selected')"
+        />
+        <div v-if="panel === 'Inspect' && animal && current" class="stack">
+          <h2 :style="{ color: 'hsl(' + current.dna.hue + ' 80% 75%)' }">
+            {{ current.name }} #{{ animal.id }}
+          </h2>
+          <div class="row spread">
+            <strong>{{ animal.behavior }}</strong
+            ><span>Gen {{ animal.gen }} · {{ (animal.age / HZ).toFixed(1) }}s</span>
+          </div>
+          <progress :value="animal.energy" :max="traits(current.dna).max" />
+          <small>{{ animal.energy.toFixed(1) }} energy · −{{ (animal.cost * HZ).toFixed(1) }}/s upkeep</small>
+          <div class="row metrics">
+            <span>{{ animal.kids }} children</span><span>{{ animal.meals }} meals</span
+            ><span>{{ animal.kills }} kills</span>
+          </div>
+          <div class="row">
+            <button :class="{ on: tracking }" @click="tracking = !tracking">Track</button
+            ><button @click="edit(current.dna)">Edit copy</button
+            ><button @click="toggle('Life')">Lineage</button>
+          </div>
+          <label
+            ><input
+              v-model="inherit"
+              type="checkbox"
+              @change="send({ op: 'select', id: selected, follow: inherit })"
+            >
+            Follow descendants</label
+          >
+          <small
+            >Target ·
+            {{
+              animal.target > 0
+                ? '#' + animal.target
+                : animal.target < 0
+                  ? 'Algae patch ' + (-animal.target - 1)
+                  : 'None'
+            }}
+            · {{ current.change }}</small
+          >
+          <h4>Neural activity</h4>
+          <BrainPanel :brain="current.dna.brain" :signals="signals" />
+          <small>Mint excites · coral inhibits · larger nodes show stronger signals.</small>
+          <h4>Direct ancestors</h4>
+          <small>{{ personal.map((i) => '#' + i).join(' → ') }}</small>
+        </div>
+        <div v-if="panel === 'Life'" class="stack">
+          <template v-if="strain">
+            <div class="path">
+              <button
+                v-for="v in ancestry"
+                :key="v.id"
+                :class="{ on: v.id === strainId }"
+                @click="strainId = v.id"
+              >
+                {{ v.name }}
+              </button>
+            </div>
+            <div class="row"><StrainPortrait :dna="strain.dna" /><h2>{{ strain.name }}</h2></div>
+            <small
+              >{{ strain.change }} · {{ strain.dna.cells.length }} cells ·
+              {{ strain.dna.brain.wires.length }} connections</small
+            >
+            <div class="row metrics">
+              <span>{{ strain.pop }} alive</span><span>{{ strain.peak }} peak</span
+              ><span>Gen {{ strain.record }}</span>
+            </div>
+            <p>
+              {{ strain.births }} births · {{ strain.deaths }} deaths ·
+              {{
+                strain.deaths
+                  ? (strain.lifetime / HZ / strain.deaths).toFixed(1) + 's mean lifespan'
+                  : 'No deaths yet'
+              }}
+            </p>
+            <p>
+              {{ habitats[strain.zone]![0] }} ·
+              {{
+                traits(strain.dna).spike ? 'Hunter' : traits(strain.dna).leaf ? 'Photosynthetic' : 'Grazer'
+              }}
+              · since {{ Math.floor(strain.born / HZ) }}s
+            </p>
+            <strong v-if="strain.extinct >= 0"
+              >Extinct at {{ Math.floor(strain.extinct / HZ) }}s · {{ strain.cause }}</strong
+            >
+            <div class="row">
+              <button v-if="strain.pop" @click="findLife(strain.id)">Find</button>
+              <button @click="edit(strain.dna)">Clone to lab</button>
+              <button v-if="editable" @click="release(strain.dna)">
+                {{ strain.pop ? 'Release' : 'Revive' }}
+              </button>
+            </div>
+            <div class="path">
+              <button
+                v-for="v in s.strains.filter((v) => v.parent === strainId)"
+                :key="v.id"
+                @click="strainId = v.id"
+              >
+                ↳ {{ v.name }}
+              </button>
+            </div>
+          </template>
+          <h4>Encyclopedia · {{ s.strains.length }} strains</h4>
+          <input v-model="query" placeholder="Find a strain" aria-label="Search tree" >
+          <label><input v-model="onlyAlive" type="checkbox" > Living only · top 100 matches</label>
+          <button
+            v-for="v in almanac"
+            :key="v.id"
+            class="row spread"
+            :class="{ on: v.id === strainId }"
+            @click="strainId = v.id"
+          >
+            <span :style="{ color: 'hsl(' + v.dna.hue + ' 80% 75%)' }">{{ v.name }}</span><small>{{
+              v.pop || 'Extinct'
+            }}</small>
+          </button>
+        </div>
+        <div v-if="panel === 'World'" class="stack">
+          <h4>Population · last {{ s.history.length }} samples</h4>
+          <svg viewBox="0 0 300 94" class="history" aria-label="Population and hunters over time">
+            <polyline
+              v-for="series in ['pop', 'hunters'] as const"
+              :key="series"
+              fill="none"
+              stroke-width="2"
+              :stroke="series === 'pop' ? '#65f6cd' : '#ff967a'"
+              :points="
+                s.history
+                  .map((v, i) =>
+                    [
+                      (i * 300) / Math.max(1, s!.history.length - 1),
+                      90 - (v[series] * 85) / Math.max(50, ...s!.history.map((p) => p.pop))
+                    ].join(',')
+                  )
+                  .join(' ')
+              "
+            />
+          </svg>
+          <small>Mint · all swimmers &nbsp; Coral · hunters</small>
+          <div class="row metrics">
+            <span>{{ s.births }} births</span><span>{{ s.deaths }} deaths</span
+            ><span>{{ s.shares }} gifts</span>
+          </div>
+          <template v-if="editable && !online">
+            <h4>Experiment settings</h4>
+            <label
+              v-for="[k, min, max, step] in [
+                ['mutation', 0, 1, 0.01],
+                ['metabolism', 0.1, 4, 0.1],
+                ['growth', 0, 6, 0.1],
+                ['nutrition', 0.1, 4, 0.1],
+                ['capacity', 50, 5000, 50]
+              ] as const"
+              :key="k"
+            >
+              {{ k }}
+              <input
+                v-model.number="settings[k]"
+                type="range"
+                :min="min"
+                :max="max"
+                :step="step"
+                @input="configure"
+              ><b>{{ settings[k] }}</b>
+            </label>
+          </template>
+          <label v-if="!online"
+            ><input v-model="background" type="checkbox" > Keep running in background</label
+          >
+          <h4>Discoveries · {{ remembered.length }}</h4>
+          <small>{{ remembered.join(' · ') || 'Let a founder divide to unlock the first discovery.' }}</small>
+          <h4>Event log</h4>
+          <small v-for="(event, i) in s.events" :key="i">{{ event }}</small>
+        </div>
+        <div v-if="panel === 'Archive'" class="stack">
+          <template v-if="!online">
+            <h4>Time machine</h4>
+            <small
+              >Last ten snapshots, about 12 simulation seconds apart. Preview pauses play. Branch to keep a
+              past state.</small
+            >
+            <input
+              :value="replay ? playIndex : history.length - 1"
+              :max="Math.max(0, history.length - 1)"
+              type="range"
+              min="0"
+              aria-label="History preview"
+              :disabled="!!code || connecting"
+              @input="preview(Number(($event.target as HTMLInputElement).value))"
+            >
+            <div class="row">
+              <button :disabled="!!code || connecting || history.length < 2" @click="timeLapse">
+                {{ playing ? 'Stop' : 'Time-lapse' }}
+              </button>
+              <button v-if="replay" @click="resumePresent">Return to present</button>
+            </div>
+            <small v-if="replay">Branch here to continue from {{ elapsed }}. The present moves to Checkpoint C.</small>
+            <h4>{{ saveLabel }} · local worlds</h4>
+            <small
+              >Auto saves every 20 simulated seconds. Starting or loading a world backs up the current one in
+              Checkpoint C.</small
+            >
+            <div v-for="slot in slots" :key="slot" class="row spread">
+              <div>
+                <b>{{ slot }}</b
+                ><small>{{ saved[slot] || 'Empty' }}</small>
+              </div>
+              <button v-if="slot !== 'Autosave'" :disabled="replay" @click="persist(slot)">Save</button>
+              <button v-if="saved[slot]" :disabled="replay" @click="load(slot)">Load</button>
+            </div>
+            <button @click="download('evosim-' + s.seed, s)">Export current world</button>
+            <button @click="download('experiment-' + seed, experiment())">Export new-world settings</button>
+            <label class="file"
+              >Import world or experiment<input hidden type="file" :disabled="replay" accept=".json" @change="importFile"
+            ></label>
+          </template>
+          <p v-else>Rooms are temporary. Clone a swimmer to your local genome library to keep it.</p>
+        </div>
+        <div v-if="panel === 'Play'" class="stack">
+          <template v-if="!online && !code && !connecting">
+            <h4>New world</h4>
+            <div class="grid2">
+              <button v-for="name in modes" :key="name" :class="{ on: mode === name }" @click="mode = name">
+                {{ name }}
+              </button>
+            </div>
+            <p>{{ modeText[modes.indexOf(mode)] }}</p>
+            <select v-if="mode === 'Challenge'" v-model.number="challenge" aria-label="Challenge">
+              <option v-for="(g, i) in goals" :key="g" :value="i">{{ g }}</option>
+            </select>
+            <label
+              >Seed <input v-model.number="seed" type="number" min="1" max="2147483647" ><button
+                @click="seed = Math.floor(Math.random() * 1e8)"
+              >
+                Roll
+              </button></label
+            >
+            <button @click="edit(design)">Founder · {{ design.name }} → Lab</button>
+            <button v-if="mode === 'Arena'" @click="edit(rival)">Rival · {{ rival.name }} → Lab</button>
+            <button class="primary" :disabled="replay" @click="start">Start {{ mode }}</button>
+            <small>Current world moves to Checkpoint C.</small>
+            <h4>Multiplayer</h4>
+            <p>
+              Bring your founder into a shared sandbox for 2–4 people, or race another player's genome in a
+              two-minute arena.
+            </p>
+            <div class="row">
+              <button :disabled="replay" @click="connect('Sandbox')">Host sandbox</button
+              ><button :disabled="replay" @click="connect('Arena')">Host arena</button>
+            </div>
+            <div class="row">
+              <input v-model="room" aria-label="Room code" placeholder="EVO-12345" maxlength="9" ><button
+                :disabled="replay || room.length !== 9"
+                @click="connect()"
+              >
+                Join
+              </button>
+            </div>
+          </template>
+          <template v-else>
+            <h3>{{ code || 'Connecting…' }}</h3>
+            <p>{{ roomMode }} · {{ count }} joined · Seat {{ seat + 1 }}</p>
+            <small>Share your code before starting. Leaving restores solo play.</small>
+            <button v-if="!online && seat === 0" :disabled="count < 2" @click="startRoom">Start room</button>
+            <button @click="leave">Leave room</button>
+          </template>
+        </div>
+      </aside>
     </div>
-
-    <!-- Inspector -->
-    <div
-      v-if="showInspector"
-      class="absolute bottom-4 left-4 z-20 w-72 rounded-xl p-4 pointer-events-none"
-      style="
-        background: rgba(15, 23, 42, 0.9);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(75, 85, 99, 0.5);
-        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
-      "
-    >
-      <h3 class="text-sm font-bold text-white border-b border-gray-600 pb-1 mb-2 flex justify-between">
-        <span>Inspector</span>
-        <span class="font-mono text-xs text-gray-500">{{ insId }}</span>
-      </h3>
-      <div class="grid grid-cols-4 gap-1 text-xs font-mono mb-3">
-        <span class="text-gray-400">Gen:</span>
-        <span class="text-white">{{ insGen }}</span>
-        <span class="text-gray-400">Energy:</span>
-        <span class="text-emerald-400">{{ insNrg }}</span>
-        <span class="text-gray-400">{{ insSpecies }}</span>
-        <span class="text-purple-300"/>
-        <span class="text-gray-400">Brain:</span>
-        <span class="text-cyan-300">{{ insBrain }}</span>
+    <footer v-show="!hidden">
+      <div v-if="editable" class="tools">
+        <button
+          v-for="(name, i) in tools"
+          :key="name"
+          :aria-label="name"
+          :title="name + ' · ' + hints[i]"
+          :class="{ on: active === i }"
+          @click="switchTool(i)"
+        >
+          <Icon :name="'mdi:' + icons[i]" /><span>{{ name }}</span>
+        </button>
       </div>
-      <!-- Neural Network Visualization -->
-      <div class="border-t border-gray-600 pt-2">
-        <canvas ref="neuralCanvas" width="256" height="160" class="w-full rounded" style="background: rgba(0,0,0,0.3);"/>
-      </div>
-    </div>
-
-    <!-- Minimap -->
-    <div
-      class="absolute bottom-4 right-4 z-20 w-40 h-40 rounded-lg overflow-hidden shadow-lg"
-      style="
-        background: rgba(15, 23, 42, 0.9);
-        border: 2px solid #374151;
-      "
-    >
-      <canvas ref="minimapCanvas" width="160" height="160"/>
-    </div>
-
-    <!-- Canvas Container -->
-    <div ref="canvasContainer" class="w-full h-full"/>
-  </div>
+      <label v-if="active && editable && active !== 11" class="size"
+        >Radius<input v-model.number="radius" type="range" min="24" max="260" aria-label="Brush radius"
+      ></label>
+      <small v-if="!editable">{{ objective }}</small>
+      <nav>
+        <button
+          v-for="[name, icon] in tabs"
+          :key="name"
+          :class="{ on: panel === name }"
+          @click="toggle(name!)"
+        >
+          <Icon :name="'mdi:' + icon" />{{ name }}
+        </button>
+      </nav>
+    </footer>
+  </section>
 </template>
-
 <style scoped>
-.evosim-game :deep(canvas) {
+.evo {
+  --panel: #0a1a29;
+  --line: #20384a;
+  --ink: #d7e8f4;
+  --dim: #94b1c7;
+  --mint: #73f5cf;
+  --coral: #ffb38f;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  height: clamp(580px, 83dvh, 970px);
+  background: #05121e;
+  color: var(--ink);
+  font: 500 14px/1.45 system-ui;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+}
+.full {
+  height: 100%;
+}
+header,
+footer,
+.evo :deep(.row),
+.counters,
+.tools,
+nav,
+.evo :deep(label) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+header,
+footer {
+  padding: 10px 12px;
+  justify-content: space-between;
+  background: var(--panel);
+  flex-wrap: wrap;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+footer {
+  border-top: 1px solid var(--line);
+}
+.brand {
+  font-size: 19px;
+  color: var(--mint);
+  letter-spacing: -0.4px;
+}
+.brand small {
+  border-radius: 16px;
+  background: #1a3849;
+  padding: 3px 9px;
+  margin-left: 4px;
+  letter-spacing: 0;
+}
+.counters {
+  gap: 20px;
+  color: var(--dim);
+}
+.counters b {
+  color: var(--ink);
+  font-size: 16px;
+}
+.evo :deep(button),
+.evo :deep(input:not([type='range'], [type='checkbox'], [type='file'])),
+.evo :deep(select),
+.evo :deep(.file) {
+  background: #102537;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 7px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.evo :deep(input),
+.evo :deep(select) {
+  min-width: 0;
+  max-width: 100%;
+  accent-color: var(--mint);
+}
+.evo :deep(input:not([type='checkbox'])),
+.evo :deep(label input[type='range']) {
+  flex: 1;
+}
+.evo :deep(button:hover:not(:disabled)),
+.evo :deep(button.on),
+.evo :deep(.file:hover) {
+  color: var(--mint);
+  border-color: #57bfa9;
+  background: #123d40;
+}
+.evo :deep(button:disabled) {
+  opacity: 0.42;
+  cursor: default;
+}
+.evo :deep(button.primary) {
+  color: #062725;
+  background: var(--mint);
+}
+.evo :deep(.iconify) {
+  font-size: 19px;
+  flex-shrink: 0;
+}
+.brand .iconify {
+  font-size: 27px;
+}
+.evo :deep(small) {
+  color: var(--dim);
+  font-size: 12px;
   display: block;
 }
-
-input[type='range'] {
-  -webkit-appearance: none;
-  background: transparent;
+.field {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
 }
-
-input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  height: 12px;
-  width: 12px;
-  border-radius: 50%;
-  background: white;
-  margin-top: -4px;
-  cursor: pointer;
+.water {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
 }
-
-input[type='range']::-webkit-slider-runnable-track {
+.map,
+.sprites,
+.hud {
   width: 100%;
-  height: 4px;
-  cursor: pointer;
-  background: #374151;
-  border-radius: 2px;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
 }
-
-input[type='number']::-webkit-inner-spin-button,
-input[type='number']::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+.map {
+  cursor: crosshair;
+}
+.sprites,
+.hud {
+  pointer-events: none;
+}
+.hud > * {
+  position: absolute;
+  pointer-events: auto;
+}
+.back,
+.hud .badge,
+.hud .notice,
+.hint,
+.camera,
+.mini,
+.layer {
+  background: #04131ed9;
+  border: 1px solid #649cb53d;
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+}
+.hud .badge,
+.hud .notice,
+.hint {
+  padding: 8px 13px;
+  font-size: 13px;
+  pointer-events: none;
+}
+.badge {
+  top: 14px;
+  left: 14px;
+  color: var(--mint);
+}
+.badge span {
+  color: var(--dim);
+}
+.hud .notice,
+.hint {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 85%;
+  width: max-content;
+}
+.hud .notice {
+  top: 14px;
+  color: var(--coral);
+  max-width: 52%;
+}
+.hint {
+  bottom: 14px;
+}
+.camera {
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+}
+.camera button {
+  width: 35px;
+  font-size: 18px;
+}
+.mini {
+  width: 142px;
+  bottom: 14px;
+  left: 14px;
+  cursor: crosshair;
+}
+.layer,
+.back {
+  right: 14px;
+  bottom: 14px;
+  position: absolute;
+}
+.tools button,
+nav button {
+  flex-direction: column;
+  padding: 6px 5px;
+  gap: 3px;
+  font-size: 11px;
+  min-width: 42px;
+}
+.tools button {
+  color: #abd2df;
+  background: #0b1c2a;
+  border-color: transparent;
+}
+nav button {
+  min-width: 55px;
+}
+.size {
+  max-width: 130px;
+  font-size: 12px;
+}
+aside {
+  background: var(--panel);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+  width: 340px;
+  padding: 16px;
+}
+.evo :deep(.stack) {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 12px;
+}
+.evo :deep(.spread) {
+  justify-content: space-between;
+}
+.evo :deep(.metrics) {
+  background: #061523;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12px;
+  color: var(--mint);
+  justify-content: space-between;
+}
+.evo :deep(h3) {
+  font-weight: 750;
+  font-size: 19px;
+  letter-spacing: -0.3px;
+}
+.evo :deep(h2) {
+  font-size: 20px;
+  font-weight: 700;
+}
+.evo :deep(h4) {
+  color: var(--mint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.6px;
+  margin-top: 9px;
+}
+.evo :deep(.grid3),
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.evo :deep(.grid3 button) {
+  font-size: 12px;
+  padding: 4px;
+}
+.grid2 {
+  grid-template-columns: 1fr 1fr;
+}
+aside p {
+  font-size: 13px;
+  color: var(--dim);
+}
+progress {
+  width: 100%;
+  accent-color: var(--mint);
+}
+.path {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+.path button {
+  font-size: 11px;
+}
+.history {
+  background: #071521;
+  border-radius: 8px;
+}
+@container (max-width:1100px) {
+  .tools,
+  nav {
+    flex: 1 0 100%;
+    gap: 3px;
+  }
+  .tools button,
+  nav button {
+    flex: 1;
+    min-width: 0;
+  }
+  nav button {
+    flex-direction: row;
+  }
+  .hud .notice {
+    top: 60px;
+    max-width: 80%;
+  }
+  .hint {
+    bottom: 60px;
+    max-width: 50%;
+  }
+  .mini {
+    width: 105px;
+  }
+}
+@container (max-width:760px) {
+  header,
+  footer {
+    padding: 6px;
+    gap: 5px;
+  }
+  .brand {
+    font-size: 15px;
+  }
+  .brand small,
+  .brand .iconify {
+    display: none;
+  }
+  .counters {
+    font-size: 11px;
+    gap: 7px;
+  }
+  .counters b {
+    font-size: 12px;
+  }
+  .clock {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .clock button {
+    padding: 3px 7px;
+    flex: 1;
+  }
+  .tools {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .tools button {
+    padding: 3px 0;
+    font-size: 10px;
+  }
+  nav button {
+    font-size: 11px;
+    padding: 3px;
+    flex-direction: column;
+  }
+  aside {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    width: min(345px, 100%);
+    padding: 11px;
+    z-index: 2;
+  }
+  .mini {
+    width: 80px;
+    bottom: 5px;
+    left: 5px;
+  }
+  .hud .badge,
+  .hud .notice,
+  .hint {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  .hud .notice {
+    top: 47px;
+  }
+  .hint {
+    bottom: 65px;
+    max-width: 75%;
+  }
+  .camera {
+    right: 6px;
+  }
+  .layer {
+    right: 5px;
+    bottom: 5px;
+  }
+  .size {
+    position: absolute;
+    bottom: 154px;
+    left: 8px;
+    background: var(--panel);
+    padding: 4px;
+  }
+}
+@media (max-height: 540px) {
+  .evo.full header,
+  .evo.full footer {
+    padding: 2px;
+  }
+  .full .tools button span,
+  .full .hint,
+  .full .badge,
+  .full .mini {
+    display: none;
+  }
+  .full .camera {
+    flex-direction: row;
+    bottom: 3px;
+    top: auto;
+    transform: none;
+  }
+  .full .layer {
+    left: 4px;
+    right: auto;
+    bottom: 3px;
+  }
+  .full .hud .notice {
+    top: 4px;
+  }
 }
 </style>

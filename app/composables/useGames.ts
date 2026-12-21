@@ -34,14 +34,17 @@ const games: Game[] = [
   {
     slug: 'evosim',
     title: 'EvoSim: Nodes',
-    description: 'Multicellular evolution simulator. Watch organisms evolve, hunt, and reproduce in a living ecosystem.',
+    description: 'Design microscopic swimmers, trace evolving lineages and reshape eight aquatic habitats. Run solo experiments or compete with a friend.',
     thumbnail: '/games/evosim/thumbnail.svg',
     categories: ['simulation', 'strategy'],
-    mode: 'singleplayer',
+    mode: 'coop',
+    minPlayers: 1,
+    maxPlayers: 4,
     controls: [
-      { key: 'Left-Click Drag', action: 'Pan camera' },
-      { key: 'Right-Click', action: 'Select organism / Spawn food' },
-      { key: 'Scroll', action: 'Zoom in/out' }
+      { key: 'Tap / Drag', action: 'Inspect life or pan the ocean' },
+      { key: 'Wheel / + −', action: 'Zoom' },
+      { key: 'P / . / H', action: 'Pause, step or hide interface' },
+      { key: 'Play', action: 'New modes and multiplayer rooms' }
     ],
     featured: true
   },
