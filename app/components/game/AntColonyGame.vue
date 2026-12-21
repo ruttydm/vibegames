@@ -1,830 +1,892 @@
 <script setup lang="ts">
-import * as PIXI from 'pixi.js'
-import { CONFIG, createInitialState, applyUpgrade, type GameState } from '~/games/antcolony/engine'
+import {
+  Colony,
+  HZ,
+  biomes,
+  resources,
+  castes,
+  chambers,
+  branches,
+  tools,
+  colors,
+  weather,
+  clamp,
+  dist,
+  type Point,
+  type Command
+} from '~/games/antcolony/engine'
+import { View, pigments } from '~/games/antcolony/view'
+import { key, pack, unpack } from '~/games/antcolony/save'
 
-const props = defineProps<{
-  isFullscreen?: boolean
-}>()
-
-// Refs
-const canvasContainer = ref<HTMLElement | null>(null)
-
-// Game state
-const biomass = ref(20)
-const antCount = ref(0)
-const pherCount = ref(0)
-const popCap = ref(50)
-const showTutorial = ref(true)
-
-// Upgrade display
-const upgrades = ref({
-  spawn: { level: 1, cost: 50 },
-  speed: { level: 1, cost: 100 },
-  cap: { level: 1, cost: 200 },
-  pher: { level: 1, cost: 300 }
-})
-
-// Internal state
-let app: PIXI.Application | null = null
-let gameState: GameState
-let terrainLayer: PIXI.Container
-let trailLayer: PIXI.Container
-let itemLayer: PIXI.Container
-let entityLayer: PIXI.Container
-let fxLayer: PIXI.Container
-let trailGraphics: PIXI.Graphics
-let terrainGraphics: PIXI.Graphics
-let splitX = 0
-
-// Entity arrays
-const ants: Ant[] = []
-const larvae: Larva[] = []
-const foods: Food[] = []
-const pheromones: Pheromone[] = []
-const particles: Particle[] = []
-let queen: Queen | null = null
-
-// Grid for pheromone sensing
-let gridWidth = 0
-let gridHeight = 0
-let pheromoneGrid: Pheromone[][] = []
-
-// Classes
-class Pheromone {
-  x: number
-  y: number
-  type: 'food' | 'home'
-  life: number
-
-  constructor(x: number, y: number, type: 'food' | 'home') {
-    this.x = x
-    this.y = y
-    this.type = type
-    this.life = 1.0
+defineProps<{ isFullscreen?: boolean }>()
+const emit = defineEmits<{ score: [number]; 'game-over': [string | null] }>()
+const canvas = ref<HTMLCanvasElement>(),
+  overlay = ref<HTMLCanvasElement>()
+const g = shallowRef(new Colony())
+const { playSfx, startSong, stopSong, isMuted, toggleMute } = useAudio()
+const tool = ref(0),
+  panel = ref(''),
+  below = ref(false),
+  heat = ref(false),
+  hidden = ref(false),
+  following = ref(0)
+const tabs = ['Nest', 'Castes', 'Evolve', 'Journal', 'Co-op']
+const icons = [
+  'sprout',
+  'sword-cross',
+  'home-import-outline',
+  'compass-outline',
+  'minus-circle-outline',
+  'eraser',
+  'hand-back-right-outline',
+  'magnify'
+]
+const labels = [...tools, 'Pan', 'Follow']
+const hints = [
+  'Draw from a nest to food',
+  'Rally soldiers at a target',
+  'Mark ants to recall them',
+  'Send scouts into the shade',
+  'Mark a danger zone',
+  'Sweep across trails to remove them',
+  'Drag the map',
+  'Tap an ant to track it',
+  'Tap explored land away from the queen'
+]
+const resourceIcons = ['cube', 'food-drumstick', 'leaf', 'water', 'dna']
+const code = ref(''),
+  join = ref(''),
+  count = ref(0),
+  online = ref(false),
+  error = ref(''),
+  confirmed = ref(''),
+  saveError = ref('')
+let view: View,
+  frame = 0,
+  last = 0,
+  elapsed = 0,
+  lastUI = 0,
+  lastSave = 0,
+  lastAwards = 0
+let socket: WebSocket | undefined,
+  disposed = false,
+  sound = false,
+  playing = false,
+  reported = false
+let drag: { id: number; x: number; y: number; pan: boolean } | undefined
+function enableSound() {
+  sound = true
+}
+function sync() {
+  triggerRef(g)
+  following.value = view.follow
+  if (g.value.awards.length > lastAwards && sound) void playSfx('countdown.go')
+  lastAwards = g.value.awards.length
+  if (!g.value.hp && !reported) {
+    emit('game-over', null)
+    reported = true
+  }
+  const active = !!(g.value.speed && g.value.hp && sound && !isMuted.value)
+  if (active !== playing) {
+    playing = active
+    if (active) void startSong('antcolony')
+    else stopSong()
   }
 }
-
-class Particle {
-  sprite: PIXI.Graphics
-  vx: number
-  vy: number
-  life: number
-
-  constructor(x: number, y: number, color: number) {
-    this.sprite = new PIXI.Graphics()
-    this.sprite.circle(0, 0, Math.random() * 3 + 1)
-    this.sprite.fill(color)
-    this.sprite.x = x
-    this.sprite.y = y
-    this.vx = (Math.random() - 0.5) * 4
-    this.vy = (Math.random() - 0.5) * 4
-    this.life = 1.0
-    fxLayer.addChild(this.sprite)
+function command(op: string, i = 0, points?: Point[], value?: number) {
+  const cmd: Command = { op, i, points, value }
+  if (online.value) socket?.send(JSON.stringify({ command: cmd }))
+  else g.value.command(cmd)
+  if (sound && op !== 'weight') void playSfx(op === 'build' ? 'ui.select' : 'ui.click')
+  sync()
+}
+function restore() {
+  try {
+    const raw = localStorage.getItem(key)
+    g.value = raw ? unpack(raw) : new Colony(Math.floor(Math.random() * 1e9))
+    if (raw) save()
+  } catch {
+    saveError.value = 'Save unavailable · Start fresh to replace it'
+    g.value = new Colony()
   }
-
-  update(): boolean {
-    this.sprite.x += this.vx
-    this.sprite.y += this.vy
-    this.life -= 0.05
-    this.sprite.alpha = this.life
-    return this.life <= 0
-  }
-
-  destroy() {
-    this.sprite.destroy()
+  reported = false
+  lastAwards = g.value.awards.length
+}
+function save() {
+  if (online.value || saveError.value) return
+  try {
+    localStorage.setItem(key, pack(g.value))
+  } catch {
+    saveError.value = 'Cannot save in this browser'
   }
 }
-
-class Food {
-  x: number
-  y: number
-  sprite: PIXI.Container
-  amount: number
-  isBonus: boolean
-
-  constructor(x: number, y: number, isBonus = false) {
-    this.x = x
-    this.y = y
-    this.isBonus = isBonus
-    this.amount = isBonus ? 50 : 200
-
-    this.sprite = new PIXI.Container()
-    this.sprite.x = x
-    this.sprite.y = y
-
-    const color = isBonus ? 0xffd700 : 0x4ade80
-
-    // Glow
-    const glow = new PIXI.Graphics()
-    glow.circle(0, 0, 10)
-    glow.fill({ color, alpha: 0.3 })
-    this.sprite.addChild(glow)
-
-    // Main circle
-    const main = new PIXI.Graphics()
-    main.circle(0, 0, 6)
-    main.fill(color)
-    this.sprite.addChild(main)
-
-    itemLayer.addChild(this.sprite)
-  }
-
-  take(): boolean {
-    this.amount--
-    if (this.amount <= 0) {
-      this.remove()
-      return false
+function loop(t: number) {
+  const dt = Math.min(250, t - last)
+  last = t
+  if (!online.value && g.value.speed && g.value.hp) {
+    elapsed += dt * g.value.speed
+    while (elapsed >= 1000 / HZ) {
+      g.value.tick()
+      elapsed -= 1000 / HZ
     }
-    const scale = Math.max(0.3, this.amount / (this.isBonus ? 50 : 200))
-    this.sprite.scale.set(scale)
-    return true
   }
-
-  remove() {
-    spawnParticles(this.x, this.y, 0x4ade80, 8)
-    itemLayer.removeChild(this.sprite)
-    this.sprite.destroy()
+  view.render(g.value, canvas.value!)
+  if (t - lastUI > 150) {
+    sync()
+    lastUI = t
   }
+  if (t - lastSave > 10000) {
+    save()
+    lastSave = t
+    emit('score', g.value.collected)
+  }
+  frame = requestAnimationFrame(loop)
 }
-
-class Larva {
-  x: number
-  y: number
-  age: number
-  sprite: PIXI.Graphics
-
-  constructor(x: number, y: number) {
-    this.x = x + (Math.random() - 0.5) * 20
-    this.y = y + (Math.random() - 0.5) * 20
-    this.age = 0
-
-    this.sprite = new PIXI.Graphics()
-    this.sprite.ellipse(0, 0, 3, 4)
-    this.sprite.fill(0xffffff)
-    this.sprite.x = this.x
-    this.sprite.y = this.y
-    this.sprite.alpha = 0.8
-    entityLayer.addChild(this.sprite)
-  }
-
-  update(): boolean {
-    this.age++
-    this.sprite.scale.set(1 + Math.sin(this.age * 0.2) * 0.1)
-    if (this.age > CONFIG.larvaMaturationTime) {
-      entityLayer.removeChild(this.sprite)
-      this.sprite.destroy()
-      return true
-    }
-    return false
-  }
-}
-
-class Ant {
-  x: number
-  y: number
-  age: number
-  angle: number
-  hasFood: boolean
-  targetAcquired: boolean
-  distanceSinceLastDrop: number
-  container: PIXI.Container
-  graphics: PIXI.Graphics
-  foodGraphic: PIXI.Graphics
-
-  constructor(x: number, y: number) {
-    this.x = x
-    this.y = y
-    this.age = 0
-    this.angle = Math.random() * Math.PI * 2
-    this.hasFood = false
-    this.targetAcquired = false
-    this.distanceSinceLastDrop = 0
-
-    this.container = new PIXI.Container()
-    this.container.x = x
-    this.container.y = y
-
-    this.graphics = new PIXI.Graphics()
-    this.drawAnt()
-    this.container.addChild(this.graphics)
-
-    this.foodGraphic = new PIXI.Graphics()
-    this.foodGraphic.circle(3, 0, 2)
-    this.foodGraphic.fill(0xffd700)
-    this.foodGraphic.visible = false
-    this.container.addChild(this.foodGraphic)
-
-    entityLayer.addChild(this.container)
-  }
-
-  drawAnt() {
-    this.graphics.clear()
-    // Body segments
-    this.graphics.ellipse(-2, 0, 2, 1.5)
-    this.graphics.fill(0xaaaaaa)
-    this.graphics.circle(0, 0, 1)
-    this.graphics.fill(0xaaaaaa)
-    this.graphics.circle(2, 0, 1.2)
-    this.graphics.fill(0xffffff)
-  }
-
-  update(): boolean {
-    this.age++
-    if (this.age > CONFIG.antLifeSpan) {
-      this.container.destroy()
-      return true
-    }
-    if (this.age > CONFIG.antLifeSpan - 500) {
-      this.container.alpha = (CONFIG.antLifeSpan - this.age) / 500
-    }
-
-    // Speed calculation
-    const speedMult = this.x > splitX ? CONFIG.slowZoneSpeed : 1.0
-    const actualSpeed = CONFIG.antBaseSpeed * gameState.upgrades.speed.val * speedMult
-
-    this.move(actualSpeed)
-
-    // Bounds
-    if (this.x < 0 || this.x > app!.screen.width || this.y < 0 || this.y > app!.screen.height) {
-      this.angle += Math.PI
-      this.x = Math.max(0, Math.min(app!.screen.width, this.x))
-      this.y = Math.max(0, Math.min(app!.screen.height, this.y))
-    }
-
-    // Pheromones
-    this.distanceSinceLastDrop += actualSpeed
-    if (this.distanceSinceLastDrop >= CONFIG.dropDistance) {
-      this.distanceSinceLastDrop = 0
-      const dropChance = this.targetAcquired ? 0.9 : 0.15
-      if (Math.random() < dropChance) {
-        addPheromone(this.x, this.y, this.hasFood ? 'food' : 'home')
-      }
-    }
-
-    // Interaction
-    if (!this.hasFood) {
-      for (let i = 0; i < foods.length; i++) {
-        const f = foods[i]!
-        const dx = f.x - this.x
-        const dy = f.y - this.y
-        if (dx * dx + dy * dy < 200) {
-          this.hasFood = true
-          this.foodGraphic.visible = true
-          this.angle += Math.PI
-          this.targetAcquired = false
-          if (!f.take()) foods.splice(i, 1)
-          spawnParticles(this.x, this.y, 0x4ade80, 3)
-          break
-        }
-      }
-    } else if (queen) {
-      const dx = queen.sprite.x - this.x
-      const dy = queen.sprite.y - this.y
-      if (dx * dx + dy * dy < 2500) {
-        this.hasFood = false
-        this.foodGraphic.visible = false
-        this.angle += Math.PI
-        addBiomass(1)
-        this.targetAcquired = false
-        spawnParticles(this.x, this.y, 0xffd700, 3)
-      }
-    }
-
-    this.container.x = this.x
-    this.container.y = this.y
-    this.container.rotation = this.angle
-    return false
-  }
-
-  move(speed: number) {
-    let seenTarget = false
-
-    if (this.hasFood && queen) {
-      const dx = queen.sprite.x - this.x
-      const dy = queen.sprite.y - this.y
-      if (dx * dx + dy * dy < CONFIG.visionRadius * CONFIG.visionRadius) {
-        this.angle = Math.atan2(dy, dx)
-        seenTarget = true
-      }
-    } else {
-      let closestSq = CONFIG.visionRadius * CONFIG.visionRadius
-      let target: Food | null = null
-      for (const f of foods) {
-        const dSq = (f.x - this.x) ** 2 + (f.y - this.y) ** 2
-        if (dSq < closestSq) {
-          closestSq = dSq
-          target = f
-        }
-      }
-      if (target) {
-        this.angle = Math.atan2(target.y - this.y, target.x - this.x)
-        seenTarget = true
-      }
-    }
-
-    if (seenTarget) {
-      this.targetAcquired = true
-      this.x += Math.cos(this.angle) * speed
-      this.y += Math.sin(this.angle) * speed
+function connect(create: boolean) {
+  if (socket) return
+  error.value = ''
+  const ws = (socket = new WebSocket(
+    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/colony'
+  ))
+  ws.onopen = () =>
+    ws.send(JSON.stringify(create ? { create: true } : { join: join.value.trim().toUpperCase() }))
+  ws.onmessage = (e) => {
+    if (socket !== ws) return
+    const msg = JSON.parse(e.data)
+    if (msg.error) {
+      error.value = msg.error
+      leave()
       return
     }
-
-    // Pheromone sensing
-    const targetType = this.hasFood ? 'home' : 'food'
-    const left = this.sense(this.angle - CONFIG.sensorAngle, targetType)
-    const center = this.sense(this.angle, targetType)
-    const right = this.sense(this.angle + CONFIG.sensorAngle, targetType)
-
-    if (center > left && center > right) {
-      this.angle += (Math.random() - 0.5) * 0.05
-      this.targetAcquired = true
-    } else if (center < left && center < right) {
-      this.angle += (Math.random() - 0.5) * 2 * CONFIG.turnSpeed
-    } else if (left > right) {
-      this.angle -= CONFIG.turnSpeed
-      this.targetAcquired = true
-    } else if (right > left) {
-      this.angle += CONFIG.turnSpeed
-      this.targetAcquired = true
-    } else {
-      this.angle += (Math.random() - 0.5) * 0.2
-      this.targetAcquired = false
+    if (msg.code) code.value = msg.code
+    if (msg.count) count.value = msg.count
+    if (msg.seed) {
+      save()
+      online.value = true
+      g.value = new Colony(msg.seed)
+      reported = false
+      resetView()
+      panel.value = ''
     }
-
-    this.x += Math.cos(this.angle) * speed
-    this.y += Math.sin(this.angle) * speed
-  }
-
-  sense(angle: number, type: 'food' | 'home'): number {
-    const sx = this.x + Math.cos(angle) * CONFIG.sensorDist
-    const sy = this.y + Math.sin(angle) * CONFIG.sensorDist
-    const gx = Math.floor(sx / CONFIG.gridSize)
-    const gy = Math.floor(sy / CONFIG.gridSize)
-
-    if (gx < 0 || gx >= gridWidth || gy < 0 || gy >= gridHeight) return 0
-
-    const cell = pheromoneGrid[gy * gridWidth + gx]
-    let sum = 0
-    if (cell) {
-      for (const p of cell) {
-        if (p.type === type) sum += p.life
-      }
+    if (msg.steps && online.value) {
+      for (const cmd of msg.commands) g.value.command(cmd)
+      for (let i = 0; i < msg.steps * g.value.speed; i++) g.value.tick()
     }
-    return sum
+    sync()
   }
-}
-
-class Queen {
-  sprite: PIXI.Container
-
-  constructor(x: number, y: number) {
-    this.sprite = new PIXI.Container()
-    this.sprite.x = x
-    this.sprite.y = y
-
-    // Body
-    const body = new PIXI.Graphics()
-    body.ellipse(0, 0, 18, 12)
-    body.fill(0x9333ea)
-    body.circle(12, 0, 8)
-    body.fill(0x9333ea)
-    this.sprite.addChild(body)
-
-    // Crown
-    const crown = new PIXI.Graphics()
-    crown.moveTo(8, -8)
-    crown.lineTo(12, -12)
-    crown.lineTo(16, -8)
-    crown.stroke({ width: 2, color: 0xffd700 })
-    this.sprite.addChild(crown)
-
-    // Nest visual
-    const nest = new PIXI.Graphics()
-    nest.circle(0, 0, 40)
-    nest.fill({ color: 0x9333ea, alpha: 0.2 })
-    nest.x = x
-    nest.y = y
-    terrainLayer.addChild(nest)
-
-    entityLayer.addChild(this.sprite)
-  }
-
-  update() {
-    this.sprite.rotation = Math.sin(Date.now() / 1000) * 0.1
-
-    gameState.spawnTimer++
-    if (gameState.spawnTimer > gameState.upgrades.spawn.val && ants.length < gameState.upgrades.cap.val) {
-      gameState.spawnTimer = 0
-      larvae.push(new Larva(this.sprite.x, this.sprite.y))
+  ws.onclose = () => {
+    if (socket === ws) {
+      leave()
+      error.value = 'Room disconnected · Solo colony restored'
+      panel.value = 'Co-op'
     }
   }
 }
-
-// Helper functions
-function spawnParticles(x: number, y: number, color: number, count = 5) {
-  for (let i = 0; i < count; i++) {
-    particles.push(new Particle(x, y, color))
+function startRoom() {
+  socket?.send(JSON.stringify({ start: true }))
+}
+function leave() {
+  const old = socket
+  socket = undefined
+  old?.close()
+  code.value = ''
+  count.value = 0
+  if (online.value) {
+    online.value = false
+    restore()
+    resetView()
   }
 }
-
-function addPheromone(x: number, y: number, type: 'food' | 'home') {
-  if (pheromones.length > CONFIG.maxPheromones) return
-  const p = new Pheromone(x, y, type)
-  pheromones.push(p)
-
-  const gx = Math.floor(x / CONFIG.gridSize)
-  const gy = Math.floor(y / CONFIG.gridSize)
-  const idx = gy * gridWidth + gx
-  if (idx >= 0 && idx < pheromoneGrid.length) {
-    pheromoneGrid[idx]!.push(p)
+function resetView() {
+  below.value = view.below = false
+  view.reset()
+  tool.value = 0
+  confirmed.value = ''
+  view.draft = []
+  drag = undefined
+}
+function toggle(name: string) {
+  panel.value = panel.value === name ? '' : name
+  confirmed.value = ''
+  below.value = view.below = panel.value === 'Nest'
+}
+function select(i: number) {
+  tool.value = i
+  view.tool = i
+  view.follow = 0
+  panel.value = ''
+  below.value = view.below = false
+}
+function confirmAction(op: string) {
+  if (confirmed.value !== op) {
+    confirmed.value = op
+    return
   }
-}
-
-function addBiomass(amount: number) {
-  gameState.biomass += amount
-  biomass.value = Math.floor(gameState.biomass)
-  updateUI()
-}
-
-function spawnFood(x: number, y: number, isBonus = false) {
-  foods.push(new Food(x, y, isBonus))
-  spawnParticles(x, y, 0xffffff, 5)
-}
-
-function drawTerrain() {
-  if (!app) return
-  splitX = app.screen.width * 0.4
-
-  terrainGraphics.clear()
-
-  // Fast zone
-  terrainGraphics.rect(0, 0, splitX, app.screen.height)
-  terrainGraphics.fill(0x1a1a1a)
-
-  // Slow zone (sand)
-  terrainGraphics.rect(splitX, 0, app.screen.width - splitX, app.screen.height)
-  terrainGraphics.fill(0x3f2e26)
-
-  // Grid lines
-  for (let x = 0; x < app.screen.width; x += 50) {
-    terrainGraphics.moveTo(x, 0)
-    terrainGraphics.lineTo(x, app.screen.height)
+  if (op === 'flight') command('flight')
+  else {
+    g.value = new Colony(Math.floor(Math.random() * 1e9))
+    reported = false
+    saveError.value = ''
+    save()
   }
-  for (let y = 0; y < app.screen.height; y += 50) {
-    terrainGraphics.moveTo(0, y)
-    terrainGraphics.lineTo(app.screen.width, y)
-  }
-  terrainGraphics.stroke({ width: 1, color: 0xffffff, alpha: 0.05 })
-
-  // Divider
-  terrainGraphics.moveTo(splitX, 0)
-  terrainGraphics.lineTo(splitX, app.screen.height)
-  terrainGraphics.stroke({ width: 3, color: 0xffa500, alpha: 0.3 })
+  resetView()
+  panel.value = ''
 }
-
-function updateUI() {
-  antCount.value = ants.length
-  pherCount.value = pheromones.length
-  popCap.value = Math.floor(gameState.upgrades.cap.val)
-
-  upgrades.value = {
-    spawn: { level: gameState.upgrades.spawn.level, cost: gameState.upgrades.spawn.cost },
-    speed: { level: gameState.upgrades.speed.level, cost: gameState.upgrades.speed.cost },
-    cap: { level: gameState.upgrades.cap.level, cost: gameState.upgrades.cap.cost },
-    pher: { level: gameState.upgrades.pher.level, cost: gameState.upgrades.pher.cost }
-  }
+function point(e: PointerEvent) {
+  const rect = canvas.value!.getBoundingClientRect()
+  return view.point(e.clientX - rect.left, e.clientY - rect.top)
 }
-
-function buyUpgrade(type: 'spawn' | 'speed' | 'cap' | 'pher') {
-  if (applyUpgrade(gameState, type) && queen) {
-    spawnParticles(queen.sprite.x, queen.sprite.y, 0x4ade80, 20)
-    biomass.value = Math.floor(gameState.biomass)
-    updateUI()
+function down(e: PointerEvent) {
+  if (drag || below.value) return
+  const p = point(e)
+  if (tool.value === 8) {
+    command('outpost', 0, [p])
+    select(0)
+    return
   }
-}
-
-async function initGame() {
-  if (!canvasContainer.value) return
-
-  gameState = createInitialState()
-
-  app = new PIXI.Application()
-  await app.init({
-    background: 0x111111,
-    resizeTo: canvasContainer.value,
-    antialias: true,
-    autoDensity: true,
-    resolution: window.devicePixelRatio || 1
-  })
-
-  canvasContainer.value.appendChild(app.canvas)
-
-  // Create layers
-  terrainLayer = new PIXI.Container()
-  trailLayer = new PIXI.Container()
-  itemLayer = new PIXI.Container()
-  entityLayer = new PIXI.Container()
-  fxLayer = new PIXI.Container()
-
-  app.stage.addChild(terrainLayer)
-  app.stage.addChild(trailLayer)
-  app.stage.addChild(itemLayer)
-  app.stage.addChild(entityLayer)
-  app.stage.addChild(fxLayer)
-
-  // Setup graphics
-  trailGraphics = new PIXI.Graphics()
-  trailLayer.addChild(trailGraphics)
-
-  terrainGraphics = new PIXI.Graphics()
-  terrainLayer.addChild(terrainGraphics)
-
-  // Setup grid
-  gridWidth = Math.ceil(app.screen.width / CONFIG.gridSize) + 10
-  gridHeight = Math.ceil(app.screen.height / CONFIG.gridSize) + 10
-  pheromoneGrid = new Array(gridWidth * gridHeight).fill(null).map(() => [])
-
-  drawTerrain()
-
-  // Create queen
-  queen = new Queen(app.screen.width * 0.2, app.screen.height * 0.5)
-
-  // Initial ants
-  for (let i = 0; i < 20; i++) {
-    ants.push(new Ant(queen.sprite.x, queen.sprite.y))
-  }
-
-  // Initial food
-  spawnFood(app.screen.width * 0.7, app.screen.height * 0.5)
-
-  // Input handling
-  const view = app.canvas
-  view.addEventListener('mousedown', (e) => {
-    const rect = view.getBoundingClientRect()
-    spawnFood(e.clientX - rect.left, e.clientY - rect.top, true)
-  })
-
-  view.addEventListener('contextmenu', (e) => e.preventDefault())
-
-  // Game loop
-  app.ticker.add(gameLoop)
-
-  // Hide tutorial after delay
-  setTimeout(() => {
-    showTutorial.value = false
-  }, 5000)
-
-  updateUI()
-}
-
-function gameLoop() {
-  if (!queen || !app) return
-
-  queen.update()
-
-  // Auto-spawn food
-  gameState.autoFoodTimer++
-  if (gameState.autoFoodTimer > 300) {
-    gameState.autoFoodTimer = 0
-    const rx = splitX + Math.random() * (app.screen.width - splitX)
-    const ry = Math.random() * app.screen.height
-    spawnFood(rx, ry)
-    if (Math.random() > 0.5) {
-      spawnFood(app.screen.width * 0.9, Math.random() * app.screen.height)
+  if (tool.value === 7) {
+    const ant = g.value.ants.reduce<(typeof g.value.ants)[number] | undefined>(
+      (best, a) => (!best || dist(p, a) < dist(p, best) ? a : best),
+      undefined
+    )
+    if (ant && dist(p, ant) < (40 / view.zoom) ** 2) {
+      view.follow = ant.id
+      view.zoom = 2.4
     }
+    return
   }
-
-  // Update larvae
-  for (let i = larvae.length - 1; i >= 0; i--) {
-    if (larvae[i]!.update()) {
-      ants.push(new Ant(larvae[i]!.x, larvae[i]!.y))
-      larvae.splice(i, 1)
-      updateUI()
-    }
+  view.follow = 0
+  drag = {
+    id: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    pan: e.button !== 0 || tool.value === 6 || e.shiftKey
   }
-
-  // Update ants
-  for (let i = ants.length - 1; i >= 0; i--) {
-    if (ants[i]!.update()) {
-      ants.splice(i, 1)
-      updateUI()
-    }
-  }
-
-  // Update particles
-  for (let i = particles.length - 1; i >= 0; i--) {
-    if (particles[i]!.update()) {
-      particles[i]!.destroy()
-      particles.splice(i, 1)
-    }
-  }
-
-  // Update pheromones
-  trailGraphics.clear()
-  for (let i = 0; i < pheromoneGrid.length; i++) {
-    pheromoneGrid[i] = []
-  }
-
-  const decayRate = gameState.upgrades.pher.val
-  for (let i = pheromones.length - 1; i >= 0; i--) {
-    const p = pheromones[i]!
-    p.life -= decayRate
-
-    if (p.life <= 0) {
-      pheromones.splice(i, 1)
-    } else {
-      const color = p.type === 'food' ? 0xef4444 : 0x3b82f6
-      trailGraphics.rect(p.x, p.y, 2, 2)
-      trailGraphics.fill({ color, alpha: p.life * 0.4 })
-
-      const gx = Math.floor(p.x / CONFIG.gridSize)
-      const gy = Math.floor(p.y / CONFIG.gridSize)
-      const idx = gy * gridWidth + gx
-      if (idx >= 0 && idx < pheromoneGrid.length) {
-        pheromoneGrid[idx]!.push(p)
-      }
-    }
-  }
-
-  pherCount.value = pheromones.length
+  canvas.value!.setPointerCapture(e.pointerId)
+  if (!drag.pan) view.draft = [p]
 }
-
-// Watch fullscreen changes
-watch(() => props.isFullscreen, () => {
-  nextTick(() => {
-    if (app && canvasContainer.value) {
-      app.renderer.resize(canvasContainer.value.clientWidth, canvasContainer.value.clientHeight)
-      drawTerrain()
-    }
-  })
-})
-
-onMounted(() => {
-  initGame()
-})
-
-onUnmounted(() => {
-  if (app) {
-    app.destroy(true, { children: true })
-    app = null
+function move(e: PointerEvent) {
+  if (!drag || drag.id !== e.pointerId) return
+  if (drag.pan) {
+    view.x -= (e.clientX - drag.x) / view.zoom
+    view.y -= (e.clientY - drag.y) / view.zoom
+  } else if (view.draft.length < 120 && dist(point(e), view.draft.at(-1)!) > 64) view.draft.push(point(e))
+  drag.x = e.clientX
+  drag.y = e.clientY
+}
+function up(e: PointerEvent) {
+  if (drag?.id !== e.pointerId) return
+  move(e)
+  if (!drag.pan && e.type !== 'pointercancel') command('paint', tool.value, view.draft)
+  view.draft = []
+  drag = undefined
+}
+function zoom(f: number) {
+  view.zoom = clamp(view.zoom * f, 0.24, 3.8)
+}
+function keys(e: KeyboardEvent) {
+  if (e.target instanceof HTMLInputElement || e.repeat) return
+  if (e.key === 'Escape' && (panel.value || hidden.value)) {
+    hidden.value = false
+    toggle('')
+    return
+  }
+  if (['Escape', 'p', 'P'].includes(e.key)) command('speed', g.value.speed ? 0 : 1)
+  if (e.key.toLowerCase() === 'h') hidden.value = !hidden.value
+  if (/^[1-6]$/.test(e.key)) select(Number(e.key) - 1)
+}
+onMounted(async () => {
+  view = new View(canvas.value!.getContext('2d')!)
+  restore()
+  window.addEventListener('keydown', keys)
+  window.addEventListener('pagehide', save)
+  frame = requestAnimationFrame(loop)
+  try {
+    const { swarm } = await import('~/games/antcolony/swarm')
+    const batch = await swarm(overlay.value!)
+    if (disposed) batch.destroy()
+    else view.batch = batch
+  } catch {
+    /* Canvas renderer remains active when WebGL is unavailable. */
   }
 })
-
-// Expose upgrade function
-defineExpose({ buyUpgrade })
+onBeforeUnmount(() => {
+  disposed = true
+  save()
+  socket?.close()
+  socket = undefined
+  cancelAnimationFrame(frame)
+  view?.batch?.destroy()
+  stopSong()
+  window.removeEventListener('keydown', keys)
+  window.removeEventListener('pagehide', save)
+})
 </script>
-
 <template>
-  <div
-    class="antcolony-game relative w-full"
-    :class="props.isFullscreen ? 'h-full' : 'h-[800px]'"
-    style="background-color: #111111"
-  >
-    <!-- HUD Top -->
-    <div
-class="absolute top-0 left-0 right-0 z-20 p-5 flex justify-between items-start pointer-events-none"
-         style="background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0) 100%);">
-      <div
-class="text-4xl text-emerald-400 font-bold px-5 py-2 rounded-xl pointer-events-auto"
-           style="background: rgba(0,0,0,0.6); border: 1px solid #4ade80; font-family: 'Righteous', cursive, sans-serif;">
-        {{ biomass }} ☘
+  <section class="colony" :class="{ full: isFullscreen, cinema: hidden }" @pointerdown="enableSound">
+    <header v-show="!hidden">
+      <div class="stock">
+        <strong
+          v-for="(r, i) in resources"
+          :key="r"
+          :title="r + ' / ' + g.stores"
+          :style="{ color: pigments[i] }"
+        >
+          <Icon :name="'mdi:' + resourceIcons[i]" /><small>{{ r }}</small
+          >{{ g.stock[i] }}
+        </strong>
       </div>
-      <div class="text-sm text-gray-400 text-right p-3 rounded-lg" style="background: rgba(0,0,0,0.5);">
-        <div>Population: <span class="text-white font-mono">{{ antCount }}</span> / <span class="text-gray-500 font-mono">{{ popCap }}</span></div>
-        <div>Active Trails: <span class="text-blue-400 font-mono">{{ pherCount }}</span></div>
+      <div class="time">
+        <span>{{ g.ants.length }} / {{ g.capacity }} ants</span>
+        <button
+          v-for="v in [0, 1, 2, 5]"
+          :key="v"
+          :class="{ active: g.speed === v }"
+          :aria-label="v ? v + 'x speed' : 'Pause'"
+          @click="command('speed', v)"
+        >
+          {{ v ? v + '×' : 'Ⅱ' }}
+        </button>
+        <button aria-label="Toggle audio" @click="toggleMute">
+          <Icon :name="isMuted ? 'mdi:volume-off' : 'mdi:volume-high'" />
+        </button>
       </div>
+    </header>
+    <div class="field">
+      <div class="world">
+        <canvas
+          ref="canvas"
+          class="map"
+          aria-label="Ant colony surface"
+          @pointerdown="down"
+          @pointermove="move"
+          @pointerup="up"
+          @pointercancel="up"
+          @contextmenu.prevent
+          @wheel.prevent="zoom($event.deltaY < 0 ? 1.12 : 0.89)"
+        />
+        <canvas v-show="!below" ref="overlay" class="swarm" />
+        <template v-if="!hidden">
+          <div class="status">
+            <b
+              >{{ online ? 'Co-op · ' + count + ' · ' : '' }}{{ biomes[g.biome] }} ·
+              {{ g.night ? 'Night' : 'Day' }} {{ Math.floor(g.seconds / 240) + 1 }}</b
+            >
+            <span>{{ g.peaceful ? 'Peaceful' : weather[g.event] }} · ♥ {{ g.hp }} · +{{ g.income }}/min</span>
+            <span v-if="!g.peaceful && g.nextRaid <= 30">Raid in {{ g.nextRaid }}s</span>
+          </div>
+          <div class="goal">
+            {{
+              saveError ||
+              (g.speed === 0
+                ? 'Paused · 1× to resume'
+                : below
+                  ? 'Underground'
+                  : g.ticks < g.noticeUntil
+                    ? g.message
+                    : g.objective)
+            }}
+          </div>
+          <div class="camera">
+            <button title="Zoom in" @click="zoom(1.25)">+</button
+            ><button title="Zoom out" @click="zoom(0.8)">−</button>
+            <button title="Center nest" @click="view.reset()"><Icon name="mdi:crosshairs-gps" /></button>
+            <button title="Trail heatmap" :class="{ active: heat }" @click="view.heat = heat = !heat">
+              <Icon name="mdi:fire" />
+            </button>
+            <button title="Cinema (H)" @click="hidden = true"><Icon name="mdi:eye-outline" /></button>
+          </div>
+          <div v-if="!below" class="hint">
+            {{ following ? 'Following ant #' + following : hints[tool] }}
+            <span v-if="tool < 6">· {{ Math.floor(g.energy) }}% scent</span>
+          </div>
+        </template>
+        <button v-else class="restore" @click="hidden = false"><Icon name="mdi:eye-outline" /> HUD</button>
+        <div v-if="!g.hp" class="lost">
+          <b>The queen has fallen</b><span>{{ g.collected }} gathered · {{ g.kills }} enemies defeated</span>
+          <button v-if="online" @click="leave">Return to solo</button>
+          <button v-else @click="confirmAction('new')">
+            {{ confirmed === 'new' ? 'Confirm restart' : 'New colony' }}
+          </button>
+        </div>
+      </div>
+      <aside v-if="panel && !hidden">
+        <div class="row">
+          <h3>{{ panel }}</h3>
+          <button aria-label="Close panel" @click="toggle('')">✕</button>
+        </div>
+        <template v-if="panel === 'Nest'">
+          <p>Engineers dig faster. One chamber at a time.</p>
+          <button
+            v-for="([name, desc, cost], i) in chambers"
+            :key="name"
+            class="card"
+            :disabled="!!g.rooms[i] || g.construction !== -1 || g.stock[2] < cost"
+            @click="command('build', i)"
+          >
+            <b
+              >{{ name }} ·
+              {{
+                g.rooms[i]
+                  ? 'Built'
+                  : g.construction === i
+                    ? Math.floor(g.progress * 100) + '%'
+                    : cost + ' leaves'
+              }}</b
+            ><span>{{ desc }}</span>
+          </button>
+          <button :disabled="g.stock[2] < 45 || g.capacity >= 5000" @click="command('expand')">
+            Double capacity · 45 leaves
+          </button>
+          <button :disabled="!g.rooms[5] || g.stock[2] < 60 || g.nests.length >= 5" @click="select(8)">
+            Place outpost · 60 leaves
+          </button>
+        </template>
+        <template v-else-if="panel === 'Castes'">
+          <p>Set relative priorities. One idle ant retrains per second. Specialists need protein.</p>
+          <label v-for="(name, i) in castes" :key="name">
+            <b>{{ name }} · {{ g.counts[i] }} </b>
+            <span>{{
+              ['Harvest', 'Reveal terrain', 'Defend', 'Haul heavy food', 'Raise brood', 'Dig and bridge'][i]
+            }}</span>
+            <input
+              v-if="g.unlocked(i)"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              :value="g.weights[i]"
+              @input="command('weight', i, undefined, Number(($event.target as HTMLInputElement).value))"
+            />
+            <p v-else>Requires {{ i < 4 ? 'Barracks' : i === 4 ? 'Nursery' : 'Granary' }}</p>
+          </label>
+        </template>
+        <template v-else-if="panel === 'Evolve'">
+          <p>
+            {{
+              g.rooms[4] ? 'Choose one lineage per queen.' : 'Build a laboratory in Nest to unlock research.'
+            }}
+          </p>
+          <button
+            v-for="(name, i) in ['Farmers · +5 sugar / 4s', 'Army · Double damage']"
+            :key="name"
+            :class="{ active: g.specialty === i + 1 }"
+            :disabled="!g.rooms[4] || !!g.specialty"
+            @click="command('specialize', i + 1)"
+          >
+            {{ name }}
+          </button>
+          <button
+            v-for="([name, desc], i) in branches"
+            :key="name"
+            class="card"
+            :disabled="!g.rooms[4] || g.levels[i]! >= 3 || g.stock[4] < g.evolveCost(i)"
+            @click="command('evolve', i)"
+          >
+            <b>{{ name }} {{ g.levels[i] }} · {{ g.levels[i]! >= 3 ? 'Max' : g.evolveCost(i) + ' DNA' }}</b
+            ><span>{{ desc }}</span>
+          </button>
+          <p>
+            Next biome · {{ biomes[(g.biome + 1) % biomes.length] }}. A flight starts over with +10% inherited
+            speed. Requires a royal chamber, outpost, 100 ants and 10 DNA.
+          </p>
+          <button :disabled="!g.won" @click="confirmAction('flight')">
+            {{ confirmed === 'flight' ? 'Confirm new queen' : 'Nuptial flight' }}
+          </button>
+        </template>
+        <template v-else-if="panel === 'Journal'">
+          <b>{{ g.objective }}</b>
+          <p>
+            {{ g.collected }} gathered · {{ g.high }} peak ants · {{ g.kills }} kills · Generation
+            {{ g.genes + 1 }}
+          </p>
+          <h4>Achievements</h4>
+          <p>{{ g.awards.join(' · ') || 'Bring back 30 resources for First harvest.' }}</p>
+          <h4>Field guide</h4>
+          <p>
+            Drag a green path from the queen to a berry for sugar. Use leaves to dig chambers. Dew sustains
+            the queen. Hunt insects for protein. Send several ants to drag a carcass.
+          </p>
+          <p>
+            Use Explore to reveal dark areas. Soldiers defend automatically. Trained engineers spend 8 leaves
+            to bridge water after Engineering research.
+          </p>
+          <p>
+            Shift-drag to pan, scroll to zoom, P to pause, H for cinema. Solo autosaves every 10 seconds. Earn
+            up to two hours of sugar while away.
+          </p>
+          <button @click="command('peace')">
+            {{ g.peaceful ? 'Enable survival' : 'Switch to peaceful' }}
+          </button>
+          <button v-if="!online" @click="confirmAction('new')">
+            {{ confirmed === 'new' ? 'Confirm erase and restart' : 'Start fresh' }}
+          </button>
+        </template>
+        <template v-else>
+          <p>
+            Manage one colony together with up to four people. Everyone can paint, build and control time.
+            Your solo save stays separate.
+          </p>
+          <p v-if="error">{{ error }}</p>
+          <template v-if="!code">
+            <button @click="connect(true)">Create room</button>
+            <input
+              v-model="join"
+              aria-label="Room code"
+              placeholder="Room code"
+              maxlength="6"
+              @keyup.enter="connect(false)"
+            />
+            <button :disabled="join.trim().length !== 6" @click="connect(false)">Join room</button>
+          </template>
+          <template v-else>
+            <h3>{{ code }}</h3>
+            <p>{{ count }} / 4 players · {{ online ? 'Playing' : 'Share this code before starting' }}</p>
+            <button v-if="!online" @click="startRoom">Start together</button>
+            <button @click="leave">Leave room</button>
+            <p>Room progress lasts until everyone leaves.</p>
+          </template>
+        </template>
+      </aside>
     </div>
-
-    <!-- Tutorial -->
-    <Transition name="fade">
-      <div
-v-if="showTutorial" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 text-center p-8 rounded-2xl pointer-events-none"
-           style="background: rgba(0,0,0,0.8); border: 1px solid #444;">
-        <h1 class="text-2xl font-bold text-yellow-400 mb-2">Welcome, Overseer</h1>
-        <p class="text-gray-300">Click anywhere to spawn Food.</p>
-        <p class="text-gray-300">Ants collect food to generate Biomass.</p>
-        <p class="text-gray-300">Spend Biomass to evolve the colony.</p>
+    <footer v-show="!hidden">
+      <div class="tools">
+        <button
+          v-for="(name, i) in labels"
+          :key="name"
+          :title="hints[i]"
+          :class="{ selected: i === tool }"
+          :style="{ '--ink': colors[i] || 'var(--color-neon-cyan)' }"
+          @click="select(i)"
+        >
+          <Icon :name="'mdi:' + icons[i]" />{{ name }}
+        </button>
       </div>
-    </Transition>
-
-    <!-- HUD Bottom - Upgrades -->
-    <div
-class="absolute bottom-0 left-0 right-0 z-20 p-5 flex gap-3 justify-center"
-         style="background: linear-gradient(0deg, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%);">
-      <button
-        class="upgrade-btn"
-        :disabled="biomass < upgrades.spawn.cost"
-        @click="buyUpgrade('spawn')"
-      >
-        <span class="btn-level">Lvl {{ upgrades.spawn.level }}</span>
-        <div class="btn-title">Incubator</div>
-        <div class="btn-cost">{{ upgrades.spawn.cost }} ☘</div>
-        <div class="text-xs text-gray-400">Spawn Rate</div>
-      </button>
-
-      <button
-        class="upgrade-btn"
-        :disabled="biomass < upgrades.speed.cost"
-        @click="buyUpgrade('speed')"
-      >
-        <span class="btn-level">Lvl {{ upgrades.speed.level }}</span>
-        <div class="btn-title">Metabolism</div>
-        <div class="btn-cost">{{ upgrades.speed.cost }} ☘</div>
-        <div class="text-xs text-gray-400">Move Speed</div>
-      </button>
-
-      <button
-        class="upgrade-btn"
-        :disabled="biomass < upgrades.cap.cost"
-        @click="buyUpgrade('cap')"
-      >
-        <span class="btn-level">Lvl {{ upgrades.cap.level }}</span>
-        <div class="btn-title">Hive Size</div>
-        <div class="btn-cost">{{ upgrades.cap.cost }} ☘</div>
-        <div class="text-xs text-gray-400">Max Ants</div>
-      </button>
-
-      <button
-        class="upgrade-btn"
-        :disabled="biomass < upgrades.pher.cost"
-        @click="buyUpgrade('pher')"
-      >
-        <span class="btn-level">Lvl {{ upgrades.pher.level }}</span>
-        <div class="btn-title">Pheromones</div>
-        <div class="btn-cost">{{ upgrades.pher.cost }} ☘</div>
-        <div class="text-xs text-gray-400">Trail Duration</div>
-      </button>
-    </div>
-
-    <!-- Canvas Container -->
-    <div ref="canvasContainer" class="w-full h-full"/>
-  </div>
+      <nav>
+        <button v-for="name in tabs" :key="name" :class="{ active: panel === name }" @click="toggle(name)">
+          {{ name }}
+        </button>
+      </nav>
+    </footer>
+  </section>
 </template>
-
 <style scoped>
-.antcolony-game :deep(canvas) {
-  display: block;
-}
-
-.upgrade-btn {
-  background: #334155;
-  border: 1px solid #475569;
-  border-radius: 8px;
-  padding: 10px 15px;
-  width: 160px;
-  cursor: pointer;
-  transition: all 0.2s;
+.colony {
+  --panel: var(--color-arcade-surface);
+  --edge: var(--color-arcade-border);
+  --cyan: var(--color-neon-cyan);
   display: flex;
   flex-direction: column;
+  height: clamp(580px, 83dvh, 930px);
+  background: var(--color-arcade-bg);
+  color: var(--color-text-primary);
+  font: 500 14px/1.35 system-ui;
+  isolation: isolate;
+  user-select: none;
+  container-type: inline-size;
+}
+.full {
+  height: 100%;
+}
+header,
+footer,
+.stock,
+.time,
+.tools,
+nav,
+.row {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+header,
+footer {
+  padding: 10px 12px;
+  background: var(--panel);
+  flex-wrap: wrap;
+}
+.stock {
+  flex: 1;
+  justify-content: flex-start;
+  gap: clamp(8px, 2cqw, 26px);
+}
+strong,
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+small {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.iconify {
+  font-size: 20px;
+  flex-shrink: 0;
+}
+button,
+input {
+  padding: 7px 10px;
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--color-arcade-bg);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+button:hover:not(:disabled),
+button:focus-visible,
+button.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+button:disabled {
+  cursor: default;
+  color: var(--color-text-secondary);
+}
+.field {
+  display: flex;
   position: relative;
-  color: white;
+  min-height: 0;
+  flex: 1;
 }
-
-.upgrade-btn:hover:not(:disabled) {
-  background: #475569;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+.world {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
 }
-
-.upgrade-btn:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-.upgrade-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  filter: grayscale(1);
-}
-
-.btn-title {
-  font-weight: bold;
-  font-size: 0.9rem;
-  color: #f8fafc;
-  margin-bottom: 4px;
-}
-
-.btn-cost {
-  color: #fbbf24;
-  font-size: 1.1rem;
-  font-weight: bold;
-}
-
-.btn-level {
+canvas {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  font-size: 0.7rem;
-  color: #94a3b8;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  touch-action: none;
+  cursor: crosshair;
 }
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 1s ease;
+.swarm,
+.status,
+.goal,
+.hint {
+  pointer-events: none;
 }
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+.status,
+.goal,
+.hint,
+.camera,
+.restore,
+.lost {
+  position: absolute;
+  display: flex;
+  gap: 3px;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--color-arcade-bg) 85%, transparent);
+  border-radius: 11px;
+  padding: 9px 13px;
+  font-size: 13px;
+}
+.status {
+  top: 12px;
+  left: 12px;
+}
+.goal,
+.hint {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 90%;
+  width: max-content;
+}
+.goal {
+  color: var(--color-neon-yellow);
+  top: 12px;
+  font-weight: bold;
+}
+.hint {
+  bottom: 12px;
+  display: block;
+}
+.hint span {
+  color: var(--cyan);
+}
+.camera {
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px;
+}
+.camera button {
+  font-size: 18px;
+  padding: 6px;
+  width: 36px;
+}
+.restore {
+  right: 10px;
+  bottom: 10px;
+  opacity: 0.65;
+}
+.lost {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 24px;
+  gap: 14px;
+}
+.tools button {
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ink);
+  font-size: 12px;
+  min-width: 58px;
+  padding: 6px;
+}
+.selected {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 15%, var(--panel));
+}
+aside {
+  width: 306px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--panel);
+  padding: 12px;
+  border-left: 1px solid var(--edge);
+  overscroll-behavior: contain;
+}
+aside > * {
+  flex-shrink: 0;
+}
+aside .card,
+aside label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 4px;
+}
+aside p,
+aside span {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+aside h3,
+h4 {
+  font: bold 12px var(--font-pixel);
+  color: var(--cyan);
+}
+aside input {
+  accent-color: var(--cyan);
+  width: 100%;
+}
+@container (max-width:980px) {
+  .tools,
+  nav,
+  .stock,
+  .time {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .stock {
+    flex: auto;
+  }
+  .tools button,
+  nav button {
+    min-width: 0;
+    flex: 1;
+    padding: 5px 1px;
+  }
+  .goal {
+    top: 73px;
+  }
+}
+@container (max-width:640px) {
+  header,
+  footer {
+    padding: 6px;
+  }
+  small {
+    display: none;
+  }
+  .stock,
+  .tools,
+  nav {
+    gap: 2px;
+  }
+  .tools button {
+    font-size: 10px;
+  }
+  .iconify {
+    font-size: 17px;
+  }
+  .time button {
+    padding: 4px 8px;
+  }
+  .camera {
+    right: 4px;
+  }
+  .status,
+  .goal,
+  .hint {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+  .goal {
+    top: 58px;
+  }
+  .status {
+    top: 5px;
+    left: 5px;
+  }
+  aside {
+    position: absolute;
+    right: 0;
+    inset-block: 0;
+    max-width: 90%;
+  }
+  .hint {
+    bottom: 5px;
+  }
+}
+@media (max-height: 550px) {
+  .colony.full header,
+  .colony.full footer {
+    padding: 2px;
+    flex-wrap: nowrap;
+  }
+  .stock small,
+  .hint {
+    display: none;
+  }
+  .tools button {
+    font-size: 0;
+  }
+  .tools {
+    width: 40%;
+  }
+  nav {
+    width: 55%;
+  }
+  .camera {
+    flex-direction: row;
+    bottom: 2px;
+    top: auto;
+    transform: none;
+  }
+  .time {
+    width: auto;
+  }
+  .goal {
+    top: auto;
+    bottom: 4px;
+    left: 4px;
+    transform: none;
+    max-width: 50%;
+  }
 }
 </style>

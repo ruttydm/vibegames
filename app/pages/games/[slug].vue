@@ -354,7 +354,7 @@ useHead({
 
         <!-- Ant Colony Game -->
         <div v-else-if="slug === 'antcolony'" class="w-full h-full">
-          <LazyAntColonyGame :is-fullscreen="isFullscreen" />
+          <LazyAntColonyGame :is-fullscreen="isFullscreen" @score="handleScore" @fullscreen="toggleFullscreen" />
         </div>
 
         <!-- Waterloo Mini Game -->

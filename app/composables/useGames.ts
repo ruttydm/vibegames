@@ -48,13 +48,15 @@ const games: Game[] = [
   {
     slug: 'antcolony',
     title: 'Ant Colony Tycoon',
-    description: 'Build and manage your ant colony! Guide ants with pheromone trails, collect food, and evolve your hive.',
+    description: 'Paint pheromone trails, excavate a nest and evolve your colony across seven biomes. Play solo or invite friends in Co-op.',
     thumbnail: '/games/antcolony/thumbnail.svg',
     categories: ['simulation', 'strategy'],
     mode: 'singleplayer',
     controls: [
-      { key: 'Left-Click', action: 'Spawn food' },
-      { key: 'Upgrades', action: 'Evolve colony abilities' }
+      { key: 'Drag / 1–6', action: 'Paint pheromone trails' },
+      { key: 'Shift-drag / Wheel', action: 'Pan and zoom' },
+      { key: 'P / H', action: 'Pause / Cinema' },
+      { key: 'Co-op', action: 'Create or join a room in game' }
     ],
     featured: true
   },
