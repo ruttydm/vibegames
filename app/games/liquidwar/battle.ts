@@ -83,6 +83,11 @@ export class Battle {
     else this.engine.lead(this.self, team, 0, ...order)
   }
 
+  /** The computer plays this team from now on. */
+  quit(team: number) {
+    this.engine.quit(this.self, team)
+  }
+
   /** Cursor pixels per tick. */
   set speed(pixels: number) {
     this.engine.speed(this.self, pixels)

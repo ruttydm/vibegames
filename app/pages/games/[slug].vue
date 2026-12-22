@@ -213,7 +213,8 @@ useHead({
             <Button v-if="online" size="lg" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="enter()">
               {{ opening ? 'Opening room…' : 'Open a room' }}
             </Button>
-            <Button v-else-if="game.mode === 'coop'" size="lg" variant="line" icon="mdi:account-multiple-plus" :to="route.path + '?create=1'">Open a room</Button>
+            <Button v-if="slug === 'liquidwar'" size="lg" variant="line" icon="mdi:sword-cross" :to="route.path + '?join=PUBLIC'">Join the public battle</Button>
+            <Button v-if="game.mode === 'coop'" size="lg" variant="line" icon="mdi:account-multiple-plus" :to="route.path + '?create=1'">Open a room</Button>
           </div>
           <p v-if="roomError" class="problem" role="alert">{{ roomError }}</p>
           <p v-else-if="saved" class="note">Saved in this browser. Your progress is where you left it.</p>

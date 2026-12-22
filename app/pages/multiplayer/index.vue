@@ -16,34 +16,37 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
 </script>
 
 <template>
-  <div class="wrap">
-    <section class="find">
-      <h1>Find a match</h1>
-      <div>
-        <p>Someone sent you a code? Type it here. The code knows which game it’s for.</p>
-        <CodeForm />
-      </div>
-      <div>
-        <h2>Snake rooms waiting for players</h2>
-        <OpenRooms />
-      </div>
-    </section>
+  <div>
+    <NextMatch />
+    <div class="wrap">
+      <section class="find">
+        <h1>Find a match</h1>
+        <div>
+          <p>Someone sent you a code? Type it here. The code knows which game it’s for.</p>
+          <CodeForm />
+        </div>
+        <div>
+          <h2>Snake rooms waiting for players</h2>
+          <OpenRooms />
+        </div>
+      </section>
 
-    <section>
-      <h2 class="start">Or start your own</h2>
-      <ul>
-        <li v-for="game in games" :key="game.slug" class="label" :data-on="game.on" :style="{ '--ground': game.ground }">
-          <img :src="game.thumbnail" alt="" width="320" height="180">
-          <div class="copy">
-            <h3>{{ game.title }}</h3>
-            <p class="range">{{ playerRange(game) }}</p>
-            <p>{{ how[game.slug]?.[2] }}</p>
-            <Button :to="how[game.slug]?.[1]" icon="mdi:account-multiple-plus">{{ how[game.slug]?.[0] }}</Button>
-          </div>
-        </li>
-      </ul>
-      <p class="note">You get a code as soon as the room opens. Send it to your friends and start when everyone is in.</p>
-    </section>
+      <section>
+        <h2 class="start">Or start your own</h2>
+        <ul>
+          <li v-for="game in games" :key="game.slug" class="label" :data-on="game.on" :style="{ '--ground': game.ground }">
+            <img :src="game.thumbnail" alt="" width="320" height="180">
+            <div class="copy">
+              <h3>{{ game.title }}</h3>
+              <p class="range">{{ playerRange(game) }}</p>
+              <p>{{ how[game.slug]?.[2] }}</p>
+              <Button :to="how[game.slug]?.[1]" icon="mdi:account-multiple-plus">{{ how[game.slug]?.[0] }}</Button>
+            </div>
+          </li>
+        </ul>
+        <p class="note">You get a code as soon as the room opens. Send it to your friends and start when everyone is in.</p>
+      </section>
+    </div>
   </div>
 </template>
 

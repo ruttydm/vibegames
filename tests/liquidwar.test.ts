@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
 import { Battle } from '../app/games/liquidwar/battle'
 import { CLASSIC } from '../app/games/liquidwar/engine'
+import { FIELDS, MODES, publicBattle } from '../app/games/liquidwar/lobby'
 import { tilesOf } from '../app/games/liquidwar/look'
 import { unpack, type BattleMap } from '../app/games/liquidwar/maps'
 import { rollCall, validOrder, validSetup } from '../app/games/liquidwar/room'
@@ -78,6 +79,34 @@ test('the nearest floor to a wall is floor, and floor stays where it is', async 
       if (open[y * w + x]) expect([nx, ny]).toEqual([x, y])
     }
   }
+})
+
+test('the computer takes over from a player who left, the same way in every browser', async () => {
+  const play = async (quits: boolean) => {
+    const battle = await Battle.open(engine, await floor('2d'), { seed: 9, names: ['', '', ''], people: 2, rules: CLASSIC })
+    battle.lead(1, [60, 60])
+    for (let i = 0; i < 30; i++) battle.step()
+    if (quits) battle.quit(1)
+    const { x, y } = battle.cursors[1]!
+    for (let i = 0; i < 400; i++) battle.step()
+    return { moved: Math.hypot(battle.cursors[1]!.x - x, battle.cursors[1]!.y - y), sum: battle.checksum() }
+  }
+  const left = await play(true)
+  expect(left).toEqual(await play(true))
+  expect(left.sum).not.toBe((await play(false)).sum)
+  expect(left.moved).toBeGreaterThan(5)
+})
+
+test('public battles go through every map in every mode, with valid settings', () => {
+  const turns = FIELDS.length * MODES.length
+  const seen = new Set<string>()
+  for (let turn = 0; turn < turns; turn++) {
+    const { name, mode, setup } = publicBattle(turn)
+    expect(validSetup(setup)).toEqual(setup)
+    expect(maps.find(map => map.id === setup.map)?.name).toBe(name)
+    seen.add(setup.map + mode)
+  }
+  expect(seen.size).toBe(turns)
 })
 
 test('room settings are checked and teams fill up with generals', () => {

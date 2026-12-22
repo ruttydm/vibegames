@@ -3,6 +3,7 @@ import { Battle, RATE, type Order } from '~/games/liquidwar/battle'
 import { CLASSIC, DOWN, LEFT, MAX_TEAMS, RIGHT, UP, type Rules } from '~/games/liquidwar/engine'
 import { picture, plate, tilesOf } from '~/games/liquidwar/look'
 import { loadEngine } from '~/games/liquidwar/load'
+import { PUBLIC } from '~/games/liquidwar/lobby'
 import { floorOf, loadMaps, type BattleMap } from '~/games/liquidwar/maps'
 import { rollCall, type Beat, type FromRoom, type RoomState, type RoundStart, type Setup } from '~/games/liquidwar/room'
 import { BattleView, INKS } from '~/games/liquidwar/view'
@@ -31,6 +32,7 @@ const link = useGameRoom<FromRoom>('/liquidroom', (message) => {
   if ('room' in message) {
     if (room.value && message.room.people.length > room.value.people.length) playSfx('liquidwar.join')
     room.value = message.room
+    if (message.room.open) starts.value = Date.now() + message.room.open.starts
     const { map, bots, rules } = message.room
     Object.assign(setup, { map, bots, rules: { ...rules } })
   } else if ('start' in message) void begin(message.start)
@@ -40,7 +42,11 @@ const link = useGameRoom<FromRoom>('/liquidroom', (message) => {
   }
 })
 const { copied, invite } = useInvite()
-const hosting = computed(() => !room.value || room.value.host === room.value.you)
+/** In the public match nobody is the host. */
+const open = computed(() => room.value?.open)
+const starts = ref(0)
+const left = useCountdown(starts)
+const hosting = computed(() => !room.value || (!open.value && room.value.host === room.value.you))
 const classic = computed(() => RULES.every(([rule]) => setup.rules[rule] === CLASSIC[rule]))
 const seats = computed(() => room.value?.people.length ?? 1)
 const ready = computed(() => maps.value.length > 0 && seats.value + setup.bots > 1)
@@ -104,6 +110,13 @@ onBeforeUnmount(() => {
 
 function openRoom() {
   link.open({ create: true, name: playerName.value, setup: { ...setup } })
+}
+function joinPublic() {
+  halt()
+  online.value = false
+  phase.value = 'setup'
+  room.value = null
+  link.open({ join: PUBLIC, name: playerName.value })
 }
 watch(link.status, (status) => {
   if (status !== 'closed') return
@@ -205,6 +218,7 @@ function loop(now: number) {
 function playBeat() {
   const beat = beats.shift()
   if (!battle || !beat) return
+  for (const team of beat.gone ?? []) battle.quit(team)
   for (const [team, order] of beat.orders) battle.lead(team, order)
   battle.step()
 }
@@ -333,7 +347,20 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
   <div v-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="tent">
       <section class="orders" aria-label="Round settings">
-        <template v-if="room">
+        <template v-if="room && open">
+          <h2>{{ chosen?.name }}</h2>
+          <p class="tip">{{ open.armies }} armies, {{ open.mode.toLowerCase() }}. The last army standing wins, however long it takes. Computer generals fill the empty places.</p>
+          <p class="clock" role="timer">Starts in <b>{{ left }}</b> s</p>
+          <h3>{{ seats }} {{ seats === 1 ? 'player' : 'players' }} in</h3>
+          <ul class="people">
+            <li v-for="(person, i) in room.people" :key="person.id">
+              <i :style="{ background: INKS[i] }" />
+              {{ person.name }}{{ person.id === room.you ? ' (you)' : '' }}
+            </li>
+          </ul>
+          <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="invite('Join my Liquid War battle', url())">{{ copied ? 'Link copied' : 'Bring a friend' }}</Button>
+        </template>
+        <template v-else-if="room">
           <p class="small">Room code</p>
           <p class="code">{{ room.code }}</p>
           <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="invite('Play Liquid War with me', url())">{{ copied ? 'Link copied' : 'Share invite link' }}</Button>
@@ -350,14 +377,14 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
           <p class="tip">Your army runs to your cursor. Lead it round behind the others: it swallows whatever it surrounds.</p>
         </template>
 
-        <fieldset :disabled="!hosting">
+        <fieldset v-if="!open" :disabled="!hosting">
           <legend>Computer generals</legend>
           <label class="dial">
             <input v-model.number="setup.bots" type="range" min="0" :max="MAX_TEAMS - 1" aria-label="Computer generals">
             <output>{{ setup.bots }}</output>
           </label>
         </fieldset>
-        <details class="rules">
+        <details v-if="!open" class="rules">
           <summary>Rules: {{ classic ? 'classic' : 'your own' }}</summary>
           <fieldset :disabled="!hosting">
             <legend class="sr-only">Rules</legend>
@@ -370,13 +397,15 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
           </fieldset>
         </details>
 
-        <div class="go">
+        <div v-if="!open" class="go">
           <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room?.running" @click="start">Start the battle</Button>
           <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="!maps.length || link.status.value === 'opening'" @click="openRoom">
             {{ link.status.value === 'opening' ? 'Opening room…' : 'Open a room' }}
           </Button>
+          <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || link.status.value === 'opening'" @click="joinPublic">Join the public battle</Button>
         </div>
-        <p v-if="room?.running" role="status">A round is on. You’re in the next one.</p>
+        <p v-if="open" class="tip">You lead the army in your colour. Tap or click a spot, or use the arrow keys.</p>
+        <p v-else-if="room?.running" role="status">A round is on. You’re in the next one.</p>
         <p v-else-if="room && !hosting" role="status">The host picks the map and starts the battle.</p>
         <p v-else-if="!ready && maps.length" role="status">You need an opponent. Add a general{{ room ? ' or wait for a friend' : '' }}.</p>
         <p v-if="link.problem.value || trouble" class="problem" role="alert">{{ link.problem.value || trouble }}</p>
@@ -430,7 +459,10 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
         role="img"
       />
       <span v-if="stick" class="stick" :style="{ left: `${stick.x}px`, top: `${stick.y}px` }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></span>
-      <p v-if="lost && phase === 'fight'" class="lost" role="status">Your army is gone. The battle goes on until one is left.</p>
+      <div v-if="lost && phase === 'fight'" class="lost" data-on="paper" @pointerdown.stop>
+        <p role="status">Your army is gone. {{ open ? 'Watch how it ends, or join the next battle.' : 'The battle goes on until one is left.' }}</p>
+        <Button v-if="open" icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
+      </div>
     </div>
     <CountIn v-if="phase === 'count'" :count="count">
       <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Tap or click a spot, or use the arrow keys, to lead your army.</p>
@@ -448,7 +480,11 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
     </PlayCard>
     <PlayCard v-if="phase === 'over'" :title="outcome.title">
       <p>{{ outcome.text }}</p>
-      <template #actions>
+      <template v-if="open" #actions>
+        <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
+        <Button variant="line" @click="emit('exit')">Leave</Button>
+      </template>
+      <template v-else #actions>
         <Button v-if="hosting" icon="mdi:restart" @click="start">Fight again</Button>
         <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change map' }}</Button>
         <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
@@ -482,6 +518,24 @@ h2 {
 .tip {
   margin-top: 10px;
   color: var(--color-stage-dim);
+}
+h3 {
+  font-size: 20px;
+}
+.clock {
+  margin-block: 18px;
+  font-size: 22px;
+}
+.clock b {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  font: 400 46px/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-sulphur);
+}
+.people + .btn {
+  margin-top: 16px;
 }
 .small {
   color: var(--color-stage-dim);
@@ -632,8 +686,9 @@ input[type="radio"] {
   white-space: nowrap;
 }
 .chosen canvas {
-  max-width: 100%;
-  max-height: 60vh;
+  width: min(100%, 720px);
+  height: auto;
+  image-rendering: pixelated;
   border-radius: 4px;
 }
 .by {
@@ -694,9 +749,14 @@ input[type="radio"] {
   position: absolute;
   top: 10px;
   max-width: calc(100% - 20px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
   padding: 8px 14px;
   background: var(--color-stage);
   border-radius: 4px;
+  cursor: default;
 }
 .hud {
   display: grid;

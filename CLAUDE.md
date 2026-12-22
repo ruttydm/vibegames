@@ -24,6 +24,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
 - `app/games/liquidwar/rust/` - The Liquid War engine and bots, compiled to `engine.wasm`. After a change run `bun run engine` and commit both; CI checks that they match
+- `app/games/liquidwar/lobby.ts` - Maps and modes of the public battle; `NextMatch.vue` shows it on the home and Play together pages
 - `app/pages/games/[slug].vue` - Game page: details, Snake waiting room and the play stage
 - `server/routes/_ws.ts` - WebSocket handler for multiplayer
 - `server/routes/liquidroom.ts`, `moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
@@ -71,6 +72,8 @@ Game components in `app/components/game/` must:
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Ant Colony, EvoSim,
   Liquid War and Lunar also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+- `/games/liquidwar?join=PUBLIC` joins the next public battle. It starts 30 seconds after the first player, or when 32
+  are in, and the next one opens at once. There is no host and no round clock: battles run until one army is left.
 - Snake rooms use `?join=SNAK-XXXX`. Party phones use `/party/XXXX/play`. Keep these links working.
 
 ## Multiplayer
