@@ -42,6 +42,11 @@ pub extern "C" fn lead(battle: &mut Battle, team: usize, keys: i32, x: i32, y: i
 }
 
 #[unsafe(no_mangle)]
+pub extern "C" fn quit(battle: &mut Battle, team: usize) {
+    battle.quit(team);
+}
+
+#[unsafe(no_mangle)]
 pub extern "C" fn speed(battle: &mut Battle, speed: i32) {
     battle.war.rules.speed = speed;
 }

@@ -14,6 +14,8 @@ export interface RoomState extends Setup {
   host: number
   people: { id: number; name: string }[]
   running: boolean
+  /** Only in the public match: its name, and the milliseconds until it starts. */
+  open?: { mode: string; armies: number; starts: number }
 }
 
 export interface RoundStart extends Orders {
@@ -25,6 +27,8 @@ export interface RoundStart extends Orders {
 /** One battle tick, with the orders that changed before it. */
 export interface Beat {
   orders: [team: number, order: Order][]
+  /** Teams whose player left. The computer takes over. */
+  gone?: number[]
 }
 
 export type FromRoom = { room: RoomState } | { start: RoundStart } | { beat: Beat } | { error: string }

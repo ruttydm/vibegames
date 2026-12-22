@@ -28,6 +28,7 @@ export interface Engine {
   cursor_size(): number
   step(battle: number): number
   lead(battle: number, team: number, keys: number, x: number, y: number): void
+  quit(battle: number, team: number): void
   speed(battle: number, speed: number): void
   near(battle: number, x: number, y: number): number
   army(battle: number): number

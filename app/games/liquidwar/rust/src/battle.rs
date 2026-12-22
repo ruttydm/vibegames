@@ -14,8 +14,8 @@ struct Plan {
 pub struct Battle {
     pub war: LiquidWar,
     seed: u64,
-    /// The first teams are played by people, the rest by the computer.
-    people: usize,
+    /// Teams the computer plays: all after the first `people`, and those whose player left.
+    computer: Vec<bool>,
     plans: Vec<Plan>,
     /// The last team standing, or -1.
     won: i32,
@@ -23,7 +23,13 @@ pub struct Battle {
 
 impl Battle {
     pub fn new(war: LiquidWar, people: usize, seed: u32) -> Battle {
-        Battle { seed: seed.max(1) as u64, people, plans: vec![Plan::default(); war.teams], won: -1, war }
+        Battle {
+            seed: seed.max(1) as u64,
+            computer: (0..war.teams).map(|team| team >= people).collect(),
+            plans: vec![Plan::default(); war.teams],
+            won: -1,
+            war,
+        }
     }
 
     fn random(&mut self, below: usize) -> usize {
@@ -33,12 +39,21 @@ impl Battle {
         (self.seed % below as u64) as usize
     }
 
+    /// The computer takes over from a player who left.
+    pub fn quit(&mut self, team: usize) {
+        let cursor = &mut self.war.cursors[team];
+        (cursor.aim_x, cursor.aim_y) = (0, 0);
+        self.computer[team] = true;
+    }
+
     pub fn step(&mut self) -> i32 {
         if self.won >= 0 {
             return self.won;
         }
-        for team in self.people..self.war.teams {
-            self.war.cursors[team].keys = self.think(team);
+        for team in 0..self.war.teams {
+            if self.computer[team] {
+                self.war.cursors[team].keys = self.think(team);
+            }
         }
         self.war.tick();
         let side = &self.war.side;

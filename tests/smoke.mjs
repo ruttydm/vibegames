@@ -211,11 +211,54 @@ try {
     assert.ok(room.running && room.people.length === 1)
     break
   }
-  assert.deepEqual((await general.read()).beat, { orders: [] })
+  assert.deepEqual((await general.read()).beat, { orders: [], gone: [1] })
   console.log('Liquid War orders synchronized, and the round outlived a dropped player.')
 } finally {
   general.close()
   rival.close()
+}
+
+const first = JSON.parse(await get('/api/next'))
+assert.equal(first.people, 0)
+assert.equal(first.starts, null)
+const crowd = await Promise.all(Array.from({ length: 33 }, () => simulationPeer('/liquidroom')))
+try {
+  const [ann, bo] = crowd
+  ann.send({ join: 'PUBLIC', name: 'Ann' })
+  const { room } = await ann.read()
+  assert.ok(room.open.starts > 0 && room.open.armies === first.armies)
+  // Nobody is the host, so nobody can change the match or start it early.
+  ann.send({ start: true })
+  ann.send({ setup: { map: 'empty', bots: 1, rules: room.rules } })
+  bo.send({ join: room.code, name: 'Bo' })
+  const { room: joined } = await bo.read()
+  assert.equal(joined.map, room.map)
+  assert.equal(joined.people.length, 2)
+  assert.equal(joined.running, false)
+  assert.equal(JSON.parse(await get('/api/next')).people, 2)
+  // A full room doesn't wait for the clock.
+  for (const peer of crowd.slice(2, 32)) peer.send({ join: 'PUBLIC', name: 'Extra' })
+  const until = async (peer, key) => {
+    for (;;) {
+      const message = await peer.read()
+      if (key in message) return message[key]
+    }
+  }
+  assert.equal((await until(ann, 'start')).people, 32)
+  await until(bo, 'start')
+  crowd[32].send({ join: room.code, name: 'Late' })
+  const { room: following } = await crowd[32].read()
+  assert.notEqual(following.code, room.code)
+  assert.equal(following.people.length, 1)
+  // One player saying it's over doesn't end it for the others.
+  ann.send({ done: true })
+  let gone
+  while (!gone) ({ gone } = await until(bo, 'beat'))
+  assert.deepEqual(gone, [0])
+  assert.ok(await until(bo, 'beat'))
+  console.log('The public battle fills up, starts, and opens the next one.')
+} finally {
+  for (const peer of crowd) peer.close()
 }
 
 const pilot = await simulationPeer('/moonroom')
