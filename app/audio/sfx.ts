@@ -7,6 +7,16 @@ import {
   playSnakeTurn,
   playSnakeSpeedup
 } from '~/games/snake/audio'
+import {
+  playBattleDefeat,
+  playBattleVictory,
+  playCannonFire,
+  playCavalryCharge,
+  playMusketFire,
+  playOrderIssued,
+  playUnitRouting,
+  playUnitSelect
+} from '~/games/waterloo/audio'
 
 type SynthType = Tone.Synth | Tone.NoiseSynth | Tone.MembraneSynth
 
@@ -194,6 +204,14 @@ const sfxRegistry: Record<string, () => void> = {
   'countdown.go': playCountdownGo,
 
   // Snake
+  'waterloo.cannon': playCannonFire,
+  'waterloo.muskets': playMusketFire,
+  'waterloo.charge': playCavalryCharge,
+  'waterloo.rout': playUnitRouting,
+  'waterloo.order': playOrderIssued,
+  'waterloo.pick': playUnitSelect,
+  'waterloo.victory': playBattleVictory,
+  'waterloo.defeat': playBattleDefeat,
   'snake.eat': playSnakeEat,
   'snake.die': playSnakeDie,
   'snake.turn': playSnakeTurn,

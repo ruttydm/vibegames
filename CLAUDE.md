@@ -26,6 +26,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
 - `app/games/liquidwar/rust/` - The Liquid War engine and bots, compiled to `engine.wasm`. After a change run `bun run engine` and commit both; CI checks that they match
 - `app/games/snake/engine.ts` - Snake's rules and computer snakes, in whole numbers only; `view.ts` draws it
+- `app/games/waterloo/engine.ts` - Waterloo's regiments and computer generals, with only + - * / and square roots; `orders.ts` turns drags into places, `view.ts` draws the soldiers
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
@@ -69,8 +70,8 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War and Lunar also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
-- `?join=PUBLIC` joins the next public battle. Liquid War and Snake take turns; on the wrong game's page the server answers
+  Liquid War, Lunar and Waterloo also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+- `?join=PUBLIC` joins the next public battle. Liquid War, Snake and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.
 - A dropped player gets back in with the key from `start`: the server sends the beats they missed and the browser plays

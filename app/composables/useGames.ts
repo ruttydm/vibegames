@@ -138,21 +138,23 @@ const games: Game[] = [
     title: 'Waterloo Mini',
     label: 'Waterloo',
     tagline: 'Small soldiers, big battle',
-    description: 'Command infantry, cavalry and cannon on a tabletop battlefield. Draw your battle line with the mouse, pick a formation and hold your nerve until the other side runs.',
+    description: 'Lead regiments of tin soldiers over an old map. Drag them into line, hit the enemy from the side, form square when the cavalry comes, and break their nerve before they break yours. Alone, with friends or in a public battle.',
     thumbnail: '/games/waterloo/thumbnail.svg',
     categories: ['strategy', 'simulation'],
-    mode: 'local',
+    mode: 'coop',
     controls: [
-      { key: 'Left-Click / Drag', action: 'Select units' },
-      { key: 'Right-Click', action: 'Move or attack' },
-      { key: 'Right-Click + Drag', action: 'Draw a battle line' }
+      { key: 'Drag a regiment', action: 'March there, or drop it on an enemy to attack' },
+      { key: 'Drag / Right-drag', action: 'Pick several, or draw their line' },
+      { key: 'S / C / H', action: 'Square, charge, halt' },
+      { key: '1 – 4', action: 'Pick infantry, cavalry, cannon or all' },
+      { key: 'P / Escape', action: 'Pause' }
     ],
     minPlayers: 1,
-    maxPlayers: 2,
+    maxPlayers: 8,
     ground: '#d92b1e',
     on: 'paper',
-    plays: ['mouse'],
-    company: 'Solo or same screen'
+    plays: ['mouse', 'touch'],
+    company: 'Solo or online'
   },
   {
     slug: 'party',

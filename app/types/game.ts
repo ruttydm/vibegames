@@ -8,7 +8,7 @@ export interface Game {
   description: string
   thumbnail: string
   categories: string[]
-  mode: 'singleplayer' | 'multiplayer' | 'local' | 'coop'
+  mode: 'singleplayer' | 'multiplayer' | 'coop'
   controls: GameControl[]
   minPlayers?: number
   maxPlayers?: number

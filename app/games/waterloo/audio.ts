@@ -457,9 +457,3 @@ export function createNapoleonicMarch(): NapoleonicMarch {
 
   return { start, stop, dispose }
 }
-
-// Register the march with the audio engine
-export function registerWaterlooMusic(): void {
-  const engine = getAudioEngine()
-  engine.registerSong('waterloo-march', createNapoleonicMarch)
-}

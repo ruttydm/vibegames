@@ -1,6 +1,6 @@
 # VibeGames
 
-VibeGames is a set of small browser games built with Nuxt 4, Vue, Tailwind CSS, Phaser, PixiJS and Tone.js. Players use session names without signing up.
+VibeGames is a set of small browser games built with Nuxt 4, Vue, Tailwind CSS, PixiJS and Tone.js. Players use session names without signing up.
 
 | Game | How to play |
 | --- | --- |
@@ -31,7 +31,7 @@ With a built instance running, use `node tests/smoke.mjs <base-url>` to check th
 ## Architecture
 
 - The catalog lives in `app/composables/useGames.ts`. Game components live in `app/components/game`, with simulation and rendering code in `app/games`. Each catalog entry needs label art in `public/games/<slug>` (drawn by `scripts/labels.mjs`) and a working game on the play stage in `app/pages/games/[slug].vue`.
-- Snake and Liquid War battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle with whole numbers. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
+- Snake, Liquid War and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
 - Party players use the controller route under `/party/[room]/play`. The host display coordinates prompts and timers. The server tracks players, rounds and scores. If the host leaves, another device takes over in the lobby.
 - Room state lives in one server process. Restarting it clears active rooms. Use one instance and a proxy that forwards WebSocket upgrades. All devices need access to the same origin.
 

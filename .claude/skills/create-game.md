@@ -26,7 +26,7 @@ Edit `app/composables/useGames.ts` and add to the `games` array:
   description: 'Short description of the game.',
   thumbnail: '/games/your-game/thumbnail.svg',
   categories: ['arcade', 'puzzle'],  // See categories array for options
-  mode: 'coop',                // 'singleplayer' | 'local' | 'multiplayer' | 'coop' (has rooms)
+  mode: 'coop',                // 'singleplayer' | 'multiplayer' | 'coop' (has rooms)
   controls: [
     { key: 'Arrow Keys', action: 'Move' },
     { key: 'Space', action: 'Action' }

@@ -20,8 +20,8 @@ const primary = computed(() => {
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
 /** These take turns as the public battle. */
-const battles = ['snake', 'liquidwar']
-const examples: Record<string, string> = { snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B' }
+const battles = ['snake', 'liquidwar', 'waterloo']
+const examples: Record<string, string> = { snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', waterloo: 'WAT-7Q2B' }
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -80,7 +80,7 @@ useHead({
     <LazyAntColonyGame v-else-if="slug === 'antcolony'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
     <LazyLiquidWarGame v-else-if="slug === 'liquidwar'" @exit="leave" />
     <LazyLunarGame v-else-if="slug === 'lunar'" @score="score = $event" @exit="leave" />
-    <LazyWaterlooGame v-else-if="slug === 'waterloo'" :is-fullscreen="isFullscreen" @exit="leave" />
+    <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
   </PlayStage>
 
   <div v-else>
@@ -99,7 +99,6 @@ useHead({
             <Button v-if="online" size="lg" variant="line" icon="mdi:account-multiple-plus" :to="route.path + '?create=1'">Open a room</Button>
           </div>
           <p v-if="saved" class="note">Saved in this browser. Your progress is where you left it.</p>
-          <p v-else-if="slug === 'waterloo'" class="note mouse">This one needs a mouse. Come back on a computer to play it.</p>
         </div>
       </div>
     </section>
@@ -124,7 +123,7 @@ useHead({
             <span class="sticks"><MatchStick v-for="i in game.maxPlayers || 1" :key="i" /></span>
             <p><b>{{ playerRange(game) }}</b><br>{{ game.company }}</p>
           </div>
-          <template v-if="seats(game, 2) && game.mode !== 'local'">
+          <template v-if="seats(game, 2)">
             <CodeForm class="join" :example="examples[slug]" />
           </template>
         </div>
@@ -172,15 +171,6 @@ h1 {
 .note {
   margin-top: 16px;
   max-width: 44ch;
-}
-.mouse {
-  display: none;
-}
-@media (pointer: coarse) {
-  .mouse {
-    display: block;
-    font-weight: 700;
-  }
 }
 .inside {
   background: var(--color-drawer);

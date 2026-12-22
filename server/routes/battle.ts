@@ -2,10 +2,11 @@ import type { Peer } from 'crossws'
 import { PUBLIC, rollCall, WAIT, type BattleGame, type BattleSetup, type Beat, type FromRoom, type NextBattle, type RoundStart } from '../../app/games/battle'
 import { liquidwar } from '../../app/games/liquidwar/room'
 import { snake } from '../../app/games/snake/room'
+import { waterloo } from '../../app/games/waterloo/room'
 
-const GAMES = { liquidwar, snake } as unknown as Record<string, BattleGame>
+const GAMES = { liquidwar, snake, waterloo } as unknown as Record<string, BattleGame>
 /** The public battle takes turns between these. */
-const ROTATION = ['liquidwar', 'snake']
+const ROTATION = ['liquidwar', 'snake', 'waterloo']
 
 // The server only deals out what every player wants. Every browser runs the same battle from them.
 interface Seat { id: number; name: string; team: number; key: string; away: boolean }
