@@ -83,9 +83,9 @@ export class Battle {
     else this.engine.lead(this.self, team, 0, ...order)
   }
 
-  /** The computer plays this team from now on. */
-  quit(team: number) {
-    this.engine.quit(this.self, team)
+  /** Whether the computer plays this team from now on, or a person. */
+  hand(team: number, computer: boolean) {
+    this.engine.hand(this.self, team, computer)
   }
 
   /** Cursor pixels per tick. */

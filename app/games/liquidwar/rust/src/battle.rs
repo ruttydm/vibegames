@@ -14,7 +14,7 @@ struct Plan {
 pub struct Battle {
     pub war: LiquidWar,
     seed: u64,
-    /// Teams the computer plays: all after the first `people`, and those whose player left.
+    /// Teams the computer plays: all after the first `people`, and those whose player is away.
     computer: Vec<bool>,
     plans: Vec<Plan>,
     /// The last team standing, or -1.
@@ -39,11 +39,11 @@ impl Battle {
         (self.seed % below as u64) as usize
     }
 
-    /// The computer takes over from a player who left.
-    pub fn quit(&mut self, team: usize) {
+    /// The computer takes over from a player who left, or gives the army back.
+    pub fn hand(&mut self, team: usize, computer: bool) {
         let cursor = &mut self.war.cursors[team];
-        (cursor.aim_x, cursor.aim_y) = (0, 0);
-        self.computer[team] = true;
+        (cursor.keys, cursor.aim_x, cursor.aim_y) = (0, 0, 0);
+        self.computer[team] = computer;
     }
 
     pub fn step(&mut self) -> i32 {

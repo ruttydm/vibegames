@@ -74,6 +74,8 @@ Game components in `app/components/game/` must:
   Liquid War and Lunar also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - `/games/liquidwar?join=PUBLIC` joins the next public battle. It starts 30 seconds after the first player, or when 32
   are in, and the next one opens at once. There is no host and no round clock: battles run until one army is left.
+- A dropped Liquid War player gets back in with the key from `start`: the server sends the beats they missed and the
+  browser plays them quickly. The computer leads the army meanwhile, and also while the tab is hidden.
 - Snake rooms use `?join=SNAK-XXXX`. Party phones use `/party/XXXX/play`. Keep these links working.
 
 ## Multiplayer

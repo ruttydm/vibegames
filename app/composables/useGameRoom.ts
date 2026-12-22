@@ -2,6 +2,8 @@
 export function useGameRoom<T extends object>(path: string, receive: (message: T) => void) {
   const status = ref<'closed' | 'opening' | 'open'>('closed')
   const problem = ref('')
+  /** The server's reason for turning us away. */
+  const refused = ref('')
   let socket: WebSocket | undefined
 
   function send(message: object) {
@@ -10,7 +12,7 @@ export function useGameRoom<T extends object>(path: string, receive: (message: T
 
   function open(hello: object) {
     close()
-    problem.value = ''
+    problem.value = refused.value = ''
     status.value = 'opening'
     const ws = socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`)
     ws.onopen = () => ws.send(JSON.stringify(hello))
@@ -19,6 +21,7 @@ export function useGameRoom<T extends object>(path: string, receive: (message: T
       const message = JSON.parse(data) as T | { error: string }
       if ('error' in message) {
         close()
+        refused.value = message.error
         problem.value = message.error === 'missing'
           ? 'There’s no open room with that code. It may have closed. Ask your friend for a new one.'
           : message.error === 'full' ? 'That room is full.' : 'The room didn’t open. Try again in a moment.'
@@ -44,8 +47,9 @@ export function useGameRoom<T extends object>(path: string, receive: (message: T
     ws?.close()
   }
 
-  onBeforeUnmount(close)
-  return { status, problem, open, send, close }
+  // After the game's own onBeforeUnmount, which may still want to say goodbye.
+  onUnmounted(close)
+  return { status, problem, refused, open, send, close }
 }
 
 /** Hand a room link to the phone's share sheet, or copy it. */
