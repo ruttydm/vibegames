@@ -23,6 +23,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/utils/rooms.ts` - Which game a room code belongs to
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
+- `app/games/liquidwar/rust/` - The Liquid War engine and bots, compiled to `engine.wasm`. After a change run `bun run engine` and commit both; CI checks that they match
 - `app/pages/games/[slug].vue` - Game page: details, Snake waiting room and the play stage
 - `server/routes/_ws.ts` - WebSocket handler for multiplayer
 - `server/routes/liquidroom.ts`, `moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own

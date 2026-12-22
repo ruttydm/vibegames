@@ -2,6 +2,7 @@
 import { Battle, RATE, type Order } from '~/games/liquidwar/battle'
 import { CLASSIC, DOWN, LEFT, MAX_TEAMS, RIGHT, UP, type Rules } from '~/games/liquidwar/engine'
 import { picture, plate, tilesOf } from '~/games/liquidwar/look'
+import { loadEngine } from '~/games/liquidwar/load'
 import { floorOf, loadMaps, type BattleMap } from '~/games/liquidwar/maps'
 import { rollCall, type Beat, type FromRoom, type RoomState, type RoundStart, type Setup } from '~/games/liquidwar/room'
 import { BattleView, INKS } from '~/games/liquidwar/view'
@@ -148,17 +149,17 @@ async function begin(orders: RoundStart) {
     playSfx('liquidwar.go')
     startSong('liquidwar')
   }, 1000)
-  let floor, bare, wall
+  let opened, bare, wall
   try {
-    floor = await floorOf(map)
-    ;[bare, wall] = await Promise.all([plate(map, floor), picture(tilesOf(map).wall)])
+    const [floor, engine] = await Promise.all([floorOf(map), loadEngine()])
+    ;[opened, bare, wall] = await Promise.all([Battle.open(engine, floor, orders), plate(map, floor), picture(tilesOf(map).wall)])
   } catch {
     trouble.value = 'The battlefield didn’t load. Check your connection and try again.'
     return toSetup()
   }
   await nextTick()
   if (!canvas.value || arena.value !== map) return
-  battle = new Battle(floor, orders)
+  battle = opened
   alive = orders.names.map(() => true)
   view = new BattleView(canvas.value, battle, bare)
   // The wall texture carries on around the map, at the same scale.
@@ -263,7 +264,7 @@ function pause() {
   stopSong()
 }
 function resume() {
-  if (battle) battle.rules.speed = setup.rules.speed
+  if (battle) battle.speed = setup.rules.speed
   phase.value = 'fight'
   startSong('liquidwar')
 }

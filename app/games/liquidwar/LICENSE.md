@@ -10,8 +10,9 @@ warranty.
 
 - Liquid War 5 is copyright (C) 1998-2025 Christian Mauduit, and given out under version 2 or later. The rules and
   the original algorithm are by Thomas Colcombet. <https://ufoot.org/liquidwar/v5>
-- `tables.ts`, `mesh.ts` and `engine.ts` follow the engine of Liquid War 5, by way of the Rust port in
-  <https://github.com/ruttydm/liquidwar-io>. They were rewritten in TypeScript for VibeGames in December 2026.
+- `rust/` is the source of `engine.wasm`. It follows the engine of Liquid War 5, by way of the Rust port in
+  <https://github.com/ruttydm/liquidwar-io>, and was reworked for VibeGames in December 2026. `bun run engine`
+  builds it.
 - Every map names its author and licence in the `by` and `licence` fields of `maps.json`, and the game shows the
   author next to the map. The maps come from Liquid War. For VibeGames they were reduced to walls and floor.
 - `paintings/` holds the pictures that came with maps of Liquid War 5. Most are by Kasper Hviid; others are by

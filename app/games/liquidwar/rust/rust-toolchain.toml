@@ -1,0 +1,5 @@
+# `bun run engine` builds engine.wasm with exactly this version, so CI can check the committed file.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]
