@@ -90,9 +90,11 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     else if (route.query.create === '1') creating?.()
   }
   function openRoom(setup: S) {
+    trouble.value = ''
     link.open({ game: slug, create: true, name: playerName.value, setup })
   }
   async function joinPublic() {
+    trouble.value = ''
     resign()
     hooks.stop()
     room.value = null
@@ -209,7 +211,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   })
 
   return {
-    room, open, hosting, left, online, away, behind, relieved, trouble, problem: link.problem,
+    room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
     enter, create: openRoom, joinPublic, resign, done, order, advance, part,
     start: () => link.send({ start: true }),

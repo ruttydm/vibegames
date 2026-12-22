@@ -203,7 +203,7 @@ assert.equal(first.starts, null)
 const crowd = await Promise.all(Array.from({ length: 33 }, () => simulationPeer('/battle')))
 try {
   const [ann, bo] = crowd
-  const { game } = first, seats = game === 'snake' ? 16 : 32
+  const { game } = first, seats = { liquidwar: 32, snake: 16, waterloo: 8 }[game]
   ann.send({ game, join: 'PUBLIC', name: 'Ann' })
   const { room } = await ann.read()
   assert.ok(room.open.starts > 0 && room.open.about === first.about && room.open.name === first.name)

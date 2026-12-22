@@ -16,7 +16,7 @@ test('each listed game has a thumbnail and a playable category', async () => {
   for (const category of catalog.getAllCategories()) {
     expect(catalog.getGamesByCategory(category.slug).length).toBeGreaterThan(0)
   }
-  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'party'])
+  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'party'])
 })
 
 test('every kind of room code opens its own game', () => {
@@ -24,6 +24,7 @@ test('every kind of room code opens its own game', () => {
   expect(roomPath('EVO-3F0A9')).toBe('/games/evosim?join=EVO-3F0A9')
   expect(roomPath('4c07be')).toBe('/games/antcolony?join=4C07BE')
   expect(roomPath('liq-7q2b')).toBe('/games/liquidwar?join=LIQ-7Q2B')
+  expect(roomPath('wat-7q2b')).toBe('/games/waterloo?join=WAT-7Q2B')
   expect(roomPath('MOON-7Q2B')).toBe('/games/lunar?join=MOON-7Q2B')
   expect(roomPath('7Q2B')).toBe('/party/7Q2B/play')
   expect(roomPath('PRTY-7Q2B')).toBe('/party/7Q2B/play')
@@ -34,6 +35,6 @@ test('the player picker finds games that seat the group', () => {
   const fits = (n: number) => useGames().getAllGames().filter(game => seats(game, n)).map(game => game.slug)
   expect(fits(1)).not.toContain('party')
   expect(fits(2)).not.toContain('asteroids')
-  expect(fits(5)).toEqual(['snake', 'liquidwar', 'lunar', 'party'])
+  expect(fits(5)).toEqual(['snake', 'liquidwar', 'lunar', 'waterloo', 'party'])
   expect(fits(9)).toEqual(['snake', 'liquidwar', 'party'])
 })

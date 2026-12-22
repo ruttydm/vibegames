@@ -3,6 +3,7 @@ import { getAudioEngine } from '../engine'
 import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
 import { createSnakeSong } from '~/games/snake/audio'
+import { createNapoleonicMarch } from '~/games/waterloo/audio'
 
 /**
  * Song Registry
@@ -15,6 +16,7 @@ const songs = {
   liquidwar: createLiquidWarSong,
   lunar: createLunarSong,
   snake: createSnakeSong,
+  waterloo: createNapoleonicMarch,
 } as const
 
 export type SongId = keyof typeof songs
