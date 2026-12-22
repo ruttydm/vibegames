@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import type { RoomState } from '~/games/battle'
+
+/** Who is in, and when it starts. Both the public battle and a room with a code. */
+const props = defineProps<{ room: RoomState; slug: string; title: string; left: number; inks: string[]; rule: string }>()
+const { copied, invite } = useInvite()
+const share = () => invite(`Play ${props.title} with me`, `${location.origin}/games/${props.slug}?join=${props.room.code}`)
+</script>
+
+<template>
+  <div class="lobby">
+    <template v-if="room.open">
+      <h2>{{ room.open.name }}</h2>
+      <p class="dim">{{ room.open.about.charAt(0).toUpperCase() + room.open.about.slice(1) }}. {{ rule }}</p>
+      <p class="clock" role="timer">Starts in <b>{{ left }}</b> s</p>
+      <h3>{{ room.people.length }} {{ room.people.length === 1 ? 'player' : 'players' }} in</h3>
+    </template>
+    <template v-else>
+      <p class="dim">Room code</p>
+      <p class="code">{{ room.code }}</p>
+    </template>
+    <ul>
+      <li v-for="(person, i) in room.people" :key="person.id">
+        <i :style="{ background: inks[i] }" />
+        {{ person.name }}{{ person.id === room.you ? ' (you)' : '' }}
+        <span v-if="!room.open && person.id === room.host">Host</span>
+      </li>
+    </ul>
+    <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="share">{{ copied ? 'Link copied' : room.open ? 'Bring a friend' : 'Share invite link' }}</Button>
+  </div>
+</template>
+
+<style scoped>
+h2 {
+  font-size: clamp(28px, 3vw, 42px);
+}
+h3 {
+  font-size: 20px;
+}
+.dim {
+  color: var(--color-stage-dim);
+}
+h2 + .dim {
+  margin-top: 10px;
+}
+.code {
+  font: 400 46px/1.1 var(--font-display);
+  white-space: nowrap;
+  user-select: all;
+}
+.clock {
+  margin-block: 18px;
+  font-size: 22px;
+}
+.clock b {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  font: 400 46px/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-sulphur);
+}
+ul {
+  margin-block: 16px;
+}
+li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 7px;
+  border-top: 1px solid var(--color-stage-line);
+  overflow-wrap: anywhere;
+}
+li span {
+  margin-left: auto;
+  color: var(--color-stage-dim);
+}
+i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+</style>

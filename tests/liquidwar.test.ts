@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
 import { Battle } from '../app/games/liquidwar/battle'
 import { CLASSIC } from '../app/games/liquidwar/engine'
-import { FIELDS, MODES, publicBattle } from '../app/games/liquidwar/lobby'
 import { tilesOf } from '../app/games/liquidwar/look'
 import { unpack, type BattleMap } from '../app/games/liquidwar/maps'
-import { rollCall, validOrder, validSetup } from '../app/games/liquidwar/room'
+import { FIELDS, GENERALS, liquidwar, MODES, validOrder, validSetup } from '../app/games/liquidwar/room'
+import { rollCall } from '../app/games/battle'
 
 const engine = await WebAssembly.compile(await Bun.file('app/games/liquidwar/engine.wasm').arrayBuffer())
 const files = 'public/games/liquidwar/'
@@ -101,10 +101,10 @@ test('public battles go through every map in every mode, with valid settings', (
   const turns = FIELDS.length * MODES.length
   const seen = new Set<string>()
   for (let turn = 0; turn < turns; turn++) {
-    const { name, mode, setup } = publicBattle(turn)
+    const { name, about, setup } = liquidwar.open(turn)
     expect(validSetup(setup)).toEqual(setup)
     expect(maps.find(map => map.id === setup.map)?.name).toBe(name)
-    seen.add(setup.map + mode)
+    seen.add(name + about)
   }
   expect(seen.size).toBe(turns)
 })
@@ -116,6 +116,6 @@ test('room settings are checked and teams fill up with generals', () => {
     expect(validSetup(bad)).toBeNull()
   }
   expect([0, 15, [1, 1], 16, -1, [0, 5], [1], 'x', null].map(validOrder)).toEqual([true, true, true, false, false, false, false, false, false])
-  expect(rollCall(['Ann'], 2)).toEqual(['Ann', 'Clovis', 'Henri IV'])
-  expect(rollCall(['Ann', 'Bo'], 31)).toHaveLength(32)
+  expect(rollCall(['Ann'], 2, GENERALS)).toEqual(['Ann', 'Clovis', 'Henri IV'])
+  expect(rollCall(['Ann', 'Bo'], 31, GENERALS)).toHaveLength(32)
 })

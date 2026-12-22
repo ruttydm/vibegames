@@ -26,7 +26,7 @@ Edit `app/composables/useGames.ts` and add to the `games` array:
   description: 'Short description of the game.',
   thumbnail: '/games/your-game/thumbnail.svg',
   categories: ['arcade', 'puzzle'],  // See categories array for options
-  mode: 'both',                // 'singleplayer' | 'multiplayer' | 'both' | 'local' | 'coop'
+  mode: 'coop',                // 'singleplayer' | 'local' | 'multiplayer' | 'coop' (has rooms)
   controls: [
     { key: 'Arrow Keys', action: 'Move' },
     { key: 'Space', action: 'Action' }
@@ -183,25 +183,7 @@ Create `app/components/game/YourGame.vue`:
 import { YourGame, type GameState } from '~/games/your-game/engine'
 import { YourRenderer } from '~/games/your-game/renderer'
 
-interface Props {
-  mode: 'singleplayer' | 'multiplayer'
-  playerId?: string
-  playerColor?: string
-  players?: Array<{ id: string; color: string; name: string }>
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  mode: 'singleplayer',
-  playerId: 'player1',
-  playerColor: '#8ed04b'
-})
-
-const emit = defineEmits<{
-  (e: 'score', score: number): void
-  (e: 'gameOver', winner: string | null): void
-  (e: 'action', action: string, data: any): void
-  (e: 'exit'): void
-}>()
+const emit = defineEmits<{ score: [points: number | undefined]; exit: [] }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const game = ref<YourGame | null>(null)
@@ -233,10 +215,6 @@ onMounted(() => {
     }
 
     renderer.value?.render(state)
-  })
-
-  game.value.setOnGameOver((winner) => {
-    emit('gameOver', winner)
   })
 
   initializeGame()
@@ -278,7 +256,6 @@ function handleKeydown(e: KeyboardEvent) {
   // Game-specific controls
   if (isStarted.value && !isPaused.value && !gameState.value?.gameOver) {
     // Handle game input
-    // emit('action', 'actionName', { data }) for multiplayer
     e.preventDefault()
   }
 
@@ -306,13 +283,6 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   game.value?.stop()
-})
-
-// Expose for multiplayer control
-defineExpose({
-  game,
-  startGame,
-  restartGame
 })
 </script>
 
@@ -385,8 +355,8 @@ Add the component to the `PlayStage` slot in `app/pages/games/[slug].vue`:
 <LazyYourGame v-else-if="slug === 'your-game'" @score="score = $event" @exit="leave" />
 ```
 
-If the game has a score, add its slug to the `:score` condition on `PlayStage`. If it has rooms, teach
-`app/utils/rooms.ts` its code shape and add it to the Play together page.
+`@score` shows the score in the bar; emit `undefined` to hide it. If the game has rooms, add its slug to `useStage.ts`,
+teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
 
 ---
 
@@ -400,11 +370,9 @@ If the game has a score, add its slug to the `:score` condition on `PlayStage`. 
 - [ ] Component wired in game page template
 - [ ] Keyboard controls work (arrows, WASD, Space, P/Escape)
 - [ ] Score emits correctly
-- [ ] Game over emits correctly
 - [ ] Pause/resume works
 - [ ] Restart works
 - [ ] Playable by touch on a phone, upright and sideways
-- [ ] Multiplayer props passed (if mode is 'both' or 'multiplayer')
 - [ ] Audio: useAudio composable integrated
 - [ ] Audio: Countdown sounds play (countdown.beep, countdown.go)
 - [ ] Audio: Theme song starts after countdown, stops on pause/game over
@@ -413,31 +381,15 @@ If the game has a score, add its slug to the `:score` condition on `PlayStage`. 
 
 ---
 
-## Multiplayer Considerations
+## Multiplayer
 
-If your game supports multiplayer:
+Two ways, both with an example in the repository:
 
-1. **Emit actions** for player input:
-   ```typescript
-   emit('action', 'move', { direction: 'left' })
-   ```
-
-2. **Handle remote actions** via exposed method:
-   ```typescript
-   defineExpose({
-     applyRemoteAction: (playerId: string, action: string, data: any) => {
-       // Apply action from other player
-     }
-   })
-   ```
-
-3. **Sync game state** (host only):
-   ```typescript
-   // Host broadcasts state periodically
-   multiplayer.updateGameState(game.value.getState())
-   ```
-
-4. **Add players array** to engine for multiplayer state tracking
+1. **In step** (Snake, Liquid War): the server sends a seed and everybody's orders, and every browser runs the same battle.
+   Use whole numbers and a seeded random in the engine. Describe the game in `app/games/[slug]/room.ts` (`BattleGame`), add it
+   to `GAMES` in `server/routes/battle.ts` (and to `ROTATION` for public battles), and use `useBattle()` with `BattleLobby` and
+   `BattleNotes` in the component. Rooms, rejoining and the computer taking over then work by themselves.
+2. **Reported positions** (Lunar): each browser runs its own player and tells the others where it is. See `server/routes/moonroom.ts`.
 
 ---
 
@@ -486,7 +438,6 @@ function togglePause() {
 game.value.setOnGameOver((winner) => {
   stopSong()
   playSfx('game.over')  // or custom SFX
-  emit('gameOver', winner)
 })
 ```
 

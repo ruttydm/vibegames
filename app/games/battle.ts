@@ -1,0 +1,90 @@
+/** Games whose rooms run in step: the server deals out seeds and orders, and every browser plays the same battle. */
+
+/** What the host decides before a round; each game adds its own. */
+export interface BattleSetup {
+  bots: number
+}
+
+export interface RoomState<S extends BattleSetup = BattleSetup> {
+  code: string
+  you: number
+  host: number
+  people: { id: number; name: string }[]
+  running: boolean
+  setup: S
+  /** Only in the public battle: what it is, and the milliseconds until it starts. */
+  open?: { name: string; about: string; starts: number }
+}
+
+export interface RoundStart<S extends BattleSetup = BattleSetup> {
+  seed: number
+  /** One per team: first the people, then the computer players. */
+  names: string[]
+  people: number
+  setup: S
+  /** Your team */
+  team: number
+  /** Shows the server that this team is yours when you come back */
+  key: string
+}
+
+/** One tick, with the orders that came in before it. */
+export interface Beat<O = unknown> {
+  orders: [team: number, order: O][]
+  /** Teams that change hands: to the computer while their player is away, and back. */
+  hands?: [team: number, computer: boolean][]
+}
+
+/** What a returning player still has to play: this many beats, all empty but the ones listed by place. */
+export interface Missed<O = unknown> {
+  beats: number
+  log: [at: number, beat: Beat<O>][]
+}
+
+export type FromRoom<S extends BattleSetup = BattleSetup, O = unknown> =
+  | { room: RoomState<S> }
+  | { start: RoundStart<S> }
+  | { beat: Beat<O> }
+  | { missed: Missed<O> }
+  /** The public battle is another game now. */
+  | { moved: string }
+  | { error: string }
+
+/** What the server has to know about a game. */
+export interface BattleGame<S extends BattleSetup = BattleSetup, O = unknown> {
+  title: string
+  /** Room codes start with this */
+  prefix: string
+  /** Ticks per second */
+  rate: number
+  seats: number
+  computers: string[]
+  /** Pass on every order, not only the last one before a tick */
+  every?: boolean
+  validSetup: (value: unknown) => S | null
+  validOrder: (value: unknown) => value is O
+  /** The public battle, a different one each turn. `size` counts everybody. */
+  open: (turn: number) => { name: string; about: string; size: number; setup: S }
+}
+
+/** The next public battle, as the site shows it. */
+export interface NextBattle {
+  game: string
+  title: string
+  name: string
+  about: string
+  people: number
+  /** Milliseconds until it starts, or null while nobody is in */
+  starts: number | null
+}
+
+/** The code that opens whichever public battle is next. */
+export const PUBLIC = 'PUBLIC'
+/** From the first player in until the battle starts. */
+export const WAIT = 30000
+
+export const whole = (value: unknown, least: number, most: number): value is number =>
+  Number.isInteger(value) && (value as number) >= least && (value as number) <= most
+
+/** People first, then the computer on the seats that are left. */
+export const rollCall = (people: string[], bots: number, computers: string[]) => [...people, ...computers.slice(people.length, people.length + bots)]

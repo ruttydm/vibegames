@@ -3,7 +3,7 @@ import { playerRange } from '~/composables/useGames'
 
 const games = useGames().getMultiplayerGames()
 const how: Record<string, [string, string, string]> = {
-  snake: ['Open a room', '/games/snake?create=1', 'Up to four snakes on one board. Last one moving wins.'],
+  snake: ['Open a room', '/games/snake?create=1', 'Up to 16 snakes on one field. The last one moving wins.'],
   evosim: ['Open a room', '/games/evosim?create=1', 'Share one ocean, or race two designs in a two-minute arena. Pick which inside the game.'],
   antcolony: ['Open a room', '/games/antcolony?create=1', 'Everyone runs the same colony: paint, dig and defend together.'],
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
@@ -12,7 +12,7 @@ const how: Record<string, [string, string, string]> = {
 }
 
 usePageTheme('sulphur')
-useSiteMeta('Play together', 'Join a friend with a room code or open a room yourself. Multiplayer games for two to ten players, free in your browser.')
+useSiteMeta('Play together', 'Join a friend with a room code or open a room yourself. Multiplayer games free in your browser.')
 </script>
 
 <template>
@@ -26,8 +26,8 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
           <CodeForm />
         </div>
         <div>
-          <h2>Snake rooms waiting for players</h2>
-          <OpenRooms />
+          <h2>No code?</h2>
+          <p>Join the public battle above. A new one opens as soon as the last one starts, and computer players fill the empty places. Or open a room for your friends below.</p>
         </div>
       </section>
 
@@ -62,13 +62,15 @@ h1 {
   grid-column: 1 / -1;
   font-size: clamp(46px, 7.6vw, 112px);
 }
-.find div:first-of-type > p {
+.find p {
   font-size: 20px;
+}
+.find div:first-of-type > p {
   margin-bottom: 22px;
 }
 .find h2 {
   font-size: 24px;
-  margin-bottom: 4px;
+  margin-bottom: 10px;
 }
 .start {
   font-size: clamp(28px, 3vw, 44px);

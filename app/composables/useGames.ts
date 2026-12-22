@@ -6,17 +6,18 @@ const games: Game[] = [
     title: 'Snake',
     label: 'Snake',
     tagline: 'Eat, grow, don’t bite yourself',
-    description: 'Steer a hungry snake to the next bite without hitting the walls or your own tail. Every bite makes you longer and faster. Play alone, or put up to four snakes on one board.',
+    description: 'Eat to grow, box the other snakes in and be the last one moving while the hedge closes in. Fight computer snakes, join a public battle, or play the old game on your own: one garden, three apples, faster with every bite.',
     thumbnail: '/games/snake/thumbnail.svg',
     categories: ['arcade', 'classic'],
-    mode: 'both',
+    mode: 'coop',
     controls: [
-      { key: 'Arrow Keys / WASD', action: 'Move' },
-      { key: 'Space', action: 'Start or play again' },
+      { key: 'Arrow Keys / WASD', action: 'Steer' },
+      { key: 'Space', action: 'Hold to sprint; it costs length' },
+      { key: 'Swipe', action: 'Steer on a phone' },
       { key: 'P / Escape', action: 'Pause' }
     ],
     minPlayers: 1,
-    maxPlayers: 4,
+    maxPlayers: 16,
     ground: '#ffcf21',
     on: 'ink',
     plays: ['keyboard', 'touch'],
@@ -203,7 +204,7 @@ export function useGames() {
     games.filter(g => g.categories.includes(category))
 
   const getMultiplayerGames = () =>
-    games.filter(g => g.mode === 'multiplayer' || g.mode === 'both' || g.mode === 'coop')
+    games.filter(g => g.mode === 'multiplayer' || g.mode === 'coop')
 
   const getAllCategories = () => categories
 

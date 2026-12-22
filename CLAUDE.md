@@ -14,21 +14,20 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 
 - `app/components/ui/` - Button, Dialog
 - `app/components/brand/` - MatchBox (a game's label and drawer), MatchStick, SiteWordmark
-- `app/components/site/` - Page parts: room code form, open rooms, game index, name dialog
-- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn
+- `app/components/site/` - Page parts: room code form, next public battle, game index, name dialog
+- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten)
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.)
-- `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, useMultiplayer, usePlayer, useAudio)
+- `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, usePlayer, useAudio)
 - `app/composables/useGameRoom.ts` - Socket and invite link for a game with its own room route
+- `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
 - `app/utils/rooms.ts` - Which game a room code belongs to
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
 - `app/games/liquidwar/rust/` - The Liquid War engine and bots, compiled to `engine.wasm`. After a change run `bun run engine` and commit both; CI checks that they match
-- `app/games/liquidwar/lobby.ts` - Maps and modes of the public battle; `NextMatch.vue` shows it on the home and Play together pages
-- `app/pages/games/[slug].vue` - Game page: details, Snake waiting room and the play stage
-- `server/routes/_ws.ts` - WebSocket handler for multiplayer
-- `server/routes/liquidroom.ts`, `moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
-- `server/utils/lobbyManager.ts` - Multiplayer lobby management
+- `app/games/snake/engine.ts` - Snake's rules and computer snakes, in whole numbers only; `view.ts` draws it
+- `app/pages/games/[slug].vue` - Game page: details and the play stage
+- `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
 
 ## Code Style
@@ -60,8 +59,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 
 Game components in `app/components/game/` must:
 
-- Accept props: `mode`, `playerId`, `playerColor`, `players` (for multiplayer)
-- Emit events: `@score`, `@game-over`, `@action` (for multiplayer sync), `@exit` (back to the game page)
+- Emit `@score` (undefined hides the score) and `@exit` (back to the game page)
 - Fill the PlayStage slot (`height: 100%`), draw the world on the canvas and keep the HUD, messages and buttons in the DOM
 - Work by touch, or say clearly that they don't
 - Handle keyboard input with proper cleanup on unmount
@@ -70,20 +68,21 @@ Game components in `app/components/game/` must:
 
 ## Play and URLs
 
-- Solo play is `?play=1` on the game page, so the browser back button leaves the game. Ant Colony, EvoSim,
+- Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
   Liquid War and Lunar also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
-- `/games/liquidwar?join=PUBLIC` joins the next public battle. It starts 30 seconds after the first player, or when 32
-  are in, and the next one opens at once. There is no host and no round clock: battles run until one army is left.
-- A dropped Liquid War player gets back in with the key from `start`: the server sends the beats they missed and the
-  browser plays them quickly. The computer leads the army meanwhile, and also while the tab is hidden.
+- `?join=PUBLIC` joins the next public battle. Liquid War and Snake take turns; on the wrong game's page the server answers
+  `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
+  the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.
+- A dropped player gets back in with the key from `start`: the server sends the beats they missed and the browser plays
+  them quickly. The computer takes over meanwhile, and also while the tab is hidden.
 - Snake rooms use `?join=SNAK-XXXX`. Party phones use `/party/XXXX/play`. Keep these links working.
 
 ## Multiplayer
 
-- WebSocket messages use `{ type, payload }` JSON structure
 - Player names come from `usePlayer()` composable (session-based)
-- Lobby management via `useMultiplayer()` composable
-- Game actions broadcast via `sendGameAction(action, data)`
+- A new battle game needs an engine that gives the same result from the same seed and orders in every browser (no
+  `Math.random`, no maths that browsers round differently), a `BattleGame` in its `room.ts`, a line in `GAMES` and `ROTATION`
+  of `server/routes/battle.ts`, and `useBattle()` in its component
 
 ## Assets
 

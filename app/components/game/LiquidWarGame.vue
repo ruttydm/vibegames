@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { rollCall, type Beat, type RoundStart } from '~/games/battle'
 import { Battle, RATE, type Order } from '~/games/liquidwar/battle'
 import { CLASSIC, DOWN, LEFT, MAX_TEAMS, RIGHT, UP, type Rules } from '~/games/liquidwar/engine'
 import { picture, plate, tilesOf } from '~/games/liquidwar/look'
 import { loadEngine } from '~/games/liquidwar/load'
-import { PUBLIC } from '~/games/liquidwar/lobby'
 import { floorOf, loadMaps, type BattleMap } from '~/games/liquidwar/maps'
-import { rollCall, type Beat, type FromRoom, type RoomState, type RoundStart, type Setup } from '~/games/liquidwar/room'
+import { GENERALS, type Setup } from '~/games/liquidwar/room'
 import { BattleView, INKS } from '~/games/liquidwar/view'
 
 const STICK = 60
@@ -14,7 +14,6 @@ const RULES: [keyof Rules, string][] = [
 ]
 
 const emit = defineEmits<{ exit: [] }>()
-const route = useRoute()
 const { playerName, initPlayer } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 
@@ -22,53 +21,20 @@ type Phase = 'setup' | 'count' | 'fight' | 'paused' | 'over'
 const phase = ref<Phase>('setup')
 const count = ref(3)
 const maps = shallowRef<BattleMap[]>([])
-const trouble = ref('')
 const setup = reactive<Setup>({ map: '2d', bots: 1, rules: { ...CLASSIC } })
 const showAll = ref(false)
 const search = ref('')
 
-const room = shallowRef<RoomState | null>(null)
-const link = useGameRoom<FromRoom>('/liquidroom', (message) => {
-  if ('room' in message) {
-    if (room.value && message.room.people.length > room.value.people.length) playSfx('liquidwar.join')
-    room.value = message.room
-    if (message.room.open) starts.value = Date.now() + message.room.open.starts
-    const { map, bots, rules } = message.room
-    Object.assign(setup, { map, bots, rules: { ...rules } })
-  } else if ('start' in message) {
-    seat = { code: room.value!.code, key: message.start.key }
-    remember()
-    void begin(message.start, away.value)
-  } else if ('missed' in message) {
-    const { beats: count, log } = message.missed, from = beats.length
-    for (let i = 0; i < count; i++) beats.push({ orders: [] })
-    for (const [at, beat] of log) beats[from + at] = beat
-    away.value = false
-    heard = performance.now()
-    sent = ''
-    if (document.hidden) link.send({ away: true })
-  } else if ('beat' in message) {
-    heard = performance.now()
-    beats.push(message.beat)
-    if (document.hidden && beats.length < 50) while (beats.length) playBeat()
+const { room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
+  begin: (start, returning) => void begin(start, returning),
+  play: playBeat,
+  played: () => battle && battle.clock - 2,
+  stop: toSetup,
+  changed(room, joined) {
+    if (joined) playSfx('liquidwar.join')
+    Object.assign(setup, { ...room.setup, rules: { ...room.setup.rules } })
   }
 })
-const SEAT = 'vibegames.liquidwar.seat'
-/** Your place in the running round, to come back to after a lost connection or a reload. */
-let seat: { code: string; key: string } | undefined
-const away = ref(false)
-/** Beats still to play while catching up. */
-const behind = ref(0)
-/** The computer led your army while the tab was hidden. */
-const relieved = ref(false)
-let heard = 0, awaySince = 0
-let retry: ReturnType<typeof setTimeout> | undefined, relief: ReturnType<typeof setTimeout> | undefined
-const { copied, invite } = useInvite()
-/** In the public match nobody is the host. */
-const open = computed(() => room.value?.open)
-const starts = ref(0)
-const left = useCountdown(starts)
-const hosting = computed(() => !room.value || (!open.value && room.value.host === room.value.you))
 const classic = computed(() => RULES.every(([rule]) => setup.rules[rule] === CLASSIC[rule]))
 const seats = computed(() => room.value?.people.length ?? 1)
 const ready = computed(() => maps.value.length > 0 && seats.value + setup.bots > 1)
@@ -93,11 +59,9 @@ const roll = computed(() => {
   return [...armies.value.filter(army => army.you), ...others]
 })
 const outcome = ref({ title: '', text: '' })
-const online = ref(false)
 
 let battle: Battle | undefined, view: BattleView | undefined
-let beats: Beat[] = []
-let me = 0, frame = 0, last = 0, due = 0, sent = '0', refreshed = 0
+let me = 0, frame = 0, last = 0, due = 0, refreshed = 0
 let alive: boolean[] = []
 let counter: ReturnType<typeof setInterval> | undefined
 const held = new Set<number>()
@@ -119,124 +83,45 @@ onMounted(async () => {
     trouble.value = 'The maps didn’t load. Check your connection and reload the page.'
     return
   }
-  seat = recall()
-  const code = typeof route.query.join === 'string' && route.query.join.toUpperCase()
-  if (seat && (code === PUBLIC || code === seat.code)) {
-    lose()
-    comeBack()
-  } else enter()
+  enter(() => ({ ...setup }))
 })
 onBeforeUnmount(() => {
-  resign()
   halt()
-  clearTimeout(relief)
   window.removeEventListener('keydown', keydown)
   window.removeEventListener('keyup', keyup)
   window.removeEventListener('blur', letGo)
   document.removeEventListener('visibilitychange', hidden)
 })
 
-function enter() {
-  if (typeof route.query.join === 'string') link.open({ join: route.query.join.toUpperCase(), name: playerName.value })
-  else if (route.query.create === '1') openRoom()
-}
-function openRoom() {
-  link.open({ create: true, name: playerName.value, setup: { ...setup } })
-}
-function joinPublic() {
-  resign()
-  halt()
-  online.value = false
-  phase.value = 'setup'
-  room.value = null
-  link.open({ join: PUBLIC, name: playerName.value })
-}
-watch(link.status, (status) => {
-  if (status !== 'closed') return
-  if (seat && link.refused.value) {
-    // The round ended without us.
-    seat = undefined
-    remember()
-    away.value = false
-    if (phase.value === 'setup') return enter()
-    trouble.value = 'That battle ended while you were away.'
-  } else if (seat && phase.value !== 'over') {
-    if (!away.value) lose()
-    if (performance.now() - awaySince < 5 * 60000) {
-      retry = setTimeout(comeBack, 1500)
-      return
-    }
-    seat = undefined
-    away.value = false
-  }
-  room.value = null
-  if (online.value) toSetup()
-})
-
-function lose() {
-  away.value = true
-  awaySince = performance.now()
-  letGo()
-}
-function comeBack() {
-  if (seat) link.open({ join: seat.code, back: seat.key, at: battle ? battle.clock - 2 + beats.length : undefined })
-}
-/** Leave the round for good; the computer keeps the army. */
-function resign() {
-  clearTimeout(retry)
-  if (seat) link.send({ quit: true })
-  seat = undefined
-  away.value = false
-  remember()
-}
-function remember() {
-  try {
-    if (seat) sessionStorage.setItem(SEAT, JSON.stringify(seat))
-    else sessionStorage.removeItem(SEAT)
-  } catch {
-    // Storage is blocked; a reload then means a lost seat.
-  }
-}
-function recall() {
-  try {
-    return JSON.parse(sessionStorage.getItem(SEAT) ?? 'null') ?? undefined
-  } catch {
-    return undefined
-  }
-}
 watch(setup, ({ map, bots, rules }) => {
-  const r = room.value
-  if (r && hosting.value && (map !== r.map || bots !== r.bots || RULES.some(([rule]) => rules[rule] !== r.rules[rule]))) link.send({ setup })
+  const now = room.value?.setup
+  if (now && hosting.value && (map !== now.map || bots !== now.bots || RULES.some(([rule]) => rules[rule] !== now.rules[rule]))) settle(setup)
 })
 
 function start() {
-  if (room.value) return link.send({ start: true })
+  if (room.value) return startRoom()
   void begin({
     seed: Math.floor(Math.random() * 2 ** 31),
-    names: rollCall([playerName.value], setup.bots),
+    names: rollCall([playerName.value], setup.bots, GENERALS),
     people: 1,
-    rules: { ...setup.rules },
-    map: chosen.value!.id,
+    setup: { ...setup, rules: { ...setup.rules }, map: chosen.value!.id },
     team: 0,
     key: ''
   })
 }
 
-async function begin(orders: RoundStart, returning = false) {
+async function begin({ setup: { map: id, rules }, ...round }: RoundStart<Setup>, returning = false) {
+  const orders = { ...round, rules }
   halt()
-  const map = maps.value.find(m => m.id === orders.map) ?? maps.value[0]
+  const map = maps.value.find(m => m.id === id) ?? maps.value[0]
   if (!map) return
-  beats = []
-  online.value = !!room.value
   me = orders.team
-  sent = '0'
   lost.value = false
   letGo()
   arena.value = map
   trouble.value = ''
   const fight = () => {
     phase.value = 'fight'
-    heard = performance.now()
     startSong('liquidwar')
   }
   if (returning) fight()
@@ -285,22 +170,9 @@ function loop(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   if (phase.value === 'fight') {
-    due += dt * RATE
     steer()
-    if (online.value) {
-      // Play what arrived at the normal pace, and hurry when a pile builds up. A long absence takes a few frames.
-      const until = performance.now() + 14
-      for (; beats.length && (due >= 1 || (beats.length > 4 && performance.now() < until)); due = Math.max(0, due - 1)) playBeat()
-      if (!beats.length) due = Math.min(due, 1)
-      behind.value = beats.length > 60 ? beats.length : 0
-      // A phone that was locked may still think it is connected.
-      if (seat && !away.value && now - heard > 5000) {
-        lose()
-        comeBack()
-      }
-    } else {
-      for (; due >= 1; due--) battle.step()
-    }
+    if (online.value) advance(now, dt * RATE)
+    else for (due += dt * RATE; due >= 1; due--) battle.step()
     if (now - refreshed > 150 || battle.won >= 0) {
       refreshed = now
       refresh()
@@ -310,9 +182,8 @@ function loop(now: number) {
   view.draw(me, target)
 }
 
-function playBeat() {
-  const beat = beats.shift()
-  if (!battle || !beat) return
+function playBeat(beat: Beat<Order>) {
+  if (!battle) return
   for (const [team, computer] of beat.hands ?? []) battle.hand(team, computer)
   for (const [team, order] of beat.orders) battle.lead(team, order)
   battle.step()
@@ -329,10 +200,7 @@ function steer() {
   if (target) order = [target.x, target.y]
   else for (const key of held) order |= key
   if (!online.value) battle.lead(me, order)
-  else if (String(order) !== sent) {
-    sent = String(order)
-    link.send({ order })
-  }
+  else command(order)
 }
 
 function refresh() {
@@ -356,11 +224,7 @@ function decide() {
   letGo()
   stopSong()
   playSfx('liquidwar.won')
-  if (online.value) link.send({ done: true })
-  seat = undefined
-  clearTimeout(retry)
-  away.value = false
-  remember()
+  if (online.value) done()
   outcome.value = won === me
     ? { title: 'The field is yours', text: 'Every last drop fights under your colour now.' }
     : { title: `${battle.orders.names[won]} wins`, text: 'Nobody fights for you any more. Next time, slip round behind them.' }
@@ -383,16 +247,7 @@ function resume() {
 }
 function hidden() {
   if (document.hidden) pause()
-  if (!seat || phase.value === 'over') return
-  link.send({ away: document.hidden })
-  if (document.hidden) return letGo()
-  sent = ''
-  heard = Math.max(heard, performance.now() - 3500)
-  relieved.value = !lost.value && phase.value === 'fight'
-  clearTimeout(relief)
-  relief = setTimeout(() => {
-    relieved.value = false
-  }, 5000)
+  letGo()
 }
 function letGo() {
   held.clear()
@@ -449,7 +304,6 @@ function drop() {
   pressed = stick.value = undefined
   dragged = 0
 }
-const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
 </script>
 
 <template>
@@ -457,31 +311,7 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
     <div class="tent">
       <section class="orders" aria-label="Round settings">
         <h2 v-if="away">Getting you back into your battle…</h2>
-        <template v-else-if="room && open">
-          <h2>{{ chosen?.name }}</h2>
-          <p class="tip">{{ open.armies }} armies, {{ open.mode.toLowerCase() }}. The last army standing wins, however long it takes. Computer generals fill the empty places.</p>
-          <p class="clock" role="timer">Starts in <b>{{ left }}</b> s</p>
-          <h3>{{ seats }} {{ seats === 1 ? 'player' : 'players' }} in</h3>
-          <ul class="people">
-            <li v-for="(person, i) in room.people" :key="person.id">
-              <i :style="{ background: INKS[i] }" />
-              {{ person.name }}{{ person.id === room.you ? ' (you)' : '' }}
-            </li>
-          </ul>
-          <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="invite('Join my Liquid War battle', url())">{{ copied ? 'Link copied' : 'Bring a friend' }}</Button>
-        </template>
-        <template v-else-if="room">
-          <p class="small">Room code</p>
-          <p class="code">{{ room.code }}</p>
-          <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="invite('Play Liquid War with me', url())">{{ copied ? 'Link copied' : 'Share invite link' }}</Button>
-          <ul class="people">
-            <li v-for="(person, i) in room.people" :key="person.id">
-              <i :style="{ background: INKS[i] }" />
-              {{ person.name }}{{ person.id === room.you ? ' (you)' : '' }}
-              <span v-if="person.id === room.host">Host</span>
-            </li>
-          </ul>
-        </template>
+        <BattleLobby v-else-if="room" :room="room" slug="liquidwar" title="Liquid War" :left="left" :inks="INKS" rule="The last army standing wins, however long it takes. Computer generals fill the empty places." />
         <template v-else>
           <h2>Pick a battlefield</h2>
           <p class="tip">Your army runs to your cursor. Lead it round behind the others: it swallows whatever it surrounds.</p>
@@ -509,16 +339,16 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
 
         <div v-if="!open && !away" class="go">
           <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room?.running" @click="start">Start the battle</Button>
-          <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="!maps.length || link.status.value === 'opening'" @click="openRoom">
-            {{ link.status.value === 'opening' ? 'Opening room…' : 'Open a room' }}
+          <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="!maps.length || opening" @click="create({ ...setup })">
+            {{ opening ? 'Opening room…' : 'Open a room' }}
           </Button>
-          <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || link.status.value === 'opening'" @click="joinPublic">Join the public battle</Button>
+          <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || opening" @click="joinPublic">Join the public battle</Button>
         </div>
         <p v-if="open" class="tip">You lead the army in your colour. Tap or click a spot, or use the arrow keys.</p>
         <p v-else-if="room?.running" role="status">A round is on. You’re in the next one.</p>
         <p v-else-if="room && !hosting" role="status">The host picks the map and starts the battle.</p>
         <p v-else-if="!ready && maps.length" role="status">You need an opponent. Add a general{{ room ? ' or wait for a friend' : '' }}.</p>
-        <p v-if="link.problem.value || trouble" class="problem" role="alert">{{ link.problem.value || trouble }}</p>
+        <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
       </section>
 
       <section class="atlas" aria-label="Maps">
@@ -569,13 +399,7 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
         role="img"
       />
       <span v-if="stick" class="stick" :style="{ left: `${stick.x}px`, top: `${stick.y}px` }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></span>
-      <p v-if="phase === 'fight' && away" class="lost" role="status">The connection dropped. The computer leads your army while we get you back in…</p>
-      <p v-else-if="phase === 'fight' && behind" class="lost" role="status">Catching up with the battle…</p>
-      <div v-else-if="phase === 'fight' && lost" class="lost" data-on="paper" @pointerdown.stop>
-        <p role="status">Your army is gone. {{ open ? 'Watch how it ends, or join the next battle.' : 'The battle goes on until one is left.' }}</p>
-        <Button v-if="open" icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
-      </div>
-      <p v-else-if="phase === 'fight' && relieved" class="lost" role="status">The computer led your army while you were away. It’s yours again.</p>
+      <BattleNotes v-if="phase === 'fight'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your army is gone." yours="The computer led your army while you were away. It’s yours again." @next="online ? joinPublic() : start()" />
     </div>
     <CountIn v-if="phase === 'count'" :count="count">
       <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Tap or click a spot, or use the arrow keys, to lead your army.</p>
@@ -631,54 +455,6 @@ h2 {
 .tip {
   margin-top: 10px;
   color: var(--color-stage-dim);
-}
-h3 {
-  font-size: 20px;
-}
-.clock {
-  margin-block: 18px;
-  font-size: 22px;
-}
-.clock b {
-  display: inline-block;
-  min-width: 2ch;
-  text-align: right;
-  font: 400 46px/1.1 var(--font-display);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-sulphur);
-}
-.people + .btn {
-  margin-top: 16px;
-}
-.small {
-  color: var(--color-stage-dim);
-}
-.code {
-  font: 400 46px/1.1 var(--font-display);
-  margin-bottom: 14px;
-  white-space: nowrap;
-  user-select: all;
-}
-.people {
-  margin-top: 16px;
-}
-.people li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-block: 7px;
-  border-top: 1px solid var(--color-stage-line);
-  overflow-wrap: anywhere;
-}
-.people span {
-  margin-left: auto;
-  color: var(--color-stage-dim);
-}
-.people i {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
 }
 .orders fieldset {
   margin-top: 20px;
@@ -857,19 +633,6 @@ input[type="radio"] {
   inset: 30px;
   border-radius: 50%;
   background: #fdfaf0;
-}
-.lost {
-  position: absolute;
-  top: 10px;
-  max-width: calc(100% - 20px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-  padding: 8px 14px;
-  background: var(--color-stage);
-  border-radius: 4px;
-  cursor: default;
 }
 .hud {
   display: grid;
