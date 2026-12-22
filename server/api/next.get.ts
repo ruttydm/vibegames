@@ -1,6 +1,6 @@
-import { nextMatch } from '../routes/liquidroom'
+import { nextBattle } from '../routes/battle'
 
 export default defineEventHandler((event) => {
   setHeader(event, 'Cache-Control', 'no-store')
-  return nextMatch()
+  return nextBattle()
 })

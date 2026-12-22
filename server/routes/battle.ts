@@ -1,15 +1,18 @@
 import type { Peer } from 'crossws'
-import { RATE, type Order } from '../../app/games/liquidwar/battle'
-import { MAX_TEAMS } from '../../app/games/liquidwar/engine'
-import { PUBLIC, publicBattle, WAIT, type NextMatch } from '../../app/games/liquidwar/lobby'
-import { rollCall, validOrder, validSetup, type Beat, type FromRoom, type RoundStart, type Setup } from '../../app/games/liquidwar/room'
+import { PUBLIC, rollCall, WAIT, type BattleGame, type BattleSetup, type Beat, type FromRoom, type NextBattle, type RoundStart } from '../../app/games/battle'
+import { liquidwar } from '../../app/games/liquidwar/room'
+import { snake } from '../../app/games/snake/room'
+
+const GAMES = { liquidwar, snake } as unknown as Record<string, BattleGame>
+/** The public battle takes turns between these. */
+const ROTATION = ['liquidwar', 'snake']
 
 // The server only deals out what every player wants. Every browser runs the same battle from them.
 interface Seat { id: number; name: string; team: number; key: string; away: boolean }
 interface Round {
   timer: ReturnType<typeof setTimeout>
   start: Omit<RoundStart, 'team' | 'key'>
-  orders: Map<number, Order>
+  orders: [team: number, order: unknown][]
   hands: [team: number, computer: boolean][]
   beats: number
   /** Every beat that wasn't empty, so a returning player can play what they missed. */
@@ -20,37 +23,46 @@ interface Round {
   grace?: ReturnType<typeof setTimeout>
 }
 interface Room {
+  slug: string
+  game: BattleGame
   code: string
   seats: Map<Peer, Seat>
-  setup: Setup
+  setup: BattleSetup
   round?: Round
   next: number
-  /** A public match has no host: the clock starts it, once. */
-  open?: { name: string; mode: string; armies: number; at: number; timer?: ReturnType<typeof setTimeout> }
+  /** A public battle has no host: the clock starts it, once. */
+  open?: { name: string; about: string; size: number; at: number; timer?: ReturnType<typeof setTimeout> }
 }
 const rooms = new Map<string, Room>()
 const joined = new Map<Peer, Room>()
 const COUNT_IN = 3200
 const GRACE = 5 * 60000
-/** Two hours of orders. After that a round goes on, but nobody can come back into it. */
-const LOG = 2 * 3600 * RATE
+/** Two hours of orders at 20 a second. After that a round goes on, but nobody can come back into it. */
+const LOG = 144000
 
-/** The public match that still takes players. As soon as it starts, the next one opens. */
+/** The public battle that still takes players. As soon as it starts, the next one opens. */
 let upcoming: Room | undefined
-let turn = Math.floor(Math.random() * 120)
+let turn = Math.floor(Math.random() * 1000)
+
+function newRoom(slug: string, setup: BattleSetup, open?: Room['open']) {
+  const game = GAMES[slug]!
+  const room: Room = { slug, game, code: roomCode(game.prefix, rooms), seats: new Map(), setup, next: 1, open }
+  rooms.set(room.code, room)
+  return room
+}
 
 function publicRoom() {
   if (!upcoming) {
-    const { setup, ...open } = publicBattle(turn++)
-    upcoming = { code: roomCode('LIQ', rooms), seats: new Map(), setup, next: 1, open: { ...open, at: 0 } }
-    rooms.set(upcoming.code, upcoming)
+    const slug = ROTATION[turn % ROTATION.length]!
+    const { setup, ...open } = GAMES[slug]!.open(Math.floor(turn++ / ROTATION.length))
+    upcoming = newRoom(slug, setup, { ...open, at: 0 })
   }
   return upcoming
 }
 
-export function nextMatch(): NextMatch {
-  const { seats, open } = publicRoom(), { name, mode, armies, at } = open!
-  return { map: name, mode, armies, people: seats.size, starts: at ? Math.max(0, at - Date.now()) : null }
+export function nextBattle(): NextBattle {
+  const { slug, game, seats, open } = publicRoom(), { name, about, at } = open!
+  return { game: slug, title: game.title, name, about, people: seats.size, starts: at ? Math.max(0, at - Date.now()) : null }
 }
 
 const tell = (peer: Peer, body: FromRoom) => void peer.send(JSON.stringify(body))
@@ -59,9 +71,9 @@ const fighting = (room: Room) => [...room.seats.values()].some(seat => seat.team
 
 function show(room: Room) {
   const people = [...room.seats.values()].map(({ id, name }) => ({ id, name }))
-  const open = room.open && { mode: room.open.mode, armies: room.open.armies, starts: Math.max(0, room.open.at - Date.now()) }
+  const open = room.open && { name: room.open.name, about: room.open.about, starts: Math.max(0, room.open.at - Date.now()) }
   for (const [peer, seat] of room.seats) {
-    tell(peer, { room: { code: room.code, you: seat.id, host: people[0]!.id, people, running: !!room.round, open, ...room.setup } })
+    tell(peer, { room: { code: room.code, you: seat.id, host: people[0]!.id, people, running: !!room.round, setup: room.setup, open } })
   }
 }
 
@@ -77,32 +89,30 @@ function finish(room: Room) {
 
 function start(room: Room) {
   const seats = [...room.seats]
-  const bots = room.open ? Math.max(0, room.open.armies - seats.length) : room.setup.bots
-  const names = rollCall(seats.map(([, seat]) => seat.name), bots)
+  const bots = room.open ? Math.max(0, room.open.size - seats.length) : room.setup.bots
+  const names = rollCall(seats.map(([, seat]) => seat.name), bots, room.game.computers)
   if (names.length < 2) return
   if (room === upcoming) upcoming = undefined
-  const { map, rules } = room.setup
   const seed = Math.floor(Math.random() * 2147483646) + 1
   const beat = () => {
     const round = room.round
     if (!round) return
-    const beat: Beat = { orders: [...round.orders] }
+    const beat: Beat = { orders: round.orders.splice(0) }
     if (round.hands.length) beat.hands = round.hands.splice(0)
-    round.orders.clear()
     if ((beat.orders.length || beat.hands) && round.beats < LOG) round.log.push([round.beats, beat])
     round.beats++
     const data = JSON.stringify({ beat } satisfies FromRoom)
     for (const [peer, seat] of room.seats) if (seat.team >= 0) peer.send(data)
   }
   const round: Round = room.round = {
-    start: { seed, names, people: seats.length, rules, map },
-    orders: new Map(),
+    start: { seed, names, people: seats.length, setup: room.setup },
+    orders: [],
     hands: [],
     beats: 0,
     log: [],
     lost: new Map(),
     timer: setTimeout(() => {
-      round.timer = setInterval(beat, 1000 / RATE)
+      round.timer = setInterval(beat, 1000 / room.game.rate)
     }, COUNT_IN)
   }
   seats.forEach(([, seat], team) => {
@@ -112,11 +122,19 @@ function start(room: Room) {
   for (const [peer, { team, key }] of seats) tell(peer, { start: { ...round.start, team, key } })
 }
 
+/** At most this many orders from one player in a tick */
+const HASTE = 4
+function take({ game, round }: Room, team: number, order: unknown) {
+  const { orders } = round!, own = orders.filter(([who]) => who === team)
+  if (game.every ? own.length < HASTE : !own.length) orders.push([team, order])
+  else if (!game.every) own[0]![1] = order
+}
+
 /** The computer leads an army while its player is away. */
 function hand(round: Round, seat: Seat, away: boolean) {
   if (seat.away === away) return
   seat.away = away
-  round.orders.delete(seat.team)
+  round.orders = round.orders.filter(([team]) => team !== seat.team)
   round.hands.push([seat.team, away])
 }
 
@@ -182,19 +200,20 @@ export default defineWebSocketHandler({
     if (!data || typeof data !== 'object') return
     let room = joined.get(peer)
     if (!room) {
+      const slug = String(data.game)
       if (typeof data.back === 'string') return comeBack(peer, data.join, data.back, data.at)
       if (data.create === true) {
-        const setup = validSetup(data.setup)
+        const setup = Object.hasOwn(GAMES, slug) && GAMES[slug]!.validSetup(data.setup)
         if (!setup) return tell(peer, { error: 'setup' })
-        room = { code: roomCode('LIQ', rooms), seats: new Map(), setup, next: 1 }
-        rooms.set(room.code, room)
+        room = newRoom(slug, setup)
       } else {
         room = data.join === PUBLIC ? publicRoom() : rooms.get(data.join)
-        // A public match that has begun takes nobody in, but the next one does.
+        // A public battle that has begun takes nobody in, but the next one does.
         if (room?.open) room = publicRoom()
+        if (room && room.slug !== slug) return tell(peer, { moved: room.slug })
       }
       if (!room) return tell(peer, { error: 'missing' })
-      if (room.seats.size >= MAX_TEAMS) return tell(peer, { error: 'full' })
+      if (room.seats.size >= room.game.seats) return tell(peer, { error: 'full' })
       room.seats.set(peer, { id: room.next++, name: guestName(data.name), team: -1, key: '', away: false })
       joined.set(peer, room)
       // Whoever comes in doesn't wait for a round that everyone else dropped out of.
@@ -204,7 +223,7 @@ export default defineWebSocketHandler({
         if (room.seats.size === 1) {
           open.at = Date.now() + WAIT
           open.timer = setTimeout(begin, WAIT)
-        } else if (room.seats.size === MAX_TEAMS) {
+        } else if (room.seats.size === room.game.seats) {
           clearTimeout(open.timer)
           begin()
           return
@@ -216,8 +235,8 @@ export default defineWebSocketHandler({
     if (room.round) {
       if (seat.team < 0) return
       if (typeof data.away === 'boolean') hand(room.round, seat, data.away)
-      else if (validOrder(data.order)) {
-        if (!seat.away) room.round.orders.set(seat.team, data.order)
+      else if (room.game.validOrder(data.order)) {
+        if (!seat.away) take(room, seat.team, data.order)
       } else if (data.quit === true) retire(room, seat)
       else if (data.done === true) {
         // Strangers can't end each other's battle, so in public everyone is done on their own.
@@ -228,7 +247,7 @@ export default defineWebSocketHandler({
         }
       }
     } else if (!room.open && host(room) === peer) {
-      const setup = validSetup(data.setup)
+      const setup = room.game.validSetup(data.setup)
       if (setup) {
         room.setup = setup
         show(room)

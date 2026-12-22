@@ -78,8 +78,9 @@ useHead({
           <CodeForm />
         </div>
         <div>
-          <h2>Waiting for players</h2>
-          <OpenRooms />
+          <h2>Or open your own</h2>
+          <p>Five games have rooms. You get a code, your friends type it, and you start when everyone is in.</p>
+          <Button to="/multiplayer" size="lg" variant="line" icon="mdi:account-multiple-plus">Pick a game</Button>
         </div>
       </div>
     </section>

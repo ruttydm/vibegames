@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import type { NextMatch } from '~/games/liquidwar/lobby'
+import { gamePath } from '~/composables/useGames'
+import { PUBLIC, type NextBattle } from '~/games/battle'
 
 /** The public match that is about to start, on any page. */
-const next = ref<NextMatch>()
+const { data: next } = await useFetch<NextBattle>('/api/next')
+const game = computed(() => useGames().getGameBySlug(next.value?.game ?? 'liquidwar')!)
 const starts = ref(0)
 const left = useCountdown(starts)
 let timer: ReturnType<typeof setInterval>
@@ -10,7 +12,7 @@ let timer: ReturnType<typeof setInterval>
 async function look() {
   if (document.hidden) return
   try {
-    next.value = await $fetch<NextMatch>('/api/next')
+    next.value = await $fetch<NextBattle>('/api/next')
     starts.value = next.value.starts === null ? 0 : Date.now() + next.value.starts
   } catch {
     next.value = undefined
@@ -28,26 +30,26 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="next" data-on="ink" aria-labelledby="next-match">
+  <section class="next" :data-on="game.on" :style="{ '--ground': game.ground }" aria-labelledby="next-match">
     <div class="wrap">
-      <img src="/games/liquidwar/thumbnail.svg" alt="" width="320" height="180">
+      <img :src="game.thumbnail" alt="" width="320" height="180">
       <div class="what">
-        <h2 id="next-match">Next battle{{ next ? ': ' + next.map : '' }}</h2>
+        <h2 id="next-match">Next battle{{ next ? ': ' + next.name : '' }}</h2>
         <p>
-          <template v-if="next">Liquid War, {{ next.armies }} armies, {{ next.mode.toLowerCase() }}. </template>
-          <template v-if="next?.starts != null"><b>{{ next.people }} {{ next.people === 1 ? 'player' : 'players' }} in, starts in {{ left }} s</b></template>
-          <template v-else>Anyone can join. The last army standing wins.</template>
+          <template v-if="next">{{ next.title }}, {{ next.about }}. </template>
+          <template v-if="next && starts"><b>{{ next.people }} {{ next.people === 1 ? 'player' : 'players' }} in, starts in {{ left }} s</b></template>
+          <template v-else>Anyone can join. The last one standing wins.</template>
         </p>
       </div>
-      <Button to="/games/liquidwar?join=PUBLIC" icon="mdi:sword-cross">Join the battle</Button>
+      <Button :to="`${gamePath(game)}?join=${PUBLIC}`" icon="mdi:sword-cross">Join the battle</Button>
     </div>
   </section>
 </template>
 
 <style scoped>
 .next {
-  background: #ff8fc0;
-  color: var(--color-ink);
+  background: var(--ground);
+  color: var(--on);
 }
 .wrap {
   display: flex;

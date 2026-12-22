@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { once, on } from 'node:events'
 
 const base = new URL(process.argv[2])
-const endpoint = new URL('/_ws', base)
+const endpoint = new URL('/_party', base)
 endpoint.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
 const signal = AbortSignal.timeout(20000)
 
@@ -20,53 +20,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'li
   assert.match(await get('/games/' + slug), /<title>.*VibeGames/)
 }
 await get('/multiplayer')
-assert.ok(Array.isArray(JSON.parse(await get('/api/lobbies'))))
 
-async function connect() {
-  const socket = new WebSocket(endpoint)
-  await once(socket, 'open', { signal })
-  const messages = on(socket, 'message', { signal })
-  return {
-    close: () => socket.close(),
-    send: (type, payload = {}) => socket.send(JSON.stringify({ type, payload })),
-    async receive(expected) {
-      while (true) {
-        const { value: [event] } = await messages.next()
-        const { type, payload } = JSON.parse(event.data)
-        assert.notEqual(type, 'error', payload?.message)
-        if (type === expected) return payload
-      }
-    }
-  }
-}
-
-const host = await connect()
-const guest = await connect()
-try {
-  host.send('create_lobby', { gameSlug: 'snake' })
-  const { lobbyId } = await host.receive('lobby_created')
-  guest.send('join_lobby', { lobbyId })
-  const { player } = await guest.receive('lobby_joined')
-  guest.send('player_ready', { ready: true })
-  await host.receive('player_ready_changed')
-  host.send('start_game')
-  await guest.receive('game_started')
-  guest.send('game_action', { action: 'direction', data: { direction: 'up' } })
-  const frame = await host.receive('game_state_sync')
-  assert.deepEqual(frame, await guest.receive('game_state_sync'))
-  assert.equal(frame.state.snakes.find(s => s.id === player.id).direction, 'up')
-  guest.send('leave_lobby')
-  await guest.receive('lobby_left')
-  await host.receive('game_ended')
-  host.send('leave_lobby')
-  await host.receive('lobby_left')
-
-} finally {
-  guest.close()
-  host.close()
-}
-
-endpoint.pathname = '/_party'
 async function partyClient() {
   const socket = new WebSocket(endpoint)
   await once(socket, 'open', { signal })
@@ -97,7 +51,7 @@ try {
   replacement.send({ type: 'resume', ticket, code })
   assert.equal((await replacement.receive()).id, id)
   assert.equal((await tv.receive()).show.guests[0].online, true)
-  console.log('Catalog, shared Snake match and party reconnect checks passed.')
+  console.log('Catalog and party reconnect checks passed.')
 } finally {
   tv.close()
   phone.close()
@@ -182,15 +136,15 @@ try {
   evoGuest.close()
 }
 
-const general = await simulationPeer('/liquidroom')
-const rival = await simulationPeer('/liquidroom')
+const general = await simulationPeer('/battle')
+const rival = await simulationPeer('/battle')
 try {
   const rules = { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 }
   const setup = { map: 'world1', bots: 1, rules }
-  general.send({ create: true, name: 'Ann', setup })
+  general.send({ game: 'liquidwar', create: true, name: 'Ann', setup })
   const { room } = await general.read()
   assert.match(room.code, /^LIQ-[A-Z0-9]{4}$/)
-  rival.send({ join: room.code, name: 'Bo' })
+  rival.send({ game: 'liquidwar', join: room.code, name: 'Bo' })
   assert.equal((await rival.read()).room.host, room.you)
   assert.equal((await general.read()).room.people.length, 2)
   general.send({ start: true })
@@ -220,37 +174,66 @@ try {
   rival.close()
 }
 
+const racer = await simulationPeer('/battle'), chaser = await simulationPeer('/battle')
+try {
+  racer.send({ game: 'snake', create: true, name: 'Ann', setup: { field: 'meadow', bots: 2 } })
+  const { room } = await racer.read()
+  assert.match(room.code, /^SNAK-[A-Z0-9]{4}$/)
+  // A code opens its own game, whichever page it is typed on.
+  chaser.send({ game: 'liquidwar', join: room.code, name: 'Bo' })
+  assert.deepEqual(await chaser.read(), { moved: 'snake' })
+  chaser.send({ game: 'snake', join: room.code, name: 'Bo' })
+  assert.equal((await chaser.read()).room.setup.field, 'meadow')
+  await racer.read()
+  racer.send({ start: true })
+  await racer.read()
+  assert.equal((await racer.read()).start.names.length, 4)
+  // Two quick turns both count, and they keep their order.
+  for (const order of [0, 9, 3]) racer.send({ order })
+  assert.deepEqual((await racer.read()).beat, { orders: [[0, 0], [0, 3]] })
+  console.log('Snake turns passed on in order.')
+} finally {
+  racer.close()
+  chaser.close()
+}
+
 const first = JSON.parse(await get('/api/next'))
 assert.equal(first.people, 0)
 assert.equal(first.starts, null)
-const crowd = await Promise.all(Array.from({ length: 33 }, () => simulationPeer('/liquidroom')))
+const crowd = await Promise.all(Array.from({ length: 33 }, () => simulationPeer('/battle')))
 try {
   const [ann, bo] = crowd
-  ann.send({ join: 'PUBLIC', name: 'Ann' })
+  const { game } = first, seats = game === 'snake' ? 16 : 32
+  ann.send({ game, join: 'PUBLIC', name: 'Ann' })
   const { room } = await ann.read()
-  assert.ok(room.open.starts > 0 && room.open.armies === first.armies)
+  assert.ok(room.open.starts > 0 && room.open.about === first.about && room.open.name === first.name)
   // Nobody is the host, so nobody can change the match or start it early.
   ann.send({ start: true })
-  ann.send({ setup: { map: 'empty', bots: 1, rules: room.rules } })
-  bo.send({ join: room.code, name: 'Bo' })
+  ann.send({ setup: { ...room.setup, bots: 1 } })
+  bo.send({ game, join: room.code, name: 'Bo' })
   const { room: joined } = await bo.read()
-  assert.equal(joined.map, room.map)
+  assert.deepEqual(joined.setup, room.setup)
   assert.equal(joined.people.length, 2)
   assert.equal(joined.running, false)
   assert.equal(JSON.parse(await get('/api/next')).people, 2)
   // A full room doesn't wait for the clock.
-  for (const peer of crowd.slice(2, 32)) peer.send({ join: 'PUBLIC', name: 'Extra' })
+  for (const peer of crowd.slice(2, seats)) peer.send({ game, join: 'PUBLIC', name: 'Extra' })
   const until = async (peer, key) => {
     for (;;) {
       const message = await peer.read()
       if (key in message) return message[key]
     }
   }
-  assert.equal((await until(ann, 'start')).people, 32)
+  assert.equal((await until(ann, 'start')).people, seats)
   await until(bo, 'start')
   const { key, team } = await until(crowd[2], 'start')
-  crowd[32].send({ join: room.code, name: 'Late' })
-  const { room: following } = await crowd[32].read()
+  // The next battle is another game, and the server says which.
+  const late = crowd[seats]
+  late.send({ game, join: room.code, name: 'Late' })
+  const { moved } = await late.read()
+  assert.ok(moved && moved !== game)
+  late.send({ game: moved, join: 'PUBLIC', name: 'Late' })
+  const { room: following } = await late.read()
   assert.notEqual(following.code, room.code)
   assert.equal(following.people.length, 1)
   // One player saying it's over doesn't end it for the others.
@@ -266,11 +249,11 @@ try {
   // A dropped player leaves the army to the computer, and gets it back with what they missed.
   crowd[2].close()
   assert.deepEqual(await change(), [[team, true]])
-  const thief = await simulationPeer('/liquidroom'), back = await simulationPeer('/liquidroom')
+  const thief = await simulationPeer('/battle'), back = await simulationPeer('/battle')
   crowd.push(thief, back)
-  thief.send({ join: room.code, back: 'guess' })
+  thief.send({ game, join: room.code, back: 'guess' })
   assert.deepEqual(await thief.read(), { error: 'over' })
-  back.send({ join: room.code, back: key })
+  back.send({ game, join: room.code, back: key })
   const again = await until(back, 'start')
   assert.equal(again.team, team)
   const missed = await until(back, 'missed')

@@ -1,0 +1,218 @@
+import { PUBLIC, type Beat, type BattleSetup, type FromRoom, type RoomState, type RoundStart } from '~/games/battle'
+
+const SEAT = 'vibegames.seat'
+const PATIENCE = 5 * 60000
+
+interface Hooks<S extends BattleSetup, O> {
+  /** A round starts; `returning` when you come back into one that already runs. */
+  begin: (start: RoundStart<S>, returning: boolean) => void
+  /** Play one tick. */
+  play: (beat: Beat<O>) => void
+  /** Ticks played so far, or undefined while there is no battle to go on with. */
+  played: () => number | undefined
+  /** Back to the setup screen. */
+  stop: () => void
+  /** The room, or its settings, changed. */
+  changed?: (room: RoomState<S>, joined: boolean) => void
+}
+
+/** The player's side of a battle room: joining, sending orders, and getting back in after a lost connection. */
+export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S, O>) {
+  const { playerName } = usePlayer()
+  const route = useRoute()
+  const room = shallowRef<RoomState<S> | null>(null)
+  /** Set in the public battle, where nobody is the host. */
+  const open = computed(() => room.value?.open)
+  const hosting = computed(() => !room.value || (!open.value && room.value.host === room.value.you))
+  const starts = ref(0)
+  const left = useCountdown(starts)
+  /** A round with other people is on. */
+  const online = ref(false)
+  /** The connection is gone and we are trying to get back. */
+  const away = ref(false)
+  /** Ticks still to play while catching up. */
+  const behind = ref(0)
+  /** The computer led your side while the tab was hidden. */
+  const relieved = ref(false)
+  const trouble = ref('')
+
+  let seat: { code: string; key: string } | undefined
+  let beats: Beat<O>[] = []
+  let sent = '', heard = 0, awaySince = 0, due = 0
+  let retry: ReturnType<typeof setTimeout> | undefined, relief: ReturnType<typeof setTimeout> | undefined
+  let creating: (() => void) | undefined
+
+  const link = useGameRoom<FromRoom<S, O>>('/battle', (message) => {
+    if ('room' in message) {
+      const joined = !!room.value && message.room.people.length > room.value.people.length
+      room.value = message.room
+      if (message.room.open) starts.value = Date.now() + message.room.open.starts
+      hooks.changed?.(message.room, joined)
+    } else if ('start' in message) {
+      seat = { code: room.value!.code, key: message.start.key }
+      remember()
+      online.value = true
+      beats = []
+      sent = ''
+      due = 0
+      heard = Infinity
+      hooks.begin(message.start, away.value)
+    } else if ('missed' in message) {
+      const { beats: count, log } = message.missed, from = beats.length
+      for (let i = 0; i < count; i++) beats.push({ orders: [] })
+      for (const [at, beat] of log) beats[from + at] = beat
+      away.value = false
+      heard = performance.now()
+      sent = ''
+      if (document.hidden) link.send({ away: true })
+    } else if ('beat' in message) {
+      heard = performance.now()
+      beats.push(message.beat)
+      if (document.hidden && beats.length < 50 && hooks.played() !== undefined) while (beats.length) hooks.play(beats.shift()!)
+    } else if ('moved' in message) {
+      link.close()
+      void navigateTo(`/games/${message.moved}?join=${PUBLIC}`, { replace: true })
+    }
+  })
+
+  /** Follow the address: a code, the public battle, or a new room. Goes back into a round that is still yours. */
+  function enter(create?: () => S) {
+    if (create) creating = () => openRoom(create())
+    const code = typeof route.query.join === 'string' ? route.query.join.toUpperCase() : ''
+    seat = recall()
+    if (seat && code && (code === PUBLIC || code === seat.code)) {
+      lose()
+      comeBack()
+    } else follow()
+  }
+  function follow() {
+    if (typeof route.query.join === 'string') link.open({ game: slug, join: route.query.join.toUpperCase(), name: playerName.value })
+    else if (route.query.create === '1') creating?.()
+  }
+  function openRoom(setup: S) {
+    link.open({ game: slug, create: true, name: playerName.value, setup })
+  }
+  async function joinPublic() {
+    resign()
+    hooks.stop()
+    room.value = null
+    if (route.query.join !== PUBLIC) await navigateTo({ path: route.path, query: { join: PUBLIC } }, { replace: true })
+    link.open({ game: slug, join: PUBLIC, name: playerName.value })
+  }
+
+  watch(link.status, (status) => {
+    if (status !== 'closed') return
+    if (seat && link.refused.value) {
+      // The round ended without us.
+      const fresh = !online.value
+      forget()
+      if (fresh) return follow()
+      trouble.value = 'That battle ended while you were away.'
+    } else if (seat) {
+      if (!away.value) lose()
+      if (performance.now() - awaySince < PATIENCE) {
+        retry = setTimeout(comeBack, 1500)
+        return
+      }
+      forget()
+    }
+    room.value = null
+    if (online.value) {
+      online.value = false
+      hooks.stop()
+    }
+  })
+
+  function lose() {
+    away.value = true
+    awaySince = performance.now()
+  }
+  function comeBack() {
+    const played = online.value ? hooks.played() : undefined
+    if (seat) link.open({ game: slug, join: seat.code, back: seat.key, at: played === undefined ? undefined : played + beats.length })
+  }
+  function forget() {
+    clearTimeout(retry)
+    seat = undefined
+    away.value = false
+    behind.value = 0
+    remember()
+  }
+  /** Leave the round for good; the computer takes your side. */
+  function resign() {
+    if (seat) link.send({ quit: true })
+    forget()
+    online.value = false
+  }
+  /** Your browser saw the end. */
+  function done() {
+    link.send({ done: true })
+    forget()
+  }
+  function remember() {
+    try {
+      if (seat) sessionStorage.setItem(SEAT, JSON.stringify(seat))
+      else sessionStorage.removeItem(SEAT)
+    } catch {
+      // Storage is blocked; a reload then means a lost seat.
+    }
+  }
+  function recall() {
+    try {
+      return JSON.parse(sessionStorage.getItem(SEAT) ?? 'null') ?? undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Send an order when it differs from the last one, or always. */
+  function order(value: O, again = false) {
+    if (!again && JSON.stringify(value) === sent) return
+    sent = JSON.stringify(value)
+    link.send({ order: value })
+  }
+
+  /** Play what arrived at the normal pace, and hurry when a pile builds up. A long absence takes a few frames. */
+  function advance(now: number, ticks: number) {
+    due += ticks
+    if (heard === Infinity) heard = now
+    const until = performance.now() + 14
+    for (; beats.length && (due >= 1 || (beats.length > 4 && performance.now() < until)); due = Math.max(0, due - 1)) hooks.play(beats.shift()!)
+    if (!beats.length) due = Math.min(due, 1)
+    behind.value = beats.length > 60 ? beats.length : 0
+    // A phone that was locked may still think it is connected.
+    if (seat && !away.value && now - heard > 5000) {
+      lose()
+      comeBack()
+    }
+  }
+  /** How far we are into the next tick, from 0 to 1. */
+  const part = () => Math.min(1, due)
+
+  function hidden() {
+    if (!seat) return
+    link.send({ away: document.hidden })
+    if (document.hidden) return
+    sent = ''
+    heard = Math.max(heard, performance.now() - 3500)
+    relieved.value = true
+    clearTimeout(relief)
+    relief = setTimeout(() => {
+      relieved.value = false
+    }, 5000)
+  }
+  onMounted(() => document.addEventListener('visibilitychange', hidden))
+  onBeforeUnmount(() => {
+    resign()
+    clearTimeout(relief)
+    document.removeEventListener('visibilitychange', hidden)
+  })
+
+  return {
+    room, open, hosting, left, online, away, behind, relieved, trouble, problem: link.problem,
+    opening: computed(() => link.status.value === 'opening'),
+    enter, create: openRoom, joinPublic, resign, done, order, advance, part,
+    start: () => link.send({ start: true }),
+    settle: (setup: S) => link.send({ setup })
+  }
+}
