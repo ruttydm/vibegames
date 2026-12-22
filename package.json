@@ -5,6 +5,7 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
+    "engine": "cd app/games/liquidwar/rust && cargo build --release --locked --target-dir ../../../../node_modules/.cache/liquidwar && install -m 644 ../../../../node_modules/.cache/liquidwar/wasm32-unknown-unknown/release/liquidwar.wasm ../engine.wasm",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",

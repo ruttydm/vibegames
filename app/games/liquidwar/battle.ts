@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { DOWN, LEFT, LiquidWar, RIGHT, UP, type Floor, type Rules } from './engine'
+import type { Engine, Floor, Rules } from './engine'
 
 /** Battle ticks per second, as on the original server. */
 export const RATE = 20
@@ -12,74 +12,90 @@ export interface Orders {
   rules: Rules
 }
 
+/** Keys to hold, or a spot to go to. */
 export type Order = number | [x: number, y: number]
 
-const WORD = (1n << 64n) - 1n
-interface Plan { x: number; y: number; go: number; rest: number }
+export interface Cursor { x: number; y: number; active: boolean }
 
-/** One round: the engine and its computer players. The same orders and keys always give the same round. */
-export class Battle extends LiquidWar {
-  private seed: bigint
-  private plans: Plan[]
+/** One round, played by the Rust engine in rust/. The same orders always give the same round. */
+export class Battle {
+  /** Ticks, counted from 2 as in the original. */
+  clock = 2
   /** The last team standing, once there is one. */
   won = -1
+  readonly w: number
+  readonly h: number
+  /** Fighters in all. The four lists after it have one entry each, and look straight into the engine's memory. */
+  readonly army: number
+  readonly fx: Int16Array
+  readonly fy: Int16Array
+  readonly health: Int16Array
+  readonly team: Int8Array
+  /** Fighters per team, as counted during the last tick. */
+  readonly count: Int32Array
+  readonly cursors: Cursor[]
+  private readonly marks: Int32Array
 
-  constructor(floor: Floor, readonly orders: Orders) {
-    super(floor, orders.names.length, { ...orders.rules })
-    this.seed = BigInt(orders.seed || 1)
-    this.plans = orders.names.map(() => ({ x: 0, y: 0, go: 0, rest: 0 }))
+  private constructor(private engine: Engine, private self: number, floor: Floor, readonly orders: Orders) {
+    const { buffer } = engine.memory, teams = orders.names.length
+    this.w = floor.w
+    this.h = floor.h
+    this.army = engine.army(self)
+    this.fx = new Int16Array(buffer, engine.fx(self), this.army)
+    this.fy = new Int16Array(buffer, engine.fy(self), this.army)
+    this.health = new Int16Array(buffer, engine.health(self), this.army)
+    this.team = new Int8Array(buffer, engine.sides(self), this.army)
+    this.count = new Int32Array(buffer, engine.count(self), teams)
+    this.marks = new Int32Array(buffer, engine.cursors(self), teams * engine.cursor_size())
+    this.cursors = orders.names.map(() => ({ x: 0, y: 0, active: true }))
+    this.look()
   }
 
-  private random(below: number) {
-    this.seed ^= this.seed << 13n & WORD
-    this.seed ^= this.seed >> 7n
-    this.seed ^= this.seed << 17n & WORD
-    return Number(this.seed % BigInt(below))
+  /** `module` is engine.wasm. Every battle gets memory of its own, which goes when the battle does. */
+  static async open(module: WebAssembly.Module, floor: Floor, orders: Orders) {
+    const engine = (await WebAssembly.instantiate(module)).exports as unknown as Engine
+    const { w, h, open } = floor, { names, people, seed, rules } = orders
+    const at = engine.floor(open.length)
+    new Uint8Array(engine.memory.buffer, at, open.length).set(open)
+    const { attack, defense, health, influence, army, speed } = rules
+    const self = engine.open(at, w, h, names.length, people, seed, attack, defense, health, influence, army, speed)
+    return new Battle(engine, self, floor, orders)
   }
 
-  /** What a player wants: keys to hold, or a spot to go to. */
-  lead(team: number, order: Order) {
-    const cursor = this.cursors[team]!
-    cursor.keys = typeof order === 'number' ? order : 0
-    cursor.aim = typeof order === 'number' ? undefined : { x: order[0], y: order[1] }
+  private look() {
+    const size = this.engine.cursor_size()
+    this.cursors.forEach((cursor, team) => {
+      cursor.x = this.marks[team * size]!
+      cursor.y = this.marks[team * size + 1]!
+      cursor.active = !!this.marks[team * size + 2]
+    })
   }
 
   step() {
     if (this.won >= 0) return
-    for (let team = this.orders.people; team < this.teams; team++) this.cursors[team]!.keys = this.think(team)
-    this.tick()
-    if (this.clock <= 100) return
-    const last = this.team[0]!
-    if (this.team.every(team => team === last)) this.won = last
+    this.won = this.engine.step(this.self)
+    this.clock++
+    this.look()
   }
 
-  /** Go for one of the nearest enemies in a random handful, then hold still while the army piles in. */
-  private think(team: number) {
-    const plan = this.plans[team]!, { x, y } = this.cursors[team]!
-    const towards = () => (y > plan.y ? UP : 0) | (y < plan.y ? DOWN : 0) | (x < plan.x ? RIGHT : 0) | (x > plan.x ? LEFT : 0)
-    if (plan.rest > 0) {
-      plan.rest--
-      return 0
-    }
-    if (plan.go > 0) {
-      const there = Math.abs(x - plan.x) <= 2 && Math.abs(y - plan.y) <= 2
-      plan.go = there ? 0 : plan.go - 1
-      if (!plan.go) plan.rest = 40 + this.random(80)
-      return there ? 0 : towards()
-    }
-    const seen: { x: number; y: number; far: number }[] = []
-    for (let i = 0; i < 10_000 && seen.length < 20; i++) {
-      const f = this.random(this.army)
-      if (this.health[f]! <= 0 || this.team[f] === team) continue
-      const spot = { x: this.fx[f]!, y: this.fy[f]! }
-      seen.push({ ...spot, far: Math.abs(spot.x - x) + Math.abs(spot.y - y) })
-    }
-    if (!seen.length) return 0
-    seen.sort((a, b) => a.far - b.far)
-    const pick = seen[this.random(Math.min(5, seen.length))]!
-    plan.x = pick.x
-    plan.y = pick.y
-    plan.go = Math.min(100, Math.max(Math.abs(pick.x - x), Math.abs(pick.y - y))) + 5
-    return towards()
+  lead(team: number, order: Order) {
+    if (typeof order === 'number') this.engine.lead(this.self, team, order, 0, 0)
+    else this.engine.lead(this.self, team, 0, ...order)
+  }
+
+  /** Cursor pixels per tick. */
+  set speed(pixels: number) {
+    this.engine.speed(this.self, pixels)
+  }
+
+  /** The floor closest to a point. */
+  near(x: number, y: number): [number, number] {
+    const spot = this.engine.near(this.self, x, y)
+    return [spot & 0xffff, spot >> 16]
+  }
+
+  /** A number that differs as soon as two battles differ. */
+  checksum() {
+    return this.engine.checksum(this.self) >>> 0
   }
 }

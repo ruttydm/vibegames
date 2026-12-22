@@ -28,6 +28,10 @@ jobs:
         with:
           bun-version: '1.3.5'
       - run: bun install --frozen-lockfile
+      - name: Check that engine.wasm is what the Rust source builds
+        run: |
+          bun run engine
+          git diff --exit-code --stat -- app/games/liquidwar/engine.wasm
       - run: bun run lint
       - run: bun run typecheck
       - run: bun test

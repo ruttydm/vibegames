@@ -6,6 +6,7 @@ import { tilesOf } from '../app/games/liquidwar/look'
 import { unpack, type BattleMap } from '../app/games/liquidwar/maps'
 import { rollCall, validOrder, validSetup } from '../app/games/liquidwar/room'
 
+const engine = await WebAssembly.compile(await Bun.file('app/games/liquidwar/engine.wasm').arrayBuffer())
 const files = 'public/games/liquidwar/'
 const maps: BattleMap[] = await Bun.file(files + 'maps.json').json()
 const floor = (id: string) => unpack(maps.find(map => map.id === id)!)
@@ -39,10 +40,10 @@ test.each([
 ])('the battle matches the original on %s', async (id, teams, people, ticks, set, sums) => {
   const [attack, defense, health, influence, army, speed] = set as [number, number, number, number, number, number]
   const rules = { attack, defense, health, influence, army, speed }
-  const battle = new Battle(await floor(id), { seed: 12345, names: Array(teams).fill(''), people, rules })
+  const battle = await Battle.open(engine, await floor(id), { seed: 12345, names: Array(teams).fill(''), people, rules })
   const seen = [battle.checksum()]
   for (let i = 0; i < ticks && battle.won < 0; i++) {
-    for (let t = 0; t < people; t++) battle.cursors[t]!.keys = Math.imul((Math.trunc(i / 40) + 1) * (t * 7 + 3), 2654435761) >>> 28
+    for (let t = 0; t < people; t++) battle.lead(t, Math.imul((Math.trunc(i / 40) + 1) * (t * 7 + 3), 2654435761) >>> 28)
     battle.step()
     if ((i + 1) % (ticks / 5) === 0 || battle.won >= 0) seen.push(battle.checksum())
   }
@@ -51,13 +52,32 @@ test.each([
 })
 
 test('a cursor walks to a tapped spot at the speed of the keys, and stops right on it', async () => {
-  const battle = new Battle(await floor('2d'), { seed: 1, names: ['', ''], people: 2, rules: { ...CLASSIC, speed: 4 } })
+  const battle = await Battle.open(engine, await floor('2d'), { seed: 1, names: ['', ''], people: 2, rules: { ...CLASSIC, speed: 4 } })
   const cursor = battle.cursors[0]!, { x, y } = cursor
   battle.lead(0, [x + 30, y + 7])
   battle.step()
   expect([cursor.x, cursor.y]).toEqual([x + 4, y + 4])
   for (let i = 0; i < 20; i++) battle.step()
   expect([cursor.x, cursor.y]).toEqual([x + 30, y + 7])
+  battle.speed = 1
+  battle.lead(0, 0)
+  battle.step()
+  expect([cursor.x, cursor.y]).toEqual([x + 30, y + 7])
+  battle.lead(0, [x, y])
+  battle.step()
+  expect([cursor.x, cursor.y]).toEqual([x + 29, y + 6])
+})
+
+test('the nearest floor to a wall is floor, and floor stays where it is', async () => {
+  const { w, h, open } = await floor('2d')
+  const battle = await Battle.open(engine, { w, h, open }, { seed: 1, names: ['', ''], people: 2, rules: CLASSIC })
+  for (let y = 1; y < h; y += 17) {
+    for (let x = 1; x < w; x += 13) {
+      const [nx, ny] = battle.near(x, y)
+      expect(open[ny * w + nx]).toBe(1)
+      if (open[y * w + x]) expect([nx, ny]).toEqual([x, y])
+    }
+  }
 })
 
 test('room settings are checked and teams fill up with generals', () => {
