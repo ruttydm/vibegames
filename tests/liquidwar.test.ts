@@ -86,7 +86,7 @@ test('the computer takes over from a player who left, the same way in every brow
     const battle = await Battle.open(engine, await floor('2d'), { seed: 9, names: ['', '', ''], people: 2, rules: CLASSIC })
     battle.lead(1, [60, 60])
     for (let i = 0; i < 30; i++) battle.step()
-    if (quits) battle.quit(1)
+    if (quits) battle.hand(1, true)
     const { x, y } = battle.cursors[1]!
     for (let i = 0; i < 400; i++) battle.step()
     return { moved: Math.hypot(battle.cursors[1]!.x - x, battle.cursors[1]!.y - y), sum: battle.checksum() }

@@ -35,12 +35,34 @@ const link = useGameRoom<FromRoom>('/liquidroom', (message) => {
     if (message.room.open) starts.value = Date.now() + message.room.open.starts
     const { map, bots, rules } = message.room
     Object.assign(setup, { map, bots, rules: { ...rules } })
-  } else if ('start' in message) void begin(message.start)
-  else if ('beat' in message) {
+  } else if ('start' in message) {
+    seat = { code: room.value!.code, key: message.start.key }
+    remember()
+    void begin(message.start, away.value)
+  } else if ('missed' in message) {
+    const { beats: count, log } = message.missed, from = beats.length
+    for (let i = 0; i < count; i++) beats.push({ orders: [] })
+    for (const [at, beat] of log) beats[from + at] = beat
+    away.value = false
+    heard = performance.now()
+    sent = ''
+    if (document.hidden) link.send({ away: true })
+  } else if ('beat' in message) {
+    heard = performance.now()
     beats.push(message.beat)
-    if (document.hidden) while (beats.length) playBeat()
+    if (document.hidden && beats.length < 50) while (beats.length) playBeat()
   }
 })
+const SEAT = 'vibegames.liquidwar.seat'
+/** Your place in the running round, to come back to after a lost connection or a reload. */
+let seat: { code: string; key: string } | undefined
+const away = ref(false)
+/** Beats still to play while catching up. */
+const behind = ref(0)
+/** The computer led your army while the tab was hidden. */
+const relieved = ref(false)
+let heard = 0, awaySince = 0
+let retry: ReturnType<typeof setTimeout> | undefined, relief: ReturnType<typeof setTimeout> | undefined
 const { copied, invite } = useInvite()
 /** In the public match nobody is the host. */
 const open = computed(() => room.value?.open)
@@ -97,21 +119,32 @@ onMounted(async () => {
     trouble.value = 'The maps didn’t load. Check your connection and reload the page.'
     return
   }
-  if (typeof route.query.join === 'string') link.open({ join: route.query.join.toUpperCase(), name: playerName.value })
-  else if (route.query.create === '1') openRoom()
+  seat = recall()
+  const code = typeof route.query.join === 'string' && route.query.join.toUpperCase()
+  if (seat && (code === PUBLIC || code === seat.code)) {
+    lose()
+    comeBack()
+  } else enter()
 })
 onBeforeUnmount(() => {
+  resign()
   halt()
+  clearTimeout(relief)
   window.removeEventListener('keydown', keydown)
   window.removeEventListener('keyup', keyup)
   window.removeEventListener('blur', letGo)
   document.removeEventListener('visibilitychange', hidden)
 })
 
+function enter() {
+  if (typeof route.query.join === 'string') link.open({ join: route.query.join.toUpperCase(), name: playerName.value })
+  else if (route.query.create === '1') openRoom()
+}
 function openRoom() {
   link.open({ create: true, name: playerName.value, setup: { ...setup } })
 }
 function joinPublic() {
+  resign()
   halt()
   online.value = false
   phase.value = 'setup'
@@ -120,9 +153,57 @@ function joinPublic() {
 }
 watch(link.status, (status) => {
   if (status !== 'closed') return
+  if (seat && link.refused.value) {
+    // The round ended without us.
+    seat = undefined
+    remember()
+    away.value = false
+    if (phase.value === 'setup') return enter()
+    trouble.value = 'That battle ended while you were away.'
+  } else if (seat && phase.value !== 'over') {
+    if (!away.value) lose()
+    if (performance.now() - awaySince < 5 * 60000) {
+      retry = setTimeout(comeBack, 1500)
+      return
+    }
+    seat = undefined
+    away.value = false
+  }
   room.value = null
   if (online.value) toSetup()
 })
+
+function lose() {
+  away.value = true
+  awaySince = performance.now()
+  letGo()
+}
+function comeBack() {
+  if (seat) link.open({ join: seat.code, back: seat.key, at: battle ? battle.clock - 2 + beats.length : undefined })
+}
+/** Leave the round for good; the computer keeps the army. */
+function resign() {
+  clearTimeout(retry)
+  if (seat) link.send({ quit: true })
+  seat = undefined
+  away.value = false
+  remember()
+}
+function remember() {
+  try {
+    if (seat) sessionStorage.setItem(SEAT, JSON.stringify(seat))
+    else sessionStorage.removeItem(SEAT)
+  } catch {
+    // Storage is blocked; a reload then means a lost seat.
+  }
+}
+function recall() {
+  try {
+    return JSON.parse(sessionStorage.getItem(SEAT) ?? 'null') ?? undefined
+  } catch {
+    return undefined
+  }
+}
 watch(setup, ({ map, bots, rules }) => {
   const r = room.value
   if (r && hosting.value && (map !== r.map || bots !== r.bots || RULES.some(([rule]) => rules[rule] !== r.rules[rule]))) link.send({ setup })
@@ -136,11 +217,12 @@ function start() {
     people: 1,
     rules: { ...setup.rules },
     map: chosen.value!.id,
-    team: 0
+    team: 0,
+    key: ''
   })
 }
 
-async function begin(orders: RoundStart) {
+async function begin(orders: RoundStart, returning = false) {
   halt()
   const map = maps.value.find(m => m.id === orders.map) ?? maps.value[0]
   if (!map) return
@@ -152,16 +234,23 @@ async function begin(orders: RoundStart) {
   letGo()
   arena.value = map
   trouble.value = ''
-  phase.value = 'count'
-  count.value = 3
-  playSfx('liquidwar.count')
-  counter = setInterval(() => {
-    if (--count.value > 0) return
-    clearInterval(counter)
+  const fight = () => {
     phase.value = 'fight'
-    playSfx('liquidwar.go')
+    heard = performance.now()
     startSong('liquidwar')
-  }, 1000)
+  }
+  if (returning) fight()
+  else {
+    phase.value = 'count'
+    count.value = 3
+    playSfx('liquidwar.count')
+    counter = setInterval(() => {
+      if (--count.value > 0) return
+      clearInterval(counter)
+      playSfx('liquidwar.go')
+      fight()
+    }, 1000)
+  }
   let opened, bare, wall
   try {
     const [floor, engine] = await Promise.all([floorOf(map), loadEngine()])
@@ -199,10 +288,16 @@ function loop(now: number) {
     due += dt * RATE
     steer()
     if (online.value) {
-      // Play what arrived at the normal pace, and hurry when a pile builds up.
-      if (beats.length > 4) due += beats.length - 4
-      for (; due >= 1 && beats.length; due--) playBeat()
+      // Play what arrived at the normal pace, and hurry when a pile builds up. A long absence takes a few frames.
+      const until = performance.now() + 14
+      for (; beats.length && (due >= 1 || (beats.length > 4 && performance.now() < until)); due = Math.max(0, due - 1)) playBeat()
       if (!beats.length) due = Math.min(due, 1)
+      behind.value = beats.length > 60 ? beats.length : 0
+      // A phone that was locked may still think it is connected.
+      if (seat && !away.value && now - heard > 5000) {
+        lose()
+        comeBack()
+      }
     } else {
       for (; due >= 1; due--) battle.step()
     }
@@ -218,7 +313,7 @@ function loop(now: number) {
 function playBeat() {
   const beat = beats.shift()
   if (!battle || !beat) return
-  for (const team of beat.gone ?? []) battle.quit(team)
+  for (const [team, computer] of beat.hands ?? []) battle.hand(team, computer)
   for (const [team, order] of beat.orders) battle.lead(team, order)
   battle.step()
 }
@@ -262,6 +357,10 @@ function decide() {
   stopSong()
   playSfx('liquidwar.won')
   if (online.value) link.send({ done: true })
+  seat = undefined
+  clearTimeout(retry)
+  away.value = false
+  remember()
   outcome.value = won === me
     ? { title: 'The field is yours', text: 'Every last drop fights under your colour now.' }
     : { title: `${battle.orders.names[won]} wins`, text: 'Nobody fights for you any more. Next time, slip round behind them.' }
@@ -284,6 +383,16 @@ function resume() {
 }
 function hidden() {
   if (document.hidden) pause()
+  if (!seat || phase.value === 'over') return
+  link.send({ away: document.hidden })
+  if (document.hidden) return letGo()
+  sent = ''
+  heard = Math.max(heard, performance.now() - 3500)
+  relieved.value = !lost.value && phase.value === 'fight'
+  clearTimeout(relief)
+  relief = setTimeout(() => {
+    relieved.value = false
+  }, 5000)
 }
 function letGo() {
   held.clear()
@@ -347,7 +456,8 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
   <div v-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="tent">
       <section class="orders" aria-label="Round settings">
-        <template v-if="room && open">
+        <h2 v-if="away">Getting you back into your battle…</h2>
+        <template v-else-if="room && open">
           <h2>{{ chosen?.name }}</h2>
           <p class="tip">{{ open.armies }} armies, {{ open.mode.toLowerCase() }}. The last army standing wins, however long it takes. Computer generals fill the empty places.</p>
           <p class="clock" role="timer">Starts in <b>{{ left }}</b> s</p>
@@ -377,14 +487,14 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
           <p class="tip">Your army runs to your cursor. Lead it round behind the others: it swallows whatever it surrounds.</p>
         </template>
 
-        <fieldset v-if="!open" :disabled="!hosting">
+        <fieldset v-if="!open && !away" :disabled="!hosting">
           <legend>Computer generals</legend>
           <label class="dial">
             <input v-model.number="setup.bots" type="range" min="0" :max="MAX_TEAMS - 1" aria-label="Computer generals">
             <output>{{ setup.bots }}</output>
           </label>
         </fieldset>
-        <details v-if="!open" class="rules">
+        <details v-if="!open && !away" class="rules">
           <summary>Rules: {{ classic ? 'classic' : 'your own' }}</summary>
           <fieldset :disabled="!hosting">
             <legend class="sr-only">Rules</legend>
@@ -397,7 +507,7 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
           </fieldset>
         </details>
 
-        <div v-if="!open" class="go">
+        <div v-if="!open && !away" class="go">
           <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room?.running" @click="start">Start the battle</Button>
           <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="!maps.length || link.status.value === 'opening'" @click="openRoom">
             {{ link.status.value === 'opening' ? 'Opening room…' : 'Open a room' }}
@@ -459,10 +569,13 @@ const url = () => `${location.origin}/games/liquidwar?join=${room.value?.code}`
         role="img"
       />
       <span v-if="stick" class="stick" :style="{ left: `${stick.x}px`, top: `${stick.y}px` }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></span>
-      <div v-if="lost && phase === 'fight'" class="lost" data-on="paper" @pointerdown.stop>
+      <p v-if="phase === 'fight' && away" class="lost" role="status">The connection dropped. The computer leads your army while we get you back in…</p>
+      <p v-else-if="phase === 'fight' && behind" class="lost" role="status">Catching up with the battle…</p>
+      <div v-else-if="phase === 'fight' && lost" class="lost" data-on="paper" @pointerdown.stop>
         <p role="status">Your army is gone. {{ open ? 'Watch how it ends, or join the next battle.' : 'The battle goes on until one is left.' }}</p>
         <Button v-if="open" icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
       </div>
+      <p v-else-if="phase === 'fight' && relieved" class="lost" role="status">The computer led your army while you were away. It’s yours again.</p>
     </div>
     <CountIn v-if="phase === 'count'" :count="count">
       <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Tap or click a spot, or use the arrow keys, to lead your army.</p>

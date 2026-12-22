@@ -198,7 +198,9 @@ try {
   assert.ok((await rival.read()).room.running)
   const { start } = await general.read()
   assert.equal(start.names.length, 3)
-  assert.deepEqual((await rival.read()).start, { ...start, team: 1 })
+  const { key, ...theirs } = (await rival.read()).start
+  assert.notEqual(key, start.key)
+  assert.deepEqual({ ...theirs, key: start.key }, { ...start, team: 1 })
   rival.send({ order: 99 })
   rival.send({ order: [40, 60] })
   const beat = await general.read()
@@ -211,7 +213,7 @@ try {
     assert.ok(room.running && room.people.length === 1)
     break
   }
-  assert.deepEqual((await general.read()).beat, { orders: [], gone: [1] })
+  assert.deepEqual((await general.read()).beat, { orders: [], hands: [[1, true]] })
   console.log('Liquid War orders synchronized, and the round outlived a dropped player.')
 } finally {
   general.close()
@@ -246,16 +248,36 @@ try {
   }
   assert.equal((await until(ann, 'start')).people, 32)
   await until(bo, 'start')
+  const { key, team } = await until(crowd[2], 'start')
   crowd[32].send({ join: room.code, name: 'Late' })
   const { room: following } = await crowd[32].read()
   assert.notEqual(following.code, room.code)
   assert.equal(following.people.length, 1)
   // One player saying it's over doesn't end it for the others.
   ann.send({ done: true })
-  let gone
-  while (!gone) ({ gone } = await until(bo, 'beat'))
-  assert.deepEqual(gone, [0])
+  const change = async () => {
+    for (;;) {
+      const { hands } = await until(bo, 'beat')
+      if (hands) return hands
+    }
+  }
+  assert.deepEqual(await change(), [[0, true]])
   assert.ok(await until(bo, 'beat'))
+  // A dropped player leaves the army to the computer, and gets it back with what they missed.
+  crowd[2].close()
+  assert.deepEqual(await change(), [[team, true]])
+  const thief = await simulationPeer('/liquidroom'), back = await simulationPeer('/liquidroom')
+  crowd.push(thief, back)
+  thief.send({ join: room.code, back: 'guess' })
+  assert.deepEqual(await thief.read(), { error: 'over' })
+  back.send({ join: room.code, back: key })
+  const again = await until(back, 'start')
+  assert.equal(again.team, team)
+  const missed = await until(back, 'missed')
+  assert.ok(missed.beats > 0)
+  assert.ok(missed.log.some(([, beat]) => beat.hands?.some(([who]) => who === team)))
+  assert.deepEqual(await change(), [[team, false]])
+  assert.deepEqual((await until(back, 'beat')).hands, [[team, false]])
   console.log('The public battle fills up, starts, and opens the next one.')
 } finally {
   for (const peer of crowd) peer.close()

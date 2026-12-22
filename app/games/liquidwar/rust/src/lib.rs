@@ -42,8 +42,8 @@ pub extern "C" fn lead(battle: &mut Battle, team: usize, keys: i32, x: i32, y: i
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn quit(battle: &mut Battle, team: usize) {
-    battle.quit(team);
+pub extern "C" fn hand(battle: &mut Battle, team: usize, computer: bool) {
+    battle.hand(team, computer);
 }
 
 #[unsafe(no_mangle)]

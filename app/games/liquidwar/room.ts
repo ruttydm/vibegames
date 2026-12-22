@@ -22,16 +22,24 @@ export interface RoundStart extends Orders {
   map: string
   /** Your team */
   team: number
+  /** Shows the server that this army is yours when you come back */
+  key: string
 }
 
 /** One battle tick, with the orders that changed before it. */
 export interface Beat {
   orders: [team: number, order: Order][]
-  /** Teams whose player left. The computer takes over. */
-  gone?: number[]
+  /** Armies that change hands: to the computer while their player is away, and back. */
+  hands?: [team: number, computer: boolean][]
 }
 
-export type FromRoom = { room: RoomState } | { start: RoundStart } | { beat: Beat } | { error: string }
+/** What a returning player still has to play: this many beats, all empty but the ones listed by place. */
+export interface Missed {
+  beats: number
+  log: [at: number, beat: Beat][]
+}
+
+export type FromRoom = { room: RoomState } | { start: RoundStart } | { beat: Beat } | { missed: Missed } | { error: string }
 
 const GENERALS = [
   'Napoleon', 'Clovis', 'Henri IV', 'Cesar', 'Geronimo', 'Attila', 'Genghis', 'Cleopatra', 'Alexander', 'Hannibal', 'Spartacus',
