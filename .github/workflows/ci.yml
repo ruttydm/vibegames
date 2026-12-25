@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   verify:
-    runs-on: jog-4vcpu
+    runs-on: bowerbird-ubuntu-24.04
     timeout-minutes: 12
     env:
       NUXT_TELEMETRY_DISABLED: '1'
@@ -28,6 +28,8 @@ jobs:
         with:
           bun-version: '1.3.5'
       - run: bun install --frozen-lockfile
+      - name: Install pinned Rust toolchain
+        run: bash .github/scripts/setup-rust.sh
       - name: Check that engine.wasm is what the Rust source builds
         run: |
           bun run engine
