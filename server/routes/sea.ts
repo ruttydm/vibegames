@@ -19,13 +19,15 @@ const everyone = (room: Room) => room.tv ? [room.tv, ...room.seats] : room.seats
 const leader = (room: Room) => (room.seats.find(seat => seat.peer) ?? room.seats[0])?.id ?? TV
 
 function publish(room: Room) {
+  clearTimeout(room.timer)
+  // An empty room has no clock, or it would tick on forever.
+  if (!everyone(room).some(seat => seat.peer)) return
   const { sea } = room, now = Date.now()
-  if (everyone(room).some(seat => seat.peer)) sea.tick(now)
+  sea.tick(now)
   const lead = leader(room)
   for (const { id, peer, ticket } of everyone(room)) {
     if (peer) tell(peer, { sea: sea.view, mine: sea.mine(id), you: id, lead, ticket, now })
   }
-  clearTimeout(room.timer)
   const { end, paused } = sea.view
   if (end && paused === null) room.timer = setTimeout(publish, Math.max(20, end - now + 5), room)
 }
@@ -39,9 +41,14 @@ function drop(peer: Peer) {
   const captain = room.sea.captain(seat.id)
   if (captain) captain.online = false
   if (everyone(room).some(({ peer }) => peer)) return publish(room)
-  // Nobody is looking: hold the evening, and clear the table later.
+  hold(room)
+}
+
+/** Nobody is looking: hold the evening, and clear the table later. */
+function hold(room: Room) {
   room.sea.pause(Date.now(), true)
   clearTimeout(room.timer)
+  clearTimeout(room.idle)
   room.idle = setTimeout(() => rooms.delete(room.sea.view.code), IDLE)
 }
 
@@ -109,9 +116,11 @@ export default defineWebSocketHandler({
       room.seats = room.seats.filter(other => other !== seat)
       if (lobby) sea.remove(seat.id)
       else Object.assign(sea.captain(seat.id)!, { bot: true, online: true })
-      if (!everyone(room).some(({ peer }) => peer)) rooms.delete(view.code)
-      clearTimeout(room.timer)
-      return publish(room)
+      publish(room)
+      // Only a screen that lost its connection can still come back.
+      if (!everyone(room).length) rooms.delete(view.code)
+      else if (!everyone(room).some(({ peer }) => peer)) hold(room)
+      return
     }
     const act = () => {
       if (view.paused !== null) return

@@ -374,6 +374,22 @@ try {
   const again = await reboarded.read()
   assert.equal(again.you, you)
   assert.deepEqual(again.mine.hand, theirs.mine.hand)
+  // The room is gone once the last one has left it.
+  const alone = await simulationPeer('/sea'), late = await simulationPeer('/sea')
+  try {
+    alone.send({ create: true, solo: true, name: 'Ann' })
+    let { sea } = await alone.read()
+    alone.send({ start: true, serial: sea.serial })
+    sea = (await alone.read()).sea
+    assert.equal(sea.phase, 'orders')
+    alone.send({ leave: true, serial: sea.serial })
+    await new Promise(resolve => setTimeout(resolve, 300))
+    late.send({ join: sea.code, name: 'Bo' })
+    assert.deepEqual(await late.read(), { error: 'missing' })
+  } finally {
+    alone.close()
+    late.close()
+  }
   console.log('Auld Lang Sea deals secret cards and takes a dropped captain back.')
 } finally {
   for (const peer of [screen, captain, mate, reboarded]) peer.close()
