@@ -21,6 +21,11 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'li
   assert.match(await get('/games/' + slug), /<title>.*VibeGames/)
 }
 await get('/multiplayer')
+const picker = await get('/tv')
+for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar']) {
+  assert.ok(picker.includes('/games/' + slug + '?create=1&amp;tv=1'), slug)
+}
+assert.ok(picker.includes('href="/party"'))
 
 async function partyClient() {
   const socket = new WebSocket(endpoint)
@@ -288,3 +293,49 @@ try {
   pilot.close()
   wingman.close()
 }
+
+// A TV watches the same game as both phones without taking a seat or sending moves.
+async function playOnTv(game, setup, order) {
+  const peers = await Promise.all(Array.from({ length: 3 }, () => simulationPeer('/battle')))
+  const [screen, host, guest] = peers
+  try {
+    screen.send({ game, setup, create: true, tv: true })
+    const { room } = await screen.read()
+    assert.equal(room.people.length, 0)
+    host.send({ game, join: room.code, name: 'Ann' })
+    const { room: first } = await host.read()
+    assert.equal(first.host, first.you)
+    assert.equal((await screen.read()).room.host, first.you)
+    guest.send({ game, join: room.code, name: 'Bo' })
+    for (const p of peers) assert.equal((await p.read()).room.people.length, 2)
+    host.send({ start: true })
+    for (const p of peers) assert.ok((await p.read()).room.running)
+    const [{ start: display }, { start: a }, { start: b }] = await Promise.all(peers.map(p => p.read()))
+    assert.deepEqual(display.names, ['Ann', 'Bo'])
+    assert.equal(display.key, '')
+    assert.equal(display.seed, a.seed)
+    assert.equal(display.seed, b.seed)
+    assert.equal(a.team, 0)
+    assert.equal(b.team, 1)
+    if (order) {
+      screen.send({ order })
+      guest.send({ order })
+      for (const p of peers) assert.deepEqual((await p.read()).beat.orders, [[1, order]])
+    }
+    host.send({ done: true })
+    while (!(await screen.read()).room) { /* drain beats */ }
+    screen.send({ start: true })
+    assert.equal((await screen.read()).room.running, true)
+    assert.equal((await screen.read()).start.people, 2)
+    host.send({ done: true })
+  } finally {
+    for (const p of peers) p.close()
+  }
+}
+await Promise.all([
+  playOnTv('asteroids', { bots: 0 }, 12),
+  playOnTv('snake', { bots: 0, field: 'meadow' }, 3),
+  playOnTv('waterloo', { bots: 0, field: 'ridge', skill: 1, together: false }),
+  playOnTv('liquidwar', { map: 'world1', bots: 0, rules: { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 } }, [40, 60])
+])
+console.log('Two phones and a spectator TV synchronized in all four battle games and started a rematch.')

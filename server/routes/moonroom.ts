@@ -3,7 +3,7 @@ import { isBody, isReport, isShot, PILOTS, type FromMoon } from '../../app/games
 
 // Every pilot flies their own lander and tells the others where it is; the server passes it on.
 interface Pilot { id: number; name: string; said: number; shot: number }
-interface Room { code: string; body: string; pilots: Map<Peer, Pilot>; next: number }
+interface Room { screen?: Peer; code: string; body: string; pilots: Map<Peer, Pilot>; next: number }
 
 const rooms = new Map<string, Room>()
 const joined = new Map<Peer, Room>()
@@ -12,6 +12,7 @@ const tell = (peer: Peer, message: FromMoon) => void peer.send(JSON.stringify(me
 
 function show(room: Room) {
   const people = [...room.pilots.values()].map(({ id, name }) => ({ id, name }))
+  if (room.screen) tell(room.screen, { room: { code: room.code, you: 0, host: people[0]?.id ?? 0, body: room.body, people } })
   for (const [peer, { id }] of room.pilots) {
     tell(peer, { room: { code: room.code, you: id, host: people[0]!.id, body: room.body, people } })
   }
@@ -19,6 +20,7 @@ function show(room: Room) {
 
 function pass(room: Room, from: Peer, message: FromMoon) {
   const text = JSON.stringify(message)
+  room.screen?.send(text)
   for (const peer of room.pilots.keys()) if (peer !== from) peer.send(text)
 }
 
@@ -26,8 +28,9 @@ function leave(peer: Peer) {
   const room = joined.get(peer)
   if (!room) return
   joined.delete(peer)
+  if (room.screen === peer) room.screen = undefined
   room.pilots.delete(peer)
-  if (room.pilots.size) show(room)
+  if (room.screen || room.pilots.size) show(room)
   else rooms.delete(room.code)
 }
 
@@ -52,10 +55,12 @@ export default defineWebSocketHandler({
       } else room = rooms.get(data.join)
       if (!room) return tell(peer, { error: 'missing' })
       if (room.pilots.size >= PILOTS) return tell(peer, { error: 'full' })
-      room.pilots.set(peer, { id: room.next++, name: guestName(data.name), said: 0, shot: 0 })
+      if (data.create === true && data.tv === true && isBody(data.body)) room.screen = peer
+      else room.pilots.set(peer, { id: room.next++, name: guestName(data.name), said: 0, shot: 0 })
       joined.set(peer, room)
       return show(room)
     }
+    if (peer === room.screen) return
     const pilot = room.pilots.get(peer)!, now = Date.now()
     if (isReport(data.at) && now - pilot.said >= 40) {
       pilot.said = now

@@ -27,7 +27,7 @@ export class AsteroidsRenderer {
     this.config = { ...DEFAULT_RENDER_CONFIG, ...config }
   }
 
-  render(state: GameState): void {
+  render(state: GameState, ships = [state.ship], colors?: string[]): void {
     const { ctx } = this
     const { width, height } = state
 
@@ -55,7 +55,9 @@ export class AsteroidsRenderer {
 
     // Draw ship (if alive)
     if (!state.isGameOver) {
-      this.drawShip(state.ship)
+      ships.forEach((ship, i) => {
+        if (!ship.away) this.drawShip(ship, colors?.[i])
+      })
     }
   }
 
@@ -72,7 +74,7 @@ export class AsteroidsRenderer {
     }
   }
 
-  private drawShip(ship: Ship): void {
+  private drawShip(ship: Ship, color?: string): void {
     const { ctx, config } = this
     const { x, y, angle, thrusting, invulnerable, invulnerableTime } = ship
     const size = config.shipSize
@@ -95,7 +97,7 @@ export class AsteroidsRenderer {
     ctx.lineTo(-size * 0.4, 0)
     ctx.lineTo(-size * 0.7, size * 0.6)
     ctx.closePath()
-    ctx.fillStyle = config.shipColor
+    ctx.fillStyle = color ?? config.shipColor
     ctx.fill()
     ctx.strokeStyle = '#fdfaf0'
     ctx.stroke()

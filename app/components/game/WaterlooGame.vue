@@ -30,7 +30,7 @@ let battle: WaterlooBattle | undefined, view: WaterlooView | undefined
 let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0
 let counter: ReturnType<typeof setInterval> | undefined
 
-const { room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
   begin,
   play({ orders, hands }) {
     if (!battle) return
@@ -83,7 +83,7 @@ function begin(round: RoundStart<Setup>, returning = false) {
   mySide.value = next.side[me]!
   hearts.value = [1, 1]
   lost.value = false
-  taught.value = returning
+  taught.value = tv || returning
   setTimeout(() => {
     if (battle === next) taught.value = true
   }, 20000)
@@ -106,7 +106,7 @@ function begin(round: RoundStart<Setup>, returning = false) {
   }
   void nextTick(() => {
     if (!canvas.value || battle !== next) return
-    view = new WaterlooView(canvas.value, next, me, mySide.value)
+    view = new WaterlooView(canvas.value, next, tv ? -1 : me, mySide.value)
     last = performance.now()
     due = 0
     frame = requestAnimationFrame(loop)
@@ -191,6 +191,10 @@ function decide() {
   if (online.value) done()
   playSfx(won ? 'waterloo.victory' : 'waterloo.defeat')
   const minutes = Math.max(1, Math.round(battle.tick / RATE / 60))
+  if (tv) {
+    outcome.value = { title: ARMIES[battle.won] + ' victory', text: 'The battle lasted ' + minutes + ' min.' }
+    return
+  }
   outcome.value = {
     title: won ? 'Victory' : 'Defeat',
     text: `${won ? `The ${ARMIES[1 - mySide.value]} army ran` : 'Your army ran'} after ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}. ${standing} of your ${own.length} regiments ${standing === 1 ? 'is' : 'are'} still on the field.`
@@ -363,7 +367,10 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
 </script>
 
 <template>
-  <div v-if="phase === 'setup'" class="setup" data-on="paper">
+  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" :inks="sides(total, people, setup.together).map(side => COATS[side]!)">
+    <Button v-if="room.people.length && total >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
+  </TvLobby>
+  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="den">
       <section class="orders" aria-label="Battle settings">
         <h2 v-if="away">Getting you back into your battle…</h2>
@@ -391,7 +398,7 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
             <legend>You and your friends</legend>
             <div class="chips">
               <label><input v-model="setup.together" type="radio" name="together" :value="false"><span>Against each other</span></label>
-              <label><input v-model="setup.together" type="radio" name="together" :value="true"><span>On one side</span></label>
+              <label><input v-model="setup.together" type="radio" name="together" :value="true" :disabled="people >= GENERALS_MOST" @change="setup.bots ||= 1"><span>On one side</span></label>
             </div>
           </fieldset>
           <div class="go">
@@ -427,7 +434,7 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
   <div v-else class="match">
     <div class="hud">
       <p v-for="side in [mySide, 1 - mySide]" :key="side" class="army" :class="{ theirs: side !== mySide }">
-        <span>{{ side === mySide ? 'You' : 'Enemy' }}<span class="wide">, {{ ARMIES[side] }}</span></span>
+        <span>{{ tv ? ARMIES[side] : side === mySide ? 'You' : 'Enemy' }}<span v-if="!tv" class="wide">, {{ ARMIES[side] }}</span></span>
         <span class="heart" role="img" :aria-label="`${ARMIES[side]} strength ${Math.round(hearts[side]! * 100)}%`"><i :style="{ width: hearts[side]! * 100 + '%', background: side ? '#e5483d' : '#5b80ea' }" /></span>
       </p>
       <button v-if="!online" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
@@ -435,9 +442,9 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
     <div class="board">
       <canvas ref="canvas" role="img" :aria-label="`Battlefield: ${mapOf(battle?.field.id ?? setup.field).name}`" @pointerdown="press" @pointermove="slide" @pointerup="release" @pointercancel="drop" @wheel.prevent="wheel" @contextmenu.prevent />
       <p v-if="phase === 'play' && !taught && !lost" class="teach">Drag a regiment to move it. Drop it on an enemy to attack.</p>
-      <BattleNotes v-if="phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your regiments are gone." yours="The computer led your regiments while you were away. They’re yours again." @next="online ? joinPublic() : start()" />
+      <BattleNotes v-if="!tv && phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your regiments are gone." yours="The computer led your regiments while you were away. They’re yours again." @next="online ? joinPublic() : start()" />
     </div>
-    <div class="foot">
+    <div v-if="!tv" class="foot">
       <div class="group" role="group" aria-label="Pick regiments">
         <button aria-label="Pick infantry" title="Infantry (1)" @click="gather(0, GUARD)"><svg viewBox="0 0 28 18"><path d="M1 1h26v16H1zM1 1l26 16M27 1L1 17" /></svg></button>
         <button aria-label="Pick cavalry" title="Cavalry (2)" @click="gather(HORSE)"><svg viewBox="0 0 28 18"><path d="M1 1h26v16H1zM27 1L1 17" /></svg></button>
@@ -452,7 +459,7 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
       </div>
     </div>
     <CountIn v-if="phase === 'count'" :count="count">
-      <p class="lead">You lead <b :style="{ background: COATS[mySide] }">the {{ ARMIES[mySide] }} {{ names.length > 2 ? 'regiments with a white sign' : 'army' }}</b></p>
+      <p v-if="!tv" class="lead">You lead <b :style="{ background: COATS[mySide] }">the {{ ARMIES[mySide] }} {{ names.length > 2 ? 'regiments with a white sign' : 'army' }}</b></p>
     </CountIn>
     <PlayCard v-if="phase === 'paused'" title="Paused">
       <dl>
@@ -474,7 +481,7 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>
-        <Button v-if="hosting" icon="mdi:replay" @click="start">Fight again</Button>
+        <Button v-if="hosting || tv" icon="mdi:replay" @click="start">Fight again</Button>
         <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change field' }}</Button>
         <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
       </template>

@@ -4,6 +4,7 @@ import { valid, type Command } from '../../app/games/antcolony/engine'
 // A room has one ordered stream of commands and simulation ticks. Clients
 // need neither a per-ant stream nor a connection to a particular host player.
 interface Room {
+  screen?: Peer
   code: string
   players: Set<Peer>
   timer?: ReturnType<typeof setInterval>
@@ -13,16 +14,21 @@ const rooms = new Map<string, Room>()
 const joined = new Map<Peer, Room>()
 function send(room: Room, payload: object) {
   const data = JSON.stringify(payload)
+  room.screen?.send(data)
   for (const p of room.players) p.send(data)
 }
 function leave(peer: Peer) {
   const room = joined.get(peer)
   if (!room) return
   joined.delete(peer)
+  if (room.screen === peer) room.screen = undefined
   room.players.delete(peer)
   if (!room.players.size) {
     clearInterval(room.timer)
-    rooms.delete(room.code)
+    room.timer = undefined
+    room.commands = []
+    if (room.screen) room.screen.send(JSON.stringify({ count: 0 }))
+    else rooms.delete(room.code)
   } else send(room, { count: room.players.size })
 }
 export default defineWebSocketHandler({
@@ -52,16 +58,17 @@ export default defineWebSocketHandler({
         peer.send(JSON.stringify({ error: 'Room unavailable, full or already running' }))
         return
       }
-      room.players.add(peer)
+      if (data.create === true && data.tv === true) room.screen = peer
+      else room.players.add(peer)
       joined.set(peer, room)
       send(room, { code: room.code, count: room.players.size })
       return
     }
-    if (data.start === true && !room.timer) {
+    if (data.start === true && !room.timer && room.players.size) {
       const active = room
       send(active, { seed: Math.floor(Math.random() * 2147483646) + 1 })
       active.timer = setInterval(() => send(active, { steps: 2, commands: active.commands.splice(0) }), 100)
-    } else if (room.timer && room.commands.length < 32 && valid(data.command)) {
+    } else if (peer !== room.screen && room.timer && room.commands.length < 32 && valid(data.command)) {
       const { op, i, value, points } = data.command as Command
       if (op === 'outpost' && (!Array.isArray(points) || points.length !== 1)) return
       room.commands.push({ op, i, value, points })

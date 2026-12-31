@@ -40,7 +40,7 @@ export class SnakeView {
     const ratio = Math.min(2, devicePixelRatio), wide = Math.round(canvas.clientWidth * ratio), high = Math.round(canvas.clientHeight * ratio)
     if (!wide || !high) return
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high })
-    const cell = this.cell = Math.max(LEAST * ratio, Math.floor(Math.min(wide / w, high / h)))
+    const cell = this.cell = Math.max(this.me < 0 ? 1 : LEAST * ratio, Math.floor(Math.min(wide / w, high / h)))
     const [fx, fy] = this.head(battle.snakes[watch]!, part)
     const place = (focus: number, size: number, room: number) => {
       const spare = room - size * cell, edge = cell * 1.5

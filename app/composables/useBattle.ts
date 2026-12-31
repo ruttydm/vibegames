@@ -20,6 +20,7 @@ interface Hooks<S extends BattleSetup, O> {
 export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S, O>) {
   const { playerName } = usePlayer()
   const route = useRoute()
+  const tv = useTv()
   const room = shallowRef<RoomState<S> | null>(null)
   /** Set in the public battle, where nobody is the host. */
   const open = computed(() => room.value?.open)
@@ -44,13 +45,20 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
 
   const link = useGameRoom<FromRoom<S, O>>('/battle', (message) => {
     if ('room' in message) {
+      // Keep results up for a rematch, but show the QR again when the last player leaves.
+      if (tv && online.value && !message.room.running && (!message.room.people.length || !room.value?.people.length)) {
+        online.value = false
+        hooks.stop()
+      }
       const joined = !!room.value && message.room.people.length > room.value.people.length
       room.value = message.room
       if (message.room.open) starts.value = Date.now() + message.room.open.starts
       hooks.changed?.(message.room, joined)
     } else if ('start' in message) {
-      seat = { code: room.value!.code, key: message.start.key }
-      remember()
+      if (!tv) {
+        seat = { code: room.value!.code, key: message.start.key }
+        remember()
+      }
       online.value = true
       beats = []
       sent = ''
@@ -77,9 +85,13 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
 
   /** Follow the address: a code, the public battle, or a new room. Goes back into a round that is still yours. */
   function enter(create?: () => S) {
-    if (create) creating = () => openRoom(create())
+    if (create) creating = () => {
+      const setup = create()
+      // A living room starts with just friends. The host can add bots.
+      openRoom(tv ? { ...setup, bots: 0 } : setup)
+    }
     const code = typeof route.query.join === 'string' ? route.query.join.toUpperCase() : ''
-    seat = recall()
+    seat = tv ? undefined : recall()
     if (seat && code && (code === PUBLIC || code === seat.code)) {
       lose()
       comeBack()
@@ -91,7 +103,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   }
   function openRoom(setup: S) {
     trouble.value = ''
-    link.open({ game: slug, create: true, name: playerName.value, setup })
+    link.open({ game: slug, create: true, tv, name: playerName.value, setup })
   }
   async function joinPublic() {
     trouble.value = ''
@@ -134,6 +146,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     if (seat) link.open({ game: slug, join: seat.code, back: seat.key, at: played === undefined ? undefined : played + beats.length })
   }
   function forget() {
+    if (tv) return
     clearTimeout(retry)
     seat = undefined
     away.value = false
@@ -169,6 +182,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
 
   /** Send an order when it differs from the last one, or always. */
   function order(value: O, again = false) {
+    if (tv) return
     if (!again && JSON.stringify(value) === sent) return
     sent = JSON.stringify(value)
     link.send({ order: value })
@@ -211,7 +225,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   })
 
   return {
-    room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
+    tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
     enter, create: openRoom, joinPublic, resign, done, order, advance, part,
     start: () => link.send({ start: true }),

@@ -3,6 +3,7 @@ import { validBrush, type Brush } from '../../app/games/evosim/engine'
 import { validDNA, type DNA } from '../../app/games/evosim/genome'
 
 interface Room {
+  screen?: Peer
   code: string
   mode: 'Arena' | 'Sandbox'
   peers: Map<Peer, DNA>
@@ -13,9 +14,11 @@ const rooms = new Map<string, Room>()
 const joined = new Map<Peer, Room>()
 function tell(room: Room, body: object) {
   const data = JSON.stringify(body)
+  room.screen?.send(data)
   for (const p of room.peers.keys()) p.send(data)
 }
 function roster(room: Room) {
+  room.screen?.send(JSON.stringify({ code: room.code, mode: room.mode, seat: -1, count: room.peers.size }))
   let seat = 0
   for (const p of room.peers.keys())
     p.send(JSON.stringify({ code: room.code, mode: room.mode, seat: seat++, count: room.peers.size }))
@@ -25,9 +28,13 @@ function leave(peer: Peer) {
   if (!room) return
   room.peers.delete(peer)
   joined.delete(peer)
+  if (room.screen === peer) room.screen = undefined
   if (!room.peers.size) {
     clearInterval(room.timer)
-    rooms.delete(room.code)
+    room.timer = undefined
+    room.brushes = []
+    if (room.screen) room.screen.send(JSON.stringify({ count: 0 }))
+    else rooms.delete(room.code)
   } else if (!room.timer) roster(room)
   else tell(room, { count: room.peers.size })
 }
@@ -59,12 +66,13 @@ export default defineWebSocketHandler({
         peer.send(JSON.stringify({ error: 'Room unavailable, full or already started' }))
         return
       }
-      room.peers.set(peer, m.dna)
+      if ((m.create === 'Arena' || m.create === 'Sandbox') && m.tv === true) room.screen = peer
+      else room.peers.set(peer, m.dna)
       joined.set(peer, room)
       roster(room)
       return
     }
-    if (m.start && !room.timer && room.peers.keys().next().value === peer && room.peers.size >= 2) {
+    if (m.start && !room.timer && (peer === room.screen || room.peers.keys().next().value === peer) && room.peers.size >= 2) {
       const active = room
       const [dna, ...guests] = active.peers.values()
       tell(active, {
@@ -81,7 +89,7 @@ export default defineWebSocketHandler({
         ticks += 3
         if (active.mode === 'Arena' && ticks >= 1800) clearInterval(active.timer)
       }, 200)
-    } else if (room.timer && room.mode === 'Sandbox' && room.brushes.length < 24 && validBrush(m.brush)) {
+    } else if (peer !== room.screen && room.timer && room.mode === 'Sandbox' && room.brushes.length < 24 && validBrush(m.brush)) {
       room.brushes.push(m.brush)
     }
   }

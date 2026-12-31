@@ -7,6 +7,7 @@ import { FlightView, type Neighbour } from '~/games/lunar/view'
 
 const emit = defineEmits<{ score: [points: number]; exit: [] }>()
 const route = useRoute()
+const tv = useTv()
 const { playerName, initPlayer } = usePlayer()
 const { playSfx, startSong, stopSong, ensureAudioReady } = useAudio()
 
@@ -22,11 +23,13 @@ const link = useGameRoom<FromMoon>('/moonroom', (message) => {
     room.value = message.room
     bodyId.value = message.room.body
     for (const id of others.keys()) if (!message.room.people.some(p => p.id === id)) others.delete(id)
+    if (tv && !room.value.people.length) toSetup()
     if (moved) {
       others.clear()
       if (phase.value !== 'setup') fly()
     }
   } else if ('at' in message) {
+    if (tv && phase.value === 'setup') void fly()
     others.set(message.by, { report: message.at, seen: performance.now() })
   } else if ('shot' in message) flight?.incoming(message.shot)
 })
@@ -72,7 +75,7 @@ onBeforeUnmount(() => {
 })
 
 function openRoom() {
-  link.open({ create: true, name: playerName.value, body: bodyId.value })
+  link.open({ create: true, tv, name: playerName.value, body: bodyId.value })
 }
 watch(link.status, (status) => {
   if (status !== 'closed' || !room.value) return
@@ -87,11 +90,11 @@ watch(bodyId, (id) => {
 async function fly() {
   halt()
   letGo()
-  whole.value = false
+  whole.value = tv
   steady.value = true
   jets.value = false
   points.value = 0
-  emit('score', 0)
+  if (!tv) emit('score', 0)
   flight = new Flight(body.value, LANDERS[landerAt.value]!)
   phase.value = 'flying'
   await nextTick()
@@ -101,6 +104,7 @@ async function fly() {
   due = 0
   refresh()
   frame = requestAnimationFrame(loop)
+  if (tv) return
   startSong('lunar')
   if (await ensureAudioReady() && flight) motor ??= createMotor()
 }
@@ -127,7 +131,12 @@ function loop(now: number) {
   frame = requestAnimationFrame(loop)
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
-  if (phase.value !== 'paused') {
+  if (tv) {
+    const lead = neighbours(now)[0]
+    if (lead) Object.assign(flight.craft, { x: lead.x, y: lead.y })
+    for (due += dt; due >= STEP; due -= STEP) flight.step(STEP, true)
+    view.look(dt, whole.value)
+  } else if (phase.value !== 'paused') {
     steer(dt)
     for (due += dt; due >= STEP; due -= STEP) flight.step(STEP)
     for (const item of flight.news.splice(0)) heard(item)
@@ -140,7 +149,7 @@ function loop(now: number) {
       link.send({ at: report })
     }
   }
-  view.draw(neighbours(now), whole.value)
+  view.draw(neighbours(now), whole.value, tv)
   if (now - shown > 100) {
     shown = now
     refresh()
@@ -285,7 +294,8 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
 </script>
 
 <template>
-  <div v-if="phase === 'setup'" class="setup" data-on="paper">
+  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" tip="The first pilot picks the world. Start the descent on each phone to appear on the TV." />
+  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="hangar">
       <section v-if="room" class="crew" aria-label="Room">
         <div>
@@ -341,7 +351,7 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
   <div v-else class="flight">
     <canvas ref="canvas" role="img" :aria-label="`Flying over ${body.name}`" />
 
-    <dl class="dash">
+    <dl v-if="!tv" class="dash">
       <div><dt>Height</dt><dd>{{ dash.altitude }} m</dd></div>
       <div :class="{ hot: dash.fall > SOFT.fall }"><dt>{{ dash.fall < 0 ? 'Climbing' : 'Falling' }}</dt><dd>{{ one(Math.abs(dash.fall)) }}</dd></div>
       <div :class="{ hot: dash.side > SOFT.drift }"><dt>Sideways</dt><dd><Icon v-if="dash.side >= 0.1" :name="dash.right ? 'mdi:arrow-right' : 'mdi:arrow-left'" />{{ one(dash.side) }}</dd></div>
@@ -351,7 +361,7 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
       </div>
     </dl>
 
-    <p class="goal">
+    <p v-if="!tv" class="goal">
       <Icon v-if="dash.bearing" :name="dash.bearing > 0 ? 'mdi:arrow-right-bold' : 'mdi:arrow-left-bold'" />
       <Icon v-else name="mdi:arrow-down-bold" />
       <span v-if="dash.goal === 'orbit'">Orbit at {{ dash.orbit }} m/s (now {{ dash.speed }}), or land at {{ dash.pad }}</span>
@@ -365,12 +375,13 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
 
     <div class="tools">
       <button class="key" :class="{ held: whole }" aria-label="Map" :aria-pressed="whole" @click="whole = !whole"><Icon name="mdi:map" /></button>
-      <button class="key" aria-label="Next deck" @click="flight?.nextPad()"><Icon name="mdi:flag" /></button>
+      <span v-if="tv">{{ room?.code }}</span>
+      <button v-else class="key" aria-label="Next deck" @click="flight?.nextPad()"><Icon name="mdi:flag" /></button>
       <button v-if="!room" class="key" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
     </div>
     <p v-if="jets || !steady" class="modes">{{ jets ? 'Side jets on (R)' : '' }} {{ steady ? '' : 'Steady off (T)' }}</p>
 
-    <div class="pad" aria-label="Flight controls" @contextmenu.prevent>
+    <div v-if="!tv" class="pad" aria-label="Flight controls" @contextmenu.prevent>
       <button
         v-for="[key, icon, label] in buttons"
         :key="key"

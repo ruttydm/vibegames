@@ -21,7 +21,7 @@ const primary = computed(() => {
 })
 /** These take turns as the public battle. */
 const battles = ['snake', 'liquidwar', 'waterloo']
-const examples: Record<string, string> = { snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', waterloo: 'WAT-7Q2B' }
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -33,7 +33,7 @@ function play(event: MouseEvent) {
 }
 function leave() {
   score.value = undefined
-  return navigateTo(route.path, { replace: true })
+  return navigateTo(route.query.tv === '1' ? '/tv' : route.path, { replace: true })
 }
 
 onMounted(async () => {
@@ -75,6 +75,7 @@ useHead({
     @exit="leave"
   >
     <LazySnakeGame v-if="slug === 'snake'" @score="score = $event" @exit="leave" />
+    <LazyAsteroidsCrew v-else-if="slug === 'asteroids' && (route.query.join || route.query.create)" @score="score = $event" />
     <AsteroidsGame v-else-if="slug === 'asteroids'" @score="score = $event" @exit="leave" />
     <LazyEvoSimGame v-else-if="slug === 'evosim'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
     <LazyAntColonyGame v-else-if="slug === 'antcolony'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
@@ -95,6 +96,7 @@ useHead({
           <p class="about">{{ game.description }}</p>
           <div class="actions">
             <Button size="lg" icon="mdi:play" @click="play">{{ primary }}</Button>
+            <Button v-if="online" size="lg" variant="line" icon="mdi:television" :to="route.path + '?create=1&tv=1'">Play on TV</Button>
             <Button v-if="battles.includes(slug)" size="lg" variant="line" icon="mdi:sword-cross" :to="route.path + '?join=PUBLIC'">Join the public battle</Button>
             <Button v-if="online" size="lg" variant="line" icon="mdi:account-multiple-plus" :to="route.path + '?create=1'">Open a room</Button>
           </div>
@@ -107,6 +109,7 @@ useHead({
       <div class="wrap cols">
         <div>
           <h2>How to play</h2>
+          <p v-if="online" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone.</p>
           <dl>
             <div v-for="control in game.controls" :key="control.key">
               <dt><kbd>{{ control.key }}</kbd></dt>

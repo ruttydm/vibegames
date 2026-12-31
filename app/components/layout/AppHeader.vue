@@ -5,6 +5,7 @@ const { isMuted, toggleMute } = useAudio()
 const links = [
   { label: 'Games', to: '/games' },
   { label: 'Play together', to: '/multiplayer' },
+  { label: 'TV', to: '/tv' },
   { label: 'About', to: '/about' }
 ]
 
@@ -103,7 +104,7 @@ nav a.router-link-active {
   text-underline-offset: 4px;
   text-decoration-thickness: 2px;
 }
-@media (max-width: 760px) {
+@media (max-width: 880px) {
   .top {
     grid-template-columns: auto minmax(0, 1fr);
     padding-top: 10px;
@@ -112,9 +113,10 @@ nav a.router-link-active {
   nav {
     grid-column: 1 / -1;
     grid-row: 2;
-    gap: 28px;
+    gap: clamp(12px, 4vw, 28px);
   }
   nav a {
+    font-size: clamp(16px, 4.7vw, 19px);
     padding-block: 12px;
   }
   .home {

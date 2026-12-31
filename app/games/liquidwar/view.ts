@@ -69,7 +69,7 @@ export class BattleView {
     }
     // Your own cursor goes last, so nobody covers it.
     const order = battle.cursors.map((_, team) => team).filter(team => team !== me)
-    for (const team of [...order, me]) {
+    for (const team of me < 0 ? order : [...order, me]) {
       const cursor = battle.cursors[team]!
       if (!cursor.active) continue
       const mine = team === me, radius = mine ? 13 : 7, [x, y] = spot(cursor.x, cursor.y)

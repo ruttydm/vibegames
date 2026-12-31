@@ -25,7 +25,7 @@ const setup = reactive<Setup>({ map: '2d', bots: 1, rules: { ...CLASSIC } })
 const showAll = ref(false)
 const search = ref('')
 
-const { room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
   begin: (start, returning) => void begin(start, returning),
   play: playBeat,
   played: () => battle && battle.clock - 2,
@@ -170,7 +170,7 @@ function loop(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   if (phase.value === 'fight') {
-    steer()
+    if (!tv) steer()
     if (online.value) advance(now, dt * RATE)
     else for (due += dt * RATE; due >= 1; due--) battle.step()
     if (now - refreshed > 150 || battle.won >= 0) {
@@ -179,7 +179,7 @@ function loop(now: number) {
     }
     if (battle.won >= 0) decide()
   }
-  view.draw(me, target)
+  view.draw(tv ? -1 : me, tv ? undefined : target)
 }
 
 function playBeat(beat: Beat<Order>) {
@@ -208,7 +208,7 @@ function refresh() {
   const { names } = battle.orders
   // The engine counts while it ticks, so before the first tick everyone is equal.
   const begun = battle.clock > 2, counts = begun ? battle.count : names.map(() => 1), size = begun ? battle.army : names.length
-  armies.value = names.map((name, i) => ({ name, ink: INKS[i]!, share: counts[i]! / size, you: i === me }))
+  armies.value = names.map((name, i) => ({ name, ink: INKS[i]!, share: counts[i]! / size, you: !tv && i === me }))
   names.forEach((_, i) => {
     if (!alive[i] || counts[i]) return
     alive[i] = false
@@ -225,6 +225,10 @@ function decide() {
   stopSong()
   playSfx('liquidwar.won')
   if (online.value) done()
+  if (tv) {
+    outcome.value = { title: battle.orders.names[won] + ' wins', text: 'One colour owns the field.' }
+    return
+  }
   outcome.value = won === me
     ? { title: 'The field is yours', text: 'Every last drop fights under your colour now.' }
     : { title: `${battle.orders.names[won]} wins`, text: 'Nobody fights for you any more. Next time, slip round behind them.' }
@@ -307,7 +311,10 @@ function drop() {
 </script>
 
 <template>
-  <div v-if="phase === 'setup'" class="setup" data-on="paper">
+  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" :inks="INKS">
+    <Button v-if="room.people.length && ready" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
+  </TvLobby>
+  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="tent">
       <section class="orders" aria-label="Round settings">
         <h2 v-if="away">Getting you back into your battle…</h2>
@@ -399,10 +406,10 @@ function drop() {
         role="img"
       />
       <span v-if="stick" class="stick" :style="{ left: `${stick.x}px`, top: `${stick.y}px` }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></span>
-      <BattleNotes v-if="phase === 'fight'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your army is gone." yours="The computer led your army while you were away. It’s yours again." @next="online ? joinPublic() : start()" />
+      <BattleNotes v-if="!tv && phase === 'fight'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your army is gone." yours="The computer led your army while you were away. It’s yours again." @next="online ? joinPublic() : start()" />
     </div>
     <CountIn v-if="phase === 'count'" :count="count">
-      <p class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Tap or click a spot, or use the arrow keys, to lead your army.</p>
+      <p v-if="!tv" class="lead">You are <b :style="{ color: INKS[me] }">this colour</b>. Tap or click a spot, or use the arrow keys, to lead your army.</p>
     </CountIn>
     <PlayCard v-if="phase === 'paused'" title="Paused">
       <label class="dial">
@@ -422,7 +429,7 @@ function drop() {
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>
-        <Button v-if="hosting" icon="mdi:restart" @click="start">Fight again</Button>
+        <Button v-if="hosting || tv" icon="mdi:restart" @click="start">Fight again</Button>
         <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change map' }}</Button>
         <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
       </template>

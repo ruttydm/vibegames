@@ -16,6 +16,7 @@ export interface Ship extends Point, Velocity {
   angle: number
   rotationSpeed: number
   thrusting: boolean
+  away?: boolean
   invulnerable: boolean
   invulnerableTime: number
 }
@@ -108,6 +109,11 @@ export class AsteroidsEngine {
   private config: GameConfig
   private state: GameState
   private lastFireTime: number = 0
+  private random = Math.random
+  private controls: number[] = []
+  private cooldown: number[] = []
+  private ships: Ship[] = []
+  ticks = 0
   private onUpdate: UpdateCallback | null = null
   private onGameOver: GameOverCallback | null = null
   private onSound: SoundCallback | null = null
@@ -158,37 +164,37 @@ export class AsteroidsEngine {
   ): Asteroid {
     const { width, height } = this.config
     const speeds = this.config.asteroidSpeeds[size]
-    const speed = speeds.min + Math.random() * (speeds.max - speeds.min)
-    const angle = Math.random() * Math.PI * 2
+    const speed = speeds.min + this.random() * (speeds.max - speeds.min)
+    const angle = this.random() * Math.PI * 2
 
     // If no position given, spawn from edges away from ship
     if (x === undefined || y === undefined) {
-      const edge = Math.floor(Math.random() * 4)
+      const edge = Math.floor(this.random() * 4)
       const margin = 50
       switch (edge) {
         case 0: // Top
-          x = Math.random() * width
+          x = this.random() * width
           y = -margin
           break
         case 1: // Right
           x = width + margin
-          y = Math.random() * height
+          y = this.random() * height
           break
         case 2: // Bottom
-          x = Math.random() * width
+          x = this.random() * width
           y = height + margin
           break
         default: // Left
           x = -margin
-          y = Math.random() * height
+          y = this.random() * height
       }
     }
 
     // Create irregular asteroid shape
     const vertices: number[] = []
-    const numVertices = 8 + Math.floor(Math.random() * 5)
+    const numVertices = 8 + Math.floor(this.random() * 5)
     for (let i = 0; i < numVertices; i++) {
-      vertices.push(0.7 + Math.random() * 0.6) // Variation in radius
+      vertices.push(0.7 + this.random() * 0.6) // Variation in radius
     }
 
     return {
@@ -198,8 +204,8 @@ export class AsteroidsEngine {
       vy: vy ?? Math.sin(angle) * speed,
       size,
       radius: this.config.asteroidSizes[size],
-      rotation: Math.random() * Math.PI * 2,
-      rotationSpeed: (Math.random() - 0.5) * 2,
+      rotation: this.random() * Math.PI * 2,
+      rotationSpeed: (this.random() - 0.5) * 2,
       vertices
     }
   }
@@ -222,14 +228,14 @@ export class AsteroidsEngine {
 
   private createExplosion(x: number, y: number, count: number, color: string = '#fff'): void {
     for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2
-      const speed = 50 + Math.random() * 100
+      const angle = this.random() * Math.PI * 2
+      const speed = 50 + this.random() * 100
       this.state.particles.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        life: 0.5 + Math.random() * 0.5,
+        life: 0.5 + this.random() * 0.5,
         maxLife: 1,
         color
       })
@@ -243,7 +249,7 @@ export class AsteroidsEngine {
   }
 
   private checkCollisions(): void {
-    const { ship, asteroids, bullets } = this.state
+    const { asteroids, bullets } = this.state
 
     // Bullet vs Asteroid
     for (let i = bullets.length - 1; i >= 0; i--) {
@@ -262,10 +268,11 @@ export class AsteroidsEngine {
     }
 
     // Ship vs Asteroid
-    if (!ship.invulnerable && !this.state.isGameOver) {
+    for (const [i, ship] of this.ships.entries()) {
+      if (ship.away || ship.invulnerable || this.state.isGameOver) continue
       for (const asteroid of asteroids) {
         if (this.distance(ship, asteroid) < asteroid.radius + this.config.shipSize * 0.7) {
-          this.shipHit()
+          this.shipHit(i)
           break
         }
       }
@@ -287,9 +294,9 @@ export class AsteroidsEngine {
 
     for (const split of splits) {
       for (let i = 0; i < split.count; i++) {
-        const angle = Math.random() * Math.PI * 2
+        const angle = this.random() * Math.PI * 2
         const speeds = this.config.asteroidSpeeds[split.size]
-        const speed = speeds.min + Math.random() * (speeds.max - speeds.min)
+        const speed = speeds.min + this.random() * (speeds.max - speeds.min)
         this.state.asteroids.push(
           this.createAsteroid(
             asteroid.x,
@@ -306,8 +313,9 @@ export class AsteroidsEngine {
     this.state.asteroids.splice(index, 1)
   }
 
-  private shipHit(): void {
-    this.createExplosion(this.state.ship.x, this.state.ship.y, 20, '#0ff')
+  private shipHit(index: number): void {
+    const ship = this.ships[index]!
+    this.createExplosion(ship.x, ship.y, 20, '#0ff')
     this.onSound?.('snake.die')
     this.state.lives--
 
@@ -316,16 +324,12 @@ export class AsteroidsEngine {
       this.onGameOver?.(this.state.score)
     } else {
       // Respawn ship
-      this.state.ship = this.createShip()
+      this.ships[index] = this.createShip()
+      this.state.ship = this.ships[0]!
     }
   }
 
-  private update(dt: number): void {
-    if (this.state.isPaused || this.state.isGameOver) return
-
-    const { ship, asteroids, bullets, particles } = this.state
-
-    // Update ship
+  private move(ship: Ship, dt: number): void {
     if (ship.thrusting) {
       ship.vx += Math.cos(ship.angle) * this.config.shipAcceleration * dt
       ship.vy += Math.sin(ship.angle) * this.config.shipAcceleration * dt
@@ -339,14 +343,14 @@ export class AsteroidsEngine {
       }
 
       // Thrust particles
-      if (Math.random() > 0.5) {
-        const angle = ship.angle + Math.PI + (Math.random() - 0.5) * 0.5
+      if (this.random() > 0.5) {
+        const angle = ship.angle + Math.PI + (this.random() - 0.5) * 0.5
         this.state.particles.push({
           x: ship.x - Math.cos(ship.angle) * this.config.shipSize,
           y: ship.y - Math.sin(ship.angle) * this.config.shipSize,
           vx: Math.cos(angle) * 100 + ship.vx * 0.5,
           vy: Math.sin(angle) * 100 + ship.vy * 0.5,
-          life: 0.2 + Math.random() * 0.2,
+          life: 0.2 + this.random() * 0.2,
           maxLife: 0.4,
           color: '#f80'
         })
@@ -372,7 +376,12 @@ export class AsteroidsEngine {
         ship.invulnerable = false
       }
     }
+  }
 
+  private update(dt: number): void {
+    if (this.state.isPaused || this.state.isGameOver) return
+    const { asteroids, bullets, particles } = this.state
+    for (const ship of this.ships) this.move(ship, dt)
     // Update asteroids
     for (const asteroid of asteroids) {
       asteroid.x += asteroid.vx * dt
@@ -421,8 +430,10 @@ export class AsteroidsEngine {
     this.state.level++
     this.spawnAsteroids(this.config.startingAsteroids + this.state.level - 1)
     // Brief invulnerability on new level
-    this.state.ship.invulnerable = true
-    this.state.ship.invulnerableTime = 2
+    for (const ship of this.ships) {
+      ship.invulnerable = true
+      ship.invulnerableTime = 2
+    }
     this.onSound?.('powerup')
   }
 
@@ -437,9 +448,55 @@ export class AsteroidsEngine {
     }
   }
 
+  /** Each client advances the same fleet from a seed and an ordered input stream. */
+  launchFleet(seed: number, size: number) {
+    this.random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    this.ticks = 0
+    this.state = this.createInitialState()
+    this.state.lives = size * 3
+    this.ships = Array.from({ length: size }, (_, i) => ({
+      ...this.createShip(), x: this.config.width / 2 + (i - (size - 1) / 2) * 80
+    }))
+    this.state.ship = this.ships[0]!
+    this.controls = this.ships.map(() => 0)
+    this.cooldown = this.ships.map(() => 0)
+    this.spawnAsteroids(this.config.startingAsteroids + size - 1)
+  }
+
+  get fleet() { return this.ships }
+
+  stepFleet(orders: [number, number][], hands?: [number, boolean][]) {
+    this.ticks++
+    for (const [team, away] of hands ?? []) {
+      // A disconnected pilot must not drain the shared lives.
+      const ship = this.ships[team]!
+      ship.away = away
+      this.controls[team] = 0
+      if (!away) {
+        ship.invulnerable = true
+        ship.invulnerableTime = 2
+      }
+    }
+    for (const [team, buttons] of orders) this.controls[team] = buttons
+    for (const [i, ship] of this.ships.entries()) {
+      const buttons = this.controls[i]!
+      ship.rotationSpeed = Number(!!(buttons & 2)) - (buttons & 1)
+      ship.thrusting = !!(buttons & 4)
+      if ((buttons & 8) && this.ticks >= this.cooldown[i]!) {
+        this.shoot(ship)
+        this.cooldown[i] = this.ticks + Math.ceil(30 * this.config.fireRate)
+      }
+    }
+    this.update(1 / 30)
+  }
+
   // Public API
   start(): void {
     this.state = this.createInitialState()
+    this.ships = [this.state.ship]
     this.spawnAsteroids(this.config.startingAsteroids)
     this.lastTime = performance.now()
     this.animationId = requestAnimationFrame(this.gameLoop)
@@ -484,8 +541,10 @@ export class AsteroidsEngine {
     if (this.state.isPaused || this.state.isGameOver) return
 
     this.lastFireTime = now
-    const { ship } = this.state
+    this.shoot(this.state.ship)
+  }
 
+  private shoot(ship: Ship) {
     this.state.bullets.push({
       x: ship.x + Math.cos(ship.angle) * this.config.shipSize,
       y: ship.y + Math.sin(ship.angle) * this.config.shipSize,
