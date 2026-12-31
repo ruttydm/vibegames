@@ -4,7 +4,8 @@ import { once, on } from 'node:events'
 const base = new URL(process.argv[2])
 const endpoint = new URL('/_party', base)
 endpoint.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
-const signal = AbortSignal.timeout(20000)
+// Long enough for a run against production from the other side of an ocean.
+const signal = AbortSignal.timeout(90000)
 
 async function get(path) {
   const response = await fetch(new URL(path, base), { signal })
