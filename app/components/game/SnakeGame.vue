@@ -26,7 +26,7 @@ let me = 0, watched = 0, names: string[] = [], frame = 0, last = 0, due = 0, ref
 let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
 const sprint = ref(false)
 
-const { room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
   begin,
   play({ orders, hands }) {
     if (!battle) return
@@ -106,7 +106,7 @@ function begin(round: RoundStart<Setup>, returning = false) {
   refresh()
   void nextTick(() => {
     if (!canvas.value || battle !== next) return
-    view = new SnakeView(canvas.value, next, names, me)
+    view = new SnakeView(canvas.value, next, names, tv ? -1 : me)
     last = performance.now()
     due = 0
     frame = requestAnimationFrame(loop)
@@ -176,13 +176,13 @@ function say(text: string) {
 function refresh() {
   if (!battle) return
   table.value = battle.snakes
-    .map(({ body, alive, died }, team) => ({ team, name: team === me ? 'You' : names[team]!, ink: INKS[team]!, length: body.length, alive, died }))
+    .map(({ body, alive, died }, team) => ({ team, name: !tv && team === me ? 'You' : names[team]!, ink: INKS[team]!, length: body.length, alive, died }))
     .sort((a, b) => Number(b.alive) - Number(a.alive) || b.length - a.length || b.died - a.died)
   const mine = battle.snakes[me]!
   lost.value = !mine.alive && names.length > 1
   ghost.value = Math.ceil(mine.ghost / RATE)
   closing.value = battle.closing()
-  emit('score', mine.score)
+  if (!tv) emit('score', mine.score)
 }
 
 function decide() {
@@ -192,6 +192,10 @@ function decide() {
   letGo()
   stopSong()
   if (online.value) done()
+  if (tv) {
+    outcome.value = { title: names[won] + ' wins', text: 'Last snake moving' }
+    return
+  }
   if (won === -2) {
     playSfx('snake.die')
     const record = score > best.value
@@ -285,7 +289,10 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
 </script>
 
 <template>
-  <div v-if="phase === 'setup'" class="setup" data-on="paper">
+  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" :inks="INKS">
+    <Button v-if="room.people.length && players >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
+  </TvLobby>
+  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="den">
       <section class="orders" aria-label="Round settings">
         <h2 v-if="away">Getting you back into your battle…</h2>
@@ -338,7 +345,7 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
     <div class="hud">
       <p v-if="names.length > 1" class="count"><b>{{ alive }}</b> left</p>
       <ol v-if="names.length > 1" aria-label="Longest snakes">
-        <li v-for="row in table" :key="row.team" :class="{ out: !row.alive, you: row.team === me }"><i :style="{ background: row.ink }" /><span>{{ row.name }}</span> <b>{{ row.alive ? row.length : 'out' }}</b></li>
+        <li v-for="row in table" :key="row.team" :class="{ out: !row.alive, you: !tv && row.team === me }"><i :style="{ background: row.ink }" /><span>{{ row.name }}</span> <b>{{ row.alive ? row.length : 'out' }}</b></li>
       </ol>
       <p v-else class="count">Best <b>{{ best }}</b></p>
       <p v-if="closing >= 0" class="hedge" :class="{ soon: closing < CLOSE_WARNING }"><Icon name="mdi:arrow-collapse-all" /> <span class="sr-only">Hedge closes in </span>{{ seconds(closing) }} s</p>
@@ -346,12 +353,12 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
     </div>
     <div class="board" @pointerdown="press" @pointermove="swipe" @pointerup="from = undefined" @pointercancel="from = undefined">
       <canvas ref="canvas" role="img" :aria-label="`Snake field: ${FIELDS.find(({ id }) => id === setup.field)?.name}`" />
-      <p class="said" role="status">{{ ghost ? `Ghost for ${ghost} s` : said }}</p>
-      <BattleNotes v-if="phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your snake is out." yours="The computer steered while you were away. It’s your snake again." @next="online ? joinPublic() : start()" />
-      <button v-if="!lost" class="key sprint" :class="{ held: sprint }" aria-label="Sprint" @pointerdown.stop.prevent="rush(true)" @pointerup="rush(false)" @pointercancel="rush(false)" @pointerleave="rush(false)" @contextmenu.prevent><Icon name="mdi:run-fast" /></button>
+      <p v-if="!tv" class="said" role="status">{{ ghost ? `Ghost for ${ghost} s` : said }}</p>
+      <BattleNotes v-if="!tv && phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your snake is out." yours="The computer steered while you were away. It’s your snake again." @next="online ? joinPublic() : start()" />
+      <button v-if="!tv && !lost" class="key sprint" :class="{ held: sprint }" aria-label="Sprint" @pointerdown.stop.prevent="rush(true)" @pointerup="rush(false)" @pointercancel="rush(false)" @pointerleave="rush(false)" @contextmenu.prevent><Icon name="mdi:run-fast" /></button>
     </div>
     <CountIn v-if="phase === 'count'" :count="count">
-      <p class="lead">You are the <b :style="{ background: INKS[me] }">{{ names.length > 1 ? 'snake in this colour' : 'snake' }}</b>. <span class="keys">Steer with the arrow keys.</span><span class="swipes">Swipe to steer.</span></p>
+      <p v-if="!tv" class="lead">You are the <b :style="{ background: INKS[me] }">{{ names.length > 1 ? 'snake in this colour' : 'snake' }}</b>. <span class="keys">Steer with the arrow keys.</span><span class="swipes">Swipe to steer.</span></p>
     </CountIn>
     <PlayCard v-if="phase === 'paused'" title="Paused">
       <template #actions>
@@ -366,7 +373,7 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>
-        <Button v-if="hosting" icon="mdi:replay" @click="start">Play again</Button>
+        <Button v-if="hosting || tv" icon="mdi:replay" @click="start">Play again</Button>
         <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change field' }}</Button>
         <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
       </template>

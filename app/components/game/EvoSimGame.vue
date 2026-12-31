@@ -27,6 +27,7 @@ import BrainPanel from '~/games/evosim/BrainPanel.vue'
 defineProps<{ isFullscreen?: boolean }>()
 const emit = defineEmits<{ fullscreen: []; score: [number] }>()
 const route = useRoute()
+const tv = useTv()
 const { playSfx } = useAudio()
 const canvas = ref<HTMLCanvasElement>(),
   mini = ref<HTMLCanvasElement>(),
@@ -297,7 +298,7 @@ function frameReceived(f: Frame) {
   emit('score', w.record)
 }
 async function persist(slot: string, world = s.value) {
-  if (!world || online.value) return
+  if (tv || !world || online.value) return
   const label = world.mode + ' · Gen ' + world.record + ' · ' + world.animals.length + ' alive'
   try {
     // Strain and ancestry arrays are appended to in place on subsequent frames.
@@ -432,7 +433,7 @@ function connect(create?: 'Arena' | 'Sandbox') {
     (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + '/evoroom'
   ))
   ws.onopen = () =>
-    ws.send(JSON.stringify({ create, join: room.value.trim().toUpperCase(), dna: design.value }))
+    ws.send(JSON.stringify({ create, tv, join: room.value.trim().toUpperCase(), dna: design.value }))
   ws.onmessage = (e) => {
     if (socket !== ws) return
     const m = JSON.parse(e.data)
@@ -447,11 +448,15 @@ function connect(create?: 'Arena' | 'Sandbox') {
       seat.value = m.seat
       connecting.value = false
     }
-    if (m.count) count.value = m.count
+    if (typeof m.count === 'number') {
+      count.value = m.count
+      if (tv && !count.value) online.value = false
+    }
     if (m.start) {
       solo = s.value
       autosave()
       online.value = true
+      hidden.value = tv
       panel.value = ''
       send({ op: 'start', options: m.start, online: true })
     }
@@ -633,7 +638,7 @@ onMounted(async () => {
     if (typeof route.query.join === 'string') {
       room.value = route.query.join
       connect()
-    }
+    } else if (tv) connect(route.query.arena === '1' ? 'Arena' : 'Sandbox')
   }
   try {
     const { makeSprites } = await import('~/games/evosim/sprites')
@@ -661,6 +666,10 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
+  <TvLobby v-if="tv && code && !online" :code="code" :count="count" :tip="roomMode === 'Arena' ? 'Two phones, two swimmers. Race your designs.' : 'Share one ocean with two to four phones. Change the habitat together.'">
+    <Button v-if="count >= 2" @click="startRoom">Start room</Button>
+    <Button v-else-if="!count" @click="leave(); connect(roomMode === 'Arena' ? 'Sandbox' : 'Arena')">Switch to {{ roomMode === 'Arena' ? 'sandbox' : 'arena' }}</Button>
+  </TvLobby>
   <section class="evo">
     <header v-show="!hidden">
       <div class="row brand">

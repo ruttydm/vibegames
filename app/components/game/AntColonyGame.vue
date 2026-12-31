@@ -20,6 +20,7 @@ import { key, pack, unpack } from '~/games/antcolony/save'
 
 defineProps<{ isFullscreen?: boolean }>()
 const route = useRoute()
+const tv = useTv()
 const emit = defineEmits<{ fullscreen: []; score: [number]; 'game-over': [string | null] }>()
 const canvas = ref<HTMLCanvasElement>(),
   overlay = ref<HTMLCanvasElement>()
@@ -114,7 +115,7 @@ function restore() {
   lastAwards = g.value.awards.length
 }
 function save() {
-  if (online.value || saveError.value) return
+  if (tv || online.value || saveError.value) return
   try {
     localStorage.setItem(key, pack(g.value))
   } catch {
@@ -155,7 +156,7 @@ function connect(create: boolean) {
     (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/colony'
   ))
   ws.onopen = () =>
-    ws.send(JSON.stringify(create ? { create: true } : { join: join.value.trim().toUpperCase() }))
+    ws.send(JSON.stringify(create ? { create: true, tv } : { join: join.value.trim().toUpperCase() }))
   ws.onmessage = (e) => {
     if (socket !== ws) return
     const msg = JSON.parse(e.data)
@@ -165,10 +166,14 @@ function connect(create: boolean) {
       return
     }
     if (msg.code) code.value = msg.code
-    if (msg.count) count.value = msg.count
+    if (typeof msg.count === 'number') {
+      count.value = msg.count
+      if (tv && !count.value) online.value = false
+    }
     if (msg.seed) {
       save()
       online.value = true
+      hidden.value = tv
       g.value = new Colony(msg.seed)
       reported = false
       resetView()
@@ -336,6 +341,9 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
+  <TvLobby v-if="tv && code && !online" :code="code" :count="count" tip="Share a nest. Paint trails and manage the colony from your phones.">
+    <Button v-if="count" @click="startRoom">Start together</Button>
+  </TvLobby>
   <section class="colony" :class="{ cinema: hidden }" @pointerdown="enableSound">
     <header v-show="!hidden">
       <div class="stock">

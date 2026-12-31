@@ -20,20 +20,20 @@ const games: Game[] = [
     maxPlayers: 16,
     ground: '#ffcf21',
     on: 'ink',
-    plays: ['keyboard', 'touch'],
+    plays: ['tv', 'keyboard', 'touch'],
     company: 'Solo or online'
   },
   {
     slug: 'asteroids',
     title: 'Asteroids',
     label: 'Asteroids',
-    tagline: 'One ship, a lot of rocks',
-    description: 'Turn, thrust and shoot your way through a drifting rock field. Big rocks break into small ones, and small ones are harder to dodge. You have three ships.',
+    tagline: 'One fleet, a lot of rocks',
+    description: 'Turn, thrust and shoot your way through a drifting rock field. Big rocks break into small ones, and small ones are harder to dodge. Fly solo with three lives or share a fleet and score with up to three friends.',
     thumbnail: '/games/asteroids/thumbnail.svg',
     categories: ['arcade', 'shooter', 'classic'],
-    mode: 'singleplayer',
+    mode: 'coop',
     minPlayers: 1,
-    maxPlayers: 1,
+    maxPlayers: 4,
     controls: [
       { key: 'Arrow Keys / WASD', action: 'Turn and thrust' },
       { key: 'Space', action: 'Fire' },
@@ -41,8 +41,8 @@ const games: Game[] = [
     ],
     ground: '#151a2e',
     on: 'paper',
-    plays: ['keyboard', 'touch'],
-    company: 'Solo'
+    plays: ['tv', 'keyboard', 'touch'],
+    company: 'Solo or co-op'
   },
   {
     slug: 'evosim',
@@ -63,7 +63,7 @@ const games: Game[] = [
     ],
     ground: '#0b6f78',
     on: 'paper',
-    plays: ['touch', 'mouse'],
+    plays: ['tv', 'touch', 'mouse'],
     company: 'Solo or online'
   },
   {
@@ -85,7 +85,7 @@ const games: Game[] = [
     ],
     ground: '#7cc04a',
     on: 'ink',
-    plays: ['touch', 'mouse'],
+    plays: ['tv', 'touch', 'mouse'],
     company: 'Solo or co-op'
   },
   {
@@ -107,7 +107,7 @@ const games: Game[] = [
     ],
     ground: '#ff8fc0',
     on: 'ink',
-    plays: ['keyboard', 'touch', 'mouse'],
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
     company: 'Solo or online'
   },
   {
@@ -130,7 +130,7 @@ const games: Game[] = [
     ],
     ground: '#f58220',
     on: 'ink',
-    plays: ['keyboard', 'touch'],
+    plays: ['tv', 'keyboard', 'touch'],
     company: 'Solo or online'
   },
   {
@@ -153,7 +153,7 @@ const games: Game[] = [
     maxPlayers: 8,
     ground: '#d92b1e',
     on: 'paper',
-    plays: ['mouse', 'touch'],
+    plays: ['tv', 'mouse', 'touch'],
     company: 'Solo or online'
   },
   {

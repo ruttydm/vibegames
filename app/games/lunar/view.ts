@@ -64,7 +64,7 @@ export class FlightView {
     }
   }
 
-  draw(neighbours: Neighbour[], whole: boolean) {
+  draw(neighbours: Neighbour[], whole: boolean, spectator = false) {
     const { ctx, canvas, flight } = this
     const sharp = Math.min(devicePixelRatio, 2)
     const w = Math.round(this.width * sharp), h = Math.round(this.height * sharp)
@@ -76,7 +76,7 @@ export class FlightView {
     this.sky(whole)
     const { path, hit } = flight.forecast(whole ? 420 : 170)
     const safety = SAFETY[flight.verdict()]
-    if (flight.state === 'flying') {
+    if (!spectator && flight.state === 'flying') {
       const dots = path.filter((_, i) => i % (whole ? 5 : 3) === 2)
       ctx.fillStyle = '#151a2e'
       for (const dot of dots) this.dot(dot, 4.2)
@@ -85,7 +85,7 @@ export class FlightView {
     }
     this.ground()
     this.decks(whole)
-    if (flight.state === 'flying' && hit) this.cross(path.at(-1)!, safety)
+    if (!spectator && flight.state === 'flying' && hit) this.cross(path.at(-1)!, safety)
     for (const shot of flight.shots) {
       ctx.fillStyle = shot.mine ? '#ffcf21' : '#ff5a45'
       this.dot(shot, 4)
@@ -99,7 +99,7 @@ export class FlightView {
       const p = this.at(n)
       this.label(n.name, p.x, p.y - (whole ? 14 : 52))
     }
-    if (flight.state !== 'crashed') this.lander(flight.craft, flight.lander.ink, flight.burn, whole, true)
+    if (!spectator && flight.state !== 'crashed') this.lander(flight.craft, flight.lander.ink, flight.burn, whole, true)
   }
 
   private dot(point: Vec, r: number) {

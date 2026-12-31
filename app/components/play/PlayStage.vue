@@ -9,6 +9,14 @@ const isFullscreen = ref(false)
 const canFullscreen = ref(false)
 const spark = useState<{ x: number; y: number }>('spark', () => ({ x: 50, y: 50 }))
 
+let lock: WakeLockSentinel | undefined
+let closed = false
+async function keepAwake() {
+  if (document.hidden || !navigator.wakeLock || (lock && !lock.released)) return
+  const screen = await navigator.wakeLock.request('screen').catch(() => undefined)
+  if (closed) void screen?.release()
+  else lock = screen
+}
 const sync = () => {
   isFullscreen.value = !!document.fullscreenElement
 }
@@ -26,10 +34,15 @@ function pressed(event: MouseEvent, action: () => unknown) {
   action()
 }
 onMounted(() => {
+  void keepAwake()
+  document.addEventListener('visibilitychange', keepAwake)
   canFullscreen.value = !!document.fullscreenEnabled
   document.addEventListener('fullscreenchange', sync)
 })
 onBeforeUnmount(() => {
+  closed = true
+  void lock?.release()
+  document.removeEventListener('visibilitychange', keepAwake)
   document.removeEventListener('fullscreenchange', sync)
   if (document.fullscreenElement) void document.exitFullscreen()
 })

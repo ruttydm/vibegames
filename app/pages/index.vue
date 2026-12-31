@@ -30,7 +30,7 @@ const clock = computed(() => [
 ] as const)
 
 usePageTheme('drawer')
-useSiteMeta('Small games, open one and play', 'Free browser games for one to ten players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo and a New Year’s party. No account, no download.')
+useSiteMeta('Small games, open one and play', 'Free browser games for up to 32 players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo and a New Year’s party. No account, no download.')
 useHead({
   script: [{
     type: 'application/ld+json',
@@ -78,9 +78,9 @@ useHead({
           <CodeForm />
         </div>
         <div>
-          <h2>Or open your own</h2>
-          <p>Six games have rooms. You get a code, your friends type it, and you start when everyone is in.</p>
-          <Button to="/multiplayer" size="lg" variant="line" icon="mdi:account-multiple-plus">Pick a game</Button>
+          <h2>Play on TV</h2>
+          <p>Open a game on the big screen. Everyone scans the QR code and plays from their own phone.</p>
+          <Button to="/tv" size="lg" variant="line" icon="mdi:television">Pick a game</Button>
         </div>
       </div>
     </section>

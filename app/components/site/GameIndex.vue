@@ -71,7 +71,7 @@ function clear() {
           </div>
           <span class="facts">
             <span><Icon name="mdi:account-multiple" /><span><b>{{ playerRange(game) }}</b><br>{{ game.company }}</span></span>
-            <span><Icon :name="gear[game.plays[0]!][0]" />{{ game.plays.map(p => gear[p][1]).join(' or ').replace('TV or Touch', 'TV and phones') }}</span>
+            <span><Icon :name="gear[game.plays[0]!][0]" />{{ game.plays.map(p => p === 'tv' ? 'TV and phones' : gear[p][1]).join(' or ') }}</span>
           </span>
           <Icon name="mdi:arrow-right" class="go" />
         </NuxtLink>

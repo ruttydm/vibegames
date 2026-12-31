@@ -170,13 +170,13 @@ export class Flight {
     if (this.shots.length < 80) this.shots.push({ x: x!, y: y!, vx: vx!, vy: vy!, age: 0, mine: false })
   }
 
-  step(dt: number) {
-    if (this.state === 'flying') this.fly(dt)
+  step(dt: number, spectator = false) {
+    if (!spectator && this.state === 'flying') this.fly(dt)
     else {
       this.burn = 0
       if (this.state === 'landed') this.settle(Math.min(1, dt * 8))
     }
-    this.moveShots(dt)
+    this.moveShots(dt, spectator)
     this.sparks = this.sparks.filter((s) => {
       const up = upAt(s)
       s.vx -= up.x * this.gravity * 0.25 * dt
@@ -362,7 +362,7 @@ export class Flight {
     this.news.push({ type: 'shot', shot: [from.x, from.y, v.x, v.y] })
   }
 
-  private moveShots(dt: number) {
+  private moveShots(dt: number, spectator: boolean) {
     this.shots = this.shots.filter((s) => {
       const up = upAt(s)
       s.vx -= up.x * this.gravity * dt
@@ -375,7 +375,7 @@ export class Flight {
         return false
       }
       // Your own shot can come all the way round the world.
-      if (this.state === 'flying' && (!s.mine || s.age > 1) && Math.hypot(s.x - this.craft.x, s.y - this.craft.y) < REACH) {
+      if (!spectator && this.state === 'flying' && (!s.mine || s.age > 1) && Math.hypot(s.x - this.craft.x, s.y - this.craft.y) < REACH) {
         this.struck(s)
         return false
       }

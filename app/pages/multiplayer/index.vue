@@ -3,13 +3,14 @@ import { playerRange } from '~/composables/useGames'
 
 const games = useGames().getMultiplayerGames()
 const how: Record<string, [string, string, string]> = {
+  asteroids: ['Open a room', '/games/asteroids?create=1', 'Fly up to four ships together. Share the score and keep your fleet alive.'],
   snake: ['Open a room', '/games/snake?create=1', 'Up to 16 snakes on one field. The last one moving wins.'],
   evosim: ['Open a room', '/games/evosim?create=1', 'Share one ocean, or race two designs in a two-minute arena. Pick which inside the game.'],
   antcolony: ['Open a room', '/games/antcolony?create=1', 'Everyone runs the same colony: paint, dig and defend together.'],
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
   waterloo: ['Open a room', '/games/waterloo?create=1', 'Up to eight generals share two armies. Fight each other, or together against the computer.'],
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],
-  party: ['Set up the party', '/party', 'Best in one room, with a TV or laptop as the screen and a phone each.']
+  party: ['Play on TV', '/party', 'Best in one room, with a TV or laptop as the screen and a phone each.']
 }
 
 usePageTheme('sulphur')
@@ -28,7 +29,7 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
         </div>
         <div>
           <h2>No code?</h2>
-          <p>Join the public battle above. A new one opens as soon as the last one starts, and computer players fill the empty places. Or open a room for your friends below.</p>
+          <p>Join the public battle above. A new one opens as soon as the last one starts, and computer players fill the empty places. On a big screen, <NuxtLink to="/tv"><u>open the TV menu</u></NuxtLink> and scan the code with each phone.</p>
         </div>
       </section>
 
@@ -41,7 +42,8 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
               <h3>{{ game.title }}</h3>
               <p class="range">{{ playerRange(game) }}</p>
               <p>{{ how[game.slug]?.[2] }}</p>
-              <Button :to="how[game.slug]?.[1]" icon="mdi:account-multiple-plus">{{ how[game.slug]?.[0] }}</Button>
+              <Button v-if="game.slug !== 'party'" :to="`/games/${game.slug}?create=1&tv=1`" icon="mdi:television">Play on TV</Button>
+              <Button :to="how[game.slug]?.[1]" :icon="game.slug === 'party' ? 'mdi:television' : 'mdi:account-multiple-plus'">{{ how[game.slug]?.[0] }}</Button>
             </div>
           </li>
         </ul>
@@ -98,6 +100,7 @@ ul {
 .copy {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   align-items: flex-start;
   padding: 26px 24px 26px 20px;
 }

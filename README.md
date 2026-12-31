@@ -2,22 +2,24 @@
 
 VibeGames is a set of small browser games built with Nuxt 4, Vue, Tailwind CSS, PixiJS and Tone.js. Players use session names without signing up.
 
+Open [the TV menu](https://games.gingermedia.biz/tv) on a shared display. Pick a game with the arrow keys and Enter, then scan the QR code on each phone. You can also type the room code at `/multiplayer`. The display takes no player slot. The first player can configure battle rooms. In Lunar each pilot launches separately. Midnight Fever has its own show setup.
+
 | Game | How to play |
 | --- | --- |
-| Snake | Play solo or share an online room with up to four players. Use the arrow keys or WASD. |
-| Asteroids | Rotate and thrust with the arrow keys or WASD. Press Space to fire. |
+| Snake | Play solo or share an online room with up to 16 players. Swipe or use the arrow keys or WASD. |
+| Asteroids | Go solo or fly a fleet of 2–4 players sharing lives and score. Hold the touch buttons or use arrows and Space. |
 | EvoSim: Nodes | Design a swimmer, release it and watch it evolve. Share an ocean or race designs online. |
 | Ant Colony Tycoon | Paint scent trails, dig chambers and grow the colony, alone or with up to four people. |
 | Liquid War | Lead a liquid army around the walls and swallow the others. Alone or in a room of up to 32. |
 | Lunar | Land on a deck, lift off, reach orbit and land again, on nine worlds. Up to eight pilots in a room. |
-| Waterloo Mini | Command units in a solo battle or play locally with a second player. |
+| Waterloo Mini | Play solo or share command with up to eight generals online. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
 
 ## Development
 
 Use Bun 1.3.5 and Node 22.23.5 to match CI. On a Ginger dev box, run `dev up`, then `dev run --bg` and `dev url`. Elsewhere, install with `bun install --frozen-lockfile` and start Nuxt with `bun run dev`.
 
-Run the same checks as the Jog workflow before opening a pull request.
+Run the same checks as the CI workflow before opening a pull request.
 
 ```sh
 bun run lint
@@ -31,7 +33,7 @@ With a built instance running, use `node tests/smoke.mjs <base-url>` to check th
 ## Architecture
 
 - The catalog lives in `app/composables/useGames.ts`. Game components live in `app/components/game`, with simulation and rendering code in `app/games`. Each catalog entry needs label art in `public/games/<slug>` (drawn by `scripts/labels.mjs`) and a working game on the play stage in `app/pages/games/[slug].vue`.
-- Snake, Liquid War and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
+- Snake, Asteroids fleets, Liquid War and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
 - Party players use the controller route under `/party/[room]/play`. The host display coordinates prompts and timers. The server tracks players, rounds and scores. If the host leaves, another device takes over in the lobby.
 - Room state lives in one server process. Restarting it clears active rooms. Use one instance and a proxy that forwards WebSocket upgrades. All devices need access to the same origin.
 
