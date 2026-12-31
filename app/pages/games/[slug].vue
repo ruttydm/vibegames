@@ -21,7 +21,7 @@ const primary = computed(() => {
 })
 /** These take turns as the public battle. */
 const battles = ['snake', 'liquidwar', 'waterloo']
-const examples: Record<string, string> = { asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', waterloo: 'WAT-7Q2B' }
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -81,6 +81,7 @@ useHead({
     <LazyAntColonyGame v-else-if="slug === 'antcolony'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
     <LazyLiquidWarGame v-else-if="slug === 'liquidwar'" @exit="leave" />
     <LazyLunarGame v-else-if="slug === 'lunar'" @score="score = $event" @exit="leave" />
+    <LazyAuldLangSeaGame v-else-if="slug === 'auldlangsea'" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
   </PlayStage>
 

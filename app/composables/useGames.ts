@@ -157,6 +157,28 @@ const games: Game[] = [
     company: 'Solo or online'
   },
   {
+    slug: 'auldlangsea',
+    title: 'Auld Lang Sea',
+    label: 'Auld Lang Sea',
+    tagline: 'Bluff for islands until midnight',
+    description: 'Conquer the islands with a hand of poker. Send your pirate ships out, bet on your secret cards and outbluff the captain next door, while mermaids guard the rest of the sea. The richest pirate at midnight wins.',
+    thumbnail: '/games/auldlangsea/thumbnail.svg',
+    categories: ['strategy', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'TV or laptop', action: 'Shows the sea, the battles and the shared cards' },
+      { key: 'Phone', action: 'Scan the code; your cards and orders stay secret' },
+      { key: 'Tap an island', action: 'Place ships, then tap its neighbour to raid' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 8,
+    ground: '#14508c',
+    on: 'paper',
+    plays: ['tv', 'touch', 'mouse'],
+    company: 'Solo, online or in one room'
+  },
+  {
     slug: 'party',
     title: 'Midnight Fever',
     label: 'Midnight Fever',
