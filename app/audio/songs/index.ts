@@ -1,4 +1,5 @@
 import { createColonySong } from '~/games/antcolony/audio'
+import { createSeaSong, createSyneSong } from '~/games/auldlangsea/audio'
 import { getAudioEngine } from '../engine'
 import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
@@ -13,6 +14,8 @@ import { createNapoleonicMarch } from '~/games/waterloo/audio'
 
 const songs = {
   antcolony: createColonySong,
+  auldlangsea: createSeaSong,
+  auldlangsyne: createSyneSong,
   liquidwar: createLiquidWarSong,
   lunar: createLunarSong,
   snake: createSnakeSong,

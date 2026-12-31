@@ -13,6 +13,7 @@ Open [the TV menu](https://games.gingermedia.biz/tv) on a shared display. Pick a
 | Liquid War | Lead a liquid army around the walls and swallow the others. Alone or in a room of up to 32. |
 | Lunar | Land on a deck, lift off, reach orbit and land again, on nine worlds. Up to eight pilots in a room. |
 | Waterloo Mini | Play solo or share command with up to eight generals online. |
+| Auld Lang Sea | One to eight pirate captains. Open it on a shared display and join with phones, or open a room without a TV. Computer captains fill the table. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
 
 ## Development

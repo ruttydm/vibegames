@@ -44,7 +44,7 @@ onMounted(() => grid.value?.querySelector('a')?.focus({ preventScroll: true }))
 
 <style scoped>
 .picker {
-  width: min(91vw, 156vh);
+  width: min(91vw, 164vh);
   margin: auto;
   min-height: 100dvh;
   display: flex;
@@ -63,7 +63,7 @@ p, header a { font-size: clamp(18px, 2vw, 3.5vh) }
 p { margin: 1vh 0 5vh }
 nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: min(2vw, 3vh);
 }
 nav a {

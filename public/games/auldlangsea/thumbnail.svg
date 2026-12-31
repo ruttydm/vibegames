@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="A pirate ship with playing cards for sails, under fireworks, with a mermaid’s tail in the waves">
+<path fill="#14508c" d="M0 0h320v180H0z"/>
+<path stroke="#ffcf21" stroke-width="3.5" stroke-linecap="round" d="M271.4 40L289 40M270.2 44.7L279.5 50.1M266.7 48.2L275.5 63.4M262 49.5L262 60.3M257.3 48.2L248.5 63.4M253.8 44.7L244.5 50.1M252.6 40L235 40M253.8 35.3L244.5 29.9M257.3 31.8L248.5 16.6M262 30.6L262 19.8M266.7 31.8L275.5 16.6M270.2 35.3L279.5 29.9"/><path stroke="#ff9ccb" stroke-width="2" stroke-linecap="round" d="M301.3 86L311 86M300.2 89.1L305.1 92.6M297.6 91L300.6 100.3M294.4 91L292.5 96.7M291.8 89.1L283.9 94.8M290.8 86L284.8 86M291.8 82.9L283.9 77.2M294.4 81L292.5 75.3M297.6 81L300.6 71.7M300.2 82.9L305.1 79.4"/><path stroke="#fdfaf0" stroke-width="1.4" stroke-linecap="round" d="M225.8 20L233 20M224.7 22.7L227.8 25.8M222 23.9L222 31M219.3 22.7L216.2 25.8M218.2 20L211 20M219.3 17.3L216.2 14.2M222 16.1L222 9M224.7 17.3L227.8 14.2"/>
+<g><path stroke="#d92b1e" stroke-width="3.1" stroke-linecap="round" d="M54.4 42L70 42M53.3 46.2L61.6 51M50.2 49.3L58 62.8M46 50.4L46 60M41.8 49.3L34 62.8M38.7 46.2L30.4 51M37.6 42L22 42M38.7 37.8L30.4 33M41.8 34.7L34 21.2M46 33.6L46 24M50.2 34.7L58 21.2M53.3 37.8L61.6 33"/><path stroke="#ffcf21" stroke-width="1.6" stroke-linecap="round" d="M26.2 92L34 92M25 95L28.4 98.4M22 96.2L22 104M19 95L15.6 98.4M17.8 92L10 92M19 89L15.6 85.6M22 87.8L22 80M25 89L28.4 85.6"/></g>
+<g fill="#fdfaf0"><path d="M84 15L85.6 20.4L91 22L85.6 23.6L84 29L82.4 23.6L77 22L82.4 20.4Z"/><circle cx="286" cy="14" r="2"/><circle cx="240" cy="74" r="2"/><circle cx="66" cy="84" r="2"/></g>
+<path d="M-760 200V136q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0q22-14 44 0V200Z" fill="#2f74b5"/>
+<g transform="rotate(-4 158 120)">
+<path d="M124 118V34M178 118V22" stroke="#151a2e" stroke-width="7" stroke-linecap="round"/>
+<path d="M178 22h34l-9 8 9 8h-34z" fill="#151a2e"/><circle cx="189" cy="29" r="3.500" fill="#fdfaf0"/>
+<g transform="translate(124 72) rotate(-5)"><rect x="-24" y="-28" width="48" height="64" rx="5" fill="#151a2e"/><rect x="-24" y="-32" width="48" height="64" rx="5" fill="#fdfaf0"/><path d="M0 15C-6 8-14 3-14-5C-14-13-4-15 0-7C4-15 14-13 14-5C14 3 6 8 0 15Z" fill="#d92b1e" transform="translate(0 1) scale(1.25)"/></g>
+<g transform="translate(180 78) rotate(4)"><rect x="-27" y="-32" width="54" height="72" rx="5" fill="#151a2e"/><rect x="-27" y="-36" width="54" height="72" rx="5" fill="#fdfaf0"/><path d="M0-13C5-6 13-1 13 6C13 13 5 14 2 9Q3 15 6 18H-6Q-3 15-2 9C-5 14-13 13-13 6C-13-1-5-6 0-13Z" fill="#151a2e" transform="translate(0 -1) scale(1.45)"/></g>
+<path d="M82 112L60 98M226 116L254 98" stroke="#151a2e" stroke-width="7" stroke-linecap="round"/>
+<path d="M74 110H238Q234 158 206 162H112Q82 158 74 110Z" fill="#151a2e" transform="translate(0 5)"/>
+<path d="M74 110H238Q234 158 206 162H112Q82 158 74 110Z" fill="#8a4b25"/>
+<path d="M75 116H237" stroke="#ffcf21" stroke-width="6"/>
+<g fill="#151a2e"><circle cx="118" cy="134" r="7"/><circle cx="156" cy="135" r="7"/><circle cx="194" cy="134" r="7"/></g>
+</g>
+<path d="M266 178Q262 140 280 124Q268 122 258 108Q276 104 285 116Q292 102 310 104Q304 122 292 125Q284 148 292 178Z" fill="#151a2e" transform="translate(0 4)"/>
+<path d="M266 178Q262 140 280 124Q268 122 258 108Q276 104 285 116Q292 102 310 104Q304 122 292 125Q284 148 292 178Z" fill="#25b0a3"/>
+<path d="M269 158q7 6 14 0M271 146q6 5 11 0" fill="none" stroke="#151a2e" stroke-width="2.500" stroke-linecap="round"/>
+<path d="M-760 200V158q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0q18-14 36 0V200Z" fill="#0d3a69"/>
+</svg>

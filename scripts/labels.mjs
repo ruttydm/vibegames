@@ -227,3 +227,37 @@ ${recruit(106, 128, 1.15)}
 <circle cx="174" cy="43" r="13" fill="${INK}"/><circle cx="174" cy="43" r="8.500" fill="#8fd8ff"/><path d="M169 42q1-4 5-5" fill="none" stroke="${PAPER}" stroke-width="2.500" stroke-linecap="round"/>
 <path d="M174 20V6M174 6l12 4-12 4" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`, 460)
 }
+
+// Auld Lang Sea: a pirate ship with playing cards for sails, a mermaid's tail and fireworks.
+{
+  const G = '#14508c', D = '#0d3a69', L = '#2f74b5', W = '#8a4b25', T = '#25b0a3'
+  const spade = (x, y, s, c) => `<path d="M0-13C5-6 13-1 13 6C13 13 5 14 2 9Q3 15 6 18H-6Q-3 15-2 9C-5 14-13 13-13 6C-13-1-5-6 0-13Z" fill="${c}" transform="translate(${x} ${y}) scale(${s})"/>`
+  const heart = (x, y, s, c) => `<path d="M0 15C-6 8-14 3-14-5C-14-13-4-15 0-7C4-15 14-13 14-5C14 3 6 8 0 15Z" fill="${c}" transform="translate(${x} ${y}) scale(${s})"/>`
+  const card = (x, y, w, h, r, inside) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="${-w / 2}" y="${-h / 2 + 4}" width="${w}" height="${h}" rx="5" fill="${INK}"/><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="${PAPER}"/>${inside}</g>`
+  const burst = (x, y, r, c, k = 12) => `<path stroke="${c}" stroke-width="${f(r * .13)}" stroke-linecap="round" d="${Array.from({ length: k }, (_, i) => {
+    const a = i / k * Math.PI * 2, q = i % 2 ? .75 : 1
+    return `M${f(x + Math.cos(a) * r * .35)} ${f(y + Math.sin(a) * r * .35)}L${f(x + Math.cos(a) * r * q)} ${f(y + Math.sin(a) * r * q)}`
+  }).join('')}"/>`
+  const wave = (y, step, c) => `<path d="M-760 200V${y}${`q${step / 2}-14 ${step} 0`.repeat(Math.ceil(1100 / step))}V200Z" fill="${c}"/>`
+  save('auldlangsea', 'A pirate ship with playing cards for sails, under fireworks, with a mermaid’s tail in the waves', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+${burst(262, 40, 27, SUN)}${burst(296, 86, 15, '#ff9ccb', 10)}${burst(222, 20, 11, PAPER, 8)}
+<g data-label>${burst(46, 42, 24, RED)}${burst(22, 92, 12, SUN, 8)}</g>
+<g fill="${PAPER}"><path d="${star(84, 22, 7)}"/><circle cx="286" cy="14" r="2"/><circle cx="240" cy="74" r="2"/><circle cx="66" cy="84" r="2"/></g>
+${wave(136, 44, L)}
+<g transform="rotate(-4 158 120)">
+<path d="M124 118V34M178 118V22" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
+<path d="M178 22h34l-9 8 9 8h-34z" fill="${INK}"/><circle cx="189" cy="29" r="3.500" fill="${PAPER}"/>
+${card(124, 72, 48, 64, -5, heart(0, 1, 1.25, RED))}
+${card(180, 78, 54, 72, 4, spade(0, -1, 1.45, INK))}
+<path d="M82 112L60 98M226 116L254 98" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
+<path d="M74 110H238Q234 158 206 162H112Q82 158 74 110Z" fill="${INK}" transform="translate(0 5)"/>
+<path d="M74 110H238Q234 158 206 162H112Q82 158 74 110Z" fill="${W}"/>
+<path d="M75 116H237" stroke="${SUN}" stroke-width="6"/>
+<g fill="${INK}"><circle cx="118" cy="134" r="7"/><circle cx="156" cy="135" r="7"/><circle cx="194" cy="134" r="7"/></g>
+</g>
+<path d="M266 178Q262 140 280 124Q268 122 258 108Q276 104 285 116Q292 102 310 104Q304 122 292 125Q284 148 292 178Z" fill="${INK}" transform="translate(0 4)"/>
+<path d="M266 178Q262 140 280 124Q268 122 258 108Q276 104 285 116Q292 102 310 104Q304 122 292 125Q284 148 292 178Z" fill="${T}"/>
+<path d="M269 158q7 6 14 0M271 146q6 5 11 0" fill="none" stroke="${INK}" stroke-width="2.500" stroke-linecap="round"/>
+${wave(158, 36, D)}`, 460)
+}

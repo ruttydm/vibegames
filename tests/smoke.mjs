@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -339,3 +339,42 @@ await Promise.all([
   playOnTv('liquidwar', { map: 'world1', bots: 0, rules: { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 } }, [40, 60])
 ])
 console.log('Two phones and a spectator TV synchronized in all four battle games and started a rematch.')
+
+const screen = await simulationPeer('/sea'), captain = await simulationPeer('/sea'), mate = await simulationPeer('/sea')
+const reboarded = await simulationPeer('/sea')
+try {
+  screen.send({ create: true, tv: true })
+  const { sea: { code }, mine } = await screen.read()
+  assert.match(code, /^SEA-[A-Z0-9]{4}$/)
+  assert.equal(mine, undefined)
+  captain.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await captain.read()
+  mate.send({ join: code, name: 'Bo' })
+  let news = await mate.read()
+  assert.equal(news.sea.captains.length, 2)
+  mate.send({ start: true, serial: news.sea.serial })
+  captain.send({ start: true, serial: news.sea.serial })
+  news = await mate.read()
+  assert.equal(news.sea.phase, 'orders')
+  assert.equal(news.mine.hand.length, 2)
+  // Secret cards go to their own captain only: not to the TV, not to the others.
+  for (;;) {
+    const seen = await screen.read()
+    assert.equal(seen.mine, undefined)
+    assert.ok(!JSON.stringify(seen).includes('"hand"'))
+    if (seen.sea.phase === 'orders') break
+  }
+  let theirs
+  do theirs = await captain.read()
+  while (theirs.sea.phase !== 'orders')
+  assert.notDeepEqual(theirs.mine.hand, news.mine.hand)
+  captain.close()
+  while ((await mate.read()).sea.captains[0].online);
+  reboarded.send({ join: code, back: ticket })
+  const again = await reboarded.read()
+  assert.equal(again.you, you)
+  assert.deepEqual(again.mine.hand, theirs.mine.hand)
+  console.log('Auld Lang Sea deals secret cards and takes a dropped captain back.')
+} finally {
+  for (const peer of [screen, captain, mate, reboarded]) peer.close()
+}
