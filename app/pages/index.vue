@@ -38,10 +38,10 @@ useHead({
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       'name': 'VibeGames',
-      'url': 'https://vibegames.io',
+      'url': SITE,
       'potentialAction': {
         '@type': 'SearchAction',
-        'target': 'https://vibegames.io/games?q={search_term_string}',
+        'target': SITE + '/games?q={search_term_string}',
         'query-input': 'required name=search_term_string'
       }
     })

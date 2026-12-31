@@ -21,7 +21,7 @@ FROM node:22.23.5-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff258331
 WORKDIR /app
 
 # Copy built output from builder
-COPY --from=builder /app/.output /app/.output
+COPY --from=builder --chown=node:node /app/.output /app/.output
 
 # Set environment variables
 ENV NODE_ENV=production
@@ -30,6 +30,9 @@ ENV PORT=3000
 
 # Expose the port
 EXPOSE 3000
+
+# Nothing is written to disk, so the server doesn't need root
+USER node
 
 # Start the server
 CMD ["node", ".output/server/index.mjs"]

@@ -55,7 +55,7 @@ useHead({
       '@type': 'VideoGame',
       'name': game.title,
       'description': game.description,
-      'image': `https://vibegames.io/games/${slug}/og.png`,
+      'image': `${SITE}/games/${slug}/og.png`,
       'genre': game.categories,
       'playMode': seats(game, 2) ? ['SinglePlayer', 'MultiPlayer'] : 'SinglePlayer',
       'applicationCategory': 'Game',
