@@ -18,8 +18,8 @@ useHead({
           '@type': 'VideoGame',
           'name': game.title,
           'description': game.description,
-          'url': `https://vibegames.io/games/${game.slug}`,
-          'image': `https://vibegames.io${game.thumbnail}`
+          'url': `${SITE}/games/${game.slug}`,
+          'image': `${SITE}${game.thumbnail}`
         }
       }))
     })
