@@ -2,7 +2,7 @@ import { type MeshStandardNodeMaterial, CapsuleGeometry, CatmullRomCurve3, Color
 import { mix, positionGeometry, positionLocal, smoothstep, time, uniform, uv, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { cloth, glow, ink, metal, moved, noise, paint, soil, wood } from '../spud/materials'
+import { cloth, glow, ink, metal, moved, noise, num, paint, soil, wood } from '../spud/materials'
 import { dice, lump, Potato } from '../spud/potato'
 
 export const mesh = (to: Object3D, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0, turn?: [number, number, number], size?: number | [number, number, number]) => {
@@ -55,7 +55,7 @@ export function leaf(tone: ColorRepresentation, { sway = .05, tip = '#d9f27a' as
   const y = uv().y, side = uv().x.sub(.5).abs(), vein = smoothstep(.05, .0, side).add(smoothstep(.75, 1, y.mul(26).add(side.mul(-22)).sin()).mul(.35))
   m.colorNode = mix(mix(ink(new Color(tone).multiplyScalar(.6)), ink(tone), y), ink(tip), vein.mul(.35)) as never
   m.emissiveNode = ink(tone).mul(.09) as never
-  m.positionNode = moved(positionLocal.add(vec3((time.mul(2.2).add(y.mul(3)).sin() as unknown as Node<'float'>).mul(y).mul(sway * 1.2), 0, 0)) as never) as never
+  m.positionNode = moved(positionLocal.add(vec3((time.mul(2.2).add(y.mul(3)).sin() as unknown as Node<'float'>).mul(y).mul(num(sway * 1.2) as never) as never, 0, 0)) as never) as never
   return m
 }
 /** A leaf blade that bends over, root at 0, tip near y = `long` */
@@ -211,8 +211,8 @@ export function trinket(kind: number, seed: number) {
 /** An earthworm that stretches and pulls itself along on the spot */
 export function worm(seed: number, long = 2.6, tone = '#d98a84') {
   const g = new CapsuleGeometry(.2, long, 8, 12, 40).rotateZ(Math.PI / 2), m = new MeshPhysicalNodeMaterial({ roughness: .35, clearcoat: .6, clearcoatRoughness: .3 })
-  const x = positionGeometry.x, t = time.mul(1.6).add(seed * 9), pulse = (x.mul(2.2).sub(t.mul(1.7)).sin() as unknown as Node<'float'>).mul(.16).add(1), ring = (x.mul(34).sin() as unknown as Node<'float'>)
-  const saddle = smoothstep(.34, .28, x.sub(long * .16).abs())
+  const x = positionGeometry.x, t = time.mul(1.6).add(num(seed * 9) as never), pulse = (x.mul(2.2).sub(t.mul(1.7)).sin() as unknown as Node<'float'>).mul(.16).add(1), ring = (x.mul(34).sin() as unknown as Node<'float'>)
+  const saddle = smoothstep(.34, .28, x.sub(num(long * .16) as never).abs())
   m.colorNode = mix(ink(tone).mul(ring.mul(.1).add(.95)), ink('#e8a890'), saddle) as never
   const bend = (x.mul(1.7).add(t).sin() as unknown as Node<'float'>).mul(.3)
   m.positionNode = moved(vec3(x, positionGeometry.y.mul(pulse).mul(saddle.mul(.25).add(1)).add(bend), positionGeometry.z.mul(pulse).add((x.add(t.mul(.6)).cos() as unknown as Node<'float'>).mul(.12))) as never) as never

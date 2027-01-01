@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RedFormat, RingGeometry, Scene, SphereGeometry, SpotLight, SpriteNodeMaterial, Vector3, type Node, type WebGPURenderer, type DirectionalLight } from 'three/webgpu'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RedFormat, RingGeometry, Scene, SphereGeometry, SpotLight, SpriteNodeMaterial, Vector3, type Node, type WebGPURenderer } from 'three/webgpu'
 import { float, instancedBufferAttribute, mix, mx_fractal_noise_float, mx_noise_float, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { cloth, glow, ink, moved, paint, relief, soil as loam, wood } from '../spud/materials'
@@ -68,8 +68,8 @@ export class Hill {
   private marks: Mesh[] = []
   private beam?: { o: Mesh; power: { value: number } }
   // Every hill has the same lamps, used or not: then the next act can keep the shaders of this one.
-  private spot = new SpotLight('#ffe6a8', 0, 0, .075, .4, 0)
-  private lamp = new PointLight('#ffe0a0', 0, 34, 1.6)
+  private spot: SpotLight
+  private lamp: PointLight
   private clock = 0
   private shake = 0
   private cheer = [0, 0]
@@ -90,11 +90,13 @@ export class Hill {
   private flakes?: InstancedMesh
   readonly reduced: boolean
 
-  constructor(private f: Furrow, { reduced = false, sun }: { reduced?: boolean; sun?: DirectionalLight } = {}) {
+  constructor(private f: Furrow, { reduced = false }: { reduced?: boolean } = {}) {
     this.reduced = reduced
     const { scene } = this, { act } = f.stage, wide = this.wide = f.wide
     this.pan.x = wide / 2
-    this.air = outdoors(scene, SKIES[SKY[act]!]!, 52, sun)
+    this.air = outdoors(scene, SKIES[SKY[act]!]!, 52)
+    this.spot = new SpotLight('#ffe6a8', 0, 0, .075, .4, 0)
+    this.lamp = new PointLight('#ffe0a0', 0, 34, 1.6)
     this.press = new DataTexture(this.bytes, PW, PH, RedFormat)
     this.press.magFilter = this.press.minFilter = LinearFilter
     this.bits = new Bits(420, loam('#7a4c2e', { scale: 2 }))

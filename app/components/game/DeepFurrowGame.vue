@@ -4,7 +4,7 @@ import { Furrow, type Clan, type News, type NewsType } from '~/games/deepfurrow/
 import { CLANS, deepfurrow, TURN, type Order, type Setup } from '~/games/deepfurrow/room'
 import { KINDS, RATE, SEAM, WATER, WIDE } from '~/games/deepfurrow/rules'
 import { HINTS, LESSON, LORE, RESULTS, TITLES, UNITS } from '~/games/deepfurrow/script'
-import { Theatre } from '~/games/deepfurrow/theatre'
+import { rehearse, Theatre } from '~/games/deepfurrow/theatre'
 import { Under } from '~/games/deepfurrow/under'
 import { aim, Crier, show, type Show } from '~/games/deepfurrow/words'
 import { createStage, type Stage, type Tier } from '~/games/spud/stage'
@@ -36,6 +36,7 @@ const lookUp = ref<{ text: string; id: number }>()
 const lore = ref(LORE[0]!)
 const reduced = import.meta.client && matchMedia('(prefers-reduced-motion: reduce)').matches
 
+let quiet = () => {}
 let f: Furrow | undefined, under: Under | undefined, soil: Stage | undefined, theatre: Theatre | undefined, crier = new Crier()
 let team = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0, serial = 0, odd = 0, run = 0
 const presses = { space: 0, fake: 0, pop: 0, pause: 0 }
@@ -71,8 +72,10 @@ onMounted(() => {
   window.addEventListener('pointerup', release)
   window.addEventListener('blur', release)
   enter(() => ({ ...setup, bots: 0 }))
+  quiet = rehearse(0, { tv, tier: query.tier as Tier | undefined })
 })
 onBeforeUnmount(() => {
+  quiet()
   halt()
   window.removeEventListener('keydown', keydown)
   window.removeEventListener('pointerup', release)
@@ -91,6 +94,7 @@ function start() {
 }
 function begin(round: RoundStart<Setup>) {
   halt()
+  quiet()
   const next = f = new Furrow(round.seed, round.people, round.setup), id = ++run
   // For scripted players during development
   if (import.meta.dev) Object.assign(window, { furrow: { f: next, team: round.team, get under() { return under }, get theatre() { return theatre }, get soil() { return soil }, get me() { return me }, get lag() { return lag } } })

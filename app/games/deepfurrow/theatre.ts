@@ -2,7 +2,7 @@ import { Vector3, type PerspectiveCamera } from 'three/webgpu'
 import type { Mood, Pose } from '../spud/potato'
 import { createStage, type Look, type Stage, type Tier } from '../spud/stage'
 import type { Extra } from './crowd'
-import type { Furrow, News } from './engine'
+import { Furrow, type News } from './engine'
 import { Hill, SKIES } from './hill'
 import { RATE } from './rules'
 import { SCENES, type SceneId } from './script'
@@ -206,11 +206,11 @@ export class Theatre {
     hill!.reflect(stage.renderer)
     await this.prepare()
   }
-  /** A new act has its own hill. It takes over the sun, so the stage keeps its passes. */
+  /** A new act has its own hill. */
   private raise() {
     const { f } = this, old = this.hill
     this.act = f.stage.act
-    this.hill = new Hill(f, { reduced: this.options.reduced, sun: old?.air.sun })
+    this.hill = new Hill(f, { reduced: this.options.reduced })
     this.hill.frame(0, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight) || 16 / 9)
     this.key = ''
     old?.dispose()
@@ -341,5 +341,29 @@ export class Theatre {
     this.hill?.dispose()
     this.under?.dispose()
     now = {}
+  }
+}
+
+/** While people are still in the lobby: make the shaders of the first act, so that the game opens in a few seconds on any computer. Returns how to stop. */
+export function rehearse(act: number, { tv, tier }: { tv: boolean; tier?: Tier }) {
+  let stopped = false, stage: Stage | undefined
+  const run = async () => {
+    const f = new Furrow(1, 0, { bots: 0, skill: 1, act }), hill = new Hill(f, {}), under = new Under(f, { team: tv ? -1 : 0 })
+    stage = await createStage({ canvas: document.createElement('canvas'), scene: hill.scene, camera: hill.camera, sun: hill.air.sun, look: hill.look, tv, tier })
+    hill.reflect(stage.renderer)
+    under.reflect(stage.renderer)
+    if (!stopped) await stage.rehearse()
+    if (!stopped) {
+      stage.cut({ scene: under.scene, camera: under.camera, look: under.look })
+      await stage.rehearse()
+    }
+    stage.dispose()
+    hill.dispose()
+    under.dispose()
+  }
+  const soon = setTimeout(() => void run().catch(() => {}), 500)
+  return () => {
+    stopped = true
+    clearTimeout(soon)
   }
 }
