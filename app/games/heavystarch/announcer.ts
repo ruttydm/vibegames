@@ -1,11 +1,12 @@
 import { shallowReactive } from 'vue'
 import type { SongId } from '~/audio/songs'
 import type { Mood } from '../spud/potato'
-import { COAL, RACKS, STARCH, STATIONS, TOTS, deckOf, type Body, type Part, type StationId } from './plan'
+import { BENCH, COAL, RACKS, STARCH, STATIONS, TOTS, deckOf, type Body, type Part, type StationId } from './plan'
 import { BOSS, CHAPTERS, DRAWERS, JUMP_STEAM, type HeavyStarch, type News } from './engine'
-import { AIMS, BARKS, DOWN, LESSON, PRAISE, SHOUTS, SPEAKERS, WAITING, lineAt, sceneLine, type Aim, type Line, type Speaker } from './script'
+import { ACTS, AIMS, BARKS, CALLS, CHEERS, DOWN, LESSON, PART_WORDS, PRAISE, RESULTS, SCENES, SHOUTS, SPEAKERS, WAITING, clipOf, lineAt, sceneLine, type Aim, type Line, type SceneId, type Speaker } from './script'
 import { TONES } from './forge'
-import { mumble } from './audio'
+import { rehearse, say, silence } from './audio'
+import { CLIPS } from './voices'
 
 /** The answer to each shell, as a sign above the machine that has to give it */
 export const ANSWERS = ['mdi:shield', 'mdi:arrow-up-bold', 'mdi:bullhorn']
@@ -60,17 +61,32 @@ export class Announcer {
   private stepped = 0
   private waits = 0
   private dozed = false
+  private turns = 0
+  private halted = false
 
   constructor(private on: Screens) {}
 
-  private shout(key: keyof typeof SHOUTS, tone = '#ffc629', seconds = 1.9) {
+  /** Gets the recordings in: the next scene first, then what they shout in a fight, then the rest of the story. */
+  prepare(first: SceneId) {
+    const ids = Object.keys(SCENES) as SceneId[], from = ids.indexOf(first), files = (lines: Line[]) => lines.flatMap(([who, text]) => clipOf(who, text)?.[0] ?? [])
+    rehearse([...new Set([...files(SCENES[first]), ...files(LESSON), ...ids.slice(from + 1).flatMap(id => files(SCENES[id])), ...Object.values(CLIPS).map(([file]) => file)])])
+  }
+  /** Out loud, on the screen that has the sound. Gives back how many seconds it takes. */
+  private voice(who: Speaker, text: string) {
+    const clip = clipOf(who, text), seconds = clip ? clip[1] / 30 : text.length * .055 + .5
+    if (clip && this.on.world()) say(clip[0], seconds)
+    return seconds
+  }
+  private shout(key: keyof typeof SHOUTS, tone = '#ffc629', seconds = 1.9, loud = true) {
     this.cry(SHOUTS[key], tone, seconds)
+    const calls = CALLS[key]
+    if (calls && loud) this.voice('narrator', calls[this.turns++ % calls.length]!)
   }
   private cry(text: string, tone: string, seconds: number) {
     this.words.shout = { id: ++this.serial, text, tone }
     this.shoutOver = performance.now() + seconds * 1000
   }
-  private note(text: string, seconds = 3) {
+  note(text: string, seconds = 3) {
     this.words.note = text
     this.noteOver = performance.now() + seconds * 1000
   }
@@ -81,17 +97,18 @@ export class Announcer {
   }
   private say([who, text, mood]: Line, story: boolean) {
     this.words.caption = { ...SPEAKERS[who], text, story }
-    const seconds = text.length * .055 + .5
+    const seconds = this.voice(who, text)
     this.on.speak(who, mood, seconds)
-    if (this.on.world()) mumble(who, text)
+    return seconds
   }
+  /** Says whether somebody said something. */
   private bark(list: string, who: Speaker, chance = 1) {
     const now = performance.now()
-    if (now < this.barkNext || this.words.shout || Math.random() > chance) return
-    const all = BARKS[list]!, [text, mood] = all[Math.floor(Math.random() * all.length)]!
-    this.say([who, text, mood], false)
-    this.barkOver = now + 2300
-    this.barkNext = now + 5200
+    if (now < this.barkNext || this.words.shout || Math.random() > chance) return false
+    const all = BARKS[list]!, [text, mood] = all[Math.floor(Math.random() * all.length)]!, seconds = this.say([who, text, mood], false)
+    this.barkOver = now + seconds * 1000 + 300
+    this.barkNext = this.barkOver + 2600
+    return true
   }
 
   tell(n: News, game: HeavyStarch) {
@@ -106,11 +123,10 @@ export class Announcer {
         const atUs = game.shots.some(s => s.from === n.team && s.to <= 1 && !s.kind2 && s.wind > 0)
         if (atUs) out('look' + kind)
         if (n.team > 1) {
-          this.shout((['fry', 'mash', 'tots'] as const)[kind]!, TONES[kind])
-          if (n.team === BOSS && game.phase !== 'lesson') {
-            out('ding')
-            this.bark('appraiser_attack', 'appraiser', .5)
-          }
+          // The county says sorry, or the storyteller says what to do. The words on the screen always do.
+          const sorry = n.team === BOSS && game.phase !== 'lesson' && this.bark('appraiser_attack', 'appraiser', .45)
+          if (n.team === BOSS && game.phase !== 'lesson') out('ding')
+          this.shout((['fry', 'mash', 'tots'] as const)[kind]!, TONES[kind], 1.9, !sorry && game.phase !== 'lesson')
         }
         break
       }
@@ -170,9 +186,7 @@ export class Announcer {
         break
       case 'drawerhit':
         out('drawerhit')
-        this.shout('won', TONES[kind], 1.5)
-        if (Math.random() < .5) this.bark('appraiser_hurt', 'appraiser')
-        else this.bark(name(n.team) + '_boss', name(n.team))
+        this.shout('won', TONES[kind], 1.5, !(Math.random() < .5 ? this.bark('appraiser_hurt', 'appraiser') : this.bark(name(n.team) + '_boss', name(n.team))))
         break
       case 'wrong':
         out('bonk')
@@ -181,15 +195,20 @@ export class Announcer {
       case 'starch': out('hit1'); out('blown'); break
       case 'crank': out('crank'); break
       case 'ko': out('ko'); break
-      case 'part': out('part'); break
+      case 'part': {
+        out('part')
+        const { by, note } = PART_WORDS[BENCH.flat()[kind]!]
+        this.say([by, note, 'smug'], false)
+        this.barkOver = performance.now() + 4000
+        break
+      }
       case 'beat':
         if (kind) out('beat')
-        if (kind === 4) this.shout('first')
-        if (LESSON[kind] && world()) {
-          this.say(LESSON[kind]!, false)
-          this.barkOver = performance.now() + 3000
-          this.barkNext = performance.now() + 4000
-        } else if (LESSON[kind]) this.say(LESSON[kind]!, false)
+        if (kind === 4) this.shout('first', undefined, undefined, false)
+        if (LESSON[kind]) {
+          this.barkOver = performance.now() + this.say(LESSON[kind]!, false) * 1000 + 900
+          this.barkNext = this.barkOver + 1000
+        }
         break
       case 'blown':
         out('blown')
@@ -229,6 +248,9 @@ export class Announcer {
     else if (game.phase === 'boss') this.shout((['boss', 'hatch', 'swap', 'both', 'together'] as const)[game.bossPhase]!)
     this.words.note = ''
     if (game.phase === 'scene') this.words.shout = undefined
+    // Whoever skips a scene also skips what they were saying.
+    if (game.phase === 'scene' || game.phase === 'pick') silence()
+    if (game.phase === 'over') this.voice('narrator', RESULTS.end)
   }
 
   /** Once per frame */
@@ -256,6 +278,7 @@ export class Announcer {
       if (game.act) {
         w.title = { act: `Act ${game.act}`, name: CHAPTERS[game.act]! }
         this.titleOver = now + 3200
+        this.voice('narrator', ACTS[game.act]!)
       }
     }
     if (w.title && now > this.titleOver) w.title = undefined
@@ -284,6 +307,10 @@ export class Announcer {
     const skips = phase === 'scene' ? game.pilots.map((p, team) => p.skip || !game.awake(team)) as [boolean, boolean] : undefined
     if (skips?.join() !== w.skips?.join()) w.skips = skips
     // ------------------------------------------------------------ sounds that aren't events
+    if (game.paused !== this.halted) {
+      this.halted = game.paused
+      if (game.paused && this.on.world()) silence()
+    }
     const song = game.paused ? undefined : this.tune(game)
     if ((song ?? '') !== this.song) {
       this.song = song ?? ''
@@ -325,15 +352,17 @@ export class Announcer {
     const [a, b] = game.done
     if (a && b) {
       const key = 'well' + game.beat
-      if (!this.told.has(key) && (game.beat < 4 || game.machines.some(m => m.damage.length))) this.cry(PRAISE[game.beat]!, '#fff1d0', 1.5)
+      if (!this.told.has(key) && (game.beat < 4 || game.machines.some(m => m.damage.length))) {
+        this.cry(PRAISE[game.beat]!, '#fff1d0', 1.5)
+        this.voice('narrator', CHEERS[game.beat]!)
+      }
       this.told.add(key)
     }
     if (a === b) this.waits = 0
     else if (!this.waits) this.waits = now + 3500
     else if (now > this.waits && !this.told.has('waits' + game.beat)) {
       this.told.add('waits' + game.beat)
-      this.say(WAITING[a ? 0 : 1], false)
-      this.barkOver = now + 3000
+      this.barkOver = now + this.say(WAITING[a ? 0 : 1], false) * 1000 + 500
     }
   }
   private aim(game: HeavyStarch, me: number): Aim | undefined {

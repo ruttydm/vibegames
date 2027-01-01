@@ -1,4 +1,4 @@
-import { Group, MathUtils, Mesh, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three/webgpu'
+import { CatmullRomCurve3, Group, MathUtils, Mesh, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three/webgpu'
 import { Scraps, Shocks, Sparks } from '../spud/fx'
 import { Potato, dice, type Mood } from '../spud/potato'
 import { createStage, type Look, type Stage, type Tier } from '../spud/stage'
@@ -9,12 +9,17 @@ import { Forge, TONES, box, inks, rod, thing } from './forge'
 import { partModel } from './parts'
 import { BENCH, FRY, MASH, PARTS, STARCH, TOTS, WIDE, type Part, type Shell } from './plan'
 import { Appraiser, Carrier, DRAWER_AT, Drone, Dummy } from './rig'
-import { SCENES, sceneLead, sceneLine, type SceneId, type Speaker } from './script'
+import { SCENES, sceneLead, sceneLine, type SceneId, type Speaker, type View } from './script'
 import { FLOORS, PATCHES, Walker, dress } from './walker'
 
 const { damp, lerp, clamp, smoothstep } = MathUtils
 type V = [number, number, number]
 const ORANGE = '#ffb35a', DUST = '#c99a6c'
+/** The line of the opening at which something changes */
+const from = (view: View) => SCENES.prologue.findIndex(line => line[3] === view), SAW = from('saw'), COUNTY = from('county')
+/** The flight over the valley: from the town, over the cliff and under the arch's shadow, home to the yard */
+const FLIGHT = [[372, 15, 40], [300, 24, 34], [214, 24, 32], [118, 27, 40], [28, 20, 44], [-15, 4, 31]].map(([x, y, z]) => new Vector3(x, y, z)), AHEAD = [[318, 15, -20], [236, 9, -34], [150, 9, -34], [56, 15, -22], [2, 11, -6], [0, 5, 0]].map(([x, y, z]) => new Vector3(x, y, z))
+const route = [new CatmullRomCurve3(FLIGHT), new CatmullRomCurve3(AHEAD)] as const
 /** One camera position: where it stands, what it looks at, how tight the lens is */
 interface Eye { at: Vector3; to: Vector3; fov: number; blur?: number; roll?: number }
 interface Flyer { shot: Shot; parts: Group[]; from: Vector3; to: Vector3; hit: boolean[] }
@@ -139,9 +144,9 @@ export class Outside {
       if (scene === 'prologue') {
         // First one walker, then the saw, then six winters apart
         const line = sceneLine(scene, game.t).i
-        if (line < 4) return { x: 0, z: 0, turn: 0, down: 0, walk: 0 }
-        const k = line > 4 ? 1 : smoothstep(t - this.since(scene, 4), .5, 2)
-        return line > 4 ? { x: side * 12, z: 0, turn: face, down: 0, walk: 0 } : { x: -side * k * 3.4, z: 0, turn: 0, down: 0, walk: 0 }
+        if (line < SAW) return { x: 0, z: 0, turn: 0, down: 0, walk: 0 }
+        if (line > SAW) return { x: side * 12, z: 0, turn: SCENES.prologue[line]?.[3] === 'inside' ? -side * .95 : face, down: 0, walk: 0 }
+        return { x: -side * smoothstep(t - this.since(scene, SAW), 1.2, 2.8) * 3.4, z: 0, turn: 0, down: 0, walk: 0 }
       }
       if (scene === 'stand_intro') return { x: side * (sceneLine(scene, game.t).i < 1 ? 11 : 7.5), z: 0, turn: Math.PI, down: sceneLine(scene, game.t).i < 1 ? 0 : 1, walk: sceneLine(scene, game.t).i < 1 ? .5 : 0 }
       if (scene === 'clamp') {
@@ -469,12 +474,23 @@ export class Outside {
       return eye(b.clone().addScaledVector(f, 34 * close).add(new Vector3(-5, 15, 0)), b.clone().add(new Vector3(0, 31.5, 0)), 32, .8)
     }
     if (id === 'prologue') {
-      if (i < 1) return { key: 'p0', eye: eye(v(lerp(-16, -9, t / 5), lerp(2.2, 4, t / 5), lerp(30, 23, t / 5)), v(0, lerp(4, 11, smoothstep(t, 0, 4)), 0), 40) }
-      if (i === 1) return { key: 'p1', eye: eye(v(lerp(5, 2, k), 11.5, 17), v(0, 12.5, 0), 34, .9) }
-      if (i === 4) return { key: 'p4', eye: eye(v(0, 9, 30 + k * 6), v(0, 9.5, 0), 34) }
-      if (i === 5) return { key: 'p5', eye: eye(v(0, lerp(3, 6.5, k), lerp(42, 50, k)), v(0, 9.5, 0), 30) }
-      if (i === 8) return { key: 'p8', eye: eye(v(lerp(-8, -4, k), 3, 44), v(4, 20, -60), 30) }
-      if (i >= 9) return { key: 'p9', eye: bossFace(1.15) }
+      const view = i < 0 ? 'valley' : SCENES.prologue[i]?.[3], shot = (at: Vector3, to: Vector3, fov = 30, blur?: number) => ({ key: view!, eye: eye(at, to, fov, blur) })
+      if (view === 'valley') {
+        // With reduced motion it is one still look over the yard.
+        const way = this.options.calm ? 1 : clamp(t / this.since(id, 1), 0, 1), on = way * way * (3 - 2 * way)
+        return shot(route[0].getPoint(on).add(v(0, 0, 0)), route[1].getPoint(on).add(v(0, 0, 0)), 42, .25)
+      }
+      if (view === 'arrive') return shot(v(lerp(-16, -9, k), lerp(2.2, 4, k), lerp(30, 23, k)), v(0, lerp(4, 11, smoothstep(k, 0, .8)), 0), 40)
+      if (view === 'pair') return shot(v(lerp(6, 2.5, k), lerp(17, 18.4, k), lerp(17, 13.5, k)), v(0, 18, 0), 36, .8)
+      if (view === 'empty') return shot(v(lerp(-3, -7, k), lerp(9, 7, k), lerp(28, 44, k)), v(0, 9.5, 0), 34)
+      if (view === 'saw') return shot(v(0, 9, 30 + k * 6), v(0, 9.5, 0), 34)
+      if (view === 'halves') return shot(v(0, lerp(3, 6.5, k), lerp(42, 50, k)), v(0, 9.5, 0), 30)
+      // Close to the open side of the red half, and then over to the blue one
+      if (view === 'inside') return shot(v(lerp(-9, 9, smoothstep(k, .45, .75)), 9, lerp(23, 20, k)), v(lerp(-12, 12, smoothstep(k, .45, .75)), 9.6, 0), 46, .4)
+      if (view === 'crowd') return shot(v(lerp(-22, -14, k), 5, 46), v(lerp(-4, 0, k), 8.5, 0), 36)
+      if (view === 'county') return shot(v(lerp(-8, -4, k), 3, 44), v(4, 20, -60), 30)
+      if (view === 'goal') return shot(v(lerp(-3, 3, k), lerp(9, 6, k), 52), v(1, 14, -30), 36)
+      if (who === 'appraiser') return { key: 'face', eye: bossFace(1.15) }
     }
     if (id === 'clamp') {
       if (i < 1 || t < 4.6) return { key: 'c0', eye: t < 2.9 ? eye(v(-9, 4, -24), v(0, 8, 0), 34) : eye(v(0, 6.5, -lerp(21, 27, clamp((t - 2.9) / 2, 0, 1))), v(0, 11, 0), 36) }
@@ -503,7 +519,7 @@ export class Outside {
     if (i < 0 || t < lead) return { key: 'w' + id, eye: game.giant ? eye(v(-14, 6, -26), v(0, 11, 0), 36) : this.wide(cx, t) }
     if (who === 'appraiser') return { key: 'a' + i, eye: this.ship.visible && id.startsWith('raid') ? eye(v(3 + i, 13, 16), v(0, 20, -12), 34, .8) : bossFace(i % 2 ? .85 : 1.1) }
     if (who === 'kip' || who === 'russet') {
-      const e = this.onto(who === 'kip' ? 0 : 1, game.giant || id === 'clamp' ? i % 2 ? 0 : 2 : [0, 1, 2][i % 3]!)
+      const e = this.onto(who === 'kip' ? 0 : 1, game.giant || id === 'clamp' || id === 'prologue' ? i % 2 ? 0 : 2 : [0, 1, 2][i % 3]!)
       e.at.lerp(e.to, k * .07)
       return { key: who + i, eye: e }
     }
@@ -587,7 +603,9 @@ export class Outside {
     if (cut) this.air.follow(cx, 0, 0)
 
     // ------------------------------------------------------------ the two machines
-    const whole = game.giant && !(phase === 'scene' && game.scene === 'clamp' && game.t < 2.9 * 30) || (phase === 'scene' && game.scene === 'prologue' && scene!.i < 4)
+    const whole = game.giant && !(phase === 'scene' && game.scene === 'clamp' && game.t < 2.9 * 30) || (phase === 'scene' && game.scene === 'prologue' && scene!.i < SAW)
+    /** The opening shows them at work inside. */
+    const tour = phase === 'scene' && game.scene === 'prologue' && SCENES.prologue[scene!.i]?.[3] === 'inside'
     for (const team of [0, 1]) {
       const w = this.walkers[team]!, m = game.machines[team]!, c = game.core(team), p = game.pilots[team]!, goal = this.place(game, team), x = cx + goal.x
       const jumpy = cut || Math.abs(w.position.x - x) > 30 || (phase === 'scene' && game.t < 4)
@@ -610,12 +628,12 @@ export class Outside {
       for (const part of m.parts) w.bolt(part)
       w.pose(dt, {
         walk: goal.walk || clamp((w.position.x - before) / Math.max(.001, dt) * .25 * Math.sign(Math.sin(goal.turn) || 1), -1.4, 1.4), jump, shield: game.giant && !whole ? 0 : c.shield, aim: own?.deck ?? m.aim,
-        loaded: own ? [own.kind, ...m.loaded] : m.loaded, wind, hot: c.heat > 84, mood, talk: talking || (this.talks[team]! > 0 ? 1 : 0), down: goal.down, look: face as [number, number], whole,
-        rider: whole || phase === 'scene' ? undefined : { x: p.body.x, y: p.body.y, face: p.body.face, speed: Math.abs(p.body.vx) * .4, carry: p.hands !== null, act: p.act !== '' }
+        loaded: own ? [own.kind, ...m.loaded] : m.loaded, wind, hot: c.heat > 84, mood, talk: talking || (this.talks[team]! > 0 ? 1 : 0), down: goal.down, look: face as [number, number], whole, open: whole || tour || phase === 'lesson',
+        rider: tour ? { x: 7.5 + Math.sin(t * 1.3 + team * 2) * 4, y: 3.6, face: Math.cos(t * 1.3 + team * 2) > 0 ? 1 : -1, speed: Math.abs(Math.cos(t * 1.3 + team * 2)) * 3, carry: Math.cos(t * 1.3 + team * 2) > 0, act: false } : whole || phase === 'scene' ? undefined : { x: p.body.x, y: p.body.y, face: p.body.face, speed: Math.abs(p.body.vx) * .4, carry: p.hands !== null, act: p.act !== '' }
       })
       // On the roof for a talk
       const a = this.actors[team]!
-      a.visible = phase === 'scene' || phase === 'pick' || phase === 'over'
+      a.visible = (phase === 'scene' && !tour) || phase === 'pick' || phase === 'over'
       if (a.visible) {
         a.position.set(0, w.saddle, .3)
         a.mood = mood
@@ -655,7 +673,7 @@ export class Outside {
       this.land.cheer(2)
     }
     this.joined = shut
-    if (phase === 'scene' && game.scene === 'prologue' && scene!.i === 4) {
+    if (phase === 'scene' && game.scene === 'prologue' && scene!.i === SAW) {
       // Grandpa's saw goes down the middle.
       const y = lerp(16, 6.5, clamp(scene!.part * 1.3, 0, 1))
       if (this.dice() < dt * 40) this.sparks.burst({ at: [cx, y, 4], go: [0, 3, 7], spread: 8, count: 60, tone: '#ffc050' })
@@ -676,7 +694,7 @@ export class Outside {
 
     // ------------------------------------------------------------ the county
     const { boss, ship } = this, id = game.scene, line = scene?.i ?? 0
-    const shows = phase === 'stand' || (game.giant && !(phase === 'scene' && id === 'clamp')) || phase === 'over' || (phase === 'scene' && ((id === 'prologue' && line >= 8) || id === 'stand_intro' || id === 'clamp'))
+    const shows = phase === 'stand' || (game.giant && !(phase === 'scene' && id === 'clamp')) || phase === 'over' || (phase === 'scene' && ((id === 'prologue' && line >= COUNTY) || id === 'stand_intro' || id === 'clamp'))
     boss.visible = shows
     if (shows) {
       const far = id === 'prologue' ? -62 : phase === 'stand' ? lerp(-64, -42, clamp(game.t / 1500, 0, 1)) : id === 'stand_intro' && phase === 'scene' ? -70 + Math.min(8, game.t / 40) : id === 'clamp' ? -44 : -34

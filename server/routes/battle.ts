@@ -36,6 +36,10 @@ interface Round {
   lost: Map<string, Seat>
   /** In a public match: teams of the computer that are still in it, the best one first. The browsers know; they tell. */
   free: number[]
+  /** Screens that have their picture ready */
+  ready: Set<Peer>
+  /** Starts the beats. Only there while the round waits for a screen. */
+  roll?: () => void
   /** Ends a round that nobody comes back to. */
   grace?: ReturnType<typeof setTimeout>
 }
@@ -159,8 +163,16 @@ function start(room: Room) {
     from: 0,
     lost: new Map(),
     free: room.open ? names.map((_, team) => team).slice(seats.length) : [],
+    ready: new Set(),
     timer: setTimeout(() => {
-      round.timer = setInterval(beat, 1000 / room.game.rate)
+      round.roll = () => {
+        clearTimeout(round.timer)
+        round.roll = undefined
+        round.timer = setInterval(beat, 1000 / room.game.rate)
+      }
+      if (!room.game.waits) return round.roll()
+      round.timer = setTimeout(round.roll, room.game.waits)
+      look(room)
     }, COUNT_IN)
   }
   if (follows) try {
@@ -174,6 +186,13 @@ function start(room: Room) {
   show(room)
   for (const peer of room.screens) tell(peer, { start: { ...round.start, team: 0, key: '' } })
   for (const [peer, { team, key }] of seats) tell(peer, { start: { ...round.start, team, key } })
+}
+
+/** Does the round still wait for somebody's picture? Whoever looks away or dropped out doesn't count. */
+function look({ round, screens, seats }: Room) {
+  if (!round?.roll) return
+  const players = [...seats].filter(([, seat]) => seat.team >= 0 && !seat.away).map(([peer]) => peer)
+  if ([...screens, ...players].every(peer => round.ready.has(peer))) round.roll()
 }
 
 /** At most this many orders from one player in a tick */
@@ -207,6 +226,7 @@ function leave(peer: Peer) {
   if (!room) return
   if (room.screens.delete(peer)) {
     joined.delete(peer)
+    look(room)
     if (!room.seats.size && !room.screens.size && !room.round) rooms.delete(room.code)
     else show(room)
     return
@@ -222,6 +242,7 @@ function leave(peer: Peer) {
       finish(room)
       if (room.screens.size) show(room)
     }, GRACE)
+    look(room)
   }
   if (room.seats.size || room.screens.size) return show(room)
   if (!room.round) rooms.delete(room.code)
@@ -346,6 +367,10 @@ export default defineWebSocketHandler({
       }
       return show(room)
     }
+    if (data.ready === true) {
+      room.round?.ready.add(peer)
+      return look(room)
+    }
     // A screen that runs behind may still report the end of an earlier round.
     const done = data.done === true && (data.seed === undefined || data.seed === room.round?.start.seed)
     if (room.screens.has(peer)) {
@@ -359,7 +384,10 @@ export default defineWebSocketHandler({
     const seat = room.seats.get(peer)!
     if (room.round) {
       if (seat.team < 0) return
-      if (typeof data.away === 'boolean') hand(room.round, seat, data.away)
+      if (typeof data.away === 'boolean') {
+        hand(room.round, seat, data.away)
+        look(room)
+      }
       else if (room.game.validOrder(data.order)) {
         if (!seat.away) take(room, seat.team, data.order)
       } else if (data.quit === true) retire(room, seat)

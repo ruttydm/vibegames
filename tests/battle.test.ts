@@ -69,6 +69,7 @@ beforeAll(async () => {
   route = battle.default as unknown as Route
   GAMES = battle.GAMES
   GAMES.plain = game({})
+  GAMES.slow = game({ waits: 20000 })
   GAMES.long = game({ follow: start => (followed++, new Sum(start)) as never })
   const fail = () => {
     throw new Error('lost')
@@ -83,7 +84,7 @@ beforeAll(async () => {
   } })
 })
 afterAll(() => {
-  for (const name of ['plain', 'long', 'broken', 'unborn', 'unsaved', 'later']) Reflect.deleteProperty(GAMES, name)
+  for (const name of ['plain', 'slow', 'long', 'broken', 'unborn', 'unsaved', 'later']) Reflect.deleteProperty(GAMES, name)
   jest.useRealTimers()
 })
 beforeEach(() => void (followed = 0))
@@ -109,6 +110,40 @@ const same = (...screens: Screen[]) => {
 }
 beforeEach(() => {
   for (const screen of open.splice(0)) screen.say({ quit: true }).drop()
+})
+
+describe('a game that takes a while to load', () => {
+  const begin = () => {
+    const ann = new Screen('slow').open(), bo = new Screen('slow').join(ann.code), tv = new Screen('slow').watch(ann.code)
+    open.push(ann, bo, tv)
+    ann.say({ start: true })
+    jest.advanceTimersByTime(5000)
+    return { ann, bo, tv }
+  }
+  test('waits for the slowest screen', () => {
+    const { ann, bo, tv } = begin()
+    ann.say({ ready: true })
+    bo.say({ ready: true })
+    jest.advanceTimersByTime(5000)
+    expect(tv.battle!.tick).toBe(0)
+    tv.say({ ready: true })
+    jest.advanceTimersByTime(1000)
+    for (const one of [ann, bo, tv]) expect(one.battle!.tick).toBe(10)
+  })
+  test('does not wait for a screen that is gone or looks away', () => {
+    const { ann, bo, tv } = begin()
+    ann.say({ ready: true })
+    bo.say({ away: true })
+    expect(ann.battle!.tick).toBe(0)
+    tv.drop()
+    jest.advanceTimersByTime(1000)
+    expect(ann.battle!.tick).toBe(10)
+  })
+  test('begins anyway after a while', () => {
+    const { ann } = begin()
+    jest.advanceTimersByTime(20000)
+    expect(ann.battle!.tick).toBeGreaterThan(0)
+  })
 })
 
 for (const slug of ['plain', 'long']) describe(slug === 'plain' ? 'a battle as it always was' : 'a battle that the server follows', () => {

@@ -47,7 +47,7 @@ else {
   await Promise.all([1, 2, 3].slice(0, Number(flag('jobs', '3'))).map(async (job) => {
     for (let name = todo.shift(); name !== undefined; name = todo.shift()) {
       const keep = flag('keep', ''), profile = keep ? join(resolve(keep), 'browser-' + job) : mkdtempSync(join(tmpdir(), 'spud-')), done = new Promise<void>(yes => waiting.set(name!, yes))
-      const view = Bun.spawn([chrome, '--headless=new', '--use-angle=metal', '--enable-unsafe-webgpu', '--hide-scrollbars', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1', `--user-data-dir=${profile}`, `--window-size=${size[0]},${size[1] + 140}`, `${server.url}?shot=1&frames=${flag('frames', '60')}&tier=${flag('tier', 'high')}&scene=${name}`], { stderr: 'ignore', stdout: 'ignore' })
+      const view = Bun.spawn([chrome, '--headless=new', '--mute-audio', '--use-angle=metal', '--enable-unsafe-webgpu', '--hide-scrollbars', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1', `--user-data-dir=${profile}`, `--window-size=${size[0]},${size[1] + 140}`, `${server.url}?shot=1&frames=${flag('frames', '60')}&tier=${flag('tier', 'high')}&scene=${name}`], { stderr: 'ignore', stdout: 'ignore' })
       const late = setTimeout(() => {
         console.error(`${name}: no picture after 40 seconds`)
         failed = true
