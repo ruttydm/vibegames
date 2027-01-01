@@ -1,11 +1,12 @@
 import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, RenderPipeline, WebGPURenderer, type DirectionalLight, type PerspectiveCamera, type Scene, type Node } from 'three/webgpu'
-import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
+import { builtinAOContext, convertToTexture, float, int, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js'
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { film } from 'three/addons/tsl/display/FilmNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js'
@@ -37,6 +38,8 @@ export interface Look {
   lights: string
   vignette: number
   grain: number
+  /** Motion blur, for slow motion: 0 is off, 1 a long shutter. Leave it out if you never use it. */
+  smear?: number
 }
 const LOOK: Look = {
   exposure: 1, bloom: .22, rays: .35, raysColor: '#ffdca8', blur: 0, focus: 10, depth: 8, contact: .6,
@@ -68,7 +71,7 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
   // Everything in Look that is a plain number or colour in the shader
   const u = {
     bloom: uniform(0), rays: uniform(0), raysColor: uniform(new Color()), blur: uniform(0), focus: uniform(1), depth: uniform(1),
-    saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
+    saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), smear: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
   }
   const pipeline = new RenderPipeline(renderer)
   let owned: { dispose?: () => void }[] = []
@@ -120,6 +123,7 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
         color = keep(traa(color as never, depth, motion, camera)) as unknown as Node<'vec4'>
         const lens = keep(dof(color as never, pre.getViewZNode(), u.focus as never, u.depth as never, u.blur as never))
         if (look.blur > 0) color = lens as unknown as Node<'vec4'>
+        if (look.smear !== undefined) color = motionBlur(convertToTexture(color as never), (motion as unknown as Node<'vec2'>).mul(u.smear) as never, int(9) as never) as unknown as Node<'vec4'>
       }
     }
     const halo = keep(bloom(color as never, 1, .65, 1.05))
@@ -142,6 +146,7 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
   function apply() {
     renderer.toneMappingExposure = look.exposure
     for (const key of ['bloom', 'rays', 'blur', 'focus', 'depth', 'saturation', 'contrast', 'vignette', 'grain'] as const) u[key].value = look[key]
+    u.smear.value = look.smear ?? 0
     for (const key of ['raysColor', 'shadows', 'lights'] as const) u[key].value.set(look[key])
     if (contact) contact.value = look.contact
   }
