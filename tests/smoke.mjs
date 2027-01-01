@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'li
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar']) {
   assert.ok(picker.includes('/games/' + slug + '?create=1&amp;tv=1'), slug)
 }
 assert.ok(picker.includes('href="/party"'))
@@ -209,7 +209,7 @@ assert.equal(first.starts, null)
 const crowd = await Promise.all(Array.from({ length: 33 }, () => simulationPeer('/battle')))
 try {
   const [ann, bo] = crowd
-  const { game } = first, seats = { liquidwar: 32, snake: 16, waterloo: 8 }[game]
+  const { game } = first, seats = { liquidwar: 32, snake: 16, waterloo: 8, mudcrowns: 8 }[game]
   ann.send({ game, join: 'PUBLIC', name: 'Ann' })
   const { room } = await ann.read()
   assert.ok(room.open.starts > 0 && room.open.about === first.about && room.open.name === first.name)
@@ -336,9 +336,10 @@ await Promise.all([
   playOnTv('asteroids', { bots: 0 }, 12),
   playOnTv('snake', { bots: 0, field: 'meadow' }, 3),
   playOnTv('waterloo', { bots: 0, field: 'ridge', skill: 1, together: false }),
+  playOnTv('mudcrowns', { map: 'meadow', bots: 0, skill: 1, pact: 0 }, [8, 1]),
   playOnTv('liquidwar', { map: 'world1', bots: 0, rules: { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 } }, [40, 60])
 ])
-console.log('Two phones and a spectator TV synchronized in all four battle games and started a rematch.')
+console.log('Two phones and a spectator TV synchronized in all five battle games and started a rematch.')
 
 const screen = await simulationPeer('/sea'), captain = await simulationPeer('/sea'), mate = await simulationPeer('/sea')
 const reboarded = await simulationPeer('/sea')

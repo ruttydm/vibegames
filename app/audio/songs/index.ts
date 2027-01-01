@@ -4,6 +4,7 @@ import { createSparkSong } from '~/games/brightspark/audio'
 import { getAudioEngine } from '../engine'
 import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
+import { createMudSong } from '~/games/mudcrowns/audio'
 import { createSnakeSong } from '~/games/snake/audio'
 import { createNapoleonicMarch } from '~/games/waterloo/audio'
 
@@ -20,6 +21,7 @@ const songs = {
   brightspark: createSparkSong,
   liquidwar: createLiquidWarSong,
   lunar: createLunarSong,
+  mudcrowns: createMudSong,
   snake: createSnakeSong,
   waterloo: createNapoleonicMarch,
 } as const

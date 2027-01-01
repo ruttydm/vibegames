@@ -1,6 +1,7 @@
 import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
+import { mudSfx } from '~/games/mudcrowns/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
 import {
@@ -219,9 +220,10 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Liquid War and Lunar
+  // Auld Lang Sea, Bright Spark, Mud & Crowns, Liquid War and Lunar
   ...seaSfx,
   ...sparkSfx,
+  ...mudSfx,
   ...liquidWarSfx,
   'lunar.touchdown': playTouchdown,
   'lunar.thud': playThud,

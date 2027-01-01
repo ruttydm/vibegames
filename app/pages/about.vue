@@ -36,7 +36,7 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
           </div>
           <div>
             <dt>Phones</dt>
-            <dd>Everything plays by touch except Waterloo Mini, which needs a mouse.</dd>
+            <dd>Everything plays by touch. Hold your phone upright or sideways, as you like.</dd>
           </div>
           <div>
             <dt>Source</dt>
