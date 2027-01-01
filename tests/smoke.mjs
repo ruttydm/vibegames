@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'an
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule']) {
   assert.ok(picker.includes('/games/' + slug + '?create=1&amp;tv=1'), slug)
 }
 assert.ok(picker.includes('href="/party"'))
@@ -441,4 +441,42 @@ try {
   console.log('Bright Spark keeps the answers until the reveal and takes a dropped player back.')
 } finally {
   for (const peer of [wall, pupil, classmate, returned]) peer.close()
+}
+
+const gallery = await simulationPeer('/rule'), white = await simulationPeer('/rule'), black = await simulationPeer('/rule')
+const reseated = await simulationPeer('/rule')
+try {
+  gallery.send({ create: true, tv: true })
+  const { view: { code } } = await gallery.read()
+  assert.match(code, /^RULE-[A-Z0-9]{4}$/)
+  white.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await white.read()
+  black.send({ join: code, name: 'Bo' })
+  let news = await black.read()
+  assert.deepEqual(news.view.people.map(({ side }) => side), [0, 1])
+  gallery.send({ start: true, serial: news.view.serial })
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (test(message.view)) return message.view
+    }
+  }
+  // Pawns walk one step: white up from row 5, black down from row 2.
+  let view = await until(white, ({ phase }) => phase === 'move')
+  assert.equal(view.mover, you)
+  white.send({ from: 41, to: 33, serial: view.serial })
+  view = await until(black, ({ phase, turn }) => phase === 'move' && turn === 1)
+  assert.equal(view.cells[33].type, 'pawn')
+  assert.equal(view.cells[41], null)
+  white.close()
+  await until(black, ({ people }) => !people[0].online)
+  reseated.send({ join: code, back: ticket })
+  assert.equal((await reseated.read()).you, you)
+  black.send({ from: 17, to: 25, serial: view.serial })
+  view = await until(reseated, ({ round, phase }) => round === 1 && phase === 'move')
+  assert.equal(view.mover, you)
+  assert.equal(view.cells[25].side, 1)
+  console.log('One More Rule plays a round in a TV room and takes a dropped player back.')
+} finally {
+  for (const peer of [gallery, white, black, reseated]) peer.close()
 }
