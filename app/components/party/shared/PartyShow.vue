@@ -23,6 +23,9 @@ const {
   join,
   act,
 } = usePartyGame(code, !!props.host)
+const { active, ticket, opened } = useNight()
+const { playerName, initPlayer } = usePlayer()
+const pass = computed(() => ticket(code))
 const name = ref('')
 const face = ref(faces[Math.floor(Math.random() * faces.length)]!)
 const qr = ref('')
@@ -104,12 +107,24 @@ watch(
 watch(blocked, (v) => {
   if (v) held.value = undefined
 })
-onMounted(async () => {
+onMounted(() => {
   if (props.host) {
-    url.value = location.host + '/party'
-    qr.value = await QRCode.toDataURL(location.origin + '/party/' + code + '/play', { width: 400, margin: 3 })
+    watch(() => pass.value.path, async (path) => {
+      url.value = location.host + (path.startsWith('/night') ? '/multiplayer' : '/party')
+      qr.value = await QRCode.toDataURL(location.origin + path, { width: 400, margin: 3 })
+    }, { immediate: true })
+  } else if (active.value) {
+    // Tonight's guests said who they are at the door.
+    initPlayer()
+    if (!sessionStorage.getItem('fever-' + code + '-player')) join(playerName.value.slice(0, 16), face.value)
   }
 })
+if (props.host) {
+  watch(() => s.value?.code, (room) => {
+    if (room) opened('party', room, true)
+  })
+  onBeforeUnmount(() => opened('party'))
+}
 let wakeLock: WakeLockSentinel | undefined
 let disposed = false
 async function keepAwake() {
@@ -172,8 +187,12 @@ function release() {
         <button class="soft" aria-label="Fullscreen" @click="fullscreen">
           <Icon name="mdi:fullscreen" />
         </button>
+        <NightNext />
       </div>
-      <strong v-else>{{ me ? me.face + ' ' + me.score + ' pts' : code }}</strong>
+      <div v-else class="tools">
+        <strong>{{ me ? me.face + ' ' + me.score + ' pts' : code }}</strong>
+        <NightNext />
+      </div>
     </header>
     <div v-if="status" class="notice">{{ status }}</div>
     <main v-if="!s && !status" class="center">
@@ -204,7 +223,7 @@ function release() {
           <span class="kicker">Scan to join</span>
           <img v-if="qr" :src="qr" alt="Scan to play" >
           <span>or open {{ url }}</span>
-          <h1>{{ code }}</h1>
+          <h1>{{ pass.code }}</h1>
         </div>
         <div class="stack">
           <span class="kicker">New Year’s Eve • {{ s.guests.length }}/{{ capacity }} in</span>

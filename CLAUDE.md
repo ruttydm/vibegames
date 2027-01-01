@@ -15,12 +15,13 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/components/ui/` - Button, Dialog
 - `app/components/brand/` - MatchBox (a game's label and drawer), MatchStick, SiteWordmark
 - `app/components/site/` - Page parts: room code form, next public battle, game index, name dialog
-- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV)
+- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV), NightVote, NightNext, NightPill (the game night: voting, calling for the next game, the way back)
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.)
 - `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, usePlayer, useAudio)
 - `app/composables/useGameRoom.ts` - Socket and invite link for a game with its own room route
 - `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
+- `server/utils/night.ts`, `server/routes/_night.ts`, `app/composables/useNight.ts` - Game night: the rules, the sockets and this screen's side; `/night/CODE` is the phone's page, `/tv` the TV's
 - `app/utils/rooms.ts` - Which game a room code belongs to
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
@@ -81,6 +82,11 @@ Game components in `app/components/game/` must:
 - `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.
+- Game night: one `PLAY-XXXX` code for the whole evening, while the games change. The TV (or the first guest, when there is none)
+  opens each game's room and reports its code; `useNight()` lives outside the pages and takes every screen along. Every private
+  room that opens starts a night by itself. A new multiplayer game calls `useNight().opened(slug, code, tv)` when it created a
+  room and `opened(slug)` when that room is gone (`useBattle()` and `useTable()` do it), shows `ticket(code)` instead of its own
+  code, has `<NightNext big />` on its result, and doesn't ask a guest's name again.
 - Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
   never the public battle). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` until it is full
   screen. `useBigScreen()` has the "Add a TV" button and keeps the laptop quiet while the TV's window plays the sound.

@@ -14,6 +14,7 @@ const route = useRoute()
 const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
+const { active, ticket } = useNight()
 const { sea, mine, you, tv, leading, waters, captains, revealed, seconds, problem, now, lost, opening, code, create, join, resume, send, order, reply, pearl } = useSea()
 
 /** With a TV in the room the phones stay quiet. */
@@ -31,6 +32,8 @@ function board() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
+  // Tonight's guests said who they are at the door.
+  if (active.value) return board()
   asking.value = true
 }
 onMounted(() => {
@@ -49,9 +52,10 @@ function keys(event: KeyboardEvent) {
   send({ pause: sea.value.paused === null })
 }
 
-watch(() => sea.value?.code, async (code) => {
-  if (!code) return
-  address.value = `${location.origin}/games/auldlangsea?join=${code}`
+const pass = computed(() => sea.value && ticket(sea.value.code))
+watch(() => pass.value?.path, async (path) => {
+  if (!path) return
+  address.value = location.origin + path
   qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
 })
 
@@ -141,7 +145,7 @@ const realClock = computed(() => {
       <div class="ticket" data-on="ink">
         <h2>{{ tv ? 'Scan to come aboard' : 'Bring your friends' }}</h2>
         <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-        <p class="code">{{ sea.code }}</p>
+        <p class="code">{{ pass?.code }}</p>
         <Button v-if="!tv" variant="line" icon="mdi:share-variant" @click="invite('Auld Lang Sea', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
       </div>
       <div class="list">
@@ -202,7 +206,10 @@ const realClock = computed(() => {
           </li>
         </ol>
         <div class="row foot">
-          <Button v-if="phase === 'final'" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
+          <template v-if="phase === 'final'">
+            <Button icon="mdi:replay" @click="send({ again: true })">Play again</Button>
+            <NightNext big />
+          </template>
           <template v-else>
             <Button variant="line" icon="mdi:pause" @click="send({ pause: true })">Pause</Button>
             <Button v-if="phase === 'battle' || phase === 'toll'" variant="line" icon="mdi:skip-next" @click="send({ skip: true })">Next</Button>
@@ -236,6 +243,7 @@ const realClock = computed(() => {
         </ol>
         <div class="row">
           <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
+          <NightNext big />
           <Button variant="line" @click="emit('exit')">Leave</Button>
         </div>
       </div>
@@ -314,7 +322,8 @@ const realClock = computed(() => {
   height: auto;
 }
 .code {
-  font: 400 clamp(28px, 3cqw, 56px)/1 var(--font-display);
+  font: 400 clamp(26px, 2.5cqw, 48px)/1 var(--font-display);
+  white-space: nowrap;
   user-select: all;
 }
 .list {

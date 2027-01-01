@@ -344,6 +344,9 @@ export function useGames() {
   const getMultiplayerGames = () =>
     games.filter(g => g.mode === 'multiplayer' || g.mode === 'coop')
 
+  // A game night needs a room that phones can join. PIVOT! runs on the TV alone.
+  const getNightGames = () => getMultiplayerGames().filter(game => game.slug !== 'pivot')
+
   const getAllCategories = () => categories
 
   const getCategoryBySlug = (slug: string) =>
@@ -354,6 +357,7 @@ export function useGames() {
     getGameBySlug,
     getGamesByCategory,
     getMultiplayerGames,
+    getNightGames,
     getAllCategories,
     getCategoryBySlug
   }

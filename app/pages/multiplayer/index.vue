@@ -35,7 +35,12 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
         </div>
         <div>
           <h2>No code?</h2>
-          <p>Join the public battle above. A new one opens as soon as the last one starts, and computer players fill the empty places. On a big screen, <NuxtLink to="/tv"><u>open the TV menu</u></NuxtLink> and scan the code with each phone.</p>
+          <p>Join the public battle above. A new one opens as soon as the last one starts, and computer players fill the empty places.</p>
+        </div>
+        <div class="evening">
+          <h2>More than one game?</h2>
+          <p>Start a game night. Everyone joins once with one code, goes along from game to game and votes for the next. On a TV, open <NuxtLink to="/tv"><u>the TV page</u></NuxtLink> instead.</p>
+          <Button to="/night" variant="line" icon="mdi:vote">Start a game night</Button>
         </div>
       </section>
 
@@ -53,7 +58,7 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
             </div>
           </li>
         </ul>
-        <p class="note">You get a code as soon as the room opens. Send it to your friends and start when everyone is in.</p>
+        <p class="note">You get a code as soon as the room opens. Send it to your friends and start when everyone is in. The same code works for every game you play after it.</p>
       </section>
     </div>
   </div>

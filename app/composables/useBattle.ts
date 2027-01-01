@@ -22,6 +22,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   const route = useRoute()
   const tv = useTv(true)
   const big = useBigScreen()
+  const evening = useNight()
   const room = shallowRef<RoomState<S> | null>(null)
   /** Set in the public battle, where nobody is the host. */
   const open = computed(() => room.value?.open)
@@ -47,6 +48,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   let seed: number | undefined, shown: string | undefined, ended = false
   /** Open the TV's window as soon as the room is there. */
   let adding = false
+  /** This screen opened the room, so it tells the game night about it. */
+  let made = false
 
   const link = useGameRoom<FromRoom<S, O>>('/battle', (message) => {
     if ('room' in message) {
@@ -79,6 +82,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
         seat = { code: room.value!.code, key: message.start.key }
         remember()
       }
+      // A reload goes back to this room instead of opening another one.
+      if (made) history.replaceState(history.state, '', `?${tv ? 'tv=1&' : ''}join=${room.value!.code}`)
       seed = message.start.seed
       ended = false
       online.value = true
@@ -120,11 +125,13 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     } else follow()
   }
   function follow() {
+    made = false
     if (typeof route.query.join === 'string') link.open({ game: slug, join: route.query.join.toUpperCase(), tv, name: playerName.value })
     else if (route.query.create === '1') creating?.()
   }
   function openRoom(setup: S) {
     trouble.value = ''
+    made = true
     link.open({ game: slug, create: true, tv, name: playerName.value, setup })
   }
   /** A room for this laptop, with a window for the TV. */
@@ -136,6 +143,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     trouble.value = ''
     resign()
     hooks.stop()
+    made = false
     room.value = null
     if (route.query.join !== PUBLIC) await navigateTo({ path: route.path, query: { join: PUBLIC } }, { replace: true })
     link.open({ game: slug, join: PUBLIC, name: playerName.value })
@@ -144,6 +152,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   watch(link.status, (status) => {
     if (status !== 'closed') return
     adding = false
+    evening.opened(slug)
     if (tv) {
       if (shown && !link.refused.value) {
         if (!away.value) lose()
@@ -270,10 +279,12 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   // The stage has the button that adds a TV, and the TV shows the code.
   watch(room, (now) => {
     big.place.value = now && !now.open ? { slug, code: now.code, screens: now.screens, tv } : undefined
+    if (made && now && !now.open) evening.opened(slug, now.code, tv)
   })
   onMounted(() => document.addEventListener('visibilitychange', hidden))
   onBeforeUnmount(() => {
     big.place.value = undefined
+    evening.opened(slug)
     resign()
     clearTimeout(relief)
     document.removeEventListener('visibilitychange', hidden)

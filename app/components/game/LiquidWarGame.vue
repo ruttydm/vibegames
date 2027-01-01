@@ -424,7 +424,7 @@ function drop() {
         <Button variant="line" @click="toSetup">Change map</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'over'" :title="outcome.title">
+    <PlayCard v-if="phase === 'over'" over :title="outcome.title">
       <p>{{ outcome.text }}</p>
       <template v-if="open" #actions>
         <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>

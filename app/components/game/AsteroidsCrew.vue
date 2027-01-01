@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
       </div>
       <CountIn v-if="count" :count="count">Keep the fleet alive!</CountIn>
       <p v-if="away" class="lost">Reconnecting…</p>
-      <PlayCard v-if="over" title="Out of ships">
+      <PlayCard v-if="over" over title="Out of ships">
         <p>The fleet scored {{ score }} in {{ level }} waves.</p>
         <template #actions>
           <Button v-if="hosting || tv" :disabled="(room?.people.length ?? 0)<2" @click="start">Fly again</Button>

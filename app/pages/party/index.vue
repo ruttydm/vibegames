@@ -8,6 +8,7 @@ const busy = ref(false)
 const error = ref('')
 const now = ref(0)
 let timer: ReturnType<typeof setInterval>
+const atOnce = useRoute().query.host === '1'
 let socket: WebSocket | undefined
 let timeout: ReturnType<typeof setTimeout>
 onMounted(() => {
@@ -15,6 +16,8 @@ onMounted(() => {
   timer = setInterval(() => {
     now.value = Date.now()
   }, 1000)
+  // A game night comes here to host.
+  if (atOnce) host()
 })
 onBeforeUnmount(() => {
   clearInterval(timer)
@@ -53,7 +56,7 @@ function host() {
     if (data.show) {
       clearTimeout(timeout)
       sessionStorage.setItem('fever-' + data.show.code + '-tv', ticket)
-      navigateTo('/party/' + data.show.code)
+      navigateTo('/party/' + data.show.code, { replace: atOnce })
     }
   }
 }

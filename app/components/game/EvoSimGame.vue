@@ -426,6 +426,7 @@ function configure() {
 function rate(n: number) {
   if (!online.value && !replay.value) send({ op: 'speed', speed: n })
 }
+const { opened, ticket } = useNight()
 function connect(create?: 'Arena' | 'Sandbox') {
   if (socket) return
   connecting.value = true
@@ -444,6 +445,7 @@ function connect(create?: 'Arena' | 'Sandbox') {
     }
     if (m.code) {
       code.value = m.code
+      if (create) opened('evosim', m.code, tv)
       roomMode.value = m.mode
       seat.value = m.seat
       connecting.value = false
@@ -473,6 +475,7 @@ function startRoom() {
   socket?.send(JSON.stringify({ start: true }))
 }
 function leave() {
+  opened('evosim')
   const ws = socket
   socket = undefined
   ws?.close()
@@ -651,6 +654,7 @@ onMounted(async () => {
   }
 })
 onBeforeUnmount(() => {
+  opened('evosim')
   closed = true
   stopPlayback()
   autosave()
@@ -1020,7 +1024,7 @@ onBeforeUnmount(() => {
             </div>
           </template>
           <template v-else>
-            <h3>{{ code || 'Connecting…' }}</h3>
+            <h3>{{ code ? ticket(code).code : 'Connecting…' }}</h3>
             <p>{{ roomMode }} · {{ count }} joined · Seat {{ seat + 1 }}</p>
             <small>Share your code before starting. Leaving restores solo play.</small>
             <button v-if="!online && seat === 0" :disabled="count < 2" @click="startRoom">Start room</button>

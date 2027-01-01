@@ -23,11 +23,12 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'an
 await get('/multiplayer')
 const picker = await get('/tv')
 for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule']) {
-  assert.ok(picker.includes('/games/' + slug + '?create=1&amp;tv=1'), slug)
+  assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.ok(picker.includes('/games/pivot?play=1&amp;tv=1'), 'pivot')
-assert.ok(picker.includes('href="/party"'))
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
+assert.ok(picker.includes('/games/party/thumbnail.svg'))
+assert.match(await get('/night'), /game night/i)
 
 async function partyClient() {
   const socket = new WebSocket(endpoint)
@@ -79,6 +80,49 @@ async function simulationPeer(path) {
     }
   }
 }
+
+// A game night: one code, a vote, a game on the TV, and everybody back for the next one.
+async function gameNight() {
+  const [wall, ann, bo] = await Promise.all(Array.from({ length: 3 }, () => simulationPeer('/_night')))
+  const when = async (peer, what) => {
+    for (;;) {
+      const news = await peer.read()
+      assert.ok(!news.error, news.error)
+      if (what(news.night)) return news
+    }
+  }
+  try {
+    wall.send({ create: true, tv: true })
+    const { night: { code }, you } = await wall.read()
+    assert.match(code, /^PLAY-[A-Z0-9]{4}$/)
+    assert.equal(you, -1)
+    ann.send({ join: code, name: 'Ann' })
+    await ann.read()
+    bo.send({ join: code, name: 'Bo' })
+    const { night, ticket } = await bo.read()
+    ann.send({ vote: 'snake', serial: night.serial })
+    bo.send({ vote: 'snake', serial: night.serial })
+    const { night: { serial, maker } } = await when(wall, ({ phase }) => phase === 'play')
+    assert.equal(maker, -1)
+    wall.send({ room: 'SNAK-TEST', serial })
+    assert.equal((await when(ann, ({ room }) => room)).night.room, 'SNAK-TEST')
+    // A phone that fell asleep gets its own seat back, in the middle of the game.
+    bo.close()
+    await when(ann, ({ guests }) => !guests[1].on)
+    const back = await simulationPeer('/_night')
+    back.send({ join: code, back: ticket, name: 'Bo' })
+    assert.deepEqual(await back.read().then(({ you, night }) => [you, night.room, night.guests.length]), [2, 'SNAK-TEST', 2])
+    ann.send({ done: true, serial })
+    back.send({ done: true, serial })
+    assert.deepEqual((await when(wall, ({ phase }) => phase === 'vote')).night.played, ['snake'])
+    back.close()
+    console.log('A game night votes, sends everyone to one room, takes a phone back and votes again.')
+  } finally {
+    for (const peer of [wall, ann, bo]) peer.close()
+  }
+}
+// It waits for its own clocks, so it runs next to the rest.
+const evening = gameNight()
 
 const scout = await simulationPeer('/colony')
 const worker = await simulationPeer('/colony')
@@ -575,3 +619,5 @@ try {
 } finally {
   for (const peer of [felt, dealer, caller, seated]) peer.close()
 }
+
+await evening

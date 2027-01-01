@@ -1,0 +1,151 @@
+import { useGames } from '../../app/composables/useGames'
+import { enough, misfit, TV_SEAT, type NightView } from '../../app/utils/night'
+import { roomPath } from '../../app/utils/rooms'
+
+/** From the first vote until the count, when not everybody has voted */
+const VOTE = 20000
+/** Everybody voted: a moment to change your mind */
+const SURE = 3000
+const SHOW = 3500
+/** A TV opens the room at once; a person may have to choose something first. */
+const OPEN = { tv: 20000, person: 180000 }
+const MOST = 32
+
+/** The rules of a game night. The sockets are in routes/_night.ts. */
+export class Night {
+  readonly view: NightView
+  private next = 1
+
+  constructor(code: string, private random: () => number = Math.random) {
+    this.view = { code, phase: 'vote', serial: 1, guests: [], tv: false, maker: TV_SEAT, end: 0, played: [] }
+  }
+
+  private get here() {
+    return this.view.guests.filter(({ on }) => on)
+  }
+  private find(slug: unknown) {
+    return useGames().getNightGames().find(game => game.slug === slug)
+  }
+  private settle(now: number) {
+    const { view, here } = this
+    view.maker = view.tv ? TV_SEAT : here[0]?.id ?? TV_SEAT
+    if (view.phase === 'play') {
+      if (here.length && here.filter(({ done }) => done).length >= enough(here.length)) this.vote(now)
+    } else if (view.phase === 'vote') {
+      const votes = here.filter(({ vote }) => vote).length
+      if (!votes) view.end = 0
+      else {
+        view.end ||= now + VOTE
+        if (votes === here.length) view.end = Math.min(view.end, now + SURE)
+      }
+    }
+  }
+  private enter(phase: NightView['phase'], end: number) {
+    this.view.phase = phase
+    this.view.end = end
+    this.view.serial++
+  }
+  private vote(now: number) {
+    const { view } = this
+    if (view.game) view.played.push(view.game)
+    view.game = view.room = undefined
+    for (const guest of view.guests) {
+      guest.vote = undefined
+      guest.done = false
+    }
+    this.enter('vote', 0)
+    this.settle(now)
+  }
+  private play(slug: string, now: number) {
+    this.view.game = slug
+    this.view.room = undefined
+    this.enter('play', now + (this.view.tv ? OPEN.tv : OPEN.person))
+  }
+
+  add(name: string, now: number) {
+    if (this.view.guests.length >= MOST) return
+    const id = this.next++
+    this.view.guests.push({ id, name, on: false, done: false })
+    this.settle(now)
+    return id
+  }
+  online(id: number, on: boolean, now: number) {
+    if (id === TV_SEAT) this.view.tv = on
+    else for (const guest of this.view.guests) if (guest.id === id) guest.on = on
+    this.settle(now)
+  }
+  remove(id: number, now: number) {
+    this.view.guests = this.view.guests.filter(guest => guest.id !== id)
+    this.settle(now)
+  }
+  rename(id: number, name: string) {
+    for (const guest of this.view.guests) if (guest.id === id) guest.name = name
+  }
+
+  /** A room that is already open becomes the first game of the night. */
+  adopt(slug: unknown, room: unknown, now: number) {
+    if (!this.find(slug)) return
+    this.play(slug as string, now)
+    this.opened(this.view.maker, room)
+  }
+  /** Whoever holds the evening opened a room from a game's own page. */
+  take(id: number, slug: unknown, room: unknown, now: number) {
+    const { view } = this
+    if (id !== view.maker || (view.phase === 'play' && this.here.length > 1)) return
+    if (view.phase === 'play' && view.room && this.find(slug)) view.played.push(view.game!)
+    this.adopt(slug, room, now)
+  }
+  /** Vote for a game; the same one again takes the vote back. */
+  choose(id: number, slug: unknown, now: number) {
+    const { view } = this, guest = view.guests.find(guest => guest.id === id), game = this.find(slug)
+    if (view.phase !== 'vote' || !guest || !game || misfit(game, this.here.length, view.tv)) return
+    guest.vote = guest.vote === game.slug ? undefined : game.slug
+    this.settle(now)
+  }
+  /** Whoever holds the TV's remote may pick without a vote, also before the others are in. */
+  pick(id: number, slug: unknown, now: number) {
+    const game = this.find(slug)
+    if (id === TV_SEAT && this.view.phase !== 'play' && game && this.here.length <= (game.maxPlayers ?? 1)) this.play(game.slug, now)
+  }
+  /** Ready for the next game. The TV decides alone. */
+  done(id: number, now: number) {
+    const { view } = this
+    if (view.phase !== 'play') return
+    if (id === TV_SEAT) return this.vote(now)
+    for (const guest of view.guests) if (guest.id === id) guest.done = !guest.done
+    this.settle(now)
+  }
+  /** The maker opened the game's room. */
+  opened(id: number, room: unknown) {
+    const { view } = this, path = typeof room === 'string' ? roomPath(room) : null
+    if (view.phase !== 'play' || id !== view.maker || !path?.startsWith(view.game === 'party' ? '/party/' : `/games/${view.game}?`)) return
+    view.room = room as string
+    view.end = 0
+  }
+
+  /** Move on when the time has come; true when something changed. */
+  tick(now: number) {
+    const { view } = this
+    if (!view.end || now < view.end) return false
+    if (view.phase === 'vote') {
+      const votes = new Map<string, number>(), here = this.here
+      for (const { vote } of here) {
+        const game = vote && this.find(vote)
+        // Somebody may have come or gone since.
+        if (game && !misfit(game, here.length, view.tv)) votes.set(vote, (votes.get(vote) ?? 0) + 1)
+      }
+      const best = Math.max(0, ...votes.values()), winners = [...votes.keys()].filter(slug => votes.get(slug) === best)
+      if (!winners.length) this.vote(now)
+      else {
+        view.game = winners[Math.floor(this.random() * winners.length)]
+        this.enter('next', now + SHOW)
+      }
+    } else if (view.phase === 'next') this.play(view.game!, now)
+    else {
+      // The room never opened.
+      view.game = undefined
+      this.vote(now)
+    }
+    return true
+  }
+}

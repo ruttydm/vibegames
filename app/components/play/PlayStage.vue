@@ -5,11 +5,13 @@ defineProps<{ title: string; score?: number }>()
 const emit = defineEmits<{ exit: [] }>()
 
 const { isMuted, toggleMute, ensureAudioReady } = useAudio()
-const { place, hushed, roomy, open, listen } = useBigScreen()
+const { place, hushed, roomy, windowed, open, listen, fill } = useBigScreen()
+const { night, tv, active, ticket } = useNight()
 useOneSound()
 /** The TV's window, before it is on the TV */
-const loose = computed(() => route.query.window === '1' && !isFullscreen.value)
-const el = ref<HTMLElement>()
+const loose = computed(() => windowed.value && !isFullscreen.value)
+/** What the TV shows to people who want in */
+const code = computed(() => place.value?.tv ? ticket(place.value.code).code : tv.value && route.query.tv ? night.value?.code : undefined)
 const isFullscreen = ref(false)
 const canFullscreen = ref(false)
 const spark = useState<{ x: number; y: number }>('spark', () => ({ x: 50, y: 50 }))
@@ -25,21 +27,12 @@ async function keepAwake() {
 const sync = () => {
   isFullscreen.value = !!document.fullscreenElement
 }
-/** All of this screen, or of the one you name. */
-async function fill(other?: Screen) {
-  try {
-    await el.value?.requestFullscreen(other ? { screen: other } as FullscreenOptions : undefined)
-  } catch {
-    // The browser wants another click for it; the window does go to the other screen.
-    if (other) window.moveTo((other as Screen & { availLeft: number }).availLeft, (other as Screen & { availTop: number }).availTop)
-  }
-}
 /** A TV has nothing else to click before its sound may start. */
 const wake = () => place.value?.tv && void ensureAudioReady()
 async function toggleFullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
-    else await el.value?.requestFullscreen()
+    else await document.documentElement.requestFullscreen()
   } catch {
     // Browsers may refuse; the stage already fills the window.
   }
@@ -53,6 +46,8 @@ onMounted(() => {
   void keepAwake()
   document.addEventListener('visibilitychange', keepAwake)
   canFullscreen.value = !!document.fullscreenEnabled
+  // The last game of the evening may have left the screen full.
+  sync()
   document.addEventListener('fullscreenchange', sync)
 })
 onBeforeUnmount(() => {
@@ -60,21 +55,23 @@ onBeforeUnmount(() => {
   void lock?.release()
   document.removeEventListener('visibilitychange', keepAwake)
   document.removeEventListener('fullscreenchange', sync)
-  if (document.fullscreenElement) void document.exitFullscreen()
+  // A game night goes on to the next game on a full screen.
+  if (document.fullscreenElement && !active.value) void document.exitFullscreen()
 })
 </script>
 
 <template>
-  <section ref="el" class="stage" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }" @click.capture="wake">
+  <section class="stage" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }" @click.capture="wake">
     <div class="bar">
       <button class="exit" @click="emit('exit')"><Icon name="mdi:arrow-left" /> <span>Leave<span class="sr-only"> game</span></span></button>
       <h1>{{ title }}</h1>
       <div class="right">
         <span v-if="score !== undefined" class="score"><span class="what">Score</span> <b>{{ score }}</b></span>
-        <span v-if="place?.tv" class="score"><span class="what">Join with</span> <b>{{ place.code }}</b></span>
-        <button v-else-if="place && roomy" class="add" :title="place.screens ? 'The TV is on. Add another one' : 'Show this battle on a TV'" @click="pressed($event, open)">
+        <span v-if="code" class="score"><span class="what">Join with</span> <b>{{ code }}</b></span>
+        <button v-else-if="place && !place.tv && roomy" class="add" :title="place.screens ? 'The TV is on. Add another one' : 'Show this battle on a TV'" @click="pressed($event, open)">
           <Icon :name="place.screens ? 'mdi:television-play' : 'mdi:television'" /> <span>{{ place.screens ? 'TV is on' : 'Add a TV' }}</span>
         </button>
+        <NightNext />
         <button v-if="hushed" aria-label="Play the sound here too" title="The TV plays the sound. Click to play it here too" @click="pressed($event, listen)">
           <Icon name="mdi:volume-off" />
         </button>
