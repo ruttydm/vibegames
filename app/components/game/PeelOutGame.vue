@@ -688,7 +688,8 @@ onBeforeUnmount(() => {
         <h2><b>{{ verdict.who }}</b> {{ verdict.title }}</h2>
         <p v-if="verdict.text">{{ verdict.text }}</p>
       </div>
-      <div v-if="needsInset && phase === 'play' && !card" class="inset" :class="{ large }"><kbd>Tab</kbd></div>
+      <button v-if="touch && needsInset && phase === 'play' && !card" class="inset" :class="{ large }" :aria-label="large ? 'Make the picture small' : 'Make the picture big'" @pointerdown.stop @click="large = !large" />
+      <div v-else-if="needsInset && phase === 'play' && !card" class="inset" :class="{ large }"><kbd>Tab</kbd></div>
 
       <div v-if="touch && !tv && phase === 'play'" class="thumbs">
         <i v-if="stick.on" class="stick" :style="{ left: stick.ox + 'px', top: stick.oy - 52 + 'px' }"><i :style="{ transform: `translate(${stick.x * 34}px, ${stick.y * 34}px)` }" /></i>
@@ -1108,15 +1109,16 @@ kbd {
   z-index: 1;
   font-size: 18px;
 }
-.skip .btn, .hold {
+.skip .btn, .hold, button.inset {
   pointer-events: auto;
 }
 .hold {
   position: absolute;
-  top: 2.4cqh;
-  left: 50%;
-  translate: -50%;
+  top: 25cqh;
+  left: 2.4cqh;
   z-index: 1;
+  border-radius: 4px;
+  background: #14100cd9;
 }
 .verdict {
   position: absolute;
