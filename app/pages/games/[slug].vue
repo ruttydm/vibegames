@@ -172,6 +172,7 @@ useHead({
           </div>
           <p v-if="open" class="note">{{ waiting }} Computer players fill the empty places.</p>
           <p v-if="saved" class="note">Saved in this browser. Your progress is where you left it.</p>
+          <ClientOnly><PlayHaul :game="slug" /></ClientOnly>
           <RateGame v-if="rateable && knows(slug)" />
         </div>
       </div>

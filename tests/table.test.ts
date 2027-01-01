@@ -1,10 +1,10 @@
-import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
+import { afterAll, beforeAll, expect, mock, spyOn, test } from 'bun:test'
 import { Cup, type SnailView } from '../app/games/escargo/engine'
 import { current } from '../app/games/escargo/race'
 import type * as Table from '../server/utils/table'
 
 // The rooms that every server-run game shares, with sockets made of two functions.
-interface News { view: SnailView; you: number; ticket: string; error?: string }
+interface News { view: SnailView; you: number; ticket: string; error?: string; worn?: Record<number, { level: number }> }
 interface Handler { message: (peer: object, message: object) => void; close: (peer: object) => void }
 const globals = { defineWebSocketHandler: (handler: Handler) => handler }
 let table: typeof Table
@@ -30,8 +30,8 @@ async function at<T>(time: number, work: () => T) {
 }
 function open() {
   const handler = table.defineTable('SLOW', (code, { tv, solo }) => new Cup(code, tv, solo, () => 0.4)) as unknown as Handler
-  return () => {
-    const heard: News[] = [], peer = { send: (text: string) => void heard.push(JSON.parse(text)) }
+  return (cookie?: string) => {
+    const heard: News[] = [], peer = { send: (text: string) => void heard.push(JSON.parse(text)), request: { headers: new Headers(cookie ? { cookie } : {}) } }
     return {
       heard,
       last: () => heard.at(-1)!,
@@ -70,6 +70,20 @@ test('a ticket is worth nothing once somebody else has the seat', async () => {
     expect(other).not.toBe(ticket)
     for (const peer of [ann, di, late]) peer.close()
   })
+})
+
+test('whoever has an account sits down under its name and with its level, whatever they say', async () => {
+  const { accounts, COOKIE } = await import('../server/utils/accounts'), token = 'k'.repeat(43)
+  const peek = spyOn(accounts, 'peek').mockImplementation(given => given === token ? { id: 7, name: 'Kestrel', sticks: 160 } : undefined)
+  await at(START, () => {
+    const connect = open(), ann = connect(`${COOKIE}=${token}`), bo = connect(`${COOKIE}=${'x'.repeat(43)}`)
+    ann.say({ create: true, name: 'Somebody else' })
+    bo.say({ join: ann.last().view.code, name: 'Bo', level: 99 })
+    expect(bo.last().view.people.map(({ name }) => name)).toEqual(['Kestrel', 'Bo'])
+    expect(bo.last().worn).toEqual({ [ann.last().you]: { level: 3 } })
+    for (const peer of [ann, bo]) peer.close()
+  })
+  peek.mockRestore()
 })
 
 test('coming back gives you the rest of your turn, no more and no less', async () => {

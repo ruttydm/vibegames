@@ -1,5 +1,6 @@
 import type { Peer } from 'crossws'
 import { PUBLIC } from '../../app/utils/matches'
+import { accounts, type Account } from './accounts'
 import type { Match, Offer } from './matches'
 import { guestName, publicName } from './names'
 import { matches } from './publicGames'
@@ -40,7 +41,7 @@ export interface PublicTable<G> {
   /** Still in the game, not beaten */
   playing?: (game: G, id: number) => boolean
 }
-interface Seat { id: number; ticket: string; peer?: Peer }
+interface Seat { id: number; ticket: string; peer?: Peer; /** Their account, for a name that is theirs and their level */ who?: Account }
 interface Room<G> { game: G; tv?: Seat; seats: Seat[]; timer?: ReturnType<typeof setTimeout>; idle?: ReturnType<typeof setTimeout>; held?: boolean; open?: Match }
 
 const IDLE = 15 * 60000
@@ -65,8 +66,9 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     game.tick(now)
     const lead = leader(room)
     const open = room.open && { name: room.open.offer.name, about: room.open.offer.about, size: room.open.offer.size, starts: Math.max(0, room.open.at - matches.clock.now()) }
+    const worn = Object.fromEntries(room.seats.flatMap(({ id, who }) => who ? [[id, accounts.worn(who)]] : []))
     for (const { id, peer, ticket } of everyone(room)) {
-      if (peer) tell(peer, { view: game.view, mine: game.mine(id), you: id, lead, ticket, now, open, people: room.seats.filter(({ peer }) => peer).length })
+      if (peer) tell(peer, { view: game.view, mine: game.mine(id), you: id, lead, ticket, now, open, worn, people: room.seats.filter(({ peer }) => peer).length })
     }
     const { end, paused } = game.view
     if (end && paused === null) room.timer = setTimeout(publish, Math.max(20, (game.wake?.() ?? end) - now + 5), room)
@@ -144,7 +146,8 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
       const code = roomCode(prefix, rooms), tv = data.tv === true, solo = data.solo === true
       const room: Room<G> = { game: make(code, { tv, solo }), seats: [] }
       rooms.set(code, room)
-      const seat = { id: tv ? TV : room.game.add(guestName(data.name)) as number, ticket: crypto.randomUUID() }
+      const who = tv ? undefined : accounts.at(peer)
+      const seat = { id: tv ? TV : room.game.add(who?.name ?? guestName(data.name)) as number, ticket: crypto.randomUUID(), who }
       if (tv) room.tv = seat
       else room.seats.push(seat)
       opened?.(room.game, solo)
@@ -164,9 +167,10 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
       room = publicRoom(match)
     }
     if (!room) return tell(peer, { error: 'missing' })
-    const { game, open } = room, id = open?.begun && stage!.take ? stage!.take(game, publicName(data.name)) : game.add((open ? publicName : guestName)(data.name))
+    const { game, open } = room, who = accounts.at(peer), name = who?.name ?? (open ? publicName : guestName)(data.name)
+    const id = open?.begun && stage!.take ? stage!.take(game, name) : game.add(name)
     if (typeof id === 'string') return tell(peer, { error: id })
-    const seat = { id, ticket: crypto.randomUUID() }
+    const seat = { id, ticket: crypto.randomUUID(), who }
     room.seats = [...room.seats.filter(other => other.id !== id), seat]
     sit(peer, room, seat)
     if (open) {

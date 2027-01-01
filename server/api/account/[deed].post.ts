@@ -4,7 +4,7 @@ const STATUS: Record<Refusal, number> = { name: 400, taken: 409, password: 400, 
 
 /** Make an account, log in or out, choose a new password, or delete it all. */
 export default defineEventHandler(async (event) => {
-  const data = await posted(event), { name, password } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  const data = await posted(event, 8192), { name, password, pocket } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
   const from = sender(event), token = tokenIn(getHeader(event, 'cookie'))
   const refuse = (error: Refusal) => {
     setResponseStatus(event, STATUS[error])
@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
       // Whoever was logged in here before is not any more.
       if (token) void accounts.logout(token)
       stay(event, done.token)
+      if (fresh) await plays.bring(done.account, pocket)
       return { me: accounts.me(done.account) }
     }
     case 'logout':

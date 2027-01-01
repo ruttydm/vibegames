@@ -10,6 +10,7 @@ import { snake } from '../../app/games/snake/room'
 import { treadlightly } from '../../app/games/treadlightly/room'
 import { waterloo } from '../../app/games/waterloo/room'
 import { PUBLIC } from '../../app/utils/matches'
+import { accounts, type Account } from '../utils/accounts'
 import type { Match } from '../utils/matches'
 import { guestName, publicName } from '../utils/names'
 import { matches } from '../utils/publicGames'
@@ -18,7 +19,7 @@ import { roomCode } from '../utils/roomCode'
 export const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly, heavystarch, deepfurrow } as unknown as Record<string, BattleGame>
 
 // The server only deals out what every player wants. Every browser runs the same battle from them. Of a long game it runs one too.
-interface Seat { id: number; name: string; team: number; key: string; away: boolean; /** Beaten, and watching */ out?: boolean }
+interface Seat { id: number; name: string; team: number; key: string; away: boolean; /** Beaten, and watching */ out?: boolean; /** Their account, for a name that is theirs and their level */ who?: Account }
 interface Round {
   timer: ReturnType<typeof setTimeout>
   start: Omit<RoundStart, 'team' | 'key'>
@@ -101,7 +102,7 @@ const host = (room: Room) => room.seats.keys().next().value
 const fighting = (room: Room) => [...room.seats.values()].some(seat => seat.team >= 0)
 
 function show(room: Room) {
-  const people = [...room.seats.values()].map(({ id, name }) => ({ id, name }))
+  const people = [...room.seats.values()].map(({ id, name, who }) => ({ id, name, worn: who && accounts.worn(who) }))
   const open = room.open && { name: room.open.offer.name, about: room.open.offer.about, size: room.open.offer.size, starts: Math.max(0, room.open.at - matches.clock.now()) }
   const state = { code: room.code, host: people[0]?.id ?? 0, people, screens: room.screens.size, running: !!room.round, setup: room.setup, open }
   for (const peer of room.screens) tell(peer, { room: { ...state, you: 0 } })
@@ -267,10 +268,11 @@ function replay(peer: Peer, round: Round, { team, key }: { team: number; key: st
 }
 
 /** Take over a team of the computer in a public match that is on. */
-function dropIn(peer: Peer, room: Room, name: string) {
+function dropIn(peer: Peer, room: Room, data: { name?: unknown }) {
   const round = room.round!, way = wayIn(room, undefined)
   if (!way) return tell(peer, { error: 'over' })
-  const seat: Seat = { id: room.next++, name, team: vacant(round, room)!, key: crypto.randomUUID(), away: true }
+  const who = accounts.at(peer), name = who?.name ?? publicName(data.name)
+  const seat: Seat = { id: room.next++, name, who, team: vacant(round, room)!, key: crypto.randomUUID(), away: true }
   clearTimeout(round.grace)
   round.start.names[seat.team] = name
   room.seats.set(peer, seat)
@@ -347,7 +349,7 @@ export default defineRooms({
           const match = room?.open && matches.takes(room.open) ? room.open : Object.hasOwn(GAMES, slug) ? matches.seek(slug, data.fresh === true) : undefined
           if (!match) return tell(peer, { moved: matches.board().matches[0]!.game })
           room = publicRoom(match)
-          if (match.begun && room.slug === slug) return dropIn(peer, room, publicName(data.name))
+          if (match.begun && room.slug === slug) return dropIn(peer, room, data)
         }
         if (room && room.slug !== slug) return tell(peer, { moved: room.slug })
       }
@@ -355,7 +357,8 @@ export default defineRooms({
       // Whoever dropped out of a running round can still come back, so their seat isn't free.
       const kept = room.round && fighting(room) ? room.round.lost.size : 0
       if (room.seats.size + kept >= room.game.seats) return tell(peer, { error: 'full' })
-      room.seats.set(peer, { id: room.next++, name: (room.open ? publicName : guestName)(data.name), team: -1, key: '', away: false })
+      const who = accounts.at(peer)
+      room.seats.set(peer, { id: room.next++, name: who?.name ?? (room.open ? publicName : guestName)(data.name), who, team: -1, key: '', away: false })
       joined.set(peer, room)
       // Whoever comes in doesn't wait for a round that everyone else dropped out of.
       if (room.round && !fighting(room)) finish(room)

@@ -17,7 +17,7 @@ const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, problem, lost, opening, code, create, join, resume, send } = useTable<SparkView, SparkMine>('/spark', 'brightspark')
+const { view, mine, you, tv, leading, left, problem, lost, opening, code, create, join, resume, send } = useTable<SparkView, SparkMine>('/spark', 'brightspark', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ score }) => score), people.find(({ id }) => id === you)?.score ?? 0) : undefined)
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
@@ -195,7 +195,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
           <h2>{{ view.solo ? 'Ready when you are' : `Room ${pass?.code}` }}</h2>
           <ul v-if="!view.solo" class="list">
             <li v-for="person in view.people" :key="person.id" :data-on="seatLook(person.id).on" :style="{ background: seatLook(person.id).ink }" :class="{ away: !person.online }">
-              <b>{{ person.name }}</b><span v-if="person.id === you">you</span>
+              <b>{{ person.name }}</b><WornBy :id="person.id" /><span v-if="person.id === you">you</span>
               <button v-if="leading && person.id !== you" :aria-label="`Remove ${person.name}`" @click="send({ remove: person.id })"><Icon name="mdi:close" /></button>
             </li>
           </ul>
@@ -259,6 +259,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
             <span>{{ place(person) }}</span><b>{{ person.id === you ? 'You' : person.name }}</b><small v-if="tv && strength(person)">{{ strength(person) }}</small><span class="n">{{ person.iq }}</span>
           </li>
         </ol>
+        <PlayHaul />
         <div class="row">
           <Button v-if="leading" icon="mdi:replay" @click="again">Another test</Button>
           <NightNext big />

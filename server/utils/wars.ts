@@ -11,6 +11,7 @@ import { CAMP, MELEE, MODES, MOVES, RUNS, SQUARE_FLAG, type Entry, type Frame, t
 import { H, KINDS, limit, RATE, SIDES, W } from '../../app/games/promptwars/rules'
 import { clockOf, dangers, report, roll, staffMap, type Section } from '../../app/games/promptwars/staff'
 import { squareOf } from '../../app/games/promptwars/land'
+import { accounts } from './accounts'
 import { guestName } from './names'
 import { roomCode } from './roomCode'
 import { stir } from './rooms'
@@ -178,8 +179,13 @@ function viewOf(room: Room, team: number): RoomView {
   const now = Date.now()
   return {
     code: room.code, mode: room.mode, level: room.level, phase: room.phase, paused: room.paused, you: team, lead: room.seats.find(s => !s.computer && watched(room, s))?.team ?? -1, seed: room.war.seed, won: room.war.won, tv: team < 0, screens: [...room.screens.values()].filter(s => s.team < 0).length,
-    seats: room.seats.map(s => ({ team: s.team, side: room.war.teams[s.team]!.side, army: room.war.teams[s.team]!.name, name: s.name, computer: s.computer, here: watched(room, s), agent: s.heard ? now - s.heard < 120000 ? 'here' : 'quiet' : 'none', model: s.model, helpers: s.helpers.flatMap(h => h.model || []), ready: s.ready }))
+    seats: room.seats.map(s => ({ team: s.team, side: room.war.teams[s.team]!.side, army: room.war.teams[s.team]!.name, name: s.name, computer: s.computer, here: watched(room, s), agent: s.heard ? now - s.heard < 120000 ? 'here' : 'quiet' : 'none', model: s.model, helpers: s.helpers.flatMap(h => h.model || []), ready: s.ready, worn: wornAt(room, s) }))
   }
+}
+/** What the player of an army wears beside their name. It is never stored with the war. */
+const wornAt = (room: Room, seat: Seat) => {
+  const peer = [...room.screens].find(([, s]) => s.team === seat.team)?.[0], who = peer && accounts.at(peer)
+  return who && accounts.worn(who)
 }
 const watched = (room: Room, seat: Seat) => [...room.screens.values()].some(s => s.team === seat.team)
 function announce(room: Room) {
@@ -373,7 +379,7 @@ async function enter(peer: Peer, data: Record<string, unknown>, from: string) {
     if (rooms.size >= LIMITS.wars || [...rooms.values()].filter(r => r.timer).length >= LIMITS.running) return tell(peer, { error: 'busy' })
     const level = [0, 1, 2].includes(data.level as number) ? data.level as number : 1, room = makeRoom(data.create as Mode, level)
     if (data.tv === true) return seat(room, peer, -1)
-    room.seats[0]!.name = guestName(data.name)
+    room.seats[0]!.name = accounts.at(peer)?.name ?? guestName(data.name)
     return seat(room, peer, 0)
   }
   const room = await find(String(data.join ?? ''))
@@ -385,7 +391,7 @@ async function enter(peer: Peer, data: Record<string, unknown>, from: string) {
   const free = room.phase === 'lobby' ? room.seats.filter(s => !s.computer && !s.name) : []
   const pick = free.find(s => s.team === data.team) ?? free[0]
   if (!pick) return tell(peer, { error: 'full' })
-  pick.name = guestName(data.name)
+  pick.name = accounts.at(peer)?.name ?? guestName(data.name)
   seat(room, peer, pick.team)
 }
 export function leave(peer: Peer) {

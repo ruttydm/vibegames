@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto'
+import type { Peer } from 'crossws'
 import { NAME, checkPassword, type Me, type Refusal } from '../../app/utils/accounts'
+import { levelOf, type Worn } from '../../app/utils/levels'
 import { database, type Database } from './database'
 import { publicName } from './names'
 import { fits, lock } from './passwords'
 import { Limit } from './ratings'
 
 /** Somebody who is logged in. Every screen of theirs shares this one object. */
-export interface Account { id: number; name: string; /** Deleted: nothing may be saved for them any more. */ gone?: boolean }
+export interface Account { id: number; name: string; /** Every stick they ever got; their level follows from it */ sticks: number; /** Deleted: nothing may be saved for them any more. */ gone?: boolean }
 
 export const COOKIE = '__Host-player'
 const TOKEN = /^[\w-]{43}$/
@@ -43,17 +45,17 @@ export class Accounts {
     if (taken.length) return 'taken'
     const locked = await lock(password as string)
     if (!locked) return 'busy'
-    const rows = await this.database.ask(sql => sql`insert into accounts (name, password) values (${name}, ${locked}) on conflict do nothing returning id, name`)
+    const rows = await this.database.ask(sql => sql`insert into accounts (name, password) values (${name}, ${locked}) on conflict do nothing returning id, name, sticks`)
     if (!rows) return 'closed'
     return rows[0] ? this.enter(rows[0] as unknown as Account) : 'taken'
   }
   async login(name: unknown, password: unknown): Promise<{ token: string; account: Account } | Refusal> {
     if (typeof name !== 'string' || typeof password !== 'string' || password.length > 1000) return 'wrong'
-    const rows = await this.database.ask(sql => sql`select id, name, password from accounts where lower(name) = ${name.trim().slice(0, 40).toLowerCase()}`)
+    const rows = await this.database.ask(sql => sql`select id, name, password, sticks from accounts where lower(name) = ${name.trim().slice(0, 40).toLowerCase()}`)
     if (!rows) return 'closed'
     const right = await fits(password, rows[0]?.password)
     if (right === undefined) return 'busy'
-    return right && rows[0] ? this.enter({ id: rows[0].id, name: rows[0].name }) : 'wrong'
+    return right && rows[0] ? this.enter({ id: rows[0].id, name: rows[0].name, sticks: rows[0].sticks }) : 'wrong'
   }
   /** Who a browser belongs to. `undefined` when it isn't logged in, or when we can't know now. */
   async find(token: string | undefined): Promise<Account | undefined> {
@@ -62,7 +64,7 @@ export class Accounts {
     if (known) return known
     const rows = await this.database.ask(sql => sql`
       with seen as (update sessions set used = current_date where token = ${key(token)} and used < current_date)
-      select id, name from sessions join accounts on accounts.id = account where token = ${key(token)}`)
+      select id, name, sticks from sessions join accounts on accounts.id = account where token = ${key(token)}`)
     return rows?.[0] && this.remember(token, rows[0] as unknown as Account)
   }
   /** The same from memory, for a room that can't wait. */
@@ -104,7 +106,11 @@ export class Accounts {
   sweep() {
     return this.database.ask(sql => sql`delete from sessions where used < current_date - 400`)
   }
-  me = ({ name }: Account): Me => ({ name })
+  me = ({ name, sticks }: Account): Me => ({ name, sticks })
+  /** What others see beside their name */
+  worn = ({ sticks }: Account): Worn => ({ level: levelOf(sticks).level })
+  /** Who sits at the other end of a socket, or nobody for a guest */
+  at = (peer: Peer) => this.peek(tokenIn(peer.request?.headers.get('cookie')))
 
   private async enter(row: Account) {
     const token = randomBytes(32).toString('base64url')

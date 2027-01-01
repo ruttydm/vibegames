@@ -12,7 +12,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - **Icons:** Iconify with MDI icon set (`@iconify-json/mdi`)
 - **Multiplayer:** WebSocket via Nitro server + crossws package
 - **Drawing and sound:** canvas 2D, PixiJS, Three.js (WebGPU with WebGL 2 as the spare) and Tone.js
-- **Database:** PostgreSQL through `postgres`, only for stars and accounts. Everything else lives in the memory of one server
+- **Database:** PostgreSQL through `postgres`, only for stars, accounts and what they played. Everything else lives in the memory of one server
 
 ## Working on it
 
@@ -41,6 +41,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `server/utils/ratings.ts`, `app/composables/useRatings.ts`, `app/utils/ratings.ts` - Star ratings in PostgreSQL; `scripts/ratings.mjs` makes the ranking (`bun run ratings`)
 - `server/utils/database.ts` - The one connection to PostgreSQL and every table (`MIGRATIONS`), for whatever is kept for good
 - `server/utils/accounts.ts`, `server/utils/passwords.ts`, `server/api/account/`, `app/composables/useAccount.ts` - Accounts of a name and a password; `AccountDialog` has the forms, `/me` is a player's own page
+- `app/utils/levels.ts`, `server/utils/plays.ts`, `server/api/play/`, `app/composables/usePlays.ts` - Plays, sticks and levels; `PlayHaul` shows what a play brought, `WornBy` what somebody wears beside their name
 - `app/composables/useGames.ts` - The catalog: every game, its label and its categories
 - `app/utils/rooms.ts` - Which game a room code belongs to. `server/utils/roomCode.ts` makes the codes
 - `server/utils/posted.ts`, `server/utils/stay.ts` - Reading what a browser posts (with a limit on its size) and who sent it; the login cookie
@@ -195,10 +196,30 @@ Game components in `app/components/game/` must:
 - The site has one connection, shared by everything. Keep questions short, and never hold it while you hash or wait.
 - An account is a username and a password. Nobody needs one: no wall before a game, a room or a public match, and the offer only shows in
   the name dialog and on a result. No email, so a lost password can only be replaced in a browser that is still logged in.
-- We keep the name, a scrypt hash, the day and the browsers that are logged in (only a hash of their token). No address, ever. Limits on
+- We keep the name, a scrypt hash, the day, the browsers that are logged in (only a hash of their token) and the plays: which game, when, how
+  long, with how many people and how it went. Never with whom, and never a room code. No address, ever. Limits on
   guessing count in memory. Deleting an account deletes everything about it, so a new table points at `accounts` with `on delete cascade`.
 - Star ratings stay apart: never link one to an account.
 - Hashing goes through `passwords.ts`, one at a time on its own thread, so a running battle doesn't feel it.
+
+## Plays, sticks and levels
+
+- A play is one person in one game, from its start to its end or until they leave, and at least half a minute long. Five sticks a minute, and a
+  fifth more each for playing to the end, for winning and with real people. A level needs 50 sticks more than the one before, and a day has a
+  limit. Nothing you earn makes you stronger in a game, and there is no leaderboard.
+- **A new game** gets this almost for free. With `useBattle()`: start a round alone with `alone(...)` instead of `begin(...)`, and say how it went
+  with `done({ won, place, of, score })`, also alone. With `useTable()`: the third argument says how it went for a player, or nothing while they are
+  still in it; `ranked()` makes that from points. A game without rooms calls `usePlays()`: `begin(slug)`, `end(result)`, and `leave()` on unmount.
+  Leave `won` out when nobody can win. A game that is never over gets `endless` in `useGames`. Put `<PlayHaul />` above the buttons of a result;
+  `PlayCard` with `over` has it, and `BattleNotes` counts for who is out.
+- The clock only runs while you play: behind a `PlayCard`, in a hidden tab and for who is out it stands still. `rest(why, on)` stops it for
+  something else. The server measures too, and never gives more time than went by. One game at a time for one account.
+- `Plays.settle()` is the one place where a finished play turns into something you have, in one transaction. More to earn is one more `Step` in
+  `STEPS`; when a step breaks, only that step is undone. The browser gets one answer, `Settled`, and shows it in the one row that `PlayHaul` keeps
+  free: no button may move. A "box" is only what the collectibles use that word for.
+- Guests: nothing about them is on the server. Their browser remembers the last 20 plays, and a new account takes up to 300 sticks of it along.
+- Other people see what is in `Worn` beside a name, and nothing else. It comes from the server, so nobody can make it up. Rooms take it from
+  memory (`accounts.at(peer)`) and never wait for the database. A shared TV earns nothing and never shows what somebody earned.
 
 ## Assets
 

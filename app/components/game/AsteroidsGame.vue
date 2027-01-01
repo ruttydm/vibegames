@@ -29,6 +29,8 @@ const game = ref<AsteroidsEngine | null>(null)
 const renderer = ref<AsteroidsRenderer | null>(null)
 const gameState = ref<GameState | null>(null)
 const isPaused = ref(false)
+const plays = usePlays()
+onBeforeUnmount(plays.leave)
 const isStarted = ref(false)
 const countingDown = ref(false)
 const lastScore = ref(0)
@@ -83,6 +85,7 @@ onMounted(() => {
   })
 
   game.value.setOnGameOver(() => {
+    plays.end({ score: lastScore.value })
     playSfx('game.over')
     emit('gameOver', null)
   })
@@ -129,6 +132,7 @@ async function startGame() {
 
   countingDown.value = false
   isStarted.value = true
+  plays.begin('asteroids')
   game.value.start()
 
   // Start game loop for input handling

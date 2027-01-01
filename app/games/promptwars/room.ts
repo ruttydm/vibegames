@@ -1,3 +1,5 @@
+import type { Worn } from '../../utils/levels'
+
 /** What goes over the line between the server and a screen. */
 export type Mode = 'solo' | 'duel' | 'allies' | 'pairs'
 /** The sides take turns, because an army's number is also its country in TEAMS: its name, its colour and its flag. */
@@ -8,7 +10,7 @@ export const MODES: Record<Mode, { name: string; about: string; teams: { side: n
   pairs: { name: 'Two against two', about: 'Four players, each with an agent', teams: [{ side: 0, computer: false }, { side: 1, computer: false }, { side: 0, computer: false }, { side: 1, computer: false }] }
 }
 export const LEVELS_OF_WAR = ['Recruits', 'Regulars', 'Veterans'] as const
-export interface SeatView { team: number; side: number; army: string; name: string; computer: boolean; here: boolean; /** When the agent joined and when it was last heard */ agent: 'none' | 'here' | 'quiet'; /** What the agent says it is */ model: string; helpers: string[]; ready: boolean }
+export interface SeatView { team: number; side: number; army: string; name: string; computer: boolean; here: boolean; /** When the agent joined and when it was last heard */ agent: 'none' | 'here' | 'quiet'; /** What the agent says it is */ model: string; helpers: string[]; ready: boolean; /** Beside the name of who has an account */ worn?: Worn }
 export interface RoomView { code: string; mode: Mode; level: number; phase: 'lobby' | 'war' | 'over'; paused: boolean; seats: SeatView[]; you: number; lead: number; seed: number; won: number; tv: boolean; /** How many TVs are on */ screens: number }
 export interface Entry { tick: number; who: 'agent' | 'staff' | 'you'; text: string }
 /** One unit on the line. Of an enemy the last five are empty. */

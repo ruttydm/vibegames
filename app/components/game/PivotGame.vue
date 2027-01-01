@@ -9,6 +9,7 @@ const route = useRoute()
 const isRoom = computed(() => !!(route.query.create || route.query.join))
 
 const { isMuted } = useAudio()
+const plays = usePlays()
 const host = ref<HTMLElement>()
 let handle: PivotHandle | undefined
 
@@ -17,6 +18,8 @@ onMounted(() => {
   if (isRoom.value || !host.value) return
   handle = mountPivot(host.value, {
     muted: isMuted.value,
+    // Two people share this screen, so nobody knows which of them it was.
+    played: over => over ? plays.end() : plays.begin('pivot'),
     requestFullscreen: () => {
       if (!props.isFullscreen) emit('fullscreen')
     }
@@ -28,6 +31,7 @@ watch(isMuted, (muted) => {
 })
 
 onBeforeUnmount(() => {
+  plays.leave()
   handle?.dispose()
   handle = undefined
   emit('score', undefined)

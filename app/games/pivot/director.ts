@@ -75,6 +75,8 @@ class Disposed extends Error {}
 export interface PivotMountOptions {
   muted?: boolean
   requestFullscreen?: () => void
+  /** A game began, or somebody won it. */
+  played?: (over: boolean) => void
 }
 
 export interface PivotHandle {
@@ -534,6 +536,7 @@ export function mountPivot(host: HTMLElement, options: PivotMountOptions = {}): 
   async function run(s: State, intro = false): Promise<State | null> {
     checkAlive()
     game = s
+    options.played?.(false)
     hud.drop('screen')
     hud.show('all')
     hud.view('table')
@@ -572,6 +575,7 @@ export function mountPivot(host: HTMLElement, options: PivotMountOptions = {}): 
 
   async function victory(s: State): Promise<State | null> {
     const w = s.winner!
+    options.played?.(true)
     hud.sync(s)
     sound.win()
     scene.confetti(w)

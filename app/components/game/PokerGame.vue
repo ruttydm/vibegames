@@ -17,7 +17,10 @@ const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<PokerView, PokerMine>('/poker', 'poker', heard)
+const { view, mine, you, tv, leading, left, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<PokerView, PokerMine>('/poker', 'poker', ({ players }, you) => {
+  const me = players.find(({ id }) => id === you)
+  return me?.place === undefined ? undefined : { place: me.place, of: players.length, won: me.place === 1, score: me.stack }
+}, heard)
 
 const asking = ref(false)
 const name = ref('')
@@ -223,7 +226,7 @@ watch(seconds, (now) => {
           <h2>At the table</h2>
           <ul class="people">
             <li v-for="player in view.players" :key="player.id" :data-on="chair(player.id).on" :style="{ background: chair(player.id).ink }" :class="{ away: !player.online }">
-              <Icon v-if="player.bot" name="mdi:robot-outline" aria-label="Computer" /><b>{{ player.name }}</b><span v-if="player.id === you">you</span>
+              <Icon v-if="player.bot" name="mdi:robot-outline" aria-label="Computer" /><b>{{ player.name }}</b><WornBy :id="player.id" /><span v-if="player.id === you">you</span>
               <button v-if="leading && player.id !== you" :aria-label="`Remove ${player.name}`" @click="send({ remove: player.id })"><Icon name="mdi:close" /></button>
             </li>
           </ul>
@@ -259,6 +262,7 @@ watch(seconds, (now) => {
           <h2>{{ ranked[0]?.id === you ? 'You win' : `${ranked[0]?.name} wins` }}</h2>
           <p v-if="view.format === 'knockout'">{{ ranked[0]?.stack === view.players.length * BOX ? `All ${ranked[0]?.stack} matches, after ${played}.` : `${ranked[0]?.stack} matches after ${played}.` }}</p>
           <p v-else>{{ signed(net(ranked[0]!, view)) }} matches after {{ played }}.</p>
+          <PlayHaul />
           <div class="row">
             <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Another evening</Button>
             <NightNext big /><NextUp v-if="stage" />
@@ -330,7 +334,7 @@ watch(seconds, (now) => {
           <label v-else-if="me.state === 'in' && ['bet', 'deal', 'draw', 'settle'].includes(phase!) && !myTurn" class="early"><input v-model="early" type="checkbox"> Check or fold when it’s my turn</label>
           <button v-if="leading && !tv && view.format === 'friendly' && phase === 'show'" class="move" :aria-pressed="view.last" @click="send({ last: !view.last })">{{ view.last ? 'Play on after all' : 'Stop after this hand' }}</button>
         </div>
-        <RateGame v-if="me.place !== undefined && !me.stack" />
+        <template v-if="me.place !== undefined && !me.stack"><PlayHaul /><RateGame /></template>
       </div>
 
       <footer v-if="tv" data-on="paper">

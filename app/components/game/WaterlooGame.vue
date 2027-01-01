@@ -31,7 +31,7 @@ let battle: WaterlooBattle | undefined, view: WaterlooView | undefined
 let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0
 let counter: ReturnType<typeof setInterval> | undefined
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
   begin,
   play({ orders, hands }) {
     if (!battle) return
@@ -73,7 +73,7 @@ watch(setup, (next) => {
 
 function start() {
   if (room.value) return startRoom()
-  begin({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, GENERALS), people: 1, setup: { ...setup }, team: 0, key: '' })
+  alone({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, GENERALS), people: 1, setup: { ...setup }, team: 0, key: '' })
 }
 
 function begin(round: RoundStart<Setup>, returning = false) {
@@ -190,7 +190,7 @@ function decide() {
   phase.value = 'over'
   preview = {}
   stopSong()
-  if (online.value) done()
+  done({ won })
   playSfx(won ? 'waterloo.victory' : 'waterloo.defeat')
   const minutes = Math.max(1, Math.round(battle.tick / RATE / 60))
   if (tv) {

@@ -55,7 +55,7 @@ function draw(now: number) {
   }
   if (state.isGameOver) {
     over.value = true
-    done()
+    done({ score: score.value })
     playSfx('game.over')
   } else frame = requestAnimationFrame(draw)
 }
