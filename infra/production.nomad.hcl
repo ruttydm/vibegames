@@ -21,6 +21,14 @@ job "vibegames-production" {
     count          = 1
     shutdown_delay = "2s"
 
+    # Prompt Wars writes its wars to alloc/data, because a war can last longer than a release. Nomad hands that
+    # folder to the next allocation. It may be empty: then the game starts without old wars.
+    ephemeral_disk {
+      size    = 300
+      sticky  = true
+      migrate = true
+    }
+
     restart {
       attempts = 3
       interval = "5m"
@@ -90,7 +98,7 @@ job "vibegames-production" {
 
       resources {
         cpu        = 200
-        memory     = 160
+        memory     = 256
         memory_max = 512
       }
 
