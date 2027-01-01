@@ -2,7 +2,8 @@ import { Group, MathUtils, Mesh, Vector3 } from 'three/webgpu'
 import { Forge, TONES, ball, box, cog, cone, hang, inks, lamp, lampEye, lathe, pill, pipe, ring, rivets, rod, sign, thing } from './forge'
 import { glow } from '../spud/materials'
 import { Potato, type Mood } from '../spud/potato'
-import { DECKS, STARCH, WIDE, type Thing } from './plan'
+import { partModel } from './parts'
+import { DECKS, STARCH, WIDE, type Part, type Thing } from './plan'
 
 const { damp, lerp, clamp } = MathUtils
 type V = [number, number, number]
@@ -84,6 +85,7 @@ export class Walker extends Group {
   private clock = 0
   private side: 1 | -1
   private look = [0, 0]
+  private bolted = new Map<Part, Group>()
   /** Called when a foot lands, with how hard */
   step?: (x: number, z: number, power: number) => void
   /** Where smoke comes out, in world space */
@@ -230,7 +232,8 @@ export class Walker extends Group {
 
     // The sawn side: three decks that you see when the patches are gone
     const inner = new Forge(side), core = this.guts, back = lamp('#ff9a4a', 1.2)
-    const disc = lathe(slice(.3, 9.3, -.5), 24, 0, Math.PI)
+    // A lit back wall that stays inside the curve of the hull
+    const disc = lathe(slice(.3, 9.3, 0).map(([r, y]) => [Math.max(0, Math.sqrt(Math.max(0, r * r - 6.6)) - .25), y] as [number, number]), 24, 0, Math.PI)
     inner.add(core, back, disc, { size: [.12, 1, 1], at: [2.3, 0, 0] })
     for (const y of FLOORS) {
       const r = radius(y) - .28
@@ -356,6 +359,28 @@ export class Walker extends Group {
       p.bone.rotation.set(0, 0, 0)
     }
     this.gone = off
+  }
+  /** A seat on top of the cannon, for a brother who has something to say */
+  seat(p: Group) {
+    this.gun.add(p)
+  }
+  get saddle() {
+    return this.bolted.has('double') ? 3.15 : 1.72
+  }
+  /** Bolt on what it won, where everyone can see it. */
+  bolt(part: Part) {
+    if (this.bolted.has(part)) return
+    const o = partModel(part, this.side), { side } = this, at: Record<Part, [Group, V, V, number]> = {
+      double: [this.barrel, [0, 1.3, .6], [0, 0, 0], 1.15], springs: [this.foot, [0, 1.3, -.3], [0, 0, 0], .95], magnet: [this.lid, [side * -1.1, .2, 3.2], [0, 0, Math.PI], 1.1],
+      pressure: [this.frame, [side * 3.3, 9.3, .2], [-.15, side * .5, 0], 1.25], belt: [this.frame, [side * 4.3, 7.4, -.6], [0, Math.PI / 2, side * -.35], 1.05], sprinkler: [this.frame, [side * 3.6, 8.3, -2], [0, 0, side * -.3], 1.1]
+    }
+    const [bone, place, turn, size] = at[part]
+    o.position.set(...place)
+    o.rotation.set(...turn)
+    o.scale.setScalar(size)
+    o.userData.born = this.clock
+    bone.add(o)
+    this.bolted.set(part, o)
   }
   /** The kick of its own gun */
   kick() {
@@ -483,7 +508,7 @@ export function dress(p: Potato, team: number) {
   const s = inks(), f = new Forge()
   if (team) {
     const lid = new Group()
-    f.add(lid, s.copper, lathe([[0, .5], [.12, .5], [.34, .44], [.62, .26], [.78, .06], [.84, .02], [.84, -.04], [.76, -.05], [.58, .16], [.3, .33], [0, .38]], 48)).add(lid, s.brass, ball(.1, 16), { at: [0, .6, 0] }).add(lid, s.brass, rod(.05, .14), { at: [0, .52, 0] })
+    f.add(lid, s.copper, lathe([[0, .38], [.3, .33], [.58, .16], [.76, -.05], [.84, -.04], [.84, .02], [.78, .06], [.62, .26], [.34, .44], [.12, .5], [0, .5]], 48)).add(lid, s.brass, ball(.1, 16), { at: [0, .6, 0] }).add(lid, s.brass, rod(.05, .14), { at: [0, .52, 0] })
       .add(lid, s.brass, rod(.06, .2, .04), { at: [.42, .44, 0], turn: [0, 0, -.4] }).add(lid, s.brass, ring(.8, .035), { turn: [Math.PI / 2, 0, 0] })
     lid.position.set(0, .7, -.02)
     lid.rotation.set(-.1, 0, .07)

@@ -4,6 +4,8 @@
  */
 export const RATE = 30
 export const WIDE = 16
+/** Just past the sawn side: in the last fight this is the edge of the screen. */
+export const HATCH_X = 16.75
 export const DECKS = [0, 3.6, 7.2] as const
 export const LADDER = 7.4
 /** Trapdoors: press down to drop one deck. */

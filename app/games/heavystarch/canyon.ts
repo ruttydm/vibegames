@@ -1,11 +1,10 @@
 import { BufferAttribute, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type BufferGeometry, type Material, type Scene } from 'three/webgpu'
-import { attribute, instancedBufferAttribute, mix, mx_noise_float, positionGeometry, positionLocal, positionWorld, smoothstep, time, uniform, uv, vec3, vec4 } from 'three/tsl'
+import { attribute, instancedBufferAttribute, mix, mx_noise_float, positionGeometry, positionLocal, smoothstep, time, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
-import { fbm, glow, ink, relief, soil } from '../spud/materials'
-import { dice } from '../spud/potato'
+import { fbm, ink, soil } from '../spud/materials'
 import { grass } from '../spud/world'
 import { Forge, ball, box, cog, cone, fuse, inks, lathe, many, matrix, pill, pipe, ring, rock, rod, sign, strata } from './forge'
-import { lump } from '../spud/potato'
+import { dice, lump } from '../spud/potato'
 
 type V = [number, number, number]
 const perlin = new ImprovedNoise(), { min, max, hypot, abs, sin, cos, PI } = Math
@@ -14,7 +13,7 @@ const ease = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 /** Places along the valley, by x: the scrapyard, the gorge road, the cliff with the rails, the ground before the town */
-export const SPOTS = { yard: 0, road: 95, cliff: 200, town: 330 } as const
+export const SPOTS = { yard: 0, road: 122, cliff: 200, town: 330 } as const
 const RIM = -15
 /** Height of the ground */
 export function ground(x: number, z: number) {
@@ -67,7 +66,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
 
   const stone = strata('#b0603a'), towers: [BufferGeometry, Matrix4][] = []
   for (const [x, z, r, h] of [[-120, -70, 34, 62], [-70, -118, 42, 88], [-15, -140, 30, 66], [34, -100, 17, 44], [70, -138, 46, 96], [122, -112, 20, 58], [150, -160, 40, 84], [205, -150, 34, 108], [255, -122, 18, 60], [292, -150, 42, 82], [345, -170, 30, 70], [400, -128, 34, 92], [455, -90, 30, 64],
-    [-150, 20, 30, 70], [470, 20, 34, 76], [-60, 110, 40, 60], [60, 130, 44, 70], [190, 120, 46, 64], [330, 130, 44, 72], [18, -72, 6, 30], [110, -74, 7, 36], [268, -70, 6, 27]] as const) towers.push(mesa(x, z, r, h, x * .13 + z))
+    [-150, 20, 30, 70], [470, 20, 34, 76], [-60, 110, 40, 60], [60, 130, 44, 70], [190, 120, 46, 64], [330, 130, 44, 72], [18, -72, 6, 30], [110, -74, 7, 36], [268, -70, 6, 27]] as const) towers.push(mesa(x, z, r, h * (r > 10 ? .66 : .9), x * .13 + z))
   // An arch over the road
   const far = new Mesh(fuse(towers), stone)
   far.castShadow = far.receiveShadow = true
@@ -93,7 +92,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
     const k = roll(.6, 2.1), z = RIM - perlin.noise(x * .09, 2, 0) * 4 - .4
     pebbles[Math.floor(roll(0, 3)) % 3]!.push(matrix([x, -k * .35, z], [roll(0, 6), roll(0, 6), roll(0, 6)], [k * 1.3, k * .8, k]))
   }
-  pebbles.forEach((places, i) => group.add(many(rock(i + 2, 2), stone, places)))
+  pebbles.forEach((places, i) => group.add(many(rock(i + 2, 1), stone, places)))
   const clump = (x: number, z: number) => perlin.noise(x * .07, 9, z * .07)
   const dry = grass({ count: lean ? 9000 : 26000, height: .85, wind: .9, tone: '#8a7a34', tip: '#e8c76a', seed: 4, place: (r) => {
     const x = r(-70, 420), z = r(-46, 26), y = ground(x, z)
@@ -112,7 +111,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
     const x = roll(-80, 420), z = roll(-52, 30), k = roll(.4, 1.3)
     if (abs(z) > 9 && ground(x, z) > -3) tufts.push(matrix([x, ground(x, z) + k * .3, z], [0, roll(0, 6), 0], [k, k * .75, k]))
   }
-  group.add(many(rock(12, 2), sage, tufts))
+  group.add(many(rock(12, 1), sage, tufts))
   // Cacti with arms
   const cactus = fuse([[pill(.5, 4), matrix([0, 2.2, 0])], [pill(.3, 1.1), matrix([1.1, 2.9, 0])], [pill(.3, .5), matrix([.65, 2.3, 0], [0, 0, 1.57])], [pill(.28, .9), matrix([-1, 3.4, 0])], [pill(.28, .4), matrix([-.6, 2.9, 0], [0, 0, 1.57])]])
   const green = new MeshStandardNodeMaterial({ roughness: .8 })
@@ -301,9 +300,9 @@ export function canyon(scene: Scene, lean = false): Canyon {
 /** Potatoes the size of a bootlace eyelet: one welded shape, a colour each, and they jump when it gets good. */
 function crowd(roll: ReturnType<typeof dice>, shout: ReturnType<typeof uniform<number>> | { value: number }) {
   const parts: [BufferGeometry, Matrix4, number][] = [
-    [lump({ size: [.42, .54, .38], detail: 20, eyes: 3, seed: 3 }), matrix([0, .72, 0]), 0], [ball(.1, 10), matrix([-.14, .86, .33]), 1], [ball(.1, 10), matrix([.14, .86, .33]), 1], [ball(.05, 8), matrix([-.14, .86, .42]), 2], [ball(.05, 8), matrix([.14, .86, .42]), 2],
+    [lump({ size: [.42, .54, .38], detail: 14, eyes: 3, seed: 3 }), matrix([0, .72, 0]), 0], [ball(.1, 10), matrix([-.14, .86, .33]), 1], [ball(.1, 10), matrix([.14, .86, .33]), 1], [ball(.05, 8), matrix([-.14, .86, .42]), 2], [ball(.05, 8), matrix([.14, .86, .42]), 2],
     [pill(.06, .5), matrix([-.5, 1.05, .05], [0, 0, .5]), 0], [pill(.06, .5), matrix([.5, 1.05, .05], [0, 0, -.5]), 0], [ball(.11, 10), matrix([-.66, 1.38, .05]), 3], [ball(.11, 10), matrix([.66, 1.38, .05]), 3],
-    [box(.2, .2, .34, .06), matrix([-.16, .1, .05]), 3], [box(.2, .2, .34, .06), matrix([.16, .1, .05]), 3], [lathe([[0, .3], [.3, .24], [.42, .05], [.56, 0], [.56, -.04], [.4, 0]], 16), matrix([0, 1.12, 0], [-.1, 0, .05]), 3], [pill(.05, .16), matrix([0, .66, .36], [0, 0, 1.57]), 2]
+    [box(.2, .2, .34, .06), matrix([-.16, .1, .05]), 3], [box(.2, .2, .34, .06), matrix([.16, .1, .05]), 3], [lathe([[.4, 0], [.56, -.04], [.56, 0], [.42, .05], [.3, .24], [0, .3]], 16), matrix([0, 1.12, 0], [-.1, 0, .05]), 3], [pill(.05, .16), matrix([0, .66, .36], [0, 0, 1.57]), 2]
   ]
   const kinds: number[] = []
   const body = fuse(parts.map(([g, m, kind]) => {
@@ -332,9 +331,6 @@ function crowd(roll: ReturnType<typeof dice>, shout: ReturnType<typeof uniform<n
   const hop = time.mul(o.y.mul(3).add(7)).add(o.w.mul(20)).sin().max(0).mul(shout as never).mul(1.3), up = positionGeometry.y
   const sway = time.mul(3).add(o.w.mul(30)).sin().mul(.08)
   m.positionNode = positionLocal.add(vec3(sway.mul(up), (hop as never as ReturnType<typeof time.sin>).mul(1), 0)) as never
-  void relief
-  void glow
-  void positionWorld
   const crowd = many(body, m, places)
   crowd.frustumCulled = false
   return crowd
