@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { misfit } from '~/utils/night'
+import { lot, misfit, RANDOM } from '~/utils/night'
 
 /** Tonight's games with the votes on them. On a phone you vote; on the TV you pick at once. */
 const { night, me, tv, vote, pick } = useNight()
 const games = useGames().getNightGames()
 const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
-const rows = computed(() => games.map((game) => {
-  const voters = here.value.filter(guest => guest.vote === game.slug), why = misfit(game, here.value.length, !!night.value?.tv)
+const votersOf = (slug: string) => here.value.filter(guest => guest.vote === slug)
+/** The first box: the server draws a game that fits. */
+const random = computed(() => {
+  const any = lot(games, here.value.length, !!night.value?.tv, night.value?.played.at(-1)).length
+  return { game: RANDOM, voters: votersOf(RANDOM.slug), note: !any ? 'Nothing else fits' : here.value.length > 1 ? 'Fits all of you' : 'We pick one', shut: !night.value || !any, mine: me.value?.vote === RANDOM.slug }
+})
+const rows = computed(() => [random.value, ...games.map((game) => {
+  const voters = votersOf(game.slug), why = misfit(game, Math.max(1, here.value.length), !!night.value?.tv)
   // The remote may pick a game before everybody is in.
-  return { game, voters, why, shut: tv.value ? !night.value || (!game.sharedScreen && here.value.length > (game.maxPlayers ?? 1)) : !!why, mine: me.value?.vote === game.slug, last: night.value?.played.at(-1) === game.slug }
-}))
+  const note = why || (night.value?.played.at(-1) === game.slug ? 'Just played' : game.sharedScreen ? 'On the TV' : `Up to ${game.maxPlayers}`)
+  return { game, voters, note, shut: tv.value ? !night.value || (!game.sharedScreen && here.value.length > (game.maxPlayers ?? 1)) : !!why, mine: me.value?.vote === game.slug }
+})])
 const most = computed(() => Math.max(0, ...rows.value.map(({ voters }) => voters.length)))
 const grid = ref<HTMLElement>()
 /** A remote control only has arrows. */
@@ -22,13 +29,16 @@ function move(event: KeyboardEvent) {
   event.preventDefault()
   for (let j = i + step; all[j]; j += step) if (!all[j]!.disabled) return all[j]!.focus()
 }
-onMounted(() => tv.value && grid.value?.querySelector('button')?.focus({ preventScroll: true }))
+// The boxes of a TV open when the night does, and then the remote has to be on one.
+watch(() => tv.value && !!night.value, (on) => {
+  if (on && !grid.value?.contains(document.activeElement)) grid.value?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+}, { immediate: import.meta.client, flush: 'post' })
 </script>
 
 <template>
   <div ref="grid" class="games" :class="{ tv }" role="group" aria-label="Choose the next game" @keydown="move">
     <button
-      v-for="{ game, voters, why, shut, mine, last } in rows"
+      v-for="{ game, voters, note, shut, mine } in rows"
       :key="game.slug"
       :data-on="game.on"
       :style="{ '--ground': game.ground }"
@@ -40,7 +50,7 @@ onMounted(() => tv.value && grid.value?.querySelector('button')?.focus({ prevent
       <img :src="game.thumbnail" alt="" width="320" height="180">
       <span class="name">
         <strong>{{ game.label }}</strong>
-        <small>{{ why || (last ? 'Just played' : game.sharedScreen ? 'On the TV' : `Up to ${game.maxPlayers}`) }}</small>
+        <small>{{ note }}</small>
       </span>
       <span v-if="voters.length" class="votes"><b><span class="sr-only">Votes: </span>{{ voters.length }}</b><span v-if="tv" class="who">{{ voters.map(({ name }) => name).join(', ') }}</span></span>
     </button>

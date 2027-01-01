@@ -7,11 +7,11 @@ const route = useRoute()
 const { night, tv, active, problem, left, ticket, host, leave } = useNight()
 const { guide, fill, dismiss } = useBigScreen()
 const qr = ref(''), address = ref('')
-const game = computed(() => useGames().getGameBySlug(night.value?.game ?? ''))
+const { game, title, thumbnail, news } = useWinner()
 const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const word = computed(() => {
   if (!night.value) return problem.value || 'Opening your game night…'
-  if (night.value.phase === 'next') return 'This one won. Get ready…'
+  if (night.value.phase === 'next') return news.value
   if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : game.value?.sharedScreen ? 'Playing on this TV.' : 'Opening the room…'
   return left.value ? `Counting the votes in ${left.value}` : here.value.length ? 'Vote on your phone, or pick one here.' : 'Scan the code once. You stay together for every game.'
 })
@@ -61,12 +61,12 @@ function change() {
       </aside>
       <section>
         <header>
-          <h1>{{ game?.title ?? 'What’s next?' }}</h1>
+          <h1>{{ title ?? 'What’s next?' }}</h1>
           <NuxtLink to="/" @click="leave">Exit <Icon name="mdi:close" /></NuxtLink>
         </header>
         <p role="status">{{ word }}</p>
         <div v-if="game" class="winner">
-          <img :src="game.thumbnail" alt="" width="320" height="180">
+          <img :src="thumbnail" alt="" width="320" height="180">
           <NightNext big />
         </div>
         <NightVote v-else />

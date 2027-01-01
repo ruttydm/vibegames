@@ -1,7 +1,8 @@
 import { caller, hear, leave } from '../utils/wars'
+import { defineRooms } from '../utils/rooms'
 
 /** Screens of Prompt Wars: players with a browser, and TVs. The agents come in over /pw and /mcp. */
-export default defineWebSocketHandler({
+export default defineRooms({
   close: leave,
   error: leave,
   message(peer, message) {

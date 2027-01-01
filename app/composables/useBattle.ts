@@ -171,12 +171,13 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     openRoom(setup)
   }
   async function joinPublic() {
+    if (await movedOn(publicPath(slug))) return
     trouble.value = ''
     resign()
     hooks.stop()
     made = false
     room.value = null
-    if (route.query.join !== PUBLIC) await navigateTo({ path: route.path, query: { join: PUBLIC } }, { replace: true })
+    if (route.query.join !== PUBLIC) await navigateTo(publicPath(slug), { replace: true })
     link.open({ game: slug, join: PUBLIC, name: playerName.value, fresh: true })
   }
 

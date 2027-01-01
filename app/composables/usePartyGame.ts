@@ -34,9 +34,7 @@ export function usePartyGame(code: string, host: boolean) {
   }
   function connect() {
     if (!active) return
-    const socket = new WebSocket(
-      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/_party',
-    )
+    const socket = new WebSocket(socketUrl('/_party'))
     ws = socket
     socket.onopen = () => {
       status.value = ''

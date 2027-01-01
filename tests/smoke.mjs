@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { once, on } from 'node:events'
 
 const base = new URL(process.argv[2])
-const endpoint = new URL('/_party', base)
+// Also for one copy of the site, as in https://…/_v/b
+const at = path => new URL(base.pathname.replace(/\/$/, '') + path, base)
+const endpoint = at('/_party')
 endpoint.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
 // Long enough for a run against production from the other side of an ocean.
 const signal = AbortSignal.timeout(90000)
 
 async function get(path) {
-  const response = await fetch(new URL(path, base), { signal })
+  const response = await fetch(at(path), { signal })
   assert.equal(response.status, 200, path)
   return response.text()
 }
@@ -30,7 +32,7 @@ assert.ok(picker.includes('/games/party/thumbnail.svg'))
 assert.match(await get('/night'), /game night/i)
 
 // Star ratings. Only a server with the test database gets a real one; anywhere else we look and send things it must refuse.
-const rate = (body, type = 'application/json') => fetch(new URL('/api/rating', base), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+const rate = (body, type = 'application/json') => fetch(at('/api/rating'), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })
 const stars = { game: 'snake', player: crypto.randomUUID(), stars: 4, kind: 'solo', people: 1 }
 let { open } = JSON.parse(await get('/api/rating'))
 assert.equal(typeof open, 'boolean')
@@ -47,14 +49,14 @@ if (process.env.DATABASE_URL) {
 console.log(`Star ratings are ${open ? 'open' : 'closed, and the games don’t mind'}.`)
 
 // Accounts. Only a server with the test database gets a real one, and it is deleted again.
-const account = (deed, body, cookie = '', type = 'application/json') => fetch(new URL('/api/account/' + deed, base), { method: 'POST', signal, headers: { 'content-type': type, cookie }, body: JSON.stringify(body) })
-const me = async cookie => (await (await fetch(new URL('/api/me', base), { signal, headers: { cookie } })).json())
+const account = (deed, body, cookie = '', type = 'application/json') => fetch(at('/api/account/' + deed), { method: 'POST', signal, headers: { 'content-type': type, cookie }, body: JSON.stringify(body) })
+const me = async cookie => (await (await fetch(at('/api/me'), { signal, headers: { cookie } })).json())
 assert.match(await get('/me'), /Your page/)
 assert.equal((await me('')).me, undefined)
 assert.equal((await account('new', {}, '', 'text/plain')).status, 415)
 assert.equal((await account('nothing', {})).status, 404)
-assert.equal((await fetch(new URL('/api/play/begin', base), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401)
-assert.ok([401, 503].includes((await fetch(new URL('/api/shelf', base), { signal })).status))
+assert.equal((await fetch(at('/api/play/begin'), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401)
+assert.ok([401, 503].includes((await fetch(at('/api/shelf'), { signal })).status))
 assert.ok([401, 503].includes((await account('delete', { password: 'nine lives' })).status))
 if (process.env.DATABASE_URL) {
   const name = 'Smoke' + crypto.randomUUID().slice(0, 8), password = 'nine lives of a teapot', enter = async (deed, secret) => {
@@ -66,13 +68,13 @@ if (process.env.DATABASE_URL) {
   assert.equal(made.status, 200)
   // What a guest played comes along, and a game starts, goes on and ends.
   assert.equal((await first.json()).me.sticks, 38)
-  const plays = async (deed, more = {}) => (await fetch(new URL('/api/play/' + deed, base), { method: 'POST', signal, headers: { 'content-type': 'application/json', cookie: made.token }, body: JSON.stringify({ game: 'poker', kind: 'public', people: 2, seconds: 3600, ended: 'won', ...more }) })).json()
+  const plays = async (deed, more = {}) => (await fetch(at('/api/play/' + deed), { method: 'POST', signal, headers: { 'content-type': 'application/json', cookie: made.token }, body: JSON.stringify({ game: 'poker', kind: 'public', people: 2, seconds: 3600, ended: 'won', ...more }) })).json()
   const { id } = await plays('begin')
   assert.match(id, /^[\w-]{36}$/)
   assert.deepEqual(await plays('beat', { id }), {})
   assert.deepEqual([await plays('end', { id: 'x' }), await plays('end', { id, seconds: 20 }), await plays('end', { id })], [{ gone: 'elsewhere' }, {}, { gone: 'here' }])
   // Their own page has it, with the achievement it brought.
-  const shelf = await fetch(new URL('/api/shelf', base), { headers: { cookie: made.token }, signal }), { plays: played, got, last } = await shelf.json()
+  const shelf = await fetch(at('/api/shelf'), { headers: { cookie: made.token }, signal }), { plays: played, got, last } = await shelf.json()
   assert.match(shelf.headers.get('cache-control'), /no-store/)
   assert.deepEqual([played, Object.keys(got), last.map(({ game, sticks }) => [game, sticks])], [1, ['first'], [['snake', 38]]])
   assert.match(made.cookie, /^__Host-player=.{43};.*Path=\/.*HttpOnly.*Secure.*SameSite=Lax/i)
@@ -123,7 +125,7 @@ try {
 }
 
 async function simulationPeer(path) {
-  const socket = new WebSocket(new URL(path, endpoint))
+  const socket = new WebSocket(new URL(at(path).pathname, endpoint))
   await once(socket, 'open', { signal })
   const stream = on(socket, 'message', { signal })
   return {
@@ -260,9 +262,17 @@ async function gameNight() {
     assert.deepEqual(await back.read().then(({ you, night }) => [you, night.room, night.guests.length]), [2, 'SNAK-TEST', 2])
     ann.send({ done: true, serial })
     back.send({ done: true, serial })
-    assert.deepEqual((await when(wall, ({ phase }) => phase === 'vote')).night.played, ['snake'])
+    const again = (await when(wall, ({ phase }) => phase === 'vote')).night
+    assert.deepEqual(again.played, ['snake'])
+    // "Random game" wins: the server draws one for every screen, and shows it before it opens.
+    ann.send({ vote: 'random', serial: again.serial })
+    back.send({ vote: 'random', serial: again.serial })
+    const draws = (await Promise.all([wall, ann, back].map(peer => when(peer, ({ phase }) => phase === 'next')))).map(({ night: { game, drawn } }) => [game, drawn])
+    assert.ok(draws[0][0] !== 'snake' && catalog.includes('/games/' + draws[0][0] + '/thumbnail.svg'), draws[0][0])
+    assert.deepEqual(draws, Array(3).fill([draws[0][0], true]))
+    assert.equal((await when(back, ({ phase }) => phase === 'play')).night.game, draws[0][0])
     back.close()
-    console.log('A game night votes, sends everyone to one room, takes a phone back and votes again.')
+    console.log('A game night votes, sends everyone to one room, takes a phone back, votes again and draws a random game.')
   } finally {
     for (const peer of [wall, ann, bo]) peer.close()
   }
@@ -927,8 +937,8 @@ try {
   snoop.send({ join: code, name: 'Bo' })
   const { token: other } = await until(snoop, message => message.token)
   assert.notEqual(other, token)
-  const say = (what, fields = {}, key = token) => fetch(new URL('/pw/' + what, base), { method: 'POST', body: new URLSearchParams(fields), headers: { authorization: 'Bearer ' + key }, signal })
-  const script = await (await fetch(new URL('/pw', base), { signal })).text()
+  const say = (what, fields = {}, key = token) => fetch(at('/pw/' + what), { method: 'POST', body: new URLSearchParams(fields), headers: { authorization: 'Bearer ' + key }, signal })
+  const script = await (await fetch(at('/pw'), { signal })).text()
   assert.match(script, /^#!\/bin\/sh/)
   assert.equal((await say('report', {}, token.slice(0, -4) + 'aaaa')).status, 401)
   // No model, no army.
@@ -941,7 +951,7 @@ try {
   assert.equal(map.headers.get('content-type'), 'image/png')
   assert.ok((await map.arrayBuffer()).byteLength > 50_000)
   const rpc = async (method, params) => {
-    const response = await fetch(new URL('/mcp', base), { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream' }, signal })
+    const response = await fetch(at('/mcp'), { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream' }, signal })
     const text = await response.text()
     return JSON.parse(text.startsWith('{') ? text : text.match(/^data: (.*)$/m)[1]).result
   }

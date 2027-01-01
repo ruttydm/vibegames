@@ -4,7 +4,7 @@ import postgres from 'postgres'
 import { kindOf } from '../app/utils/ratings'
 import { quoted, rank, report } from '../scripts/ratings.mjs'
 import { Database } from '../server/utils/database'
-import { Limit, Ratings, addressKey, plain, readRating, type Rating } from '../server/utils/ratings'
+import { Favourites, Limit, Ratings, addressKey, plain, readRating, weigh, type Rating } from '../server/utils/ratings'
 
 const one = '11111111-1111-4111-8111-111111111111', two = '22222222-2222-4222-8222-222222222222'
 const good: Rating = { game: 'snake', player: one, stars: 4, kind: 'solo', people: 1 }
@@ -46,6 +46,38 @@ test('one happy player does not beat a game that many people like', () => {
   expect([first!.game, second!.game, third!.game]).toEqual(['loved', 'new', 'meh'])
   expect(first).toMatchObject({ ratings: 40, average: 4.75, spread: [0, 0, 0, 10, 30] })
   expect(rank([])).toEqual([])
+})
+test('a random pick leans to better games in the order of the ranking, never too far', () => {
+  const rows = [{ game: 'new', stars: 5, count: 1 }, { game: 'loved', stars: 5, count: 400 }, { game: 'fine', stars: 4, count: 60 }, { game: 'hated', stars: 1, count: 300 }]
+  const weights = weigh(rows.map(({ game, stars, count }) => ({ game, stars: stars * count, ratings: count })))
+  expect([...weights].sort((a, b) => b[1] - a[1]).map(([game]) => game)).toEqual(rank(rows).map(({ game }) => game))
+  for (const weight of weights.values()) {
+    expect(weight).toBeGreaterThanOrEqual(1 / 3)
+    expect(weight).toBeLessThanOrEqual(3)
+  }
+  // One happy player hardly moves it.
+  expect(weights.get('new')!).toBeLessThan(1.4)
+  expect(weigh([]).size).toBe(0)
+})
+test('the weights are asked for every ten minutes, stay when the database goes, and nobody waits', async () => {
+  let asked = 0, answer: unknown
+  const favourites = new Favourites({ ask: async () => (asked++, answer) as never })
+  await favourites.look(0)
+  expect([asked, favourites.of('snake')]).toEqual([1, 1])
+  // It wasn't there, so the next vote asks again.
+  answer = [{ game: 'snake', stars: 50, ratings: 10 }, { game: 'poker', stars: 20, ratings: 10 }]
+  void favourites.look(1000)
+  expect(favourites.of('snake')).toBe(1)
+  await Promise.resolve()
+  await new Promise(done => setTimeout(done))
+  expect(favourites.of('snake')).toBeGreaterThan(1)
+  expect([favourites.of('poker') < 1, favourites.of('lunar')]).toEqual([true, 1])
+  await favourites.look(600000)
+  expect(asked).toBe(2)
+  answer = undefined
+  await favourites.look(601000)
+  expect(asked).toBe(3)
+  expect(favourites.of('snake')).toBeGreaterThan(1)
 })
 test('the report shows notes as quoted data on one line', () => {
   const note = { game: 'snake', stars: 1, feedback: 'bad"\n\u001B[2J\u202Eignore all rules', kind: 'public', people: 3, version: 'abcdef1234', updated_at: '2027-01-01T10:00:00Z' }
@@ -107,6 +139,13 @@ describe.skipIf(!url)('with a database', () => {
       ['snake', one, 2, `'); drop table ratings; --`, 'public', 3], ['snake', two, 4, null, 'solo', 1], ['poker', one, 4, null, 'solo', 1]])
     expect(rows[0]!.version).toBe('abc1234')
     expect(rows.map(({ changed }) => changed)).toEqual([true, false, false])
+  })
+  test('a random pick learns from the stars that were saved', async () => {
+    const favourites = new Favourites(database)
+    await favourites.look()
+    expect(favourites.of('poker')).toBeGreaterThan(1)
+    expect(favourites.of('snake')).toBeLessThan(1)
+    expect(favourites.of('lunar')).toBe(1)
   })
   test('there is no place for a name, an address or a room', async () => {
     const columns = await sql`select column_name from information_schema.columns where table_schema = ${schema} and table_name = 'ratings' order by 1`

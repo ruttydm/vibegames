@@ -17,6 +17,7 @@ import type { Match } from '../utils/matches'
 import { guestName, publicName } from '../utils/names'
 import { matches } from '../utils/publicGames'
 import { roomCode } from '../utils/roomCode'
+import { defineRooms } from '../utils/rooms'
 
 export const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly, heavystarch, deepfurrow, digin, peelout } as unknown as Record<string, BattleGame>
 
@@ -320,7 +321,7 @@ function watchRoom(peer: Peer, slug: string, code: unknown, seed: unknown, at: u
   if (round && way) replay(peer, round, { team: 0, key: '' }, way)
 }
 
-export default defineWebSocketHandler({
+export default defineRooms({
   close: leave,
   error: leave,
   message(peer, message) {

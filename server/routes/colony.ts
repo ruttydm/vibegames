@@ -1,5 +1,7 @@
 import type { Peer } from 'crossws'
 import { valid, type Command } from '../../app/games/antcolony/engine'
+import { freeCode } from '../utils/roomCode'
+import { defineRooms } from '../utils/rooms'
 
 // A room has one ordered stream of commands and simulation ticks. Clients
 // need neither a per-ant stream nor a connection to a particular host player.
@@ -31,7 +33,7 @@ function leave(peer: Peer) {
     else rooms.delete(room.code)
   } else send(room, { count: room.players.size })
 }
-export default defineWebSocketHandler({
+export default defineRooms({
   close: leave,
   error: leave,
   message(peer, msg) {
@@ -47,10 +49,7 @@ export default defineWebSocketHandler({
     let room = joined.get(peer)
     if (!room) {
       if (data.create === true) {
-        let code
-        do {
-          code = crypto.randomUUID().slice(0, 6).toUpperCase()
-        } while (rooms.has(code))
+        const code = freeCode(() => crypto.randomUUID().slice(0, 6).toUpperCase(), rooms)
         room = { code, players: new Set(), commands: [] }
         rooms.set(code, room)
       } else room = rooms.get(data.join)

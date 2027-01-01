@@ -52,7 +52,7 @@ function connect(message: Record<string, unknown>) {
   const old = socket
   opening.value = true
   problem.value = ''
-  const ws = socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/_night`)
+  const ws = socket = new WebSocket(socketUrl('/_night', typeof message.join === 'string' ? message.join : seat.value?.code))
   old?.close()
   ws.onopen = () => ws.send(JSON.stringify(message))
   ws.onmessage = ({ data }) => {

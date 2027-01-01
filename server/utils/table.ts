@@ -5,6 +5,7 @@ import type { Match, Offer } from './matches'
 import { guestName, publicName } from './names'
 import { matches } from './publicGames'
 import { roomCode } from './roomCode'
+import { defineRooms } from './rooms'
 
 /** A game the server runs itself, because the players have secrets. */
 export interface TableGame {
@@ -179,7 +180,7 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     }
   }
 
-  return defineWebSocketHandler({
+  return defineRooms({
     close: drop,
     error: drop,
     message(peer, message) {
