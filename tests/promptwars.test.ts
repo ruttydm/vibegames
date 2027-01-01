@@ -657,3 +657,14 @@ describe('what the second round of players found', () => {
     }
   })
 })
+
+test('words that every object in JavaScript knows are as wrong as any other unknown word', async () => {
+  for (const word of ['constructor', 'toString', '__proto__', 'chess']) {
+    const ann = screen()
+    await ann.say({ create: word, name: 'Ann' })
+    expect(ann.heard).toEqual([{ error: 'mode' }])
+    const war = duel(3), desk = new Desk(war, { team: 0 }), town = war.towns.find(t => t.team === 0)!.name
+    for (const order of [{ to: 'I', do: word }, { to: 'I', do: 'form', shape: word }, { to: 'I', do: 'move', at: word }, { to: word, do: 'halt' }, { to: 'I', do: 'move', at: 'K7', group: word }, { town, build: word }, { town, research: word }, { town, train: word }, { to: 'Eng1/I', do: 'build', what: word, at: 'H7' }])
+      expect([JSON.stringify(order), desk.orders([order]).answers[0]!.ok]).toEqual([JSON.stringify(order), false])
+  }
+})

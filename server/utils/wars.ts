@@ -365,7 +365,7 @@ async function putAway(room: Room) {
 }
 async function enter(peer: Peer, data: Record<string, unknown>, from: string) {
   if (typeof data.create === 'string') {
-    if (!(data.create in MODES)) return
+    if (!Object.hasOwn(MODES, data.create)) return tell(peer, { error: 'mode' })
     if (!mayMake(from) || rooms.size >= LIMITS.wars + 20) return tell(peer, { error: 'busy' })
     // Make room: wars that nobody looks at go to the disk, or away.
     await makeWay()
