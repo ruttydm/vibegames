@@ -29,6 +29,8 @@ const slice = (from: number, to: number, grow: number) => {
 export const FLOORS = [1.1, 3.9, 6.6]
 export const KEEL = 6.4
 export const PATCHES = 6
+/** The order in which they come off */
+const ORDER = [3, 0, 4, 1, 2, 5]
 
 export interface WalkerPose {
   /** Ground speed, for the gait */
@@ -47,6 +49,8 @@ export interface WalkerPose {
   /** 0 stands, 1 lies crippled */
   down?: number
   look?: [number, number]
+  /** No patches: you can look inside. */
+  open?: boolean
   /** Joined with the other half: no patches, no crutch */
   whole?: boolean
   /** What you can see of the potato inside */
@@ -343,7 +347,7 @@ export class Walker extends Group {
 
   /** How many patches are still on, 0 to 6. The one that goes flies toward `out` in world space. */
   armour(left: number, tell?: (at: Vector3) => void) {
-    const off = PATCHES - left, order = [3, 0, 4, 1, 2, 5]
+    const off = PATCHES - left, order = ORDER
     for (let i = this.gone; i < off; i++) {
       const p = this.patches[order[i]!]!
       if (p.fall) continue
@@ -394,7 +398,7 @@ export class Walker extends Group {
     this.blink = 1
   }
 
-  pose(dt: number, { walk = 0, jump = 0, shield = 0, aim = 1, loaded = [], wind = 0, hot, mood = 'brave', talk = 0, lean = 0, down = 0, look = [0, 0], whole, rider }: WalkerPose) {
+  pose(dt: number, { walk = 0, jump = 0, shield = 0, aim = 1, loaded = [], wind = 0, hot, mood = 'brave', talk = 0, lean = 0, down = 0, look = [0, 0], whole, open = whole, rider }: WalkerPose) {
     this.clock += dt
     const t = this.clock, side = this.side, moving = clamp(Math.abs(walk), 0, 1)
     const before = this.phase
@@ -488,7 +492,9 @@ export class Walker extends Group {
       p.bone.rotation.z += o.spin.z * dt
       if (o.t > 2.2) p.bone.visible = false
     }
-    if (whole) for (const p of this.patches) p.bone.visible = false
+    this.patches.forEach((p, i) => {
+      if (!p.fall) p.bone.visible = !open && ORDER.indexOf(i) >= this.gone
+    })
 
     // The little driver
     this.rider.visible = !!rider

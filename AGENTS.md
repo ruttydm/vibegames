@@ -68,9 +68,10 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/heavystarch/` - Heavy Starch (two laptops and a TV, 1v1 and co-op on the spud kit): `plan.ts` holds the decks, stations, shells and
   how a potato moves, `engine.ts` the rules from practice to boss, `bot.ts` the computer, `script.ts` every word, `ahead.ts` draws your own potato before
   the server answers, `inside.ts` the laptop's cutaway, `outside.ts` the TV's world and its cameras, `announcer.ts` turns what happens into words and
-  sounds per screen. An order is the keys you hold plus a count. Whoever presses nothing for a minute gets the computer's help
-  (`awake()`), and when nobody plays the story pauses. Never show on a laptop what winds up: that is what the TV is for. Look at any
-  moment with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/heavystarch.ts duel kip`
+  sounds per screen. Everybody speaks: after any change in `script.ts` run `bun scripts/voices/say.ts` on a Mac with the voice model (it clones each
+  line from the takes in `scripts/voices/cast/` and writes `voices.ts`, whose lengths time the scenes). An order is the keys you hold plus a count. Whoever presses nothing for a minute gets the computer's help
+  (`awake()`), and when nobody plays the story pauses. With a TV, the laptop's own small picture of the outside
+  closes when the first fight starts (Tab brings it back): from there on you look up. Look at any moment with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/heavystarch.ts duel kip`
 - `app/games/deepfurrow/` - Deep Furrow, two potato clans on two laptops and a TV, in 3D on the spud kit: `rules.ts` holds every
   cost and time, `ground.ts` the soil (a grid that tunnels carve), `engine.ts` the five acts, `bot.ts` the computer clan, `script.ts` the
   story and every line on screen, `words.ts` what the screens say, `under.ts` a laptop's cut through the soil, `hill.ts` the TV's hill,
@@ -160,6 +161,8 @@ Game components in `app/components/game/` must:
 
 - Player names come from `usePlayer()`: the name of the account, or the one a guest typed for this tab. Don't ask for a name when it
   says `known`
+- A game that needs seconds to load sets `waits` in its `BattleGame` and calls `ready()` from `useBattle()` when it draws smoothly:
+  the server holds the first tick until every laptop and TV did. Until then show what goes where (`StarchReady.vue`)
 - A new battle game needs an engine that gives the same result from the same seed and orders in every browser (no
   `Math.random`, no maths that browsers round differently), a `BattleGame` in its `room.ts`, a line in `GAMES`
   of `server/routes/battle.ts`, and `useBattle()` in its component
@@ -202,8 +205,8 @@ Game components in `app/components/game/` must:
 
 ## Audio System
 
-The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed. Liquid War is the exception: it plays its
-original recordings from `public/games/liquidwar/`. Its rules, speed, bots and maps follow the
+The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed. There are two exceptions. Heavy Starch has spoken
+lines in `public/games/heavystarch/voices/`. Liquid War plays its original recordings from `public/games/liquidwar/`. Its rules, speed, bots and maps follow the
 original exactly, so don't change those. The menus, HUD, cursor and steering are ours.
 
 - `useAudio()` composable provides: `playSfx()`, `startSong()`, `stopSong()`, `toggleMute()`

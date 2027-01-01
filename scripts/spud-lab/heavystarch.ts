@@ -8,6 +8,7 @@ import { HeavyStarch } from '../../app/games/heavystarch/engine'
 import { Inside } from '../../app/games/heavystarch/inside'
 import { Appraiser, Carrier, Drone, Dummy } from '../../app/games/heavystarch/rig'
 import { Outside } from '../../app/games/heavystarch/outside'
+import { SCENES, sceneLine, sceneTicks } from '../../app/games/heavystarch/script'
 import { lab, type LabScene } from './lab'
 
 function place(from: [number, number, number], at: [number, number, number], x = 0, gap = 12, fov = 30): LabScene {
@@ -127,7 +128,9 @@ void lab({
   clash: () => tv(5, g => g.phase === 'boss' && g.drawers.length > 0 && g.shots.some(s => s.from === 2 && s.wind > 5 && s.wind < 15)),
   smash: () => tv(5, g => g.phase === 'boss' && g.shots.some(s => s.to === 2 && s.t >= s.flight - 12)),
   pick: () => tv(1, g => g.phase === 'pick' && g.t > 20),
-  prologue: () => tv(0, line('prologue', 60)),
+  ...Object.fromEntries(SCENES.prologue.map((_, i) => ['opening' + i, () => tv(0, g => g.phase === 'scene' && g.scene === 'prologue' && sceneLine('prologue', g.t).i === i && sceneLine('prologue', g.t).part > .45)])),
+  ...Object.fromEntries([1, 50, 90, 125, 155, 185].map(t => ['flight' + t, () => tv(0, line('prologue', t))])),
+  climb: () => inside(0, 0, sceneTicks('prologue') + 18),
   talk: () => tv(1, line('duel1_intro', 20)),
   talk2: () => tv(1, line('duel1_intro', 120)),
   garnet: () => tv(5, line('epilogue', 520)),
