@@ -371,3 +371,48 @@ ${man('bomb', 128, 100, INK, PAPER, `<path d="M14 18q1-3 4-4"/><path d="M22 9.50
 <path d="M248 101q14 5 28 0" fill="none"/></g>
 <g fill="${INK}"><ellipse cx="252" cy="91" rx="3.500" ry="4.500"/><ellipse cx="272" cy="91" rx="3.500" ry="4.500"/><circle cx="278" cy="64" r="5"/></g><circle cx="246" cy="62" r="5" fill="${PAPER}"/><circle cx="262" cy="26" r="4" fill="${RED}"/>`, 460)
 }
+
+// PIVOT!: rival poker-chip stacks on hex tiles, fanned cards and a yellow speech bubble with a U-turn arrow.
+{
+  const G = '#0d4a3b', D = '#07302a', P0 = '#f2452b', P1 = '#4fb0ff', V = '#8b4fd6'
+  const chip = (cx, y, c) =>
+    `<g transform="translate(${cx} ${y})">` +
+    `<rect x="-26" y="0" width="52" height="14" rx="5" fill="${INK}" transform="translate(0 4)"/>` +
+    `<rect x="-26" y="0" width="52" height="14" rx="5" fill="${c}" stroke="${INK}" stroke-width="3"/>` +
+    `<path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="${PAPER}"/>` +
+    `</g>`
+  const hex = (cx, y, c) =>
+    `<g transform="translate(${cx} ${y})">` +
+    `<path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="${INK}" transform="translate(0 5)"/>` +
+    `<path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="${c}" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"/>` +
+    `</g>`
+  save('pivot', 'Red and blue poker chips stacked on hex tiles with cards and a yellow speech bubble', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<path d="M-760 144h1100v44h-1100z" fill="${D}"/>
+<path d="M-760 144h1100" stroke="${INK}" stroke-width="5"/>
+<g transform="translate(158 76) rotate(-14)">
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="${INK}" transform="translate(2 5)"/>
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="${V}" stroke="${INK}" stroke-width="3.500"/>
+<path d="${star(0, -4, 15, 4, .42)}" fill="${PAPER}"/>
+</g>
+<g transform="translate(210 74) rotate(10)">
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="${INK}" transform="translate(2 5)"/>
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="${PAPER}" stroke="${INK}" stroke-width="3.500"/>
+<path d="M-12-20L4-8L-6 2L12 18" fill="none" stroke="${RED}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+${hex(90, 148, PAPER)}
+${hex(228, 148, PAPER)}
+${hex(160, 162, '#d8d0be')}
+${chip(90, 128, P0)}${chip(90, 114, P0)}${chip(90, 100, P0)}${chip(90, 86, P0)}
+${chip(228, 128, P1)}${chip(228, 114, P1)}${chip(228, 100, P1)}
+<g transform="translate(110 40)">
+<path d="M-48-22h96a13 13 0 0 1 13 13v20a13 13 0 0 1-13 13h-54l-16 15v-15h-26a13 13 0 0 1-13-13v-20a13 13 0 0 1 13-13z" fill="${INK}" transform="translate(0 5)"/>
+<path d="M-48-22h96a13 13 0 0 1 13 13v20a13 13 0 0 1-13 13h-54l-16 15v-15h-26a13 13 0 0 1-13-13v-20a13 13 0 0 1 13-13z" fill="${SUN}" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"/>
+<path d="M-18 11V1a13 13 0 0 1 26 0v7M18 1l-10 9L-2 1" fill="none" stroke="${INK}" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g fill="none" stroke="${SUN}" stroke-width="4.500" stroke-linecap="round">
+<path d="M270 54a18 18 0 0 1 0 26"/>
+<path d="M282 44a32 32 0 0 1 0 46"/>
+</g>
+<g data-label fill="${PAPER}"><circle cx="32" cy="118" r="3.500"/><circle cx="292" cy="126" r="4"/></g>`, 500)
+}

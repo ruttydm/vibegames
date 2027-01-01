@@ -18,6 +18,14 @@ function play(night: Night, slug: string) {
 }
 
 describe('game night', () => {
+  test('a shared-screen game cannot open a phone room', () => {
+    const night = evening(2, true)
+    night.choose(1, 'pivot', 0)
+    night.pick(TV_SEAT, 'pivot', 0)
+    expect(night.view).toMatchObject({ phase: 'vote', end: 0 })
+    expect(night.view.guests[0]?.vote).toBeUndefined()
+  })
+
   test('its code opens the night', () => {
     expect(roomPath('play-7q2b')).toBe('/night/PLAY-7Q2B')
   })

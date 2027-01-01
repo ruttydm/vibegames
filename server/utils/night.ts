@@ -24,7 +24,7 @@ export class Night {
     return this.view.guests.filter(({ on }) => on)
   }
   private find(slug: unknown) {
-    return useGames().getMultiplayerGames().find(game => game.slug === slug)
+    return useGames().getNightGames().find(game => game.slug === slug)
   }
   private settle(now: number) {
     const { view, here } = this

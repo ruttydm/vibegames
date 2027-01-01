@@ -3,7 +3,7 @@ import { misfit } from '~/utils/night'
 
 /** Tonight's games with the votes on them. On a phone you vote; on the TV you pick at once. */
 const { night, me, tv, vote, pick } = useNight()
-const games = useGames().getMultiplayerGames()
+const games = useGames().getNightGames()
 const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const rows = computed(() => games.map((game) => {
   const voters = here.value.filter(guest => guest.vote === game.slug), why = misfit(game, here.value.length, !!night.value?.tv)

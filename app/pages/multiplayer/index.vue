@@ -15,6 +15,7 @@ const how: Record<string, [string, string, string]> = {
   brightspark: ['Open a room', '/games/brightspark?create=1', 'Up to twelve people take the same IQ test. Everyone answers on their own screen, and the fastest right answer earns the most.'],
   onemorerule: ['Open a room', '/games/onemorerule?create=1', 'Chess that keeps adding rules. One against one, or two teams of up to four who take turns. The first side to lose track loses.'],
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],
+  pivot: ['Play on TV', '/games/pivot?play=1', 'Two rival startups on one shared screen with one mic. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch — no phones needed.'],
   party: ['Play on TV', '/party', 'Best in one room, with a TV or laptop as the screen and a phone each.']
 }
 
@@ -52,8 +53,8 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
               <h3>{{ game.title }}</h3>
               <p class="range">{{ playerRange(game) }}</p>
               <p>{{ how[game.slug]?.[2] }}</p>
-              <Button v-if="game.slug !== 'party'" :to="`/games/${game.slug}?create=1&tv=1`" icon="mdi:television">Play on TV</Button>
-              <Button :to="how[game.slug]?.[1]" :icon="game.slug === 'party' ? 'mdi:television' : 'mdi:account-multiple-plus'">{{ how[game.slug]?.[0] }}</Button>
+              <Button v-if="game.slug !== 'party' && game.slug !== 'pivot'" :to="`/games/${game.slug}?create=1&tv=1`" icon="mdi:television">Play on TV</Button>
+              <Button :to="how[game.slug]?.[1]" :icon="game.slug === 'pivot' ? 'mdi:microphone' : game.slug === 'party' ? 'mdi:television' : 'mdi:account-multiple-plus'">{{ how[game.slug]?.[0] }}</Button>
             </div>
           </li>
         </ul>

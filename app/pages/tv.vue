@@ -20,7 +20,7 @@ const sync = () => {
   full.value = !!document.fullscreenElement
 }
 usePageTheme('drawer')
-useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan it once with your phones, play together and vote for the next game.')
+useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones, or play PIVOT! with a shared mic.')
 
 onMounted(() => {
   const code = typeof route.query.join === 'string' ? route.query.join.toUpperCase() : undefined
@@ -71,7 +71,12 @@ function change() {
           <h1>{{ game?.title ?? 'What’s next?' }}</h1>
           <NuxtLink to="/" @click="leave">Exit <Icon name="mdi:close" /></NuxtLink>
         </header>
-        <p role="status">{{ word }}</p>
+        <p role="status">
+          {{ word }}
+          <NuxtLink v-if="!game && !here.length" to="/games/pivot?play=1&tv=1" @click="leave">
+            <Icon name="mdi:microphone" /> <u>Play PIVOT!</u> Two players, one shared mic, no phones.
+          </NuxtLink>
+        </p>
         <div v-if="game" class="winner">
           <img :src="game.thumbnail" alt="" width="320" height="180">
           <NightNext big />

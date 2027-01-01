@@ -246,6 +246,28 @@ const games: Game[] = [
     company: 'Solo, one against one, or in two teams'
   },
   {
+    slug: 'pivot',
+    title: 'PIVOT!',
+    label: 'PIVOT!',
+    tagline: 'Two startups, one mic, race to $1B',
+    description: 'Run rival startups fighting over 18 silly markets on one shared screen. Push your luck to build a pot, shout PROVE IT to dare your rival, or shout PIVOT before the fuse burns out. Play by voice from the couch, or tap any yellow bubble.',
+    thumbnail: '/games/pivot/thumbnail.svg',
+    categories: ['strategy', 'party'],
+    mode: 'multiplayer',
+    controls: [
+      { key: 'Voice', action: 'Say anything shown in a yellow bubble out loud' },
+      { key: 'Click / Tap', action: 'Tap any yellow bubble or glowing market instead' },
+      { key: 'Space / Enter', action: 'Push / Ship it' },
+      { key: 'P / Escape / H', action: 'Prove it / Pivot, undo or pause, rules sheet' }
+    ],
+    minPlayers: 2,
+    maxPlayers: 2,
+    ground: '#0d4a3b',
+    on: 'paper',
+    plays: ['tv', 'touch', 'mouse'],
+    company: 'Two on one screen'
+  },
+  {
     slug: 'poker',
     title: 'Matchstick Poker',
     label: 'Poker',
@@ -305,7 +327,7 @@ const categories: Category[] = [
 export const gamePath = (game: Game) => game.slug === 'party' ? '/party' : `/games/${game.slug}`
 
 export const playerRange = ({ minPlayers = 1, maxPlayers = 1 }: Game) =>
-  maxPlayers === 1 ? '1 player' : `${minPlayers}–${maxPlayers} players`
+  maxPlayers === 1 ? '1 player' : minPlayers === maxPlayers ? `${maxPlayers} players` : `${minPlayers}–${maxPlayers} players`
 
 /** Can this many people play it? 5 stands for "five or more". */
 export const seats = ({ minPlayers = 1, maxPlayers = 1 }: Game, people: number) =>
@@ -322,6 +344,9 @@ export function useGames() {
   const getMultiplayerGames = () =>
     games.filter(g => g.mode === 'multiplayer' || g.mode === 'coop')
 
+  // A game night needs a room that phones can join. PIVOT! runs on the TV alone.
+  const getNightGames = () => getMultiplayerGames().filter(game => game.slug !== 'pivot')
+
   const getAllCategories = () => categories
 
   const getCategoryBySlug = (slug: string) =>
@@ -332,6 +357,7 @@ export function useGames() {
     getGameBySlug,
     getGamesByCategory,
     getMultiplayerGames,
+    getNightGames,
     getAllCategories,
     getCategoryBySlug
   }
