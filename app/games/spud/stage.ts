@@ -228,16 +228,24 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
     }
   }
 
-  build()
-  apply()
-  size()
-  let flash = 0
+  try {
+    build()
+    apply()
+    size()
+  } catch (error) {
+    renderer.dispose()
+    throw error
+  }
+  let flash = 0, flashed = 0
   return {
     renderer, look, native,
     get tier() { return tier },
     setTier,
-    /** Blink the whole picture, for a big hit. Keep `strength` at .5 or lower, and off with reduced motion. */
+    /** Blink the whole picture, for a big hit. Keep `strength` at .5 or lower, and off with reduced motion. Never more than two in a second. */
     flash(strength = .35, color = '#fff6e0') {
+      const now = performance.now()
+      if (now - flashed < 500) return
+      flashed = now
       flash = strength
       u.flashColor.value.set(color)
     },
