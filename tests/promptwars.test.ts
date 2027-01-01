@@ -8,6 +8,7 @@ import { agentPrompt, MODES, type FromServer } from '../app/games/promptwars/roo
 import { BUY, FREE, H, KINDS, RATE, SELL, TEAMS, W, WAGE } from '../app/games/promptwars/rules'
 import { picture } from '../app/games/promptwars/story'
 import { report, staffMap } from '../app/games/promptwars/staff'
+import { playing } from '../server/utils/rooms'
 import { agentCall, hear, leave, warLoad } from '../server/utils/wars'
 
 const duel = (seed = 7) => new War(seed, [{ side: 0, computer: false }, { side: 1, computer: false }])
@@ -667,4 +668,19 @@ test('words that every object in JavaScript knows are as wrong as any other unkn
     for (const order of [{ to: 'I', do: word }, { to: 'I', do: 'form', shape: word }, { to: 'I', do: 'move', at: word }, { to: word, do: 'halt' }, { to: 'I', do: 'move', at: 'K7', group: word }, { town, build: word }, { town, research: word }, { town, train: word }, { to: 'Eng1/I', do: 'build', what: word, at: 'H7' }])
       expect([JSON.stringify(order), desk.orders([order]).answers[0]!.ok]).toEqual([JSON.stringify(order), false])
   }
+})
+
+test('an agent keeps a release waiting only while somebody watches its war', async () => {
+  const before = playing(), ann = screen(), tv = screen()
+  await ann.say({ create: 'duel', level: 1, name: 'Ann' })
+  await tv.say({ join: ann.room.room.code, tv: true })
+  const { token } = ann
+  await ask(token, 'join', { model: 'Claude Opus 5.6' })
+  expect(playing()).toBe(before + 1)
+  ann.leave()
+  expect(playing()).toBe(before + 1)
+  tv.leave()
+  expect(playing()).toBe(before)
+  expect((await ask(token, 'report')).ok).toBe(true)
+  expect(playing()).toBe(before)
 })
