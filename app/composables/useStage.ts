@@ -4,7 +4,7 @@ import { PUBLIC } from '~/games/battle'
 /** Solo play and rooms live in the URL, so the back button leaves the game. */
 export function playsFromUrl({ params, query }: Pick<RouteLocationNormalizedLoaded, 'params' | 'query'>) {
   if (query.play === '1') return true
-  return ['snake', 'asteroids', 'antcolony', 'auldlangsea', 'brightspark', 'evosim', 'gutfeeling', 'liquidwar', 'lunar', 'mudcrowns', 'notmymess', 'onemorerule', 'overthetop', 'poker', 'treadlightly', 'waterloo'].includes(String(params.slug)) && !!(query.join || query.create)
+  return ['snake', 'asteroids', 'antcolony', 'auldlangsea', 'brightspark', 'evosim', 'gutfeeling', 'heavystarch', 'liquidwar', 'lunar', 'mudcrowns', 'notmymess', 'onemorerule', 'overthetop', 'poker', 'treadlightly', 'waterloo'].includes(String(params.slug)) && !!(query.join || query.create)
 }
 
 /** While the stage is up, the site chrome steps aside. */

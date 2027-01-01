@@ -5,6 +5,7 @@ const games = useGames().getMultiplayerGames()
 const how: Record<string, [string, string, string]> = {
   asteroids: ['Open a room', '/games/asteroids?create=1', 'Fly up to four ships together. Share the score and keep your fleet alive.'],
   snake: ['Open a room', '/games/snake?create=1', 'Up to 16 snakes on one field. The last one moving wins.'],
+  heavystarch: ['Open a room', '/games/heavystarch?create=1', 'Two laptops and a TV. Duel inside two halves of one war machine, then join them against the county.'],
   evosim: ['Open a room', '/games/evosim?create=1', 'Share one ocean, or race two designs in a two-minute arena. Pick which inside the game.'],
   antcolony: ['Open a room', '/games/antcolony?create=1', 'Everyone runs the same colony: paint, dig and defend together.'],
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
