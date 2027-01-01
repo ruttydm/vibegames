@@ -27,7 +27,8 @@ const squares = computed(() => Array.from({ length: size.value ** 2 }, (_, i) =>
 }))
 const place = (cell: number) => {
   const [x, y] = turn(column(cell), row(cell), quarters.value), low = bounds.value[0]
-  return { transform: `translate(${(x - low) * 100}%, ${(y - low) * 100}%)` }
+  // Not `transform`: TransitionGroup clears that after a move, and the piece would stand in the corner.
+  return { translate: `${(x - low) * 100}% ${(y - low) * 100}%` }
 }
 
 const position = computed(() => seenPosition(props.view))
@@ -201,7 +202,7 @@ const pieces = computed(() => props.view.cells.flatMap((piece, cell) => piece ? 
   height: calc(100% / var(--n));
 }
 .pieces .man {
-  transition: transform 0.28s cubic-bezier(0.3, 0, 0.2, 1);
+  transition: translate 0.28s cubic-bezier(0.3, 0, 0.2, 1);
 }
 .man .piece {
   width: 88%;
