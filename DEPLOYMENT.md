@@ -36,7 +36,7 @@ newest 80 wars, for at most 30 days, so the folder stays below its 300 MB.
 
 ## What is kept for good
 
-Star ratings, accounts and what people with an account played are kept for good. They live in the database `vibegames` of the shared PostgreSQL, whose
+Star ratings, accounts, what people with an account played and the finds from their boxes are kept for good. They live in the database `vibegames` of the shared PostgreSQL, whose
 password is `DB_PASSWORD` in the Nomad Variable `nomad/jobs/vibegames-production`. The site makes its own tables when it
 starts. Without the variable, or while the database is away, the site runs, no stars show and everybody plays as a guest; it
 looks again every 30 seconds. The role may have two connections, for all copies and the ranking together.

@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
 import { useGames } from '../app/composables/useGames'
 import { INKS } from '../app/finds/ink'
-import { PICTURES, findSvg, hole, paint, pictureOf, rarity } from '../app/finds'
+import { PICTURES, findSvg, hole, paint, pictureOf } from '../app/finds'
+import { loadPicture } from '../app/finds/load'
+import { PICTURE_OF, rarity } from '../app/utils/finds'
 
 const finds = PICTURES.flatMap(picture => picture.finds.map(find => ({ ...find, picture })))
 /** Games that have no picture of their own. Their boxes come from the picture on your table. */
@@ -24,6 +26,7 @@ test('ten pictures of twelve finds: six common, four uncommon and two rare', () 
 test('every game gives finds from its own picture, or says that it uses the table', () => {
   const games = useGames().getAllGames().map(({ slug }) => slug)
   expect(PICTURES.flatMap(({ games }) => games).concat(TABLE).sort()).toEqual([...games].sort())
+  for (const game of games) expect(PICTURE_OF[game]).toEqual(pictureOf(game) && [pictureOf(game)!.id, pictureOf(game)!.title])
   expect(pictureOf('snake')?.id).toBe('garden')
   expect(pictureOf('pivot')).toBeUndefined()
 })
@@ -69,4 +72,9 @@ test('a hole has one ink, and only a finished picture moves', () => {
     expect(paint(picture, id => id !== picture.finds[3]!.id)).not.toContain(' class="mv-on')
     expect(paint(picture, () => true)).toContain(' class="mv-on')
   }
+})
+
+test('a browser can load every picture by itself', async () => {
+  for (const picture of PICTURES) expect(await loadPicture(picture.id)).toBe(picture)
+  expect(await loadPicture('nothing')).toBeUndefined()
 })

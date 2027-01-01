@@ -6,6 +6,7 @@ import { KINDS, type Kind } from '../../app/utils/ratings'
 import { accounts, tokenIn, type Account } from './accounts'
 import { achieve } from './achievements'
 import { database, type Database } from './database'
+import { finds } from './finds'
 import { Limit } from './ratings'
 
 interface Open { id: string; account: Account; began: number; /** When we last heard of it */ seen: number; play: Play }
@@ -154,7 +155,7 @@ export class Plays {
 }
 
 /** Everything a play brings besides its sticks, in this order */
-const STEPS: Step[] = [achieve]
+const STEPS: Step[] = [achieve, finds.boxes]
 export const plays = new Plays(database, STEPS)
 /** Games one account may start */
 export const starts = new Limit(60, 20000, 10 * 60000)

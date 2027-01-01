@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ACHIEVEMENTS } from '~/utils/achievements'
 import { playerRange, seats } from '~/composables/useGames'
+import { PICTURE_OF } from '~/utils/finds'
 import { publicPath, type Matches } from '~/utils/matches'
 
 const route = useRoute()
@@ -209,6 +210,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
             <h2 class="feats">{{ feats.length > 1 ? 'Achievements' : 'Achievement' }}</h2>
             <p v-for="one in feats" :key="one.id"><b>{{ one.name }}.</b> {{ one.how.replace(/^[^:]+: (.)/, (_, letter) => letter.toUpperCase()) }}</p>
           </template>
+          <p v-if="PICTURE_OF[slug]" class="touch">Now and then a game brings a box with something in it, and half of them are for the picture <NuxtLink :to="`/pictures/${PICTURE_OF[slug]![0]}`" class="link">{{ PICTURE_OF[slug]![1] }}</NuxtLink>.</p>
           <template v-if="online && seats(game, 2)">
             <CodeForm class="join" :example="examples[slug]" />
           </template>
