@@ -37,7 +37,7 @@ export const PICTURE_OF: Record<string, [id: string, title: string] | undefined>
   poker: ['room', 'The back room'], onemorerule: ['room', 'The back room'],
   notmymess: ['block', 'Number 14'], treadlightly: ['block', 'Number 14'],
   mudcrowns: ['market', 'Mud market'],
-  heavystarch: ['spud', 'Below decks'], deepfurrow: ['spud', 'Below decks']
+  heavystarch: ['spud', 'Below decks'], deepfurrow: ['spud', 'Below decks'], peelout: ['spud', 'Below decks']
 }
 
 export const findArt = (id: string) => `/finds/${id}.svg`
