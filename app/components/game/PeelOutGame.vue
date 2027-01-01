@@ -47,6 +47,8 @@ const large = ref(false)
 const card = ref(false)
 /** You want to skip the story; your friend has to want it too */
 const skipped = ref(false)
+/** The friend is a computer */
+const helper = ref(false)
 /** What the cook does after his pots. Only the TV tells. */
 const next = ref<'look' | 'wipe'>('look')
 
@@ -383,6 +385,7 @@ function tell(peel: Peel) {
   }
   score.value = tally(peel)
   skipped.value = s.skips[seat.value] ?? false
+  helper.value = s.spuds.some((o, i) => i !== seat.value && o.bot)
   next.value = s.cook.next
   const tune: '' | PeelSong = s.phase === 'end' ? '' : s.phase === 'scene' ? 'peelout.story' : `peelout.${s.act as 0}`
   if (tune !== songNow) {
@@ -479,7 +482,7 @@ function input() {
   else if (view!.busy) {
     eager ||= !!(keys & (JUMP | GRAB))
     return keys & PAUSE
-  } else if (eager) return keys | JUMP
+  } else if (eager) return Math.floor(w.pt / 12) % 2 ? JUMP : 0
   const yaw = view!.chase.yaw, s = Math.sin(yaw), c = Math.cos(yaw)
   return dirOf(x * c + y * s, x * s - y * c) | keys
 }
@@ -653,7 +656,7 @@ onBeforeUnmount(() => {
       <p v-if="line && (tv || needsInset || phase !== 'scene')" class="words" :class="{ story: phase === 'scene' }"><b v-if="line.who" :style="{ color: line.ink }">{{ line.who }}</b><span>{{ line.say }}</span></p>
       <div v-if="card" class="title"><p>{{ act ? `Room ${act + 1} of 6` : 'Peel Out' }}</p><h2>{{ ROOM[act] }}</h2></div>
       <div v-else-if="phase === 'scene' && !tv && !needsInset" class="watch"><Icon name="mdi:television-play" /><b>Watch the TV</b></div>
-      <p v-if="phase === 'scene' && !tv && !card" class="skip"><template v-if="skipped">Waiting for your friend to skip…</template><template v-else><kbd>Space</kbd> Skip</template></p>
+      <p v-if="phase === 'scene' && !tv && !card" class="skip"><template v-if="skipped">{{ helper ? 'Skipping…' : 'Waiting for your friend to skip…' }}</template><template v-else><kbd>Space</kbd> Skip</template></p>
 
       <div v-if="verdict" class="verdict" :style="{ '--ink': verdict.ink }">
         <i class="badge">A</i>
