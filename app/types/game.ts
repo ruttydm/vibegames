@@ -19,6 +19,8 @@ export interface Game {
   plays: ('keyboard' | 'touch' | 'mouse' | 'tv')[]
   /** Short answer to "with whom?" */
   company: string
+  /** Runs on the shared TV screen without opening a phone room. */
+  sharedScreen?: boolean
 }
 
 export interface GameControl {

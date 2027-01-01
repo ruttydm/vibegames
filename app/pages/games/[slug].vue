@@ -21,7 +21,7 @@ const primary = computed(() => {
 })
 /** These take turns as the public battle. */
 const battles = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo']
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B' }
 /** You can add a TV to an open room of these. */
 const tvs = [...battles, 'asteroids', 'treadlightly']
 
@@ -147,7 +147,7 @@ useHead({
           <p v-if="slug === 'snake'" class="touch">On a phone, swipe anywhere on the board and hold the button to sprint.</p>
           <p v-if="slug === 'asteroids'" class="touch">On a phone, use the buttons under the screen.</p>
           <p v-if="slug === 'lunar'" class="touch">On a phone, use the buttons on the screen. Pause shows every key on a computer.</p>
-          <p v-if="slug === 'pivot'" class="touch">Built for two players sharing one screen and one microphone — speech runs locally on your device, or tap any yellow bubble instead.</p>
+          <p v-if="slug === 'pivot'" class="touch">Play by voice on one shared screen, or open a room so each founder can tap commands from their phone.</p>
         </div>
         <div>
           <h2>In the box</h2>

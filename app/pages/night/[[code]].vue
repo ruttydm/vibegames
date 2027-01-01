@@ -72,7 +72,7 @@ const share = () => invite('Join our game night', `${location.origin}/night/${ni
         <img :src="game?.thumbnail" alt="" width="320" height="180">
         <div>
           <h1>{{ game?.title }}</h1>
-          <p role="status">{{ night.phase === 'next' ? 'This one won. Get ready…' : night.room ? 'This game is on.' : 'Opening the room…' }}</p>
+          <p role="status">{{ night.phase === 'next' ? 'This one won. Get ready…' : night.room ? 'This game is on.' : game?.sharedScreen ? 'Playing on the TV. Put your phone down — or vote for the next game when you’re ready.' : 'Opening the room…' }}</p>
           <Button v-if="night.phase === 'play' && night.room" size="lg" icon="mdi:play" @click="visit">Join in</Button>
           <NightNext big />
         </div>

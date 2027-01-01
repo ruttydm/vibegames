@@ -1,4 +1,5 @@
 import { createVoice } from '../app/games/pivot/voice/index'
+import { PIVOT_DARE_MS, PIVOT_GRACE_MS, PivotRoom } from '../app/games/pivot/room'
 import { describe, expect, it, jest, mock } from 'bun:test'
 import { HOME, NEIGHBOURS } from '../app/games/pivot/engine/board'
 import { RULES, apply, canDo, chain, crashRisk, newGame, targets, type Action, type Card, type State } from '../app/games/pivot/engine/engine'
@@ -365,4 +366,72 @@ it('stops failed model workers and falls back to taps after three retries', asyn
       else Reflect.deleteProperty(globalThis, key)
     }
   }
+})
+
+describe('PIVOT! room', () => {
+  it('allows a TV room to start with 0 phones and accepts voice/TV actions for both sides', () => {
+    const room = new PivotRoom('PIV-TEST', true, false, () => 0.1)
+    expect(room.command(-1, true, { start: true }, 1000)).toBe(true)
+    expect(room.view.phase).toBe('play')
+    expect(room.view.state?.seed).toBe(0)
+    const open = targets(room.view.state!)
+    expect(room.command(-1, true, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(true)
+    expect(room.view.state?.phase).toBe('push')
+    expect(room.view.last?.events).toEqual([{ type: 'picked', tile: open[0]! }])
+  })
+
+  it('requires two founders without a TV, seats spectators, and enforces turn authority', () => {
+    const room = new PivotRoom('PIV-DUEL', false, false, () => 0.1)
+    const red = room.add('Alice') as number
+    expect(room.command(red, true, { start: true }, 1000)).toBe(false)
+    const blue = room.add('Bob') as number
+    const spec = room.add('Charlie') as number
+    expect(room.view.people.find(p => p.id === spec)?.side).toBeNull()
+    expect(room.command(red, true, { startup: 'Turbo Toast' }, 1000)).toBe(true)
+    expect(room.view.names[0]).toBe('TURBO TOAST')
+    expect(room.command(blue, false, { random: 1 }, 1000)).toBe(true)
+    expect(room.command(red, true, { start: true }, 1000)).toBe(true)
+    expect(room.view.state?.active).toBe(0)
+
+    const open = targets(room.view.state!)
+    // Blue and spectator cannot act on Red's turn
+    expect(room.command(blue, false, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(false)
+    expect(room.command(spec, false, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(false)
+    // Red picks and pushes until drawn > 0 (or re-runs on safe seed)
+    expect(room.command(red, true, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(true)
+    expect(room.command(red, true, { action: { type: 'push' } }, 1200)).toBe(true)
+    expect(room.view.state?.phase).toBe('push')
+    // Shipping opens a dare fuse for Blue
+    expect(room.command(red, true, { action: { type: 'ship' } }, 1300)).toBe(true)
+    expect(room.view.state?.phase).toBe('dare')
+    expect(room.view.end).toBe(1300 + PIVOT_DARE_MS + PIVOT_GRACE_MS)
+    // Red cannot dare themselves
+    expect(room.command(red, true, { action: { type: 'prove' } }, 1400)).toBe(false)
+    // Pausing freezes the deadline and resuming shifts it forward
+    expect(room.command(red, true, { pause: true }, 2300)).toBe(true)
+    expect(room.view.paused).toBe(1300 + PIVOT_DARE_MS + PIVOT_GRACE_MS - 2300)
+    expect(room.tick(10000)).toBe(false)
+    expect(room.command(red, true, { pause: false }, 5000)).toBe(true)
+    expect(room.view.end).toBe(5000 + (1300 + PIVOT_DARE_MS + PIVOT_GRACE_MS - 2300))
+    // Letting the fuse expire auto-lands and advances to Blue's turn
+    expect(room.tick(room.view.end)).toBe(true)
+    expect(room.view.state?.active).toBe(1)
+    expect(room.view.state?.phase).toBe('pick')
+  })
+
+  it('sanitizes deck order and supports rematch and returning to lobby', () => {
+    const room = new PivotRoom('PIV-SAFE', true, false, () => 0.25)
+    room.add('Founder 1')
+    room.add('Founder 2')
+    expect(room.command(-1, true, { start: true }, 1000)).toBe(true)
+    const deck = room.view.state!.deck
+    // Canonically sorted so crash cards sit at the end and shuffle order is never exposed
+    expect(deck.at(-1)).toBe('crash')
+    expect(deck[0]).toBe(1)
+    expect(room.command(-1, true, { rematch: true }, 2000)).toBe(true)
+    expect(room.view.step).toBe(0)
+    expect(room.command(-1, true, { lobby: true }, 3000)).toBe(true)
+    expect(room.view.phase).toBe('lobby')
+    expect(room.view.state).toBeUndefined()
+  })
 })

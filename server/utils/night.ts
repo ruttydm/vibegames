@@ -1,4 +1,5 @@
 import { useGames } from '../../app/composables/useGames'
+import type { Game } from '../../app/types/game'
 import { enough, misfit, TV_SEAT, type NightView } from '../../app/utils/night'
 import { roomPath } from '../../app/utils/rooms'
 
@@ -16,7 +17,11 @@ export class Night {
   readonly view: NightView
   private next = 1
 
-  constructor(code: string, private random: () => number = Math.random) {
+  constructor(
+    code: string,
+    private random: () => number = Math.random,
+    private catalog: () => Pick<Game, 'slug' | 'maxPlayers' | 'sharedScreen'>[] = () => useGames().getNightGames()
+  ) {
     this.view = { code, phase: 'vote', serial: 1, guests: [], tv: false, maker: TV_SEAT, end: 0, played: [] }
   }
 
@@ -24,7 +29,7 @@ export class Night {
     return this.view.guests.filter(({ on }) => on)
   }
   private find(slug: unknown) {
-    return useGames().getNightGames().find(game => game.slug === slug)
+    return this.catalog().find(game => game.slug === slug)
   }
   private settle(now: number) {
     const { view, here } = this
@@ -57,9 +62,11 @@ export class Night {
     this.settle(now)
   }
   private play(slug: string, now: number) {
+    const game = this.find(slug)
     this.view.game = slug
     this.view.room = undefined
-    this.enter('play', now + (this.view.tv ? OPEN.tv : OPEN.person))
+    // Shared-screen games play on the TV directly, with no phone room to wait for.
+    this.enter('play', game?.sharedScreen ? 0 : now + (this.view.tv ? OPEN.tv : OPEN.person))
   }
 
   add(name: string, now: number) {
@@ -105,7 +112,7 @@ export class Night {
   /** Whoever holds the TV's remote may pick without a vote, also before the others are in. */
   pick(id: number, slug: unknown, now: number) {
     const game = this.find(slug)
-    if (id === TV_SEAT && this.view.phase !== 'play' && game && this.here.length <= (game.maxPlayers ?? 1)) this.play(game.slug, now)
+    if (id === TV_SEAT && this.view.phase !== 'play' && game && (game.sharedScreen || this.here.length <= (game.maxPlayers ?? 1))) this.play(game.slug, now)
   }
   /** Ready for the next game. The TV decides alone. */
   done(id: number, now: number) {
@@ -118,7 +125,7 @@ export class Night {
   /** The maker opened the game's room. */
   opened(id: number, room: unknown) {
     const { view } = this, path = typeof room === 'string' ? roomPath(room) : null
-    if (view.phase !== 'play' || id !== view.maker || !path?.startsWith(view.game === 'party' ? '/party/' : `/games/${view.game}?`)) return
+    if (view.phase !== 'play' || id !== view.maker || this.find(view.game)?.sharedScreen || !path?.startsWith(view.game === 'party' ? '/party/' : `/games/${view.game}?`)) return
     view.room = room as string
     view.end = 0
   }

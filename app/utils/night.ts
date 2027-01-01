@@ -25,12 +25,14 @@ export interface NightNews { night: NightView; you: number; ticket: string; now:
 export const TV_SEAT = -1
 
 /** The fewest people a room of this game needs; computer players fill the rest. */
-export const fewest = (slug: string) => ['asteroids', 'evosim', 'party'].includes(slug) ? 2 : 1
+export const fewest = (slug: string) => ['asteroids', 'evosim', 'party', 'pivot'].includes(slug) ? 2 : 1
 /** Why this group can't play it now, or nothing. */
-export function misfit({ slug, maxPlayers = 1 }: Pick<Game, 'slug' | 'maxPlayers'>, people: number, tv: boolean) {
+export function misfit({ slug, maxPlayers = 1, sharedScreen }: Pick<Game, 'slug' | 'maxPlayers' | 'sharedScreen'>, people: number, tv: boolean) {
+  if ((slug === 'party' || sharedScreen) && !tv) return 'Needs a TV'
+  if (sharedScreen) return ''
   if (people > maxPlayers) return `Up to ${maxPlayers} players`
   if (people < fewest(slug)) return `From ${fewest(slug)} players`
-  return slug === 'party' && !tv ? 'Needs a TV' : ''
+  return ''
 }
 /** So many have to call for the next game: more than half. */
 export const enough = (people: number) => Math.floor(people / 2) + 1
