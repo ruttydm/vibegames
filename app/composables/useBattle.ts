@@ -44,6 +44,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   const behind = ref(0)
   /** The round hasn't begun: a screen in the room still loads. */
   const waiting = ref(false)
+  watch(waiting, on => plays.rest('waiting', on))
   /** The computer led your side while the tab was hidden. */
   const relieved = ref(false)
   const trouble = ref('')
@@ -349,6 +350,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   })
   onMounted(() => document.addEventListener('visibilitychange', hidden))
   onBeforeUnmount(() => {
+    plays.rest('waiting', false)
     big.place.value = undefined
     evening.opened(slug)
     resign()
