@@ -160,6 +160,53 @@ test('two computers always finish, neither side is ahead, and the sly one is bet
   expect(pace(1)).toBeLessThan(pace(0))
 })
 
+test('a pot picked up at home counts at once, also in the last tick', () => {
+  const desert = quiet()
+  put(desert, 0, 300, 900)
+  desert.pots = [{ id: 100, x: 300, y: 900 }]
+  desert.tick = TIME - 1
+  desert.step()
+  expect([desert.tinkers[0].score, desert.won]).toEqual([1, 0])
+})
+
+test('the computer never gets stuck, also when nobody else makes a sound', () => {
+  for (const skill of [0, 1]) for (const seed of [160, 611, ...Array.from({ length: 60 }, (_, i) => i * 101 + 3)]) {
+    const desert = new Desert(seed, 1, skill)
+    let picked = 0
+    while (desert.won === -1) {
+      desert.step()
+      for (const { type } of desert.news.splice(0)) if (type === 'pick') picked++
+    }
+    expect(picked).toBeGreaterThan(4)
+  }
+})
+
+test('careful feet beat somebody who always runs', () => {
+  type Player = (desert: Desert, team: number) => number
+  const way = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
+  const goal = (desert: Desert, team: number) => {
+    const me = desert.tinkers[team]!, next = desert.pots.toSorted((a, b) => way(a, me) - way(b, me))[0], to = me.pots >= 4 || !next ? desert.rocks[team]! : next
+    return toward(to.x - me.x, to.y - me.y)
+  }
+  const reckless: Player = (desert, team) => goal(desert, team) + RUN
+  const careful: Player = (desert, team) => {
+    const me = desert.tinkers[team]!, { lady } = desert, near = way(me, lady), dir = goal(desert, team)
+    if (lady.phase === 'swell' && near < GRAB + 60) return lady.left > 7 ? me.dir + (me.run ? RUN : 0) : (toward(me.x - lady.x, me.y - lady.y) || dir) + RUN
+    const busy = lady.phase === 'up' || near > 1300 || (lady.heard > 40 && way({ x: lady.toX, y: lady.toY }, me) > 500)
+    return dir + (busy || (!me.pots && near > 700) ? RUN : 0)
+  }
+  let wins = 0
+  for (let i = 0; i < 60; i++) {
+    const desert = new Desert(i * 613 + 5, 2, 0), side = i % 2
+    while (desert.won === -1) {
+      for (const team of [0, 1]) desert.lead(team, (team === side ? careful : reckless)(desert, team))
+      desert.step()
+    }
+    if (desert.won === side) wins++
+  }
+  expect(wins).toBeGreaterThan(40)
+})
+
 test('directions and rooms take only what exists', () => {
   expect([[0, -5], [5, -5], [5, 0], [5, 5], [0, 5], [-5, 5], [-5, 0], [-5, -5], [0, 0]].map(([x, y]) => toward(x!, y!))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 0])
   expect([0, THROW, THROW + 1, -1, 1.5, '1'].map(validOrder)).toEqual([true, true, false, false, false, false])

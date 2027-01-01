@@ -13,7 +13,7 @@ const phase = ref<'setup' | 'count' | 'play' | 'paused' | 'over'>('setup')
 const count = ref(3)
 const setup = reactive<Setup>({ bots: 1, skill: 0 })
 const canvas = ref<HTMLCanvasElement>()
-const sides = shallowRef<{ name: string; score: number; pots: number; wins: number }[]>([])
+const sides = shallowRef<{ name: string; score: number; pots: number }[]>([])
 const left = ref(0)
 const said = ref('')
 const outcome = ref({ title: '', text: '' })
@@ -21,7 +21,9 @@ const outcome = ref({ title: '', text: '' })
 const shared = ref(false)
 
 let desert: Desert | undefined, view: SandView | undefined
-let me = 0, names: string[] = [], wins = [0, 0], frame = 0, last = 0, due = 0
+/** Rounds won by name, because the seats may swap after a dropped connection */
+let wins: Record<string, number> = {}
+let me = 0, names: string[] = [], frame = 0, last = 0, due = 0
 let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
 
 const { tv, room, open, hosting, left: starts, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('treadlightly', {
@@ -40,6 +42,8 @@ const { tv, room, open, hosting, left: starts, online, away, behind, relieved, t
   }
 })
 const people = computed(() => room.value?.people.length ?? 1)
+/** A rematch in a room needs somebody on the other side. */
+const ready = computed(() => !room.value || people.value + setup.bots >= 2)
 
 onMounted(() => {
   initPlayer()
@@ -57,10 +61,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('blur', letGo)
   document.removeEventListener('visibilitychange', hidden)
 })
-// The computer let go of the keys when it gave your side back.
-watch([away, relieved], () => {
+// The computer let go of the keys when it gave your side back, so say again what you hold.
+watch(away, (gone) => {
+  if (gone) return
   sent = [0, 0]
-  if (!from.value) walk()
+  steer()
 })
 watch(setup, ({ bots, skill }) => {
   const now = room.value?.setup
@@ -74,7 +79,7 @@ function start() {
 }
 function alone(two: boolean) {
   shared.value = two
-  wins = [0, 0]
+  wins = {}
   start()
 }
 
@@ -82,7 +87,7 @@ function begin(round: RoundStart<Setup>, returning = false) {
   halt()
   if (online.value) shared.value = false
   // The same two again? Then keep counting.
-  if (round.names.join('\n') !== names.join('\n')) wins = [0, 0]
+  if (round.names.toSorted().join('\n') !== names.toSorted().join('\n')) wins = {}
   const next = desert = new Desert(round.seed, round.people, round.setup.skill)
   me = round.team
   names = round.names
@@ -160,7 +165,7 @@ function say(text: string) {
 
 function refresh() {
   if (!desert) return
-  const seconds = Math.ceil((TIME - desert.tick) / RATE), now = desert.tinkers.map(({ score, pots }, team) => ({ name: !shared.value && ours(team) ? 'You' : names[team]!, score, pots, wins: wins[team]! }))
+  const seconds = Math.ceil((TIME - desert.tick) / RATE), now = desert.tinkers.map(({ score, pots }, team) => ({ name: !shared.value && ours(team) ? 'You' : names[team]!, score, pots }))
   if (seconds <= 0 && left.value > 0 && desert.won === -1) say('Level! The next pot home wins.')
   left.value = Math.max(0, seconds)
   if (JSON.stringify(now) !== JSON.stringify(sides.value)) sides.value = now
@@ -173,10 +178,11 @@ function decide() {
   phase.value = 'over'
   stopSong()
   if (online.value) done()
-  if (won >= 0) wins[won]!++
+  if (won >= 0) wins[names[won]!] = (wins[names[won]!] ?? 0) + 1
   refresh()
   playSfx(won >= 0 && (tv || ours(won)) ? 'treadlightly.won' : 'game.over')
-  const tally = wins[0]! + wins[1]! > 1 ? ` That makes it ${wins[0]} – ${wins[1]} in rounds.` : ''
+  const [one, two] = names.map(name => wins[name] ?? 0) as [number, number]
+  const tally = names[0] !== names[1] && one + two > 1 ? ` Rounds so far: ${names[0]} ${one}, ${names[1]} ${two}.` : ''
   outcome.value = {
     title: won < 0 ? 'Nobody wins' : !shared.value && ours(won) ? 'You win' : `${names[won]} wins`,
     text: won < 0 ? 'Level to the very end. The Landlady keeps the rest.' : `${Math.max(a, b)} points against ${Math.min(a, b)}.${tally}`
@@ -198,7 +204,9 @@ function resume() {
   startSong('treadlightly')
 }
 function hidden() {
-  if (document.hidden) pause()
+  if (!document.hidden) return
+  letGo()
+  pause()
 }
 
 // ---------------------------------------------------------------- orders
@@ -221,7 +229,13 @@ const WAYS = [
   { up: 'ArrowUp', right: 'ArrowRight', down: 'ArrowDown', left: 'ArrowLeft', run: 'KeyK', toss: 'KeyL' }
 ]
 const KEYS = new Set([...WAYS.flatMap(way => Object.values(way)), 'Space', 'KeyE'])
-function walk() {
+/** What the finger or the keys say right now */
+function steer() {
+  const drag = from.value
+  if (drag) {
+    const far = Math.hypot(drag.dx, drag.dy)
+    return tell(me, far < 12 ? 0 : toward(drag.dx, drag.dy) + (far > HURRY ? RUN : 0))
+  }
   const wish = (ways: typeof WAYS, also = false) => {
     const on = (key: keyof typeof WAYS[0]) => Number(ways.some(way => held.has(way[key])))
     const dir = toward(on('right') - on('left'), on('down') - on('up'))
@@ -233,6 +247,7 @@ function walk() {
 function keydown(event: KeyboardEvent) {
   if (event.ctrlKey || event.metaKey || event.altKey || phase.value === 'setup' || phase.value === 'over') return
   if (event.code === 'KeyP' || event.code === 'Escape') {
+    if (event.repeat) return
     if (phase.value === 'paused') resume()
     else pause()
     return
@@ -240,13 +255,16 @@ function keydown(event: KeyboardEvent) {
   if (phase.value === 'paused' || !KEYS.has(event.code)) return
   event.preventDefault()
   if (event.repeat) return
-  held.add(event.code)
   const thrower = WAYS.findIndex(({ toss }) => toss === event.code)
-  if (phase.value === 'play' && (thrower >= 0 || (event.code === 'KeyE' && !shared.value))) tell(shared.value ? thrower : me, THROW)
-  else walk()
+  if (thrower >= 0 || event.code === 'KeyE') {
+    if (phase.value === 'play' && (thrower >= 0 || !shared.value)) tell(shared.value ? thrower : me, THROW)
+    return
+  }
+  held.add(event.code)
+  steer()
 }
 function keyup(event: KeyboardEvent) {
-  if (held.delete(event.code)) walk()
+  if (held.delete(event.code)) steer()
 }
 function letGo() {
   held.clear()
@@ -268,12 +286,12 @@ function drag(event: PointerEvent) {
   if (start?.id !== event.pointerId) return
   const dx = event.clientX - start.x, dy = event.clientY - start.y, far = Math.hypot(dx, dy), most = Math.min(1, 80 / (far || 1))
   from.value = { ...start, dx: dx * most, dy: dy * most }
-  tell(me, far < 12 ? 0 : toward(dx, dy) + (far > HURRY ? RUN : 0))
+  steer()
 }
 function lift(event: PointerEvent) {
   if (from.value?.id !== event.pointerId) return
   from.value = undefined
-  tell(me, 0)
+  steer()
 }
 const stick = computed(() => {
   const box = canvas.value?.getBoundingClientRect()
@@ -284,7 +302,7 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
 
 <template>
   <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="people" :inks="COATS" tip="One phone each, for two. The first one in starts the round.">
-    <Button v-if="people + setup.bots >= 2" icon="mdi:play" :disabled="room?.running" @click="start">Start on TV</Button>
+    <Button v-if="ready" icon="mdi:play" :disabled="room?.running" @click="start">Start on TV</Button>
   </TvLobby>
   <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="den">
@@ -294,7 +312,7 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
           <BattleLobby :room="room" slug="treadlightly" title="Tread Lightly" :left="starts" :inks="COATS" rule="Bring home the most pots." />
           <label v-if="hosting && people < 2" class="tick"><input v-model="setup.bots" type="checkbox" :true-value="1" :false-value="0"> Play the computer while I wait</label>
           <div class="go">
-            <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="people + setup.bots < 2 || room.running" @click="start">Start</Button>
+            <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room.running" @click="start">Start</Button>
           </div>
           <p v-if="room.running" role="status">A round is on. You’re in the next one.</p>
           <p v-else-if="!hosting" role="status">The host starts the round.</p>
@@ -320,7 +338,7 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
           <li><b>Fetch pots.</b> Walk over copper pots to pick them up, and bring them to the rock with your awning.</li>
           <li><b>Carry more, earn more.</b> <span class="worth"><span v-for="(points, pots) in WORTH.slice(1)" :key="pots">{{ pots + 1 }} → <strong>{{ points }}</strong></span></span></li>
           <li><b>She hears you.</b> The Landlady lives under the sand and goes for the loudest sound. Running is loud, and so is a stack of pots. Standing still makes no sound, and neither does walking on rock.</li>
-          <li><b>When the sand swells, run.</b> She grabs everyone in the red circle and spits them out at home, without their pots.</li>
+          <li><b>When the sand swells, run.</b> She grabs everyone in the red circle and spits them out at home, without their pots. With three pots or more you’re too slow to get away from right above her, so watch her coming.</li>
           <li><b>Throw a pot.</b> It lands with a clang. Preferably next to the other tinker.</li>
         </ul>
         <p class="dim">First to {{ GOAL }} points, or the most after two minutes.</p>
@@ -343,7 +361,7 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
       <p class="clock" :class="{ soon: left <= 20 }" role="timer">{{ left || phase === 'over' ? clock : 'Next pot wins' }}</p>
       <button v-if="!online" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
     </div>
-    <div class="sand" @pointerdown="press" @pointermove="drag" @pointerup="lift" @pointercancel="lift">
+    <div class="sand" @pointerdown="press" @pointermove="drag" @pointerup="lift" @pointercancel="lift" @lostpointercapture="lift">
       <canvas ref="canvas" role="img" aria-label="A desert from above, with two tinkers, copper pots, rocks and a moving hump in the sand" />
       <span v-if="stick" class="stick" :style="stick" aria-hidden="true"><i :style="{ translate: `${from!.dx}px ${from!.dy}px` }" /></span>
       <p class="said" role="status">{{ said }}</p>
@@ -369,7 +387,7 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
         <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
       </template>
       <template v-else #actions>
-        <Button v-if="hosting || tv" icon="mdi:replay" @click="start">Play again</Button>
+        <Button v-if="hosting || tv" icon="mdi:replay" :disabled="!ready" @click="start">Play again</Button>
         <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change players' }}</Button>
         <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
       </template>

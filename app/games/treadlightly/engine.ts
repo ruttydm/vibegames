@@ -12,7 +12,9 @@ export const ARMS = 5
 /** What a trip is worth, by the pots you bring home at once. */
 export const WORTH = [0, 1, 3, 6, 10, 15]
 /** How far around her the Landlady grabs, and how long the sand swells before she does. */
-export const GRAB = 205, SWELL = 15
+export const GRAB = 205, SWELL = 12
+/** How fast you run with so many pots. From three on you can't get out from right over her any more, so you have to see her coming. */
+const HURRY = [25, 23, 20, 17, 15, 14]
 const UP_TIME = 26, FLIGHT = 12, THROW_FAR = 640, REACH = 78, SHOVE = 84, AWAY = 46
 const POTS = 8, POT_EVERY = 34
 
@@ -77,6 +79,8 @@ export class Desert {
   news: News[] = []
   private next = 1
   private readonly waits = [0, 0]
+  /** The pot each computer is after */
+  private readonly aims = [0, 0]
 
   constructor(private seed: number, people: number, private readonly skill: number) {
     const half = DESERTS[this.rnd(DESERTS.length)]!
@@ -145,7 +149,7 @@ export class Desert {
   }
 
   /** Running gets slower with every pot; walking doesn't. */
-  pace = ({ run, pots }: Tinker) => run ? 25 - pots * 2 : 13
+  pace = ({ run, pots }: Tinker) => run ? HURRY[pots]! : 13
   loud = ({ dir, run, pots }: Tinker) => !dir ? 0 : run ? 44 + pots * 16 : 5 + pots * 8
 
   step() {
@@ -241,7 +245,7 @@ export class Desert {
     }
     // Who is asked first changes every tick, so a tie is nobody's advantage.
     for (const i of this.tick % 2 ? [0, 1] : [1, 0]) this.hear(this.tinkers[i]!.noise, this.tinkers[i]!.x, this.tinkers[i]!.y)
-    const way = far(lady.x, lady.y, lady.toX, lady.toY), pace = lady.heard > 8 ? 16 + Math.floor(this.tick / 420) : 8
+    const way = far(lady.x, lady.y, lady.toX, lady.toY), pace = lady.heard > 8 ? 23 + Math.floor(this.tick / 600) : 8
     if (way <= pace) {
       lady.x = lady.toX
       lady.y = lady.toY
@@ -275,35 +279,41 @@ export class Desert {
 
   private gather(tinker: Tinker, team: number) {
     if (tinker.away) return
-    if (tinker.pots && this.home(team)) {
-      const points = WORTH[tinker.pots]!
-      tinker.score += points
-      tinker.pots = 0
-      this.news.push({ type: 'home', team, points, x: tinker.x, y: tinker.y })
+    const at = tinker.pots >= ARMS || tinker.dazed ? -1 : this.pots.findIndex(pot => far(pot.x, pot.y, tinker.x, tinker.y) < REACH)
+    if (at >= 0) {
+      this.pots.splice(at, 1)
+      tinker.pots++
+      this.news.push({ type: 'pick', team, x: tinker.x, y: tinker.y })
     }
-    if (tinker.pots >= ARMS || tinker.dazed) return
-    const at = this.pots.findIndex(pot => far(pot.x, pot.y, tinker.x, tinker.y) < REACH)
-    if (at < 0) return
-    this.pots.splice(at, 1)
-    tinker.pots++
-    this.news.push({ type: 'pick', team, x: tinker.x, y: tinker.y })
+    // A pot you pick up at home counts at once, also in the very last tick.
+    if (!tinker.pots || !this.home(team)) return
+    const points = WORTH[tinker.pots]!
+    tinker.score += points
+    tinker.pots = 0
+    this.news.push({ type: 'home', team, points, x: tinker.x, y: tinker.y })
   }
 
   // ---------------------------------------------------------------- the computer
 
   private think(me: Tinker, team: number) {
     const sly = this.skill > 0
-    if (this.tick % (sly ? 4 : 11) !== team) return
-    const { lady } = this, rival = this.tinkers[1 - team]!, camp = camps[team]!
+    const { lady } = this
+    // The sly one jumps as soon as the sand moves, after a human sort of pause.
+    if (this.tick % (sly ? 4 : 11) !== team && !(sly && lady.phase === 'swell' && lady.left === SWELL - 3)) return
+    const rival = this.tinkers[1 - team]!, camp = camps[team]!
     const near = far(me.x, me.y, lady.x, lady.y), safe = this.onRock(me.x, me.y)
     const go = (x: number, y: number, run: boolean) => this.lead(team, toward(x - me.x, y - me.y) + (run ? RUN : 0))
     // The sand swells: get out from over her.
-    if (lady.phase === 'swell' && near < GRAB + 60 && !safe) return go(me.x * 2 - lady.x || me.x + 1, me.y * 2 - lady.y, true)
+    if (lady.phase === 'swell' && near < GRAB + 60 && !safe) {
+      // Not always the same way, or the two of them can dance on one spot for the whole round.
+      const out = toward(me.x - lady.x, me.y - lady.y) || toward(camp.x - me.x, camp.y - me.y) || 1
+      return this.lead(team, (out + 6 + this.rnd(3)) % 8 + 1 + RUN)
+    }
     const hunted = lady.phase === 'prowl' && lady.heard > 8 && near < (sly ? 620 : 380) && far(me.x, me.y, lady.toX, lady.toY) < 260
     const late = TIME - this.tick < 14 * RATE, full = me.pots >= (sly ? 3 + (this.tick >> 8) % 2 : 2) || (me.pots > 0 && late)
-    if (hunted && !safe) {
-      // Give her something else to listen to.
-      if (sly && me.pots > 1 && near < 420 && this.rnd(3) === 0) {
+    // With empty hands you outrun her. With pots you need stone under your feet, or something else for her to listen to.
+    if (hunted && !safe && me.pots) {
+      if (sly && me.pots > 1 && near < 420 && this.rnd(4) === 0) {
         me.face = toward(rival.x - me.x, rival.y - me.y) || me.face
         this.toss(team)
       }
@@ -320,10 +330,12 @@ export class Desert {
     let best: Pot | undefined, least = Infinity
     for (const pot of this.pots) {
       const way = far(pot.x, pot.y, me.x, me.y), theirs = far(pot.x, pot.y, rival.x, rival.y)
-      const cost = way + (theirs < way ? 300 : 0) + (far(pot.x, pot.y, lady.x, lady.y) < 400 ? 500 : 0) + Math.floor(far(pot.x, pot.y, camp.x, camp.y) / 4)
+      const cost = way + (theirs < way ? 300 : 0) + (far(pot.x, pot.y, lady.x, lady.y) < 400 ? 500 : 0) - (pot.id === this.aims[team] ? 650 : 0) + Math.floor(far(pot.x, pot.y, camp.x, camp.y) / 4)
       if (cost < least) [best, least] = [pot, cost]
     }
-    if (best) go(best.x, best.y, !me.pots && near > (sly ? 800 : 1100))
+    // Stick to it, or she chases you back and forth between two pots.
+    this.aims[team] = best?.id ?? 0
+    if (best) go(best.x, best.y, !me.pots && (hunted || near > (sly ? 800 : 1100)))
     else if (me.pots) go(camp.x, camp.y, false)
     else this.lead(team, 0)
   }

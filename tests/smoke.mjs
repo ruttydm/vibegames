@@ -284,6 +284,42 @@ try {
   chaser.close()
 }
 
+// The newest order always gets through, and whoever drops out of a round for two keeps their seat.
+{
+  const [ann, bo, cy, back] = await Promise.all(Array.from({ length: 4 }, () => simulationPeer('/battle')))
+  const until = async (peer, key) => {
+    for (;;) {
+      const message = await peer.read()
+      if (key in message) return message[key]
+    }
+  }
+  try {
+    ann.send({ game: 'treadlightly', create: true, name: 'Ann', setup: { bots: 0, skill: 0 } })
+    const { code } = await until(ann, 'room')
+    assert.match(code, /^SAND-[A-Z0-9]{4}$/)
+    bo.send({ game: 'treadlightly', join: code, name: 'Bo' })
+    await until(bo, 'room')
+    ann.send({ start: true })
+    const { key } = await until(ann, 'start')
+    await until(bo, 'start')
+    for (const order of [1, 2, 3, 4, 12, 0]) ann.send({ order })
+    assert.deepEqual((await until(bo, 'beat')).orders, [[0, 1], [0, 2], [0, 3], [0, 0]])
+    ann.close()
+    while (!(await until(bo, 'beat')).hands) { /* wait until she is gone */ }
+    cy.send({ game: 'treadlightly', join: code, name: 'Cy' })
+    assert.deepEqual(await cy.read(), { error: 'full' })
+    back.send({ game: 'treadlightly', join: code, back: key })
+    assert.equal((await until(back, 'start')).team, 0)
+    bo.send({ done: true })
+    while ((await until(bo, 'room')).running) { /* the end */ }
+    bo.send({ start: true })
+    assert.deepEqual((await until(bo, 'start')).names, ['Bo', 'Ann'])
+    console.log('Tread Lightly keeps the last order, and the seat of a dropped player.')
+  } finally {
+    for (const peer of [ann, bo, cy, back]) peer.close()
+  }
+}
+
 const first = JSON.parse(await get('/api/next'))
 assert.equal(first.people, 0)
 assert.equal(first.starts, null)
