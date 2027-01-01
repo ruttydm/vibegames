@@ -22,6 +22,12 @@ test('feedback loses control characters and text tricks, and keeps every languag
   expect(plain('a\u0000b\u001B[31mred\u202Egnp\u2066.\uD800\r\nc\u2028d')).toBe('a b [31mredgnp. c d')
   expect(plain('Très bien, 好玩 👩‍🚀 ❤️')).toBe('Très bien, 好玩 👩‍🚀 ❤️')
 })
+test('feedback that grows when it is cleaned still fits', () => {
+  const long = '\u0958'.repeat(300)
+  expect(plain(long).length).toBe(600)
+  expect([...readRating({ ...good, feedback: long })!.feedback!].length).toBe(300)
+  expect(readRating({ ...good, feedback: '\u0958'.repeat(149) + 'a b' + 'c'.repeat(100) })!.feedback).not.toMatch(/\s$/)
+})
 test('a limit counts for each address and for all together, and starts again', () => {
   const limit = new Limit(2, 3, 1000)
   expect([limit.allow('a', 5000), limit.allow('a', 5001), limit.allow('a', 5002), limit.allow('b', 5003), limit.allow('c', 5004)]).toEqual([true, true, false, true, false])
@@ -102,6 +108,14 @@ describe.skipIf(!url)('with a database', () => {
   test('there is no place for a name, an address or a room', async () => {
     const columns = await sql`select column_name from information_schema.columns where table_schema = ${schema} and table_name = 'ratings' order by 1`
     expect(columns.map(({ column_name }) => column_name)).toEqual(['created_at', 'feedback', 'game', 'kind', 'people', 'player', 'stars', 'updated_at', 'version'])
+  })
+  test('a rating that the table refuses is dropped, and the stars stay open for everybody', async () => {
+    for (const wrong of [{ feedback: 'a'.repeat(301) }, { stars: 9 }, { player: 'nobody' }, { people: 99999 }, { feedback: 'a\u0000b' }]) {
+      expect(await ratings.save({ ...good, game: 'lunar', ...wrong })).toBe(false)
+      expect(ratings.open).toBe(true)
+    }
+    expect(await ratings.save(readRating({ ...good, game: 'lunar', feedback: '\u0958'.repeat(300) })!)).toBe(true)
+    await sql`delete from ratings where game = 'lunar'`
   })
   test('starting again changes nothing, and two at once is fine', async () => {
     const more = [new Ratings(url, { schema }), new Ratings(url, { schema })]

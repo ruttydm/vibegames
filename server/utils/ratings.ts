@@ -28,7 +28,8 @@ export function readRating(data: unknown): Rating | undefined {
   if (typeof game !== 'string' || !useGames().getGameBySlug(game)) return
   if (typeof player !== 'string' || !UUID.test(player) || !whole(stars, 1, 5) || !whole(people, 1, 50)) return
   if (!KINDS.includes(kind as Kind) || (feedback !== undefined && (typeof feedback !== 'string' || feedback.length > LONGEST))) return
-  const words = feedback === undefined ? '' : plain(feedback as string)
+  // Cleaning can make text longer, and the table counts whole characters.
+  const words = feedback === undefined ? '' : [...plain(feedback as string)].slice(0, LONGEST).join('').trim()
   return { game, player, stars, kind: kind as Kind, people, ...words && { feedback: words } }
 }
 
@@ -126,7 +127,9 @@ export class Ratings {
           version = excluded.version, kind = excluded.kind, people = excluded.people, updated_at = now()`)
       return true
     } catch (error) {
-      this.fail(error)
+      // Something about this one rating (bad data, a broken rule) says nothing about the database: nobody else may notice.
+      if (/^2[23]/.test(String((error as { code?: unknown }).code))) this.say('dropped one: ' + (error as { code: string }).code)
+      else this.fail(error)
       return false
     } finally {
       this.busy--
