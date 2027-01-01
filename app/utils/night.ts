@@ -38,9 +38,11 @@ export function misfit({ slug, maxPlayers = 1, sharedScreen }: Pick<Game, 'slug'
 }
 /** The box that leaves the choice to the server. In a vote it counts like any game. */
 export const RANDOM = { slug: 'random', label: 'Random game', thumbnail: '/games/random/thumbnail.svg', ground: '#2457c5', on: 'paper' } as const
-/** The games a random one comes from: whatever suits the people who are here, and not what they just played. */
+/** Not at random: in these, everybody first has to bring something, like an AI agent. */
+const PREPARED = ['promptwars']
+/** The games a random one comes from: whatever suits the people who are here and starts right away, and not what they just played. */
 export const lot = <G extends Pick<Game, 'slug' | 'maxPlayers' | 'sharedScreen'>>(games: readonly G[], people: number, tv: boolean, last?: string) =>
-  games.filter(game => game.slug !== last && !misfit(game, Math.max(1, people), tv))
+  games.filter(game => game.slug !== last && !PREPARED.includes(game.slug) && !misfit(game, Math.max(1, people), tv))
 /** The winner is on show for so long, after a shuffle when it was drawn. In milliseconds. */
 export const SHOW = 3500, SHUFFLE = 2500
 

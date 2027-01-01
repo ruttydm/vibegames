@@ -267,6 +267,12 @@ describe('a random game', () => {
       expect([...seen].sort()).toEqual(lot(games, people, tv, 'snake').map(({ slug }) => slug).sort())
     }
   })
+  test('Prompt Wars, where everybody needs an agent, never comes out but can still be chosen', () => {
+    expect(lot(games, 2, true).some(({ slug }) => slug === 'promptwars')).toBe(false)
+    const one = night(2, true, () => 0)
+    one.choose(1, 'promptwars', 0)
+    expect(one.view.guests[0]!.vote).toBe('promptwars')
+  })
   test('a game on the shared screen only comes out with a TV, and nothing at all means no vote', () => {
     const couch = () => [{ slug: 'couch', maxPlayers: 2, sharedScreen: true }, { slug: 'snake', maxPlayers: 16 }]
     const one = new Night('PLAY-TEST', () => 0, couch, even)
