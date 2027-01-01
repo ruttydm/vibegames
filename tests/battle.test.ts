@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, spyOn, test } from 'bun:test'
 import type { BattleGame, Beat, FromRoom } from '../app/games/battle'
 
 /** A game of adding up: its whole battle is one number, and what you do depends on everything before it. */
@@ -70,10 +70,20 @@ beforeAll(async () => {
   GAMES = battle.GAMES
   GAMES.plain = game({})
   GAMES.long = game({ follow: start => (followed++, new Sum(start)) as never })
-  GAMES.broken = game({ follow: () => ({ play: () => { throw new Error('lost') }, save: () => 0 }) })
+  const fail = () => {
+    throw new Error('lost')
+  }
+  GAMES.broken = game({ follow: () => ({ play: fail, save: () => 0 }) })
+  GAMES.unborn = game({ follow: fail })
+  GAMES.unsaved = game({ follow: start => ({ play: new Sum(start).play, save: fail }) as never })
+  // Goes wrong after 100 seconds, when the log no longer begins at the start
+  GAMES.later = game({ follow: (start) => {
+    const sum = new Sum(start)
+    return { play: beat => sum.tick < 1000 ? sum.play(beat as never) : fail(), save: sum.save }
+  } })
 })
 afterAll(() => {
-  for (const name of ['plain', 'long', 'broken']) Reflect.deleteProperty(GAMES, name)
+  for (const name of ['plain', 'long', 'broken', 'unborn', 'unsaved', 'later']) Reflect.deleteProperty(GAMES, name)
   jest.useRealTimers()
 })
 beforeEach(() => void (followed = 0))
@@ -171,13 +181,51 @@ describe('a long battle', () => {
     expect(bo.start!.state).toEqual(ann.battle!.save())
   })
 
-  test('when the server loses track, everybody plays on with the log', () => {
-    const quiet = spyOn(console, 'error').mockImplementation(() => {}), { ann, bo } = round('broken', 300)
-    expect(quiet).toHaveBeenCalledTimes(1)
-    quiet.mockRestore()
-    bo.drop().back()
-    expect('state' in bo.start!).toBe(false)
-    same(ann, bo)
+  describe('when the server loses track', () => {
+    let complaints: ReturnType<typeof spyOn>
+    beforeEach(() => void (complaints = spyOn(console, 'error').mockImplementation(() => {})))
+    afterEach(() => {
+      expect(complaints).toHaveBeenCalledTimes(1)
+      complaints.mockRestore()
+    })
+
+    for (const [slug, when] of [['unborn', 'before it starts'], ['broken', 'while it plays'], ['unsaved', 'when somebody comes in']] as const) {
+      test(`${when}, everybody plays on with the log`, () => {
+        const { ann, bo } = round(slug, 300)
+        bo.drop().back()
+        expect(bo.start!.late).toBe(true)
+        expect('state' in bo.start!).toBe(false)
+        same(ann, bo)
+        go([ann, bo], 20)
+        same(ann, bo)
+      })
+    }
+
+    test('and the log no longer begins at the start, a reload is over, and leaves no half seat', () => {
+      const { ann, bo } = round('unsaved', 1200), tv = new Screen('unsaved')
+      bo.drop().back()
+      expect(bo.heard).toEqual([{ error: 'over' }])
+      expect((ann.got('room').at(-1) as unknown as { room: { people: unknown[] } }).room.people).toHaveLength(1)
+      tv.watch(ann.code)
+      expect(tv.heard).toEqual([{ error: 'over' }])
+      // Their place is still kept for whoever has played most of it.
+      go([ann], 30)
+      bo.back(1200)
+      expect(bo.got('missed')[0]!.missed).toMatchObject({ beats: 30 })
+      same(ann, bo)
+    })
+
+    test('whoever drops out for a moment still gets back in, and so does a TV', () => {
+      const { ann, bo } = round('later', 1100), tv = new Screen('later'), at = bo.battle!.tick
+      tv.battle = Object.assign(new Sum({ seed: 1 }), bo.battle!.save())
+      bo.drop()
+      go([ann], 50)
+      bo.back(at)
+      tv.watch(ann.code, bo.start!.seed, at)
+      open.push(tv)
+      expect([...bo.got('start'), ...tv.got('start')]).toHaveLength(0)
+      same(ann, bo, tv)
+    })
   })
 
   test('the server follows only so many at once', async () => {

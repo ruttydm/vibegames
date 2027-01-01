@@ -94,8 +94,6 @@ const vacant = ({ free, lost }: Round, { seats }: Room) => {
 
 const tell = (peer: Peer, body: FromRoom) => void peer.send(JSON.stringify(body))
 const host = (room: Room) => room.seats.keys().next().value
-/** Somebody can still come in: the server knows the battle, or all of it is in the log. */
-const known = ({ follower, from, beats }: Round) => !!follower || (!from && beats < LOG)
 const fighting = (room: Room) => [...room.seats.values()].some(seat => seat.team >= 0)
 
 function show(room: Room) {
@@ -104,6 +102,12 @@ function show(room: Room) {
   const state = { code: room.code, host: people[0]?.id ?? 0, people, screens: room.screens.size, running: !!room.round, setup: room.setup, open }
   for (const peer of room.screens) tell(peer, { room: { ...state, you: 0 } })
   for (const [peer, seat] of room.seats) tell(peer, { room: { ...state, you: seat.id } })
+}
+
+/** The server's own battle broke. The browsers play on, with the log for whoever comes back. */
+function lost({ slug, round }: Room, error: unknown) {
+  console.error(`[battle] lost track of a round of ${slug}`, error)
+  if (round) round.follower = undefined
 }
 
 function finish(room: Room) {
@@ -136,9 +140,7 @@ function start(room: Room) {
         round.from = Math.max(0, round.beats - RECENT * room.game.rate)
         while (round.log.length && round.log[0]![0] < round.from) round.log.shift()
       } catch (error) {
-        // The browsers play on. Only coming in late stops, unless the log still has everything.
-        console.error(`[battle] lost track of a round of ${room.slug}`, error)
-        round.follower = undefined
+        lost(room, error)
       }
     }
     const data = JSON.stringify({ beat } satisfies FromRoom)
@@ -154,12 +156,16 @@ function start(room: Room) {
     beats: 0,
     log: [],
     from: 0,
-    follower: follows ? room.game.follow!(opening) : undefined,
     lost: new Map(),
     free: room.open ? names.map((_, team) => team).slice(seats.length) : [],
     timer: setTimeout(() => {
       round.timer = setInterval(beat, 1000 / room.game.rate)
     }, COUNT_IN)
+  }
+  if (follows) try {
+    round.follower = room.game.follow!(opening)
+  } catch (error) {
+    lost(room, error)
   }
   seats.forEach(([, seat], team) => {
     Object.assign(seat, { team, key: crypto.randomUUID(), away: false })
@@ -220,9 +226,30 @@ function leave(peer: Peer) {
   if (!room.round) rooms.delete(room.code)
 }
 
+/**
+ * How somebody gets into a round that is on: with what they missed since beat `at`, with the battle as it is when the server follows
+ * it, or from the start. Nothing when none of those can be done anymore. Ask before you give a seat.
+ */
+function wayIn(room: Room, at: unknown): { from: number; state?: unknown; fresh: boolean } | undefined {
+  const round = room.round!
+  if (Number.isInteger(at) && (at as number) >= round.from && (at as number) <= round.beats && (round.follower || round.beats < LOG)) return { from: at as number, fresh: false }
+  if (round.follower) try {
+    return { from: round.beats, state: round.follower.save(), fresh: true }
+  } catch (error) {
+    lost(room, error)
+  }
+  return round.from || round.beats >= LOG ? undefined : { from: 0, fresh: true }
+}
+function replay(peer: Peer, round: Round, { team, key }: { team: number; key: string }, { from, state, fresh }: NonNullable<ReturnType<typeof wayIn>>) {
+  if (fresh) tell(peer, { start: { ...round.start, team, key, late: true, state } })
+  tell(peer, { missed: { beats: round.beats - from, log: round.log.filter(([place]) => place >= from).map(([place, beat]) => [place - from, beat]) } })
+}
+
 /** Take over a team of the computer in a public match that is on. */
 function dropIn(peer: Peer, room: Room, name: string) {
-  const round = room.round!, seat: Seat = { id: room.next++, name, team: vacant(round, room)!, key: crypto.randomUUID(), away: true }
+  const round = room.round!, way = wayIn(room, undefined)
+  if (!way) return tell(peer, { error: 'over' })
+  const seat: Seat = { id: room.next++, name, team: vacant(round, room)!, key: crypto.randomUUID(), away: true }
   clearTimeout(round.grace)
   round.start.names[seat.team] = name
   room.seats.set(peer, seat)
@@ -230,31 +257,25 @@ function dropIn(peer: Peer, room: Room, name: string) {
   hand(round, seat, false)
   show(room)
   for (const other of room.seats.keys()) if (other !== peer) tell(other, { named: [seat.team, name] })
-  replay(peer, round, seat, undefined)
+  replay(peer, round, seat, way)
 }
 
-/** Back into a running round, with everything that happened since beat `at`. Without `at`, or too long after it: from the start, or from how it is now when the server follows it. */
+/** Back into a running round. You have played `at` beats of it, when that is a number. */
 function comeBack(peer: Peer, code: unknown, key: unknown, at: unknown) {
   const room = rooms.get(code as string), round = room?.round
-  if (!room || !round || !known(round)) return tell(peer, { error: 'over' })
   // The old connection may not have noticed yet that it is gone.
-  const stale = [...room.seats].find(([, seat]) => seat.team >= 0 && seat.key === key)?.[0]
+  const stale = room && [...room.seats].find(([, seat]) => seat.team >= 0 && seat.key === key)?.[0]
+  const way = round && (stale || round.lost.has(key as string)) ? wayIn(room!, at) : undefined
+  if (!room || !round || !way) return tell(peer, { error: 'over' })
   if (stale) leave(stale)
-  const seat = round.lost.get(key as string)
-  if (!seat) return tell(peer, { error: 'over' })
+  const seat = round.lost.get(key as string)!
   clearTimeout(round.grace)
   round.lost.delete(seat.key)
   room.seats.set(peer, seat)
   joined.set(peer, room)
   hand(round, seat, false)
   show(room)
-  replay(peer, round, seat, at)
-}
-function replay(peer: Peer, round: Round, { team, key }: { team: number; key: string }, at: unknown) {
-  const near = Number.isInteger(at) && (at as number) >= round.from && (at as number) <= round.beats, state = near ? undefined : round.follower?.save()
-  const from = near ? at as number : state === undefined ? 0 : round.beats
-  if (!near) tell(peer, { start: { ...round.start, team, key, late: true, state } })
-  tell(peer, { missed: { beats: round.beats - from, log: round.log.filter(([place]) => place >= from).map(([place, beat]) => [place - from, beat]) } })
+  replay(peer, round, seat, way)
 }
 
 /** A TV joins a room that is already there, also halfway through a round. It has played `at` beats of the round with this seed. */
@@ -263,11 +284,12 @@ function watchRoom(peer: Peer, slug: string, code: unknown, seed: unknown, at: u
   // In public you would be looking over the shoulders of strangers.
   if (!room || room.open || room.slug !== slug) return tell(peer, { error: 'missing' })
   if (room.screens.size >= SCREENS) return tell(peer, { error: 'full' })
-  if (round && !known(round)) return tell(peer, { error: 'over' })
+  const way = round && wayIn(room, seed === round.start.seed ? at : undefined)
+  if (round && !way) return tell(peer, { error: 'over' })
   room.screens.add(peer)
   joined.set(peer, room)
   show(room)
-  if (round) replay(peer, round, { team: 0, key: '' }, seed === round.start.seed ? at : undefined)
+  if (round && way) replay(peer, round, { team: 0, key: '' }, way)
 }
 
 export default defineWebSocketHandler({
