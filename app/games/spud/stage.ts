@@ -101,7 +101,7 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
       const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
       const normal = sample(uv => unpackRGBToNormal(packed.sample(uv).rgb))
       const shade = keep(ao(depth, normal as never, camera))
-      shade.resolutionScale = fancy ? 1 : .5
+      shade.resolutionScale = fancy ? .7 : .5
       shade.useTemporalFiltering = fancy
       contact = shade.radius as { value: number }
       main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r)
@@ -121,7 +121,10 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
         const shafts = keep(godrays(depth, camera, sun))
         shafts.density.value = .5
         shafts.maxDensity.value = .55
+        // Soft by nature: few steps and a small blur look the same and cost a third
+        shafts.raymarchSteps.value = 28
         const soft = keep(bilateralBlur(shafts.getTextureNode()))
+        Object.assign(soft, { resolutionScale: .5 })
 color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.mul(u.rays).mul(u.raysColor)), color.a)
       }
       if (fancy) {
