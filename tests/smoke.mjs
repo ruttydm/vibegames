@@ -16,7 +16,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -24,7 +24,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -845,6 +845,46 @@ try {
   console.log('One More Rule plays a round in a TV room and takes a dropped player back.')
 } finally {
   for (const peer of [gallery, white, black, reseated]) peer.close()
+}
+
+const pigpen = await simulationPeer('/crop'), cowshed = await simulationPeer('/crop'), homecoming = await simulationPeer('/crop')
+try {
+  pigpen.send({ create: true, name: 'Ann' })
+  const { view: { code } } = await pigpen.read()
+  assert.match(code, /^CROP-[A-Z0-9]{4}$/)
+  cowshed.send({ join: code, name: 'Bo' })
+  const { ticket } = await cowshed.read()
+  const until = async (peer, test) => {
+    for (;;) {
+      const { view } = await peer.read()
+      if (test(view)) return view
+    }
+  }
+  let view = await until(pigpen, ({ people }) => people.length === 2)
+  pigpen.send({ start: true, serial: view.serial })
+  view = await until(cowshed, ({ phase }) => phase === 'play')
+  assert.equal(view.field.fruit.length > 8, true)
+  const { run, serial } = view
+  // The rival sees where somebody points, and both go at the same moment.
+  cowshed.send({ aim: [200, 120], serial })
+  view = await until(pigpen, ({ aims }) => aims[1])
+  assert.deepEqual(view.aims[1], { dx: 200, dy: 120, set: false })
+  cowshed.send({ shoot: [200, 120], serial })
+  view = await until(pigpen, ({ aims }) => aims[1]?.set)
+  assert.equal(view.run, run)
+  pigpen.send({ shoot: [-200, -120], serial })
+  view = await until(cowshed, view => view.run === run + 1)
+  assert.equal(view.first, 1)
+  assert.deepEqual(view.field.balls[1].pile, ['grapes'])
+  assert.ok(view.field.balls[0].vx < 0 && view.field.balls[1].vx > 0)
+  cowshed.close()
+  await until(pigpen, ({ people }) => !people[1].online)
+  homecoming.send({ join: code, back: ticket })
+  view = await until(homecoming, ({ people }) => people[1].online)
+  assert.equal(view.run, run + 1)
+  console.log('Bumper Crop shoots both animals at the same moment and takes a dropped player back.')
+} finally {
+  for (const peer of [pigpen, cowshed, homecoming]) peer.close()
 }
 
 const lawn = await simulationPeer('/snail'), red = await simulationPeer('/snail'), blue = await simulationPeer('/snail')

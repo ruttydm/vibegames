@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { ANIMALS, bale, FRUITS, rosette } from '../app/games/bumpercrop/art.ts'
 import { draw } from '../app/games/gutfeeling/art.ts'
 import { ART } from '../app/games/notmymess/art.ts'
 
@@ -388,6 +389,26 @@ ${legs(208, 146)}<g transform="translate(208 112) rotate(-8)"><path d="M-44-6Q-8
 <g transform="translate(97 118) rotate(4)">${face(R, RD, helmet)}</g>
 <g transform="translate(234 118) scale(-1 1) rotate(4)">${face(Y, YD, crown)}</g>
 <g fill="${L}"><circle cx="146" cy="36" r="4"/><circle cx="186" cy="32" r="3"/><circle cx="192" cy="160" r="4"/><circle cx="142" cy="158" r="3"/></g>`, 540)
+}
+
+// Bumper Crop: two animals meet in the middle, and both lose their lunch.
+{
+  const put = (shapes, x, y, s, r = 0, line = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})">` +
+    (line ? `<path d="${shapes.map(([, d]) => d).join('')}" fill="${INK}" stroke="${INK}" stroke-width="${line}" stroke-linejoin="round"/>` : '') + shapes.map(([ink, d]) => `<path d="${d}" fill="${ink}"/>`).join('') + '</g>'
+  const beast = id => ANIMALS.find(one => one.id === id).shapes, G = '#26864a', H = '#34984f'
+  const lawn = Array.from({ length: 23 }, (_, i) => `M${i * 48 - 780} 142l24 24l-24 24l-24 -24Z`).join('')
+  const awning = Array.from({ length: 24 }, (_, i) => `M${i * 46 - 770} 131h23v11h-23Z`).join('')
+  mkdirSync(`${out}/bumpercrop`, { recursive: true })
+  save('bumpercrop', 'A pig and a cow bump into each other, and their fruit flies through the air', `
+<path fill="#2b62c9" d="M0 0h320v180H0z"/>
+<path d="M-780 128H320V180H-780Z" fill="${INK}"/><path d="M-780 131H320V142H-780Z" fill="${PAPER}"/><path d="${awning}" fill="${RED}"/>
+<path d="M-780 145H320V180H-780Z" fill="${G}"/><path d="${lawn}" fill="${H}" transform="translate(0 2)"/>
+<path fill="${SUN}" stroke="${INK}" stroke-width="5" stroke-linejoin="round" d="${star(160, 86, 72, 11, .6)}"/>
+<path fill="${PAPER}" d="${star(160, 86, 48, 11, .6)}"/>
+${put(bale(40), 24, 154, 1)}${put(rosette(27), 292, 146, 1)}
+${put(beast('pig'), 108, 92, 1.45, -24, 6)}${put(beast('cow'), 212, 92, 1.45, 24, 6)}
+${put(FRUITS.cherry, 134, 24, 1.25, -14)}${put(FRUITS.banana, 190, 22, 1.25, 20)}${put(FRUITS.grapes, 36, 42, 1.1, -20)}${put(FRUITS.cherry, 282, 52, 1.1, 24)}${put(FRUITS.banana, 78, 26, .95, -50)}${put(FRUITS.cherry, 246, 20, .85, 40)}
+${put(FRUITS.cherry, -60, 160, 1)}${put(FRUITS.cherry, -38, 166, 1)}${put(FRUITS.banana, -84, 167, 1)}`, 570)
 }
 
 // One More Rule: it starts with a pawn. It doesn't stay that way.
