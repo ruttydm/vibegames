@@ -168,7 +168,8 @@ async function release(commit: string) {
   say(`starting ${commit.slice(0, 7)} in copy ${copy}`)
   await run({ ...imagesOf(copies), [copy]: image }, now?.copy ?? copy, [copy])
   await Bun.sleep(practice ? 3000 : 6000)
-  if (!await smoke(SITE + inCopy('', copy), commit)) {
+  // Once more when it fails: a slow answer from the other side of an ocean is no reason to give up.
+  if (!await smoke(SITE + inCopy('', copy), commit) && !await smoke(SITE + inCopy('', copy), commit)) {
     // Nobody was ever there, so make room for the next version.
     const { [copy]: _, ...rest } = imagesOf(await look())
     if (now) await run(rest, now.copy, [copy])

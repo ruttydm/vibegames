@@ -10,6 +10,7 @@ import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { messSfx } from '~/games/notmymess/audio'
 import { snailSfx } from '~/games/escargo/audio'
 import { ruleSfx } from '~/games/onemorerule/audio'
+import { digSfx } from '~/games/digin/audio'
 import { topSfx } from '~/games/overthetop/audio'
 import { pokerSfx } from '~/games/poker/audio'
 import { promptWarsSfx } from '~/games/promptwars/audio'
@@ -245,6 +246,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...peelSfx,
   ...messSfx,
   ...orbitSfx,
+  ...digSfx,
   ...topSfx,
   ...ruleSfx,
   ...snailSfx,

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="A digger and a zombie look at each other, each from a hole of their own, under a big moon">
+<path fill="#5d4a7a" d="M0 0h320v180H0z"/>
+<circle cx="164" cy="62" r="52" fill="#ffcf21"/><g fill="#e0a800"><circle cx="146" cy="44" r="8"/><circle cx="178" cy="34" r="5"/><circle cx="170" cy="62" r="6"/></g>
+<g fill="#fdfaf0"><path d="M36 22L37.8 28.2L44 30L37.8 31.8L36 38L34.2 31.8L28 30L34.2 28.2ZM300 55L301.6 60.4L307 62L301.6 63.6L300 69L298.4 63.6L293 62L298.4 60.4ZM262 9L264 16L271 18L264 20L262 27L260 20L253 18L260 16Z"/></g>
+<g fill="#4a3a66"><path d="M-900 132Q-500 108-180 122T80 118T340 112V180H-900Z"/><path transform="translate(24 112) rotate(-8) scale(1)" d="M-15 14V-20Q-15-38 0-38T15-20V14Z"/><path transform="translate(300 110) rotate(7) scale(1.1)" d="M-15 14V-20Q-15-38 0-38T15-20V14Z"/></g>
+<path d="M-900 142Q-400 132 0 138T340 136V180H-900Z" fill="#7a4a2c"/><path d="M-900 142Q-400 132 0 138T340 136" fill="none" stroke="#151a2e" stroke-width="4"/>
+<ellipse cx="96" cy="140" rx="54" ry="15" fill="#151a2e"/><ellipse cx="232" cy="140" rx="54" ry="15" fill="#151a2e"/>
+<g transform="translate(40 62) rotate(-14)" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"><path d="M-4-26H4V62H-4Z" fill="#c99255"/><path d="M-13-38H13V-29H-13Z" fill="#c99255"/><path d="M-17 58H17V80Q14 100 0 108Q-14 100-17 80Z" fill="#b9cbe0"/></g>
+<g stroke="#151a2e" stroke-width="4" stroke-linejoin="round">
+<path d="M58 160Q56 118 82 112H112Q138 118 136 160Z" fill="#2f6fd0"/>
+<path d="M66 72Q64 116 96 118T128 72Z" fill="#f2c196"/>
+<path d="M58 72Q58 30 96 28T134 66V74H58Z" fill="#2f6fd0"/><path d="M104 74Q134 58 158 72Q150 82 128 80Z" fill="#151a2e"/></g>
+<path d="M70 62Q72 40 92 38" fill="none" stroke="#6ea4f0" stroke-width="7" stroke-linecap="round"/><circle cx="120" cy="52" r="6" fill="#ffcf21"/>
+<circle cx="98" cy="88" r="9.5" fill="#fdfaf0"/><circle cx="102" cy="88" r="4.4" fill="#151a2e"/><circle cx="121" cy="88" r="9.5" fill="#fdfaf0"/><circle cx="125" cy="88" r="4.4" fill="#151a2e"/><path d="M104 106q7-4 14 0" fill="none" stroke="#151a2e" stroke-width="4" stroke-linecap="round"/>
+<path d="M44 126Q40 112 50 108L60 112L58 134Z" fill="#f2c196" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"/>
+<g transform="translate(288 60) rotate(14)" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"><path d="M-4-26H4V62H-4Z" fill="#c99255"/><path d="M-13-38H13V-29H-13Z" fill="#c99255"/><path d="M-17 58H17V80Q14 100 0 108Q-14 100-17 80Z" fill="#b9cbe0"/></g>
+<g stroke="#151a2e" stroke-width="4" stroke-linejoin="round">
+<path d="M192 160Q190 120 216 114H246Q272 120 270 160Z" fill="#a8503c"/>
+<path d="M200 48L210 54L214 42L226 52L234 38L242 52L254 44L256 56L266 54Q272 84 264 104Q254 122 230 120Q206 120 202 100Q196 76 200 48Z" fill="#8fbf5a"/></g>
+<path d="M201 50L210 56L214 44L226 54L234 40L242 54L254 46L256 58L265 56L266 70Q232 58 199 70Z" fill="#151a2e"/>
+<path d="M258 74Q264 96 246 112" fill="none" stroke="#5f8a3f" stroke-width="7" stroke-linecap="round"/>
+<circle cx="208" cy="86" r="12" fill="#ffcf21"/><circle cx="204" cy="86" r="4" fill="#151a2e"/><circle cx="236" cy="84" r="8.500" fill="#ffcf21"/><circle cx="233" cy="85" r="3.200" fill="#151a2e"/>
+<path d="M206 106H242" stroke="#151a2e" stroke-width="5" stroke-linecap="round"/><path d="M214 106v7h6v-7zM230 106v5h5v-5z" fill="#fdfaf0"/>
+<path d="M284 126Q288 112 278 108L268 112L270 134Z" fill="#8fbf5a" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"/>
+<path d="M38 141Q96 168 154 141L164 190H28Z" fill="#7a4a2c"/><path d="M42 142Q96 166 150 142" fill="none" stroke="#54301f" stroke-width="5" stroke-linecap="round"/><path d="M174 141Q232 168 290 141L300 190H164Z" fill="#7a4a2c"/><path d="M178 142Q232 166 286 142" fill="none" stroke="#54301f" stroke-width="5" stroke-linecap="round"/>
+<path d="M-900 180V166Q-500 158-200 166T340 164V180Z" fill="#54301f"/>
+<path d="M128 154Q140 150 146 139Q152 129 164 130Q176 129 182 139Q188 150 200 154Q164 160 128 154Z" fill="#54301f"/>
+<g fill="#54301f"><circle cx="22" cy="152" r="4"/><circle cx="36" cy="158" r="2.500"/><circle cx="300" cy="150" r="4"/><circle cx="288" cy="159" r="2.500"/></g>
+</svg>

@@ -8,7 +8,7 @@ const el = ref<HTMLElement>()
 const { rest } = usePlays()
 onMounted(() => rest('card', true))
 onBeforeUnmount(() => rest('card', false))
-onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({ focusVisible: false } as FocusOptions))
+onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({ focusVisible: false, preventScroll: true } as FocusOptions))
 </script>
 
 <template>

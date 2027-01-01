@@ -4,6 +4,7 @@ import { asteroids } from '../../app/games/asteroids/room'
 import { heavystarch } from '../../app/games/heavystarch/room'
 import { liquidwar } from '../../app/games/liquidwar/room'
 import { deepfurrow } from '../../app/games/deepfurrow/room'
+import { digin } from '../../app/games/digin/room'
 import { mudcrowns } from '../../app/games/mudcrowns/room'
 import { overthetop } from '../../app/games/overthetop/room'
 import { peelout } from '../../app/games/peelout/room'
@@ -18,7 +19,7 @@ import { matches } from '../utils/publicGames'
 import { roomCode } from '../utils/roomCode'
 import { defineRooms } from '../utils/rooms'
 
-export const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly, heavystarch, deepfurrow, peelout } as unknown as Record<string, BattleGame>
+export const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly, heavystarch, deepfurrow, digin, peelout } as unknown as Record<string, BattleGame>
 
 // The server only deals out what every player wants. Every browser runs the same battle from them. Of a long game it runs one too.
 interface Seat { id: number; name: string; team: number; key: string; away: boolean; /** Beaten, and watching */ out?: boolean; /** Their account, for a name that is theirs and their level */ who?: Account }
@@ -68,8 +69,11 @@ const LOG = 144000
 const DROP_IN = 240
 /** Of a battle that the server follows it remembers this many seconds, for whoever drops out for a moment. Others get the battle as it is. */
 const RECENT = 60
-/** So many battles the server follows at once. The ones after that get a log, like every other game. */
-export const FOLLOWED = 60
+/**
+ * So many battles the server follows at once. The ones after that get a log, like every other game. Twenty late nights of Dig In, the only
+ * game that is followed so far, take 12 to 24% of one core (0.35 to 0.8 ms a tick, 1.2 when 300 of them walk around) and 9 MB; letting somebody in takes 10 ms.
+ */
+export const FOLLOWED = 20
 /** TVs in one room */
 const SCREENS = 4
 
