@@ -140,7 +140,7 @@ export function write(kind: Kind, target: Country, maker: Maker): Question {
     case 'flags': {
       const looks = INKS[iso]!, like = ({ iso: other }: Country) => 1 - looks.filter(ink => INKS[other]!.includes(ink)).length / new Set([...looks, ...INKS[other]!]).size + random() * 0.15
       return {
-        ...base, ask: `Which is the flag of ${the(name)}?`, picture: undefined,
+        ...base, ask: `Which is the flag of ${the(name)}?`, picture: { t: 'map', lit: [shape], box: around(iso, middle(iso), 30, () => 0.5) },
         sheet(help) {
           // No two flags that are the same but for a shade, and no two that we would have to describe with the same words.
           const wrong: Country[] = []

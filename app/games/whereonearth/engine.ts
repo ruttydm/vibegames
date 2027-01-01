@@ -331,6 +331,12 @@ export class Earth {
     }
     return moved
   }
+  /** When all the real people are done, the computer doesn't keep them waiting. */
+  private hurry(now: number) {
+    const { people } = this.view
+    if (people.some(({ bot, online, ready }) => bot === false && online && !ready)) return
+    for (const [id, secret] of this.secrets) if (secret.at && this.person(id)?.bot) secret.at = Math.min(secret.at, now + 300 + this.random() * 1400)
+  }
   private say(id: number, secret: Secret, data: Answer, now: number) {
     const { sheet, question } = secret, judged = question!.judge(sheet!, data)
     if (!judged) return false
@@ -490,13 +496,17 @@ export class Earth {
     if (view.phase === 'choose') {
       if (!Number.isInteger(data.send) || !secret.hand?.[data.send as number]) return false
       secret.sent = data.send as number
-      return person.ready = true
+      person.ready = true
+      this.hurry(now)
+      return true
     }
     if (view.phase !== 'ask' || !secret.sheet || !secret.question) return false
     if (typeof data.sure === 'boolean' && data.pick === undefined && data.at === undefined && data.path === undefined) return false
     if (!this.say(id, secret, data, now)) return false
     secret.sure = data.sure === true && secret.stamps > 0 && view.kind !== 'post' && !view.solo
-    return person.ready = true
+    person.ready = true
+    this.hurry(now)
+    return true
   }
 }
 

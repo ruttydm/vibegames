@@ -161,6 +161,8 @@ const letters = computed(() => {
   return new Map(people.value.map(({ id, name }) => [id, people.value.some(other => other.id !== id && first(other.name) === first(name)) ? first(name) + ([...name].at(-1) ?? '').toLowerCase() : first(name)]))
 })
 const chip = (id: number) => ({ 'data-on': seat(id).on, 'style': { background: seat(id).ink } })
+/** The same for the canvas */
+const paint = (id: number) => ({ ink: seat(id).ink, on: seat(id).on === 'ink' ? '#151a2e' : '#fdfaf0' })
 const thousand = (n: number) => Math.round(n).toLocaleString('en-US')
 
 /** The form, flag, plan or sizes. When the answer is out, the map takes over from a form and a flag. */
@@ -226,9 +228,10 @@ const skip = () => send({ skip: true })
 const fit = () => {
   const box = root.value?.getBoundingClientRect(), below = head.value?.getBoundingClientRect(), side = panel.value?.getBoundingClientRect()
   if (!box) return
-  const next = { top: below?.height ? below.bottom - box.top : 0, right: 0, bottom: 0, left: 0 }
+  // The scores stand at the bottom of the map.
+  const next = { top: below?.height ? below.bottom - box.top : 0, right: 0, bottom: below?.height && !view.value?.solo ? tv.value ? 76 : 46 : 0, left: 0 }
   if (side?.width) {
-    if (side.width > box.width * 0.7) next.bottom = box.bottom - side.top
+    if (side.width > box.width * 0.7) next.bottom += box.bottom - side.top
     else next.right = box.right - side.left
   }
   if (Object.entries(next).some(([key, value]) => Math.abs(value - pad.value[key as keyof typeof next]) > 2)) pad.value = next
@@ -249,10 +252,10 @@ const help = computed(() => {
 })
 
 // ---- The map
-const owned = computed(() => Object.fromEntries(Object.entries(view.value?.owned ?? {}).map(([shape, id]) => [shape, { ...seat(id), letter: letters.value.get(id) ?? '' }])))
+const owned = computed(() => Object.fromEntries(Object.entries(view.value?.owned ?? {}).map(([shape, id]) => [shape, { ...paint(id), letter: letters.value.get(id) ?? '' }])))
 const middle = (shape: number): [number, number] => [world.value!.shapes[shape]!.lon, world.value!.shapes[shape]!.lat]
 const label = (shape: number, text: string, strong = true) => ({ lon: middle(shape)[0], lat: middle(shape)[1], text, strong, of: shape })
-const pins = computed(() => (result.value?.told ?? []).filter((told): told is Told & { at: [number, number] } => !!told.at).map(({ id, at }) => ({ lon: at[0], lat: at[1], ...seat(id), letter: letters.value.get(id) })))
+const pins = computed(() => (result.value?.told ?? []).filter((told): told is Told & { at: [number, number] } => !!told.at).map(({ id, at }) => ({ lon: at[0], lat: at[1], ...paint(id), letter: letters.value.get(id) })))
 const scene = computed<Scene>(() => {
   const its = picture.value, out = result.value, own = owned.value
   if (!view.value || !world.value) return {}
@@ -400,7 +403,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
     <!-- Before the game -->
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="people.length" :people="people" :inks="people.map(({ id }) => seat(id).ink)" tip="The map is on the TV, your answers are on your phone.">
       <EarthSetup :setup="view.setup" :solo="false" @change="change" />
-      <div class="row">
+      <div class="row tv">
         <Button size="lg" icon="mdi:play" :disabled="!people.some(({ bot }) => !bot)" @click="send({ start: true })">Start</Button>
         <Button variant="line" icon="mdi:robot-happy" :disabled="people.length > 7" @click="send({ bot: true })">Add a computer player</Button>
       </div>
@@ -541,7 +544,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
             </ul>
           </template>
           <p v-if="result.cards" class="fact"><b>{{ result.name }}:</b> {{ result.fact }}</p>
-          <Button v-if="leading && !stage" class="next" icon="mdi:arrow-right" @click="skip">{{ last || trip?.round || trip?.tickets === 0 ? 'Result' : 'Next' }}</Button>
+          <Button v-if="leading && !stage && !tv" class="next" icon="mdi:arrow-right" @click="skip">{{ last || trip?.round || trip?.tickets === 0 ? 'Result' : 'Next' }}</Button>
         </template>
 
         <!-- The question -->
@@ -549,7 +552,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
           <p v-if="mine?.sender !== undefined" class="sender"><i v-bind="chip(mine.sender)">{{ letters.get(mine.sender) }}</i> A postcard from {{ named(mine.sender) }}</p>
           <h2>{{ mine?.ask ?? view.ask }}</h2>
           <template v-if="input && me">
-            <div v-if="input.t === 'choice'" class="options" :class="{ flags: !!input.flags, three: input.options.length === 3 }">
+            <div v-if="input.t === 'choice'" class="options" :class="{ flags: !!input.flags, three: input.options.length === 3, four: input.options.length === 4 }">
               <button v-for="(option, i) in input.options" :key="i" class="option" :disabled="!open || input.out?.includes(i)" :class="{ mine: mine?.pick === i, out: input.out?.includes(i) }" @click="choose(i)">
                 <template v-if="input.flags"><img :src="ownUrl(`/api/whereonearth/${input.flags[i]!.src}`)" :alt="option" width="160" height="120"><small>{{ input.flags[i]!.inks.join(', ') }}</small></template>
                 <b v-else>{{ option }}</b>
@@ -568,7 +571,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
         </template>
       </section>
 
-      <footer v-if="!view.solo">
+      <footer v-if="!view.solo && !(kind === 'flags' && !result && !tv)">
         <ol>
           <li v-for="person in people" :key="person.id" v-bind="chip(person.id)" :class="{ away: !person.online, done: person.ready && !result }"><b>{{ tv ? person.name : letters.get(person.id) }}</b><Icon v-if="person.ready && !result" name="mdi:check-bold" aria-label="is done" /><span class="n">{{ person.score }}</span></li>
         </ol>

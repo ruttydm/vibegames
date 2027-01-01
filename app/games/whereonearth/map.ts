@@ -460,9 +460,10 @@ export class Atlas {
     ctx.fillText(text, x, y + size * 0.04)
   }
   private label({ lon, lat, text, strong, of }: Label, u: number) {
-    const { ctx } = this, { x, y: middle } = this.project(lon, lat), size = (strong ? 24 : 15) * u
+    const { ctx } = this, { x: left, y: middle } = this.project(lon, lat), size = (strong ? 24 : 15) * u
     ctx.font = strong ? `400 ${size}px "Dela Gothic One", sans-serif` : `700 ${size}px "Sofia Sans", sans-serif`
-    const wide = of === undefined ? 0 : this.world.shapes[of]!.size * this.cam.k, y = of !== undefined && wide < ctx.measureText(text).width * 1.25 ? middle + Math.max(38 * u, wide * 0.42 + size) : middle
+    const long = ctx.measureText(text).width, edge = long / 2 + 6 * u, x = left > 0 && left < this.w ? clamp(left, edge, this.w - edge) : left
+    const wide = of === undefined ? 0 : this.world.shapes[of]!.size * this.cam.k, y = of !== undefined && wide < long ? middle + Math.max(38 * u, wide * 0.42 + size) : middle
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'

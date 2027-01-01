@@ -18,6 +18,11 @@
   font: 400 1.05em/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
+.row.tv .btn,
+.shared .btn {
+  min-height: max(48px, 6.4vh);
+  font-size: max(18px, 1.4vw);
+}
 .bare :deep(.tools) {
   display: none;
 }
@@ -594,6 +599,9 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.4cqw;
     width: min(100%, 150cqh);
+  }
+  .flat .four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .flat .flags img {
     height: clamp(56px, 22cqh, 300px);
