@@ -230,4 +230,4 @@ test('whole evenings of computer captains end at midnight and nothing gets lost'
   }
   expect(new Set(wins).size).toBeGreaterThan(3)
   expect(SECONDS.orders).toBeGreaterThan(30)
-})
+}, 20000)

@@ -12,6 +12,8 @@ export interface TableGame {
   /** A new player's number, or why there is no place */
   add: (name: string) => number | 'full' | 'sailing' | 'late'
   remove: (id: number) => void
+  /** Is this player still in the game? A lobby may let people go who lost their connection. */
+  has: (id: number) => boolean
   /** This player left for good. */
   leave: (id: number) => void
   online: (id: number, on: boolean) => void
@@ -101,12 +103,14 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     if (!room) return tell(peer, { error: 'missing' })
     if (typeof data.back === 'string') {
       const seat = everyone(room).find(({ ticket }) => ticket === data.back)
-      if (seat) return sit(peer, room, seat)
+      if (seat && (seat.id === TV || room.game.has(seat.id))) return sit(peer, room, seat)
+      // Their place is gone, and somebody else may have the number by now: come in as a new player.
+      room.seats = room.seats.filter(other => other !== seat)
     }
     const id = room.game.add(guestName(data.name))
     if (typeof id === 'string') return tell(peer, { error: id })
     const seat = { id, ticket: crypto.randomUUID() }
-    room.seats.push(seat)
+    room.seats = [...room.seats.filter(other => other.id !== id), seat]
     sit(peer, room, seat)
   }
 

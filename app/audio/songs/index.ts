@@ -3,6 +3,7 @@ import { createSeaSong, createSyneSong } from '~/games/auldlangsea/audio'
 import { createSparkSong } from '~/games/brightspark/audio'
 import { createPokerSong } from '~/games/poker/audio'
 import { getAudioEngine } from '../engine'
+import { createSnailSong, createSnailSprint } from '~/games/escargo/audio'
 import { createGutSong } from '~/games/gutfeeling/audio'
 import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
@@ -26,6 +27,8 @@ const songs = {
   auldlangsyne: createSyneSong,
   brightspark: createSparkSong,
   poker: createPokerSong,
+  escargo: createSnailSong,
+  escargosprint: createSnailSprint,
   gutfeeling: createGutSong,
   liquidwar: createLiquidWarSong,
   lunar: createLunarSong,

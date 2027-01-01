@@ -138,6 +138,9 @@ export class Poker {
   player(id: number | null) {
     return this.view.players.find(player => player.id === id)
   }
+  has(id: number) {
+    return this.player(id)?.bot === false
+  }
   private get game() {
     return variant(this.view.variant)
   }

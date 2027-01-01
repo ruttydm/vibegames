@@ -17,6 +17,7 @@ const how: Record<string, [string, string, string]> = {
   gutfeeling: ['Open a room', '/games/gutfeeling?create=1', 'Up to twelve people guess the same sheep, seconds and strange numbers. Nobody has to know anything, and the closest guess gets the most.'],
   notmymess: ['Play on TV', '/games/notmymess?create=1&tv=1', 'Your phone is a room under the TV. Flick your junk out through the top and it lands in somebody else’s phone. Up to eight.'],
   onemorerule: ['Open a room', '/games/onemorerule?create=1', 'Chess that keeps adding rules. One against one, or two teams of up to four who take turns. The first side to lose track loses.'],
+  escargo: ['Open a room', '/games/escargo?create=1', 'Two to four snails race across the garden, fence each other in with matches and open matchboxes full of tricks. Computer snails fill the grid.'],
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],
   treadlightly: ['Open a room', '/games/treadlightly?create=1', 'Two tinkers fetch pots off the sand while the Landlady listens underneath. One phone or computer each, or two on one keyboard.'],
   pivot: ['Play on TV', '/games/pivot?play=1', 'Two rival startups on one shared screen with one mic. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch — no phones needed.'],
