@@ -99,11 +99,12 @@ describe.skipIf(!url)('with a database', () => {
     expect(await ratings.save({ ...good, stars: 2, kind: 'public', people: 3 })).toBe(true)
     expect(await ratings.save({ ...good, player: two })).toBe(true)
     expect(await ratings.save({ ...good, game: 'poker' })).toBe(true)
-    const rows = await sql`select * from ratings order by game desc, player`
+    // PostgreSQL compares in microseconds; a Date has only milliseconds, and two saves fit in one.
+    const rows = await sql`select *, updated_at > created_at as changed from ratings order by game desc, player`
     expect(rows.map(({ game, player, stars, feedback, kind, people }) => [game, player, stars, feedback, kind, people])).toEqual([
       ['snake', one, 2, `'); drop table ratings; --`, 'public', 3], ['snake', two, 4, null, 'solo', 1], ['poker', one, 4, null, 'solo', 1]])
     expect(rows[0]!.version).toBe('abc1234')
-    expect(rows[0]!.updated_at > rows[0]!.created_at).toBe(true)
+    expect(rows.map(({ changed }) => changed)).toEqual([true, false, false])
   })
   test('there is no place for a name, an address or a room', async () => {
     const columns = await sql`select column_name from information_schema.columns where table_schema = ${schema} and table_name = 'ratings' order by 1`
