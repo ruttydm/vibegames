@@ -1,5 +1,5 @@
 import { blunder, LEVELS, strain, think } from './bot'
-import { at, BELT, edge, hasKing, home, inDanger, inside, moves, pass, play, reach, row, type Laws, type Move, type Piece, type Position, type Side, type Type } from './moves'
+import { at, BELT, edge, hasKing, home, inDanger, inside, moves, play, reach, row, skip, type Laws, type Move, type Piece, type Position, type Side, type Type } from './moves'
 import { ARRIVES, CARDS, deal, lawsOf, type CardId, type Played } from './rules'
 
 export const PLAYERS = 8
@@ -20,7 +20,7 @@ export interface Person { id: number; name: string; side: Side; online: boolean;
 /** A piece as the players see it: with a mask on, or too sooty to tell whose it is */
 export interface Seen { id: number; side: 0 | 1 | 2 | 3; type: Type | 'mask' }
 export interface Slip { side: Side; who: string; text: string; from?: number; to?: number; n: number }
-export interface Happened { from: number; to: number; side: Side; took?: Type; bang?: boolean }
+export interface Happened { from: number; to: number; side: Side; took?: Type; bang?: boolean; n: number }
 export interface RuleView {
   code: string
   tv: boolean
@@ -64,6 +64,9 @@ export class Match {
   private ids = 0
   private turns: [number, number] = [0, 0]
   private slips = 0
+  private plays = 0
+  /** The side that the note about a skipped turn is about */
+  private stuck?: Side
   /** The computer has already tried something silly this turn. */
   private fumbled = false
 
@@ -97,7 +100,10 @@ export class Match {
   remove(id: number) {
     const { view } = this
     view.people = view.people.filter(person => person.id !== id)
-    if (view.phase === 'move' && view.mover === id) this.hand(Date.now())
+    if (view.phase !== 'move' || view.mover !== id) return
+    const now = Date.now(), held = view.paused !== null
+    this.hand(now)
+    if (held) this.pause(now, true)
   }
   online(id: number, on: boolean) {
     const person = this.person(id)
@@ -226,9 +232,14 @@ export class Match {
     const { view } = this
     this.fumbled = false
     if (!moves(this.position, this.laws).length) {
-      view.note = `${view.turn ? 'Black' : 'White'} had no move, so the turn went on.`
-      // Two sides without a move: the clock would stand still forever.
-      if (moves(pass(this.position, this.laws), this.laws).length) return this.settle(pass(this.position, this.laws), now)
+      // When nobody can move for two rounds, the clock has to end it.
+      let later = this.position
+      for (let i = 0; i < 4 && !moves(later, this.laws).length; i++) later = skip(later, this.laws)
+      if (moves(later, this.laws).length) {
+        this.stuck = this.position.turn
+        view.note = `${this.stuck ? 'Black' : 'White'} had no move, so the turn went on.`
+        return this.settle(skip(this.position, this.laws), now)
+      }
     }
     this.show()
     this.hand(now)
@@ -288,8 +299,10 @@ export class Match {
       return true
     }
     const next = play(position, move, laws), victim = position.cells[move.to]
-    view.happened = { ...move, side: position.turn, took: victim?.type, bang: victim?.type === 'bomb' }
-    view.slip = view.note = undefined
+    view.happened = { ...move, side: position.turn, took: victim?.type, bang: victim?.type === 'bomb', n: ++this.plays }
+    view.slip = undefined
+    // Whoever was skipped has to read it too.
+    if (this.stuck === position.turn) view.note = undefined
     this.settle(next, now)
     return true
   }
@@ -325,7 +338,7 @@ export class Match {
     const next = view.next && lawsOf([...view.cards, view.next])
     const move = think(position, { laws, next: view.level ? next : undefined, change: view.next?.round ?? 0, drowning: view.next?.id === 'water' ? view.next.cells! : [] }, level.depth, this.random, level.wild)
     if (move) this.attempt(move, now)
-    else this.settle(pass(position, laws), now)
+    else this.settle(skip(position, laws), now)
   }
 
   pause(now: number, on: boolean) {
@@ -347,10 +360,10 @@ export class Match {
     return true
   }
   private late(now: number) {
-    const { view, position } = this
+    const { view } = this
     if (this.burn('The clock ran out, and the turn went to the other side.', now)) return
     view.happened = undefined
-    this.settle(pass({ ...position, last: position.turn ? [position.last[0], -1] : [-1, position.last[1]] }, this.laws), now)
+    this.settle(skip(this.position, this.laws), now)
   }
 
   command(id: number, leads: boolean, data: Record<string, unknown>, now: number) {
