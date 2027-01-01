@@ -30,6 +30,19 @@ export interface RoundStart<S extends BattleSetup = BattleSetup> {
   key: string
   /** The round is already on: what you missed comes next. */
   late?: boolean
+  /** Only when you come in late, in a game that the server follows: everything as it is now, from `save()`. Begin from there and not from the seed. */
+  state?: unknown
+}
+
+/**
+ * The same battle on the server, for a game that can last for hours. Nobody has to play those hours again to come in, and the
+ * server doesn't have to remember them: it hands out the battle as it is. It comes from the server and never from a browser,
+ * so nobody can make one up.
+ */
+export interface Follower<O = unknown> {
+  play: (beat: Beat<O>) => void
+  /** Everything there is to know, as plain JSON. Whoever goes on from it gets exactly the same battle. */
+  save: () => unknown
 }
 
 /** One tick, with the orders that came in before it. */
@@ -69,6 +82,8 @@ export interface BattleGame<S extends BattleSetup = BattleSetup, O = unknown> {
   every?: boolean
   validSetup: (value: unknown) => S | null
   validOrder: (value: unknown) => value is O
+  /** Only for long games: play along on the server. Costs the server a tick for every beat, so keep the engine quick. */
+  follow?: (start: Omit<RoundStart<S>, 'team' | 'key'>) => Follower<O>
   /** A public match, a different one each turn. `size` counts everybody. */
   open: (turn: number) => { name: string; about: string; size: number; setup: S }
 }
