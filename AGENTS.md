@@ -159,6 +159,9 @@ Game components in `app/components/game/` must:
   room that opens starts a night by itself. A new multiplayer game calls `useNight().opened(slug, code, tv)` when it created a
   room and `opened(slug)` when that room is gone (`useBattle()` and `useTable()` do it), shows `ticket(code)` instead of its own
   code, has `<NightNext big />` on its result, and doesn't ask a guest's name again.
+- "Random game" (`RANDOM` in `app/utils/night.ts`) is one choice in the vote, and a pick for the TV's remote. The server draws from `lot()`: what
+  suits the people who are here, never what they just played. Better rated games come up more often (`favourites` in `server/utils/ratings.ts`, asked at
+  most every ten minutes, never waited for), and players never see those weights. `useWinner()` shuffles the labels before it shows the game.
 - Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
   never a public match). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` while it is still
   on the laptop screen, and hides it once the window moves to the TV, goes full screen, or is dismissed. `app/utils/screen.ts`

@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { TV_SEAT } from '../app/utils/night'
+import { useGames } from '../app/composables/useGames'
+import { lot, misfit, RANDOM, TV_SEAT } from '../app/utils/night'
 import { roomPath } from '../app/utils/rooms'
 import { Night } from '../server/utils/night'
+import { weigh } from '../server/utils/ratings'
 
 /** A night with `people` guests, all connected */
 function evening(people: number, tv = false, random = () => 0) {
@@ -193,5 +195,109 @@ describe('game night', () => {
     const night = evening(0, true)
     night.pick(TV_SEAT, 'asteroids', 0)
     expect(night.view).toMatchObject({ phase: 'play', game: 'asteroids', maker: TV_SEAT })
+  })
+})
+
+describe('a random game', () => {
+  const even = { look: async () => {}, of: () => 1 }
+  const games = useGames().getNightGames()
+  function night(people: number, tv: boolean, random: () => number, luck: typeof even = even) {
+    const night = new Night('PLAY-TEST', random, undefined, luck)
+    if (tv) night.online(TV_SEAT, true, 0)
+    for (let i = 1; i <= people; i++) night.online(night.add('P' + i, 0)!, true, 0)
+    return night
+  }
+
+  test('it is one choice in the vote, and when it wins the server draws and shows the game first', () => {
+    const one = night(3, true, () => 0.5)
+    one.choose(1, 'random', 0)
+    one.choose(2, 'random', 0)
+    one.choose(3, 'snake', 0)
+    expect(one.view.guests.map(({ vote }) => vote)).toEqual(['random', 'random', 'snake'])
+    one.tick(one.view.end)
+    const { game, end } = one.view
+    expect(one.view).toMatchObject({ phase: 'next', drawn: true })
+    expect(games.some(({ slug }) => slug === game)).toBe(true)
+    // Longer on show than a game that people chose, for the shuffle.
+    expect(end).toBe(3000 + 6000)
+    one.tick(end)
+    expect(one.view).toMatchObject({ phase: 'play', game, drawn: undefined })
+
+    const other = night(3, true, () => 0)
+    other.choose(1, 'random', 0)
+    other.choose(2, 'snake', 0)
+    other.choose(3, 'snake', 0)
+    other.tick(other.view.end)
+    expect(other.view).toMatchObject({ phase: 'next', game: 'snake' })
+    expect(other.view.drawn).toBeUndefined()
+  })
+  test('a vote for it can be taken back', () => {
+    const one = night(2, false, () => 0)
+    one.choose(1, 'random', 0)
+    one.choose(1, 'random', 0)
+    expect(one.view).toMatchObject({ phase: 'vote', end: 0 })
+  })
+  test('the remote of the TV draws one without a vote, also before anybody is in', () => {
+    const one = night(0, true, () => 0.3)
+    one.pick(1, 'random', 0)
+    expect(one.view.phase).toBe('vote')
+    one.pick(TV_SEAT, 'random', 0)
+    expect(one.view).toMatchObject({ phase: 'next', drawn: true })
+    // A second press doesn't draw again.
+    const { game, end } = one.view
+    one.pick(TV_SEAT, 'random', 10)
+    expect(one.view).toMatchObject({ game, end })
+    one.tick(end)
+    expect(one.view).toMatchObject({ phase: 'play', game })
+  })
+  test('whatever comes out fits the people and the screens, and is not what they just played', () => {
+    for (const tv of [false, true]) for (const people of [1, 2, 3, 5, 9, 13]) {
+      const seen = new Set<string>()
+      for (let i = 0; i < 200; i++) {
+        const one = night(people, tv, () => i / 200)
+        one.view.played.push('snake')
+        for (let id = 1; id <= people; id++) one.choose(id, 'random', 0)
+        one.tick(one.view.end)
+        const game = games.find(({ slug }) => slug === one.view.game)!
+        expect([game.slug, misfit(game, people, tv)]).toEqual([game.slug, ''])
+        seen.add(game.slug)
+      }
+      expect(seen.has('snake')).toBe(false)
+      // Every game that fits can come out.
+      expect([...seen].sort()).toEqual(lot(games, people, tv, 'snake').map(({ slug }) => slug).sort())
+    }
+  })
+  test('a game on the shared screen only comes out with a TV, and nothing at all means no vote', () => {
+    const couch = () => [{ slug: 'couch', maxPlayers: 2, sharedScreen: true }, { slug: 'snake', maxPlayers: 16 }]
+    const one = new Night('PLAY-TEST', () => 0, couch, even)
+    one.online(one.add('P1', 0)!, true, 0)
+    expect(lot(couch(), 1, false).map(({ slug }) => slug)).toEqual(['snake'])
+    one.view.played.push('snake')
+    one.choose(1, 'random', 0)
+    expect(one.view.guests[0]!.vote).toBeUndefined()
+    one.online(TV_SEAT, true, 0)
+    one.choose(1, 'random', 0)
+    expect(one.view.guests[0]!.vote).toBe('random')
+    // The TV goes before the count: nothing fits any more, so the vote starts again.
+    one.online(TV_SEAT, false, 0)
+    one.tick(one.view.end)
+    expect(one.view).toMatchObject({ phase: 'vote', game: undefined })
+  })
+  test('a better rated game comes up more often, and every other one still does', () => {
+    const weights = weigh([{ game: 'snake', stars: 200, ratings: 40 }, { game: 'waterloo', stars: 80, ratings: 40 }])
+    const counts: Record<string, number> = {}
+    for (let i = 0; i < 2000; i++) {
+      const one = night(2, true, () => (i + 0.5) / 2000, { look: async () => {}, of: slug => weights.get(slug) ?? 1 })
+      one.pick(TV_SEAT, 'random', 0)
+      counts[one.view.game!] = (counts[one.view.game!] ?? 0) + 1
+    }
+    expect(counts.snake!).toBeGreaterThan(counts.poker! * 1.8)
+    expect(counts.poker!).toBeGreaterThan(counts.waterloo! * 1.8)
+    expect(counts.waterloo!).toBeGreaterThan(10)
+    expect(Object.keys(counts).length).toBe(lot(games, 2, true).length)
+  })
+  test('its box has a label like the others', async () => {
+    expect(await Bun.file('public' + RANDOM.thumbnail).text()).toContain(`fill="${RANDOM.ground}" d="M0 0h320v180H0z"`)
+    expect(games.every(({ slug }) => slug !== RANDOM.slug)).toBe(true)
   })
 })

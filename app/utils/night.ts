@@ -14,6 +14,8 @@ export interface NightView {
   /** Who opens the game's room: the TV, or the first guest without one */
   maker: number
   game?: string
+  /** Nobody chose this game: "Random game" won, and the server drew it */
+  drawn?: boolean
   /** The code of the game's own room, as soon as it is open */
   room?: string
   /** When this phase ends by itself, on the server's clock; 0 when it waits */
@@ -34,5 +36,13 @@ export function misfit({ slug, maxPlayers = 1, sharedScreen }: Pick<Game, 'slug'
   if (people < fewest(slug)) return `From ${fewest(slug)} players`
   return ''
 }
+/** The box that leaves the choice to the server. In a vote it counts like any game. */
+export const RANDOM = { slug: 'random', label: 'Random game', thumbnail: '/games/random/thumbnail.svg', ground: '#2457c5', on: 'paper' } as const
+/** The games a random one comes from: whatever suits the people who are here, and not what they just played. */
+export const lot = <G extends Pick<Game, 'slug' | 'maxPlayers' | 'sharedScreen'>>(games: readonly G[], people: number, tv: boolean, last?: string) =>
+  games.filter(game => game.slug !== last && !misfit(game, Math.max(1, people), tv))
+/** The winner is on show for so long, after a shuffle when it was drawn. In milliseconds. */
+export const SHOW = 3500, SHUFFLE = 2500
+
 /** So many have to call for the next game: more than half. */
 export const enough = (people: number) => Math.floor(people / 2) + 1

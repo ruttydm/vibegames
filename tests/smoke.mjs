@@ -260,9 +260,17 @@ async function gameNight() {
     assert.deepEqual(await back.read().then(({ you, night }) => [you, night.room, night.guests.length]), [2, 'SNAK-TEST', 2])
     ann.send({ done: true, serial })
     back.send({ done: true, serial })
-    assert.deepEqual((await when(wall, ({ phase }) => phase === 'vote')).night.played, ['snake'])
+    const again = (await when(wall, ({ phase }) => phase === 'vote')).night
+    assert.deepEqual(again.played, ['snake'])
+    // "Random game" wins: the server draws one for every screen, and shows it before it opens.
+    ann.send({ vote: 'random', serial: again.serial })
+    back.send({ vote: 'random', serial: again.serial })
+    const draws = (await Promise.all([wall, ann, back].map(peer => when(peer, ({ phase }) => phase === 'next')))).map(({ night: { game, drawn } }) => [game, drawn])
+    assert.ok(draws[0][0] !== 'snake' && catalog.includes('/games/' + draws[0][0] + '/thumbnail.svg'), draws[0][0])
+    assert.deepEqual(draws, Array(3).fill([draws[0][0], true]))
+    assert.equal((await when(back, ({ phase }) => phase === 'play')).night.game, draws[0][0])
     back.close()
-    console.log('A game night votes, sends everyone to one room, takes a phone back and votes again.')
+    console.log('A game night votes, sends everyone to one room, takes a phone back, votes again and draws a random game.')
   } finally {
     for (const peer of [wall, ann, bo]) peer.close()
   }
