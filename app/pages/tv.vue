@@ -33,7 +33,7 @@ watch(() => night.value?.code, async (code) => {
 const code = ref(''), wrong = ref(false)
 function change() {
   const path = roomPath(code.value)
-  wrong.value = !path || !/^\/night\/|\/(asteroids|deepfurrow|heavystarch|snake|liquidwar|waterloo|mudcrowns|overthetop|treadlightly)\?/.test(path)
+  wrong.value = !path || !/^\/night\/|\/(asteroids|deepfurrow|heavystarch|snake|liquidwar|waterloo|mudcrowns|overthetop|promptwars|treadlightly)\?/.test(path)
   if (wrong.value) return
   if (path!.startsWith('/night/')) host(code.value.trim().toUpperCase())
   else {
