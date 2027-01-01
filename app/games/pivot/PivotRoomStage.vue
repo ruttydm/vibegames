@@ -11,7 +11,7 @@ const emit = defineEmits<{ fullscreen: []; score: [score: number | undefined]; e
 
 const route = useRoute()
 const { isMuted } = useAudio()
-const { playerName, initPlayer, setPlayerName } = usePlayer()
+const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
 
@@ -56,7 +56,7 @@ function enter() {
 
 function beginRoom() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (active.value) return enter()
+  if (active.value || known.value) return enter()
   asking.value = true
 }
 

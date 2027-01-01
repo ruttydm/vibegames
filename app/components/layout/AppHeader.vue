@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const { playerName, isEditingName, initPlayer, toggleEdit } = usePlayer()
+const { playerName, known, initPlayer } = usePlayer()
+const { door } = useAccount()
 const { isMuted, toggleMute } = useAudio()
 
 const links = [
@@ -23,12 +24,12 @@ onMounted(initPlayer)
       <button :aria-label="isMuted ? 'Turn sound on' : 'Turn sound off'" class="sound" @click="toggleMute">
         <Icon :name="isMuted ? 'mdi:volume-off' : 'mdi:volume-high'" />
       </button>
-      <button class="name" aria-haspopup="dialog" :aria-expanded="isEditingName" @click="toggleEdit">
+      <NuxtLink v-if="known" to="/me" class="name"><span class="sr-only">Your own page: </span><Icon name="mdi:account" /><span class="who">{{ playerName }}</span></NuxtLink>
+      <button v-else class="name" aria-haspopup="dialog" :aria-expanded="!!door" @click="door = 'name'">
         <span class="sr-only">Your player name: </span><span class="who">{{ playerName || 'Player' }}</span>
         <Icon name="mdi:pencil" />
       </button>
     </div>
-    <NameDialog />
   </header>
 </template>
 

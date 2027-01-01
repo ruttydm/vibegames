@@ -67,3 +67,4 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:3001/games/snake
           [[ "$(curl -fsS http://127.0.0.1:3001/api/rating | tr -d ' ')" == '{"open":false}' ]]
+          [[ "$(curl -fsS http://127.0.0.1:3001/api/me | tr -d ' ')" == '{"open":false}' ]]

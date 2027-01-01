@@ -1,0 +1,64 @@
+import { NAME, SHORTEST, checkPassword, type Me, type Refusal } from '~/utils/accounts'
+
+const WORDS: Record<Refusal | 'lost', string> = {
+  name: 'Use 3 to 16 letters, numbers, - or _. Some names are not allowed.',
+  taken: 'Somebody already has that name. Try another one.',
+  password: `Use at least ${SHORTEST} characters.`,
+  common: 'That’s one of the first passwords people guess. Try a few words together.',
+  wrong: 'That name and that password don’t go together.',
+  often: 'That was a lot of tries. Wait ten minutes and try again.',
+  busy: 'A lot of people are at the door. Try again in a moment.',
+  closed: 'Accounts are closed for a moment. You can still play everything.',
+  out: 'You are not logged in here any more.',
+  lost: 'That didn’t get through. Check your connection and try again.'
+}
+export type Door = 'name' | 'new' | 'login'
+
+/** An account of a name and a password. Nobody needs one; while the server can't keep them, nothing offers one. */
+export function useAccount() {
+  const { account, known, setAccount, initPlayer } = usePlayer()
+  const open = useState('accounts-open', () => false)
+  /** Which form is on the screen */
+  const door = useState<Door | undefined>('account-door', () => undefined)
+
+  /** Ask who we are, once for every visit. */
+  async function look() {
+    initPlayer()
+    try {
+      const news = await $fetch<{ open: boolean; me?: Me }>('/api/me')
+      open.value = news.open
+      // While the database is away the server doesn't know us, but we still do.
+      if (news.open || news.me) setAccount(news.me)
+    } catch {
+      open.value = false
+    }
+  }
+  /** Why it didn't work, in words, or nothing when it did. */
+  async function post(deed: 'new' | 'login' | 'logout' | 'password' | 'delete', body: object = {}) {
+    try {
+      const { me } = await $fetch<{ me?: Me }>(`/api/account/${deed}`, { method: 'POST', retry: 0, body })
+      if (me) setAccount(me)
+      else if (deed !== 'password') setAccount()
+    } catch (error) {
+      const reason = (error as { data?: { error?: Refusal } }).data?.error
+      if (reason === 'out') setAccount()
+      return WORDS[reason ?? 'lost'] ?? WORDS.lost
+    }
+  }
+  return {
+    open, door, account, known, look,
+    /** What is wrong with these, before the server sees them */
+    check: (name: string, password: string) => {
+      const wrong = NAME.test(name) ? checkPassword(name, password) : 'name'
+      return wrong && { wrong, text: WORDS[wrong] }
+    },
+    signUp: (name: string, password: string) => post('new', { name, password }),
+    logIn: (name: string, password: string) => post('login', { name, password }),
+    logOut: () => post('logout'),
+    setPassword: (password: string) => post('password', { password }),
+    remove: async (password: string) => {
+      const problem = await post('delete', { password })
+      return problem === WORDS.wrong ? 'That’s not your password.' : problem
+    }
+  }
+}

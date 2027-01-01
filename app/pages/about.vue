@@ -24,7 +24,7 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
           </div>
           <div>
             <dt>Account</dt>
-            <dd>None. You get a random player name. Change it at the top of the page whenever you like.</dd>
+            <dd>You don’t need one: you get a random player name, and you can change it at the top of the page. Make an account if you want to keep your name. We ask for a username and a password, no email. We keep those, the day you joined and where you are logged in, and nothing else. On your own page you can delete it all.</dd>
           </div>
           <div>
             <dt>Saves</dt>
@@ -32,7 +32,7 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
           </div>
           <div>
             <dt>Stars</dt>
-            <dd>Rate a game and we keep your stars and your words, next to a random number from your browser. We don’t keep your player name or your address.</dd>
+            <dd>Rate a game and we keep your stars and your words, next to a random number from your browser. We don’t keep your player name, your account or your address.</dd>
           </div>
           <div>
             <dt>Rooms</dt>

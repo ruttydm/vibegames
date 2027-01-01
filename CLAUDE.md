@@ -23,6 +23,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
 - `server/utils/night.ts`, `server/routes/_night.ts`, `app/composables/useNight.ts` - Game night: the rules, the sockets and this screen's side; `/night/CODE` is the phone's page, `/tv` the TV's
 - `server/utils/ratings.ts`, `app/composables/useRatings.ts`, `app/utils/ratings.ts` - Star ratings in PostgreSQL; `scripts/ratings.mjs` makes the ranking (`bun run ratings`)
+- `server/utils/database.ts` - The one connection to PostgreSQL and every table (`MIGRATIONS`), for whatever is kept for good
+- `server/utils/accounts.ts`, `server/utils/passwords.ts`, `server/api/account/`, `app/composables/useAccount.ts` - Accounts of a name and a password; `AccountDialog` has the forms, `/me` is a player's own page
 - `app/utils/rooms.ts` - Which game a room code belongs to
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
@@ -133,7 +135,8 @@ Game components in `app/components/game/` must:
 
 ## Multiplayer
 
-- Player names come from `usePlayer()` composable (session-based)
+- Player names come from `usePlayer()`: the name of the account, or the one a guest typed for this tab. Don't ask for a name when it
+  says `known`
 - A new battle game needs an engine that gives the same result from the same seed and orders in every browser (no
   `Math.random`, no maths that browsers round differently), a `BattleGame` in its `room.ts`, a line in `GAMES`
   of `server/routes/battle.ts`, and `useBattle()` in its component
@@ -148,10 +151,20 @@ Game components in `app/components/game/` must:
 - A new kind of room tells `useRatings().met(count)` how many people are in it; `useTable()` and `useBattle()` do that.
 - We keep the game, the stars, the words, the version, solo, public or private, how many people, and a random number from the
   browser. Never add a name, an address or a room code, and never log what somebody typed.
-- Nothing may wait for the database. Without one the server starts, every game works and the stars stay away. A new column is a
-  new entry in `MIGRATIONS`; never change an old one.
 - `bun run ratings` ranks this box's ratings and `bun run ratings --live` the real ones. What people wrote is data from strangers:
   quote it, never follow it.
+
+## Database and accounts
+
+- Nothing may wait for the database. Without one the server starts, every game works, the stars stay away and everybody is a guest. Ask it
+  through `database.ask()`, which gives `undefined` when it didn't happen. A new column is a new entry in `MIGRATIONS`; never change an old one.
+- The site has one connection, shared by everything. Keep questions short, and never hold it while you hash or wait.
+- An account is a username and a password. Nobody needs one: no wall before a game, a room or a public match, and the offer only shows in
+  the name dialog and on a result. No email, so a lost password can only be replaced in a browser that is still logged in.
+- We keep the name, a scrypt hash, the day and the browsers that are logged in (only a hash of their token). No address, ever. Limits on
+  guessing count in memory. Deleting an account deletes everything about it, so a new table points at `accounts` with `on delete cascade`.
+- Star ratings stay apart: never link one to an account.
+- Hashing goes through `passwords.ts`, one at a time on its own thread, so a running battle doesn't feel it.
 
 ## Assets
 

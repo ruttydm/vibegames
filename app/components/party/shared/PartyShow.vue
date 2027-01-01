@@ -27,7 +27,7 @@ const { active, ticket, opened } = useNight()
 const { look, met } = useRatings()
 onMounted(look)
 watch(() => s.value?.guests.length, (guests) => met(guests ?? 1))
-const { playerName, initPlayer } = usePlayer()
+const { playerName, known, initPlayer } = usePlayer()
 const pass = computed(() => ticket(code))
 const name = ref('')
 const face = ref(faces[Math.floor(Math.random() * faces.length)]!)
@@ -120,6 +120,9 @@ onMounted(() => {
     // Tonight's guests said who they are at the door.
     initPlayer()
     if (!sessionStorage.getItem('fever-' + code + '-player')) join(playerName.value.slice(0, 16), face.value)
+  } else {
+    initPlayer()
+    if (known.value) name.value = playerName.value
   }
 })
 if (props.host) {
