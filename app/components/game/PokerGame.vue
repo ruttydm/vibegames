@@ -264,6 +264,7 @@ watch(seconds, (now) => {
             <NightNext big /><NextUp v-if="stage" />
             <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
           </div>
+          <RateGame />
         </div>
         <ol class="people">
           <li v-for="player in ranked" :key="player.id" :data-on="chair(player.id).on" :style="{ background: chair(player.id).ink }"><span>{{ player.place }}</span><b>{{ player.id === you ? 'You' : player.name }}</b><small v-if="view.format === 'friendly' && player.boxes > 1">{{ player.boxes }} boxes</small><PokerMatches :n="view.format === 'friendly' ? signed(net(player, view)) : player.stack" /></li>
@@ -323,7 +324,7 @@ watch(seconds, (now) => {
               <button class="move raise" :disabled="!!tossing && picked.length !== tossing" @click="change">{{ tossing ? 'Throw away' : picked.length ? `Change ${picked.length}` : 'Keep them all' }}</button>
             </div>
           </template>
-          <NextUp v-else-if="stage && me.place !== undefined && !me.stack" />
+          <template v-else-if="stage && me.place !== undefined && !me.stack"><NextUp /><RateGame /></template>
           <button v-else-if="me.away" class="move raise back" @click="send({ back: true })">I’m back</button>
           <button v-else-if="phase === 'show' && leading" class="move" @click="send({ skip: true })">Next hand</button>
           <label v-else-if="me.state === 'in' && ['bet', 'deal', 'draw', 'settle'].includes(phase!) && !myTurn" class="early"><input v-model="early" type="checkbox"> Check or fold when it’s my turn</label>
@@ -387,6 +388,7 @@ watch(seconds, (now) => {
 /* ---- Before the game */
 .lobby,
 .final {
+  --star: var(--color-sulphur);
   display: grid;
   height: 100%;
   overflow-y: auto;

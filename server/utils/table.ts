@@ -66,7 +66,7 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     const lead = leader(room)
     const open = room.open && { name: room.open.offer.name, about: room.open.offer.about, size: room.open.offer.size, starts: Math.max(0, room.open.at - matches.clock.now()) }
     for (const { id, peer, ticket } of everyone(room)) {
-      if (peer) tell(peer, { view: game.view, mine: game.mine(id), you: id, lead, ticket, now, open })
+      if (peer) tell(peer, { view: game.view, mine: game.mine(id), you: id, lead, ticket, now, open, people: room.seats.filter(({ peer }) => peer).length })
     }
     const { end, paused } = game.view
     if (end && paused === null) room.timer = setTimeout(publish, Math.max(20, (game.wake?.() ?? end) - now + 5), room)

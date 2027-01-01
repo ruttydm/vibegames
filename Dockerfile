@@ -22,6 +22,8 @@ WORKDIR /app
 
 # Copy built output from builder
 COPY --from=builder --chown=node:node /app/.output /app/.output
+# The ranking of the star ratings, for `bun run ratings --live`
+COPY --from=builder --chown=node:node /app/scripts/ratings.mjs /app/.output/server/ratings.mjs
 
 # Set environment variables
 ENV NODE_ENV=production
@@ -33,6 +35,10 @@ EXPOSE 3000
 
 # Nothing is written to disk, so the server doesn't need root
 USER node
+
+# Which commit this is; star ratings remember it. Last, so it costs no other layer.
+ARG VERSION=dev
+ENV VERSION=$VERSION
 
 # Start the server
 CMD ["node", ".output/server/index.mjs"]

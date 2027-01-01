@@ -29,6 +29,23 @@ assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
 assert.ok(picker.includes('/games/party/thumbnail.svg'))
 assert.match(await get('/night'), /game night/i)
 
+// Star ratings. Only a server with the test database gets a real one; anywhere else we look and send things it must refuse.
+const rate = (body, type = 'application/json') => fetch(new URL('/api/rating', base), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+const stars = { game: 'snake', player: crypto.randomUUID(), stars: 4, kind: 'solo', people: 1 }
+let { open } = JSON.parse(await get('/api/rating'))
+assert.equal(typeof open, 'boolean')
+for (const [body, type, status] of [[{ ...stars, stars: 6 }, undefined, 400], [{ ...stars, game: 'nope' }, undefined, 400], ['{', undefined, 400], [stars, 'text/plain', 415], [{ ...stars, feedback: 'a'.repeat(5000) }, undefined, 413]]) assert.equal((await rate(body, type)).status, status)
+if (process.env.DATABASE_URL) {
+  for (let i = 0; !open && i < 20; i++) {
+    await new Promise(resolve => setTimeout(resolve, 250))
+    open = JSON.parse(await get('/api/rating')).open
+  }
+  assert.ok(open, 'the database does not answer')
+  assert.equal((await rate(stars)).status, 200)
+  assert.equal((await rate({ ...stars, stars: 5, feedback: 'More apples' })).status, 200)
+}
+console.log(`Star ratings are ${open ? 'open' : 'closed, and the games don’t mind'}.`)
+
 async function partyClient() {
   const socket = new WebSocket(endpoint)
   await once(socket, 'open', { signal })

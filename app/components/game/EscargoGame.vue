@@ -275,6 +275,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
           <NightNext big /><NextUp v-if="stage" />
           <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
         </div>
+        <RateGame center />
       </div>
     </div>
 

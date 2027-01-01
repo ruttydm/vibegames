@@ -15,8 +15,22 @@ jobs:
   verify:
     runs-on: bowerbird-ubuntu-24.04
     timeout-minutes: 12
+    # For the star ratings. Production runs the same version.
+    services:
+      postgres:
+        image: postgres:18.6-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+        env:
+          POSTGRES_USER: vibegames
+          POSTGRES_PASSWORD: vibegames
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U vibegames"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
     env:
       NUXT_TELEMETRY_DISABLED: '1'
+      DATABASE_URL: postgres://vibegames:vibegames@127.0.0.1:5432/vibegames
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,3 +59,11 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:3000/
           node tests/smoke.mjs http://127.0.0.1:3000
+          bun run ratings
+      - name: Check that the site runs without a database
+        run: |
+          env -u DATABASE_URL HOST=127.0.0.1 PORT=3001 node .output/server/index.mjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:3001/games/snake
+          [[ "$(curl -fsS http://127.0.0.1:3001/api/rating | tr -d ' ')" == '{"open":false}' ]]

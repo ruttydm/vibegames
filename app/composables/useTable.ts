@@ -1,7 +1,7 @@
 import { PUBLIC } from '~/utils/matches'
 
 interface TableView { code: string; serial: number; end: number; paused: number | null; phase: string }
-interface News<View, Mine> { view: View; mine?: Mine; you: number; lead: number; ticket: string; now: number; /** Only in a public match, where nobody leads */ open?: OpenTable }
+interface News<View, Mine> { view: View; mine?: Mine; you: number; lead: number; ticket: string; now: number; /** Real people who are here */ people?: number; /** Only in a public match, where nobody leads */ open?: OpenTable }
 export interface OpenTable { name: string; about: string; size: number; starts: number }
 
 /** This screen's place in a room that the server runs (server/utils/table.ts): the TV or one player. */
@@ -20,6 +20,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   let offset = 0, ahead = -Infinity, retry: ReturnType<typeof setTimeout> | undefined
   let fallback: (() => void) | undefined
   const evening = useNight()
+  const { met } = useRatings()
   /** This screen opened the room for others, so it tells the game night about it. */
   let made = false
 
@@ -37,6 +38,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     you.value = message.you
     lead.value = message.lead
     open.value = message.open
+    met(message.people ?? 1)
     starts.value = message.open ? Date.now() + message.open.starts : 0
     fallback = undefined
     if (made) evening.opened(game, message.view.code, message.you === -1)

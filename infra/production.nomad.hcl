@@ -7,7 +7,8 @@ variable "image" {
 }
 
 # VibeGames (games.gingermedia.biz) on the Ashburn host. The shared ingress and apps-router
-# send the hostname to this service. There is no database and there are no secrets.
+# send the hostname to this service. The only secret is the password of the database with the star
+# ratings. Without it, or without the database, the site runs and no stars show.
 job "vibegames-production" {
   namespace   = "apps"
   datacenters = ["ash1"]
@@ -72,6 +73,19 @@ job "vibegames-production" {
       env {
         HOST = "127.0.0.1"
         PORT = "${NOMAD_PORT_http}"
+      }
+
+      # nomadVar alone would wait for the variable and keep the site down; with the check it starts without.
+      # A changed password is used from the next release on: a restart would end every game.
+      template {
+        destination = "secrets/app.env"
+        data        = <<-EOT
+          {{ if nomadVarExists "nomad/jobs/vibegames-production" }}{{ with nomadVar "nomad/jobs/vibegames-production" }}
+          DATABASE_URL={{ printf "postgres://vibegames:%s@127.0.0.1:5432/vibegames" (.DB_PASSWORD | urlquery | replaceAll "+" "%20") | toJSON }}
+          {{ end }}{{ end }}
+        EOT
+        env         = true
+        change_mode = "noop"
       }
 
       resources {
