@@ -1,6 +1,6 @@
 import { BackSide, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, DynamicDrawUsage, HemisphereLight, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PMREMGenerator, Quaternion, Scene, SphereGeometry, SpriteNodeMaterial, Vector3, type ColorRepresentation, type WebGPURenderer, type Node } from 'three/webgpu'
-import { cameraPosition, fog, instancedBufferAttribute, mix, mx_fractal_noise_float, mx_noise_float, positionGeometry, positionLocal, positionWorld, rotateUV, smoothstep, time, transformNormalToView, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
-import { ink } from './materials'
+import { cameraPosition, float, fog, instancedBufferAttribute, mix, mx_fractal_noise_float, mx_noise_float, positionGeometry, positionLocal, positionWorld, rotateUV, smoothstep, time, transformNormalToView, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { ink, moved } from './materials'
 import { dice } from './potato'
 
 export interface Weather {
@@ -30,16 +30,20 @@ export const WEATHER = {
 export function outdoors(scene: Scene, weather: Weather, reach = 40) {
   const { from, power = 4, clouds = .5, haze = [50, 250], fill = .8 } = weather
   const toSun = new Vector3(...from).normalize(), sunDir = uniform(toSun) as unknown as Node<'vec3'>
+  // Uniforms, so the weather can turn while you play
+  const tones = Object.fromEntries((['top', 'middle', 'horizon', 'ground', 'sun', 'cloudColor'] as const).map(key => [key, new Color(weather[key] ?? '#fff')])) as Record<'top' | 'middle' | 'horizon' | 'ground' | 'sun' | 'cloudColor', Color>
+  const u = Object.fromEntries(Object.entries(tones).map(([key, tone]) => [key, uniform(tone)])) as unknown as Record<keyof typeof tones, Node<'vec3'>>
+  const cover = uniform(clouds), near = uniform(haze[0]), rim = uniform(haze[1])
   const paintSky = (dir: Node<'vec3'>, detailed: boolean) => {
-    const h = dir.y, air = mix(mix(ink(weather.horizon), ink(weather.middle), smoothstep(0, .28, h)), ink(weather.top), smoothstep(.15, .85, h))
-    const near = dir.dot(sunDir).max(0)
-    let c = mix(air, ink(weather.ground), smoothstep(.0, -.12, h)) as unknown as Node<'vec3'>
-    c = c.add(ink(weather.sun).mul(near.pow(6).mul(.22).add(near.pow(60).mul(.5)).add(smoothstep(.9992, .9997, near).mul(detailed ? 30 : 0)))) as never
+    const h = dir.y, air = mix(mix(u.horizon, u.middle, smoothstep(0, .28, h)), u.top, smoothstep(.15, .85, h))
+    const toward = dir.dot(sunDir).max(0)
+    let c = mix(air, u.ground, smoothstep(.0, -.12, h)) as unknown as Node<'vec3'>
+    c = c.add(u.sun.mul(toward.pow(6).mul(.22).add(toward.pow(60).mul(.5)).add(smoothstep(.9992, .9997, toward).mul(detailed ? 30 : 0)))) as never
     if (detailed) {
       const p = vec3(dir.xz.div(h.max(.02).add(.12)), time.mul(.012)).mul(vec3(1.1, 1.1, 1))
-      const shape = mx_fractal_noise_float(p, 5, 2.1, .52, 1) as unknown as Node<'float'>, toward = mx_fractal_noise_float(p.add(vec3(sunDir.xz.mul(.16), 0)), 3, 2.1, .52, 1) as unknown as Node<'float'>
-      const mass = smoothstep(.5 - clouds, 1.05 - clouds, shape.add(.25)).mul(smoothstep(.015, .2, h)), lit = shape.sub(toward).mul(1.5).add(.62).clamp(0, 1.3)
-      c = mix(c, mix(mix(ink(weather.middle), ink(weather.ground), .3).mul(.9), ink(weather.cloudColor ?? '#fff'), lit).add(ink(weather.sun).mul(near.pow(8).mul(.5))), mass.mul(.92)) as never
+      const shape = mx_fractal_noise_float(p, 5, 2.1, .52, 1) as unknown as Node<'float'>, shaded = mx_fractal_noise_float(p.add(vec3(sunDir.xz.mul(.16), 0)), 3, 2.1, .52, 1) as unknown as Node<'float'>
+      const mass = smoothstep(cover.oneMinus().sub(.5), cover.oneMinus().add(.05), shape.add(.25)).mul(smoothstep(.015, .2, h)), lit = shape.sub(shaded).mul(1.5).add(.62).clamp(0, 1.3)
+      c = mix(c, mix(mix(u.middle, u.ground, .3).mul(.9), u.cloudColor, lit).add(u.sun.mul(toward.pow(8).mul(.5))), mass.mul(.92)) as never
     }
     return c
   }
@@ -74,14 +78,30 @@ export function outdoors(scene: Scene, weather: Weather, reach = 40) {
   scene.add(sky, sun, sun.target, light)
   // Haze takes the colour of the sky behind it, warmer toward the sun and thicker near the ground.
   const view = positionWorld.sub(cameraPosition), far = view.length(), dir = view.normalize()
-  const tint = mix(ink(weather.horizon), ink(weather.middle), .35).add(ink(weather.sun).mul(dir.dot(sunDir).max(0).pow(5).mul(.35)))
+  const tint = mix(u.horizon, u.middle, .35).add(u.sun.mul(dir.dot(sunDir).max(0).pow(5).mul(.35)))
   const low = smoothstep(18, 0, positionWorld.y).mul(.45).add(.55)
-  scene.fogNode = fog(tint as never, smoothstep(haze[0], haze[1], far).mul(low).mul(.94) as never)
+  scene.fogNode = fog(tint as never, smoothstep(near, rim, far).mul(low).mul(.94) as never)
   let reflections: { dispose: () => void } | undefined
+  /** Somewhere between two kinds of weather, 0 to 1. Call `reflect` again after a big change. */
+  function turn(a: Weather, b: Weather, k: number) {
+    for (const key of ['top', 'middle', 'horizon', 'ground', 'sun', 'cloudColor'] as const) tones[key].set(a[key] ?? '#fff').lerp(blend.set(b[key] ?? '#fff'), k)
+    const between = (x: number, y: number) => x + (y - x) * k, [n1, f1] = a.haze ?? [50, 250], [n2, f2] = b.haze ?? [50, 250]
+    cover.value = between(a.clouds ?? .5, b.clouds ?? .5)
+    near.value = between(n1, n2)
+    rim.value = between(f1, f2)
+    toSun.set(...a.from).normalize().lerp(blendTo.set(...b.from).normalize(), k).normalize()
+    sun.color.copy(tones.sun)
+    sun.intensity = between(a.power ?? 4, b.power ?? 4)
+    light.color.copy(tones.middle).lerp(blend.set('#fff'), .35)
+    light.groundColor.copy(tones.ground)
+    light.intensity = between(a.fill ?? .8, b.fill ?? .8)
+  }
+  const blend = new Color(), blendTo = new Vector3()
   return {
-    sun, light, sky, follow,
+    sun, light, sky, follow, turn,
     /** Call once when the stage is there. */
     reflect(renderer: WebGPURenderer, strength = .55) {
+      reflections?.dispose()
       const gen = new PMREMGenerator(renderer), box = new Scene()
       const copy = dome(false)
       copy.scale.setScalar(50)
@@ -102,9 +122,9 @@ export function outdoors(scene: Scene, weather: Weather, reach = 40) {
   }
 }
 
-export interface GrassOptions { count?: number; place: (roll: (a?: number, b?: number) => number) => [x: number, y: number, z: number] | undefined; tone?: ColorRepresentation; tip?: ColorRepresentation; height?: number; wind?: number; seed?: number }
+export interface GrassOptions { count?: number; place: (roll: (a?: number, b?: number) => number) => [x: number, y: number, z: number] | undefined; tone?: ColorRepresentation; tip?: ColorRepresentation; height?: number; wind?: number; seed?: number; /** How flat the grass lies at a place in the world, 0 to 1: footsteps, wheels, craters */ press?: (at: Node<'vec2'>) => Node<'float'> }
 /** Blades that bow in gusts. `place` gives a spot, or undefined to skip one. */
-export function grass({ count = 20000, place, tone = '#3f6b24', tip = '#a9c94a', height = .7, wind = 1, seed = 1 }: GrassOptions) {
+export function grass({ count = 20000, place, tone = '#3f6b24', tip = '#a9c94a', height = .7, wind = 1, seed = 1, press }: GrassOptions) {
   const roll = dice(seed), blade = new BufferGeometry(), spots: number[] = []
   blade.setAttribute('position', new BufferAttribute(new Float32Array([-.035, 0, 0, .035, 0, 0, -.028, .4, .02, .028, .4, .02, -.016, .75, .08, .016, .75, .08, 0, 1, .18]), 3))
   blade.setAttribute('normal', new BufferAttribute(new Float32Array(Array.from({ length: 7 }, () => [0, .8, .6]).flat()), 3))
@@ -118,12 +138,18 @@ export function grass({ count = 20000, place, tone = '#3f6b24', tip = '#a9c94a',
     spots.push(roll())
   }
   blade.setAttribute('shade', new InstancedBufferAttribute(new Float32Array(spots), 1))
+  const roots = new Float32Array(matrices.length * 3)
+  matrices.forEach((x, i) => roots.set(x.elements.slice(12, 15), i * 3))
+  blade.setAttribute('root', new InstancedBufferAttribute(roots, 3))
   const m = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: .8 }), y = positionGeometry.y
   const gust = mx_noise_float(vec3(positionLocal.xz.mul(.11).add(time.mul(vec2(.55, .3)).mul(wind)), time.mul(.2))) as unknown as Node<'float'>
   const sway = gust.mul(.9).add(.25).add(time.mul(3.1).add(positionLocal.x.mul(2)).sin().mul(.07)).mul(y.mul(y)).mul(.55 * wind * height)
-  m.positionNode = positionLocal.add(vec3(sway, sway.abs().mul(-.35), sway.mul(.4))) as never
+  const root = instancedBufferAttribute(blade.attributes.root as never) as unknown as Node<'vec3'>, stand = positionLocal.add(vec3(sway, sway.abs().mul(-.35), sway.mul(.4)))
+  // Pressed blades lie down to one side, each a little differently.
+  const flat = press?.(root.xz) ?? float(0), lie = flat.mul(y), turned = root.x.mul(7.1).add(root.z.mul(3.3)).sin()
+  m.positionNode = moved(vec3(stand.x.add(lie.mul(height * .8).mul(turned)), mix(stand.y, root.y.add(y.mul(height * .1)).add(.02), flat.mul(.92)), stand.z.add(lie.mul(height * .55))) as never) as never
   const own = instancedBufferAttribute(blade.attributes.shade as never) as unknown as Node<'float'>
-  m.colorNode = mix(ink(new Color(tone).multiplyScalar(.45)), mix(ink(tone), ink(tip), own.mul(.6).add(gust.mul(.35)).clamp(0, 1)), y.pow(.8)) as never
+  m.colorNode = mix(ink(new Color(tone).multiplyScalar(.45)), mix(ink(tone), ink(tip), own.mul(.6).add(gust.mul(.35)).clamp(0, 1)), y.pow(.8)).mul(flat.mul(.35).oneMinus()) as never
   m.normalNode = transformNormalToView(vec3(0, 1, 0)) as never
   m.emissiveNode = ink(tip).mul(y.mul(y)).mul(.06) as never
   const o = new InstancedMesh(blade, m, matrices.length)

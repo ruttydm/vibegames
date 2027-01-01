@@ -56,7 +56,8 @@ export interface StageOptions {
 }
 
 /** Renderer, post-processing and quality control for one canvas. */
-export async function createStage({ canvas, scene, camera, sun, look: wanted, tier: fixed, tv }: StageOptions) {
+export async function createStage({ canvas, scene: first, camera: eye, sun: shine, look: wanted, tier: fixed, tv }: StageOptions) {
+  let scene = first, camera = eye, sun = shine
   const look: Look = { ...LOOK, ...wanted }
   const renderer = new WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
@@ -114,7 +115,7 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
         shafts.density.value = .5
         shafts.maxDensity.value = .55
         const soft = keep(bilateralBlur(shafts.getTextureNode()))
-color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.mul(u.rays).mul(u.raysColor)), color.a)
+        color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.mul(u.rays).mul(u.raysColor)), color.a)
       }
       if (fancy) {
         color = keep(traa(color as never, depth, motion, camera)) as unknown as Node<'vec4'>
@@ -188,6 +189,18 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
     }
   }
 
+  /** Show another scene on the same canvas: a cut. The old one keeps its own materials. */
+  function cut(to: { scene: Scene; camera: PerspectiveCamera; sun?: DirectionalLight; look?: Partial<Look> }) {
+    Object.assign(look, LOOK, to.look)
+    if (to.scene === scene && to.camera === camera) return
+    scene = to.scene
+    camera = to.camera
+    sun = to.sun
+    width = 0
+    build()
+    size()
+  }
+
   build()
   apply()
   size()
@@ -196,6 +209,7 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
     renderer, look, native,
     get tier() { return tier },
     setTier,
+    cut,
     /** Blink the whole picture, for a big hit. Keep `strength` at .5 or lower, and off with reduced motion. */
     flash(strength = .35, color = '#fff6e0') {
       flash = strength

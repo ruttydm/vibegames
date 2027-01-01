@@ -1,11 +1,17 @@
 import { Color, MeshPhysicalNodeMaterial, MeshSSSNodeMaterial, MeshStandardNodeMaterial, DoubleSide, type ColorRepresentation, type Node } from 'three/webgpu'
-import { color, cross, dot, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, normalView, positionGeometry, positionView, sign, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
+import { color, cross, dot, float, Fn, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, normalView, positionGeometry, positionPrevious, positionView, sign, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
 
 /** Any kind of colour as a shader colour */
 export const ink = (tone: ColorRepresentation) => color(new Color(tone))
 
 type F = Node<'float'>
 type V3 = Node<'vec3'>
+/** A `positionNode` for shapes that bend or move in the shader. `before` is where the point was a frame ago; without it, motion blur and anti-aliasing would think it flew in from its unbent place. */
+export const moved = (to: V3, before: V3 = to) => Fn((_: unknown, builder: { needsPreviousData: () => boolean }) => {
+  const at = vec3(to).toVar()
+  if (builder.needsPreviousData()) positionPrevious.assign(before === to ? at : before)
+  return at
+})() as unknown as V3
 /** Detail sits on the undeformed shape, so it doesn't swim when a potato squashes. */
 const at = (scale: number | V3) => positionGeometry.mul(scale as never) as unknown as V3
 const fbm = (p: V3, octaves = 3) => mx_fractal_noise_float(p, octaves, 2, .5, 1) as unknown as F
