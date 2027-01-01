@@ -3,6 +3,7 @@ import { createSeaSong, createSyneSong } from '~/games/auldlangsea/audio'
 import { createSparkSong } from '~/games/brightspark/audio'
 import { createCropSong } from '~/games/bumpercrop/audio'
 import { furrowSongs } from '~/games/deepfurrow/audio'
+import { createDigSong } from '~/games/digin/audio'
 import { starchSongs } from '~/games/heavystarch/audio'
 import { createPokerSong } from '~/games/poker/audio'
 import { getAudioEngine } from '../engine'
@@ -34,6 +35,7 @@ const songs = {
   brightspark: createSparkSong,
   bumpercrop: createCropSong,
   ...furrowSongs,
+  digin: createDigSong,
   ...starchSongs,
   poker: createPokerSong,
   escargo: createSnailSong,

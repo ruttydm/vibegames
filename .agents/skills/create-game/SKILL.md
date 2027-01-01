@@ -355,6 +355,12 @@ No text, gradients, filters or outlines in the art. The site prints the name and
 
 Also add `og.png`, 1200x630: the hero with the wordmark, the title and the tagline.
 
+Later, when the game plays well, make the three pictures that show when somebody points at its box. Say in
+`scripts/pictures/games.ts` how the game is played (`solo()` presses a button and plays along, `battle()` lets computers fight while a TV
+watches, `lab()` takes moments from a 3D lab) and run `bun scripts/pictures.ts $(dev url) your-game`. It writes a numbered sheet.
+`bun scripts/pictures.ts keep your-game 2 5 9` keeps three: different moments, full of action, readable at 300 pixels wide. No menus,
+no room codes, and only made-up names.
+
 ---
 
 ## Step 6: Wire Up in Game Page
@@ -377,6 +383,7 @@ teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
 - [ ] Renderer created at `app/games/[slug]/renderer.ts` (if canvas-based)
 - [ ] Vue component created at `app/components/game/[Name]Game.vue`
 - [ ] `thumbnail.svg`, `hero.svg` and `og.png` in `public/games/[slug]/`
+- [ ] `play-1.webp` to `play-3.webp` there too: the game while it is being played (`scripts/pictures.ts`)
 - [ ] Component wired in game page template
 - [ ] Keyboard controls work (arrows, WASD, Space, P/Escape)
 - [ ] Score emits correctly

@@ -4,7 +4,7 @@ import { copy, launch, step, type Field } from './field'
 export const LEVELS = [
   { name: 'Full', about: 'takes its time and misses a lot', tries: 3, slip: 0.16, dawdle: [2600, 4800] },
   { name: 'Peckish', about: 'a fair match', tries: 10, slip: 0.05, dawdle: [1500, 3200] },
-  { name: 'Starving', about: 'quick, and it sees you coming', tries: 26, slip: 0.012, dawdle: [700, 1700] }
+  { name: 'Starving', about: 'quick, and it sees you coming', tries: 20, slip: 0.012, dawdle: [700, 1700] }
 ] as const
 
 /** How far ahead it looks, in steps: three seconds, when most of a shot is over */

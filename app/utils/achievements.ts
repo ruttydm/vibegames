@@ -72,6 +72,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'asteroids.crumbs', game: 'asteroids', name: 'Down to crumbs', how: `Asteroids: score ${CRUMBS.toLocaleString('en')} in one game.`, have: ({ games }) => one((games.asteroids?.best ?? 0) >= CRUMBS) },
   { id: 'antcolony.hill', game: 'antcolony', name: 'Busy hill', how: 'Ant Colony: look after one colony for half an hour.', have: ({ games }) => one((games.antcolony?.longest ?? 0) >= HOUR / 2) },
   { id: 'overthetop.home', game: 'overthetop', name: 'Home at last', how: 'Over the Top: win the war.', have: ({ games }) => one(!!games.overthetop?.won) },
+  { id: 'digin.landlord', game: 'digin', name: 'Evicted', how: 'Dig In: close the last grave and beat the Landlord.', have: ({ games }) => one(!!games.digin?.won) },
   { id: 'whatgoesaround.orbit', game: 'whatgoesaround', name: 'Full orbit', how: 'What Goes Around: hold every world.', have: ({ games }) => one(!!games.whatgoesaround?.won) },
   { id: 'escargo.cup', game: 'escargo', name: 'Slow and steady', how: 'Escargo!: win the cup.', have: ({ games }) => one(!!games.escargo?.won) },
   { id: 'bumpercrop.feast', game: 'bumpercrop', name: 'Eyes and belly', how: 'Bumper Crop: get eight points out of one shot.', marks: ['feast'] },

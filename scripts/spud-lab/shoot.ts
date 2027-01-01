@@ -1,11 +1,12 @@
 /**
- * Look at a 3D scene without the site: bun scripts/spud-lab/shoot.ts <scenes.ts> [scene …] [--out=folder] [--size=1600x900] [--tier=high] [--frames=60] [--keep=folder] [--open]
+ * Look at a 3D scene without the site: bun scripts/spud-lab/shoot.ts <scenes.ts> [scene …] [--out=folder] [--size=1600x900] [--tier=high] [--frames=60] [--keep=folder] [--patience=40] [--open]
  * The file calls lab({ name: () => LabScene }). Each scene becomes a PNG; --open serves it to look at by hand.
  * --keep holds on to the browser's compiled shaders, which makes the next pictures much quicker.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { chrome, ON_LINUX } from '../pictures/browser'
 
 const args = process.argv.slice(2), flag = (key: string, other: string) => args.find(a => a.startsWith(`--${key}=`))?.split('=')[1] ?? other
 const [file, ...names] = args.filter(a => !a.startsWith('--')), out = resolve(flag('out', join(tmpdir(), 'spud-lab')))
@@ -41,18 +42,18 @@ const server = Bun.serve({
 })
 if (args.includes('--open')) console.log(`${server.url}?scene=${names[0] ?? ''}`)
 else {
-  const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  const browser = chrome(), graphics = ON_LINUX.length ? ON_LINUX : ['--use-angle=metal', '--enable-unsafe-webgpu'], patience = Number(flag('patience', '40'))
   const todo = names.length ? [...names] : ['']
   // Three at a time: more only makes the graphics card slower.
   await Promise.all([1, 2, 3].slice(0, Number(flag('jobs', '3'))).map(async (job) => {
     for (let name = todo.shift(); name !== undefined; name = todo.shift()) {
       const keep = flag('keep', ''), profile = keep ? join(resolve(keep), 'browser-' + job) : mkdtempSync(join(tmpdir(), 'spud-')), done = new Promise<void>(yes => waiting.set(name!, yes))
-      const view = Bun.spawn([chrome, '--headless=new', '--mute-audio', '--use-angle=metal', '--enable-unsafe-webgpu', '--hide-scrollbars', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1', `--user-data-dir=${profile}`, `--window-size=${size[0]},${size[1] + 140}`, `${server.url}?shot=1&frames=${flag('frames', '60')}&tier=${flag('tier', 'high')}&scene=${name}`], { stderr: 'ignore', stdout: 'ignore' })
+      const view = Bun.spawn([browser, '--headless=new', '--mute-audio', ...graphics, '--hide-scrollbars', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1', `--user-data-dir=${profile}`, `--window-size=${size[0]},${size[1] + 140}`, `${server.url}?shot=1&frames=${flag('frames', '60')}&tier=${flag('tier', 'high')}&scene=${name}`], { stderr: 'ignore', stdout: 'ignore' })
       const late = setTimeout(() => {
-        console.error(`${name}: no picture after 40 seconds`)
+        console.error(`${name}: no picture after ${patience} seconds`)
         failed = true
         waiting.get(name!)!()
-      }, 40000)
+      }, patience * 1000)
       await done
       clearTimeout(late)
       view.kill()

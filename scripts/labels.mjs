@@ -679,6 +679,46 @@ ${snail(92, 101, .8, B, -3)}
 ${snail(178, 146, 1.08, RED, -5)}`, 460)
 }
 
+// Dig In: one of you and one of them, each in a hole of their own, each with a shovel.
+{
+  const G = '#5d4a7a', FAR = '#4a3a66', E = '#7a4a2c', ED = '#54301f', B = '#2f6fd0', BL = '#6ea4f0', S = '#f2c196', Z = '#8fbf5a', ZD = '#5f8a3f', C = '#a8503c'
+  const shovel = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M-4-26H4V62H-4Z" fill="#c99255"/><path d="M-13-38H13V-29H-13Z" fill="#c99255"/><path d="M-17 58H17V80Q14 100 0 108Q-14 100-17 80Z" fill="#b9cbe0"/></g>`
+  const grave = (x, y, r, s = 1) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M-15 14V-20Q-15-38 0-38T15-20V14Z"/>`
+  const hole = (x, w) => `<ellipse cx="${x}" cy="140" rx="${w}" ry="15" fill="${INK}"/>`
+  // In front of whoever stands in the hole: the near edge, with the earth that came out of it
+  const edge = (x, w, t) => `<path d="M${x - w - 4} 141Q${x} 168 ${x + w + 4} 141L${x + w + 14} 190H${x - w - 14}Z" fill="${E}"/><path d="M${x - w} 142Q${x} 166 ${x + w} 142" fill="none" stroke="${ED}" stroke-width="5" stroke-linecap="round"/>${t}`
+  const eye = (x, y, r, dx, dy = 0) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${PAPER}"/><circle cx="${x + dx}" cy="${y + dy}" r="${f(r * .46)}" fill="${INK}"/>`
+  mkdirSync(`${out}/digin`, { recursive: true })
+  save('digin', 'A digger and a zombie look at each other, each from a hole of their own, under a big moon', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<circle cx="164" cy="62" r="52" fill="${SUN}"/><g fill="#e0a800"><circle cx="146" cy="44" r="8"/><circle cx="178" cy="34" r="5"/><circle cx="170" cy="62" r="6"/></g>
+<g fill="${PAPER}"><path d="${star(36, 30, 8)}${star(300, 62, 7)}${star(262, 18, 9)}"/></g>
+<g fill="${FAR}"><path d="M-900 132Q-500 108-180 122T80 118T340 112V180H-900Z"/>${grave(24, 112, -8)}${grave(300, 110, 7, 1.1)}<g data-hero>${grave(-60, 118, 5, .9)}${grave(-118, 120, -6)}</g></g>
+<path d="M-900 142Q-400 132 0 138T340 136V180H-900Z" fill="${E}"/><path d="M-900 142Q-400 132 0 138T340 136" fill="none" stroke="${INK}" stroke-width="4"/>
+${hole(96, 54)}${hole(232, 54)}
+${shovel(40, 62, -14)}
+<g stroke="${INK}" stroke-width="4" stroke-linejoin="round">
+<path d="M58 160Q56 118 82 112H112Q138 118 136 160Z" fill="${B}"/>
+<path d="M66 72Q64 116 96 118T128 72Z" fill="${S}"/>
+<path d="M58 72Q58 30 96 28T134 66V74H58Z" fill="${B}"/><path d="M104 74Q134 58 158 72Q150 82 128 80Z" fill="${INK}"/></g>
+<path d="M70 62Q72 40 92 38" fill="none" stroke="${BL}" stroke-width="7" stroke-linecap="round"/><circle cx="120" cy="52" r="6" fill="${SUN}"/>
+${eye(98, 88, 9.5, 4)}${eye(121, 88, 9.5, 4)}<path d="M104 106q7-4 14 0" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+<path d="M44 126Q40 112 50 108L60 112L58 134Z" fill="${S}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+${shovel(288, 60, 14)}
+<g stroke="${INK}" stroke-width="4" stroke-linejoin="round">
+<path d="M192 160Q190 120 216 114H246Q272 120 270 160Z" fill="${C}"/>
+<path d="M200 48L210 54L214 42L226 52L234 38L242 52L254 44L256 56L266 54Q272 84 264 104Q254 122 230 120Q206 120 202 100Q196 76 200 48Z" fill="${Z}"/></g>
+<path d="M201 50L210 56L214 44L226 54L234 40L242 54L254 46L256 58L265 56L266 70Q232 58 199 70Z" fill="${INK}"/>
+<path d="M258 74Q264 96 246 112" fill="none" stroke="${ZD}" stroke-width="7" stroke-linecap="round"/>
+<circle cx="208" cy="86" r="12" fill="${SUN}"/><circle cx="204" cy="86" r="4" fill="${INK}"/><circle cx="236" cy="84" r="8.500" fill="${SUN}"/><circle cx="233" cy="85" r="3.200" fill="${INK}"/>
+<path d="M206 106H242" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M214 106v7h6v-7zM230 106v5h5v-5z" fill="${PAPER}"/>
+<path d="M284 126Q288 112 278 108L268 112L270 134Z" fill="${Z}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+${edge(96, 54, '')}${edge(232, 54, '')}
+<path d="M-900 180V166Q-500 158-200 166T340 164V180Z" fill="${ED}"/>
+<path d="M128 154Q140 150 146 139Q152 129 164 130Q176 129 182 139Q188 150 200 154Q164 160 128 154Z" fill="${ED}"/>
+<g fill="${ED}"><circle cx="22" cy="152" r="4"/><circle cx="36" cy="158" r="2.500"/><circle cx="300" cy="150" r="4"/><circle cx="288" cy="159" r="2.500"/></g>`, 480)
+}
+
 // The random game of a game night: two dice in the air, with match heads for pips.
 {
   const G = '#2457c5', D = '#173b8a', W = '#eec88c'

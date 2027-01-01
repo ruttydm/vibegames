@@ -9,7 +9,7 @@ withDefaults(defineProps<{ game: Game; dim?: boolean; heading?: 'h2' | 'h3' }>()
 <template>
   <NuxtLink :to="gamePath(game)" class="box" :class="{ dim }">
     <div class="sleeve" :data-on="game.on" :style="{ '--ground': game.ground }">
-      <img :src="game.thumbnail" alt="" width="320" height="180">
+      <GameLabel :game="game" drifts />
       <div class="plate">
         <component :is="heading">{{ game.label }}</component>
         <span class="tagline">{{ game.tagline }}</span>
@@ -45,11 +45,6 @@ withDefaults(defineProps<{ game: Game; dim?: boolean; heading?: 'h2' | 'h3' }>()
   position: absolute;
   inset: 5px;
   pointer-events: none;
-}
-img {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 .plate {
   display: block;
