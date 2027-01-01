@@ -1,5 +1,5 @@
 import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, RenderPipeline, WebGPURenderer, type DirectionalLight, type PerspectiveCamera, type Scene, type Node } from 'three/webgpu'
-import { builtinAOContext, convertToTexture, float, int, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
+import { builtinAOContext, convertToTexture, float, int, mix, mrt, normalView, packNormalToRGB, roughness, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js'
@@ -8,6 +8,7 @@ import { film } from 'three/addons/tsl/display/FilmNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
 import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
+import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js'
 import { traa } from 'three/addons/tsl/display/TRAANode.js'
@@ -40,6 +41,8 @@ export interface Look {
   grain: number
   /** Motion blur, for slow motion: 0 is off, 1 a long shutter. Leave it out if you never use it. */
   smear?: number
+  /** Reflections on wet and polished things, 0 to 1. Roughness decides what is polished. Leave it out if you never use it. */
+  gloss?: number
 }
 const LOOK: Look = {
   exposure: 1, bloom: .22, rays: .35, raysColor: '#ffdca8', blur: 0, focus: 10, depth: 8, contact: .6,
@@ -71,7 +74,7 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
   // Everything in Look that is a plain number or colour in the shader
   const u = {
     bloom: uniform(0), rays: uniform(0), raysColor: uniform(new Color()), blur: uniform(0), focus: uniform(1), depth: uniform(1),
-    saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), smear: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
+    saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), smear: uniform(0), gloss: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
   }
   const pipeline = new RenderPipeline(renderer)
   let owned: { dispose?: () => void }[] = []
@@ -92,7 +95,7 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
     else {
       const pre = keep(pass(scene, camera))
       pre.transparent = false
-      pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), 1), velocity }))
+      pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), look.gloss === undefined ? 1 : roughness), velocity }))
       const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
       const normal = sample(uv => unpackRGBToNormal(packed.sample(uv).rgb))
       const shade = keep(ao(depth, normal as never, camera))
@@ -111,6 +114,15 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
         gi.aoIntensity.value = 0
         const clean = keep(temporalDenoise(gi.getGINode(), { depth, normal, camera, velocity: motion } as never))
         color = vec4(color.rgb.add((clean as unknown as Node<'vec4'>).rgb), color.a)
+      }
+      if (fancy && look.gloss !== undefined) {
+        const rough = packed.sample(screenUV).a, mirror = keep(ssr(beauty, depth, normal as never, { roughnessNode: rough, reflectNonMetals: true, camera } as never))
+        mirror.resolutionScale = .5
+        mirror.maxDistance.value = 6
+        mirror.thickness.value = .25
+        mirror.quality.value = .5
+        const facing = normal.sample(screenUV).z.clamp(0, 1), polish = smoothstep(.75, .2, rough).mul(facing.oneMinus().pow(3).mul(.65).add(.35)), seen = mirror as unknown as Node<'vec4'>
+        color = vec4(color.rgb.add(seen.rgb.mul(polish).mul(u.gloss)), color.a)
       }
       if (fancy && sun?.castShadow) {
         const shafts = keep(godrays(depth, camera, sun))
@@ -147,13 +159,15 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
     renderer.toneMappingExposure = look.exposure
     for (const key of ['bloom', 'rays', 'blur', 'focus', 'depth', 'saturation', 'contrast', 'vignette', 'grain'] as const) u[key].value = look[key]
     u.smear.value = look.smear ?? 0
+    u.gloss.value = look.gloss ?? 0
     for (const key of ['raysColor', 'shadows', 'lights'] as const) u[key].value.set(look[key])
     if (contact) contact.value = look.contact
   }
 
   // Resolution follows the frame time: first fewer pixels, then a lower tier.
   const most = Math.min(globalThis.devicePixelRatio || 1, tv ? 1.25 : 1.75)
-  let ratio = most, best = most, width = 0, height = 0, usual = 16, quick = 0, frames = 0, grew = false
+  const first = tier
+  let ratio = most, best = most, width = 0, height = 0, usual = 16, quick = 0, frames = 0, grew = false, climbs = 1
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h || (w === width && h === height)) return
@@ -176,13 +190,14 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
   }
   function judge(ms: number) {
     // The first frames compile shaders; a long frame is a tab that was away.
-    if (fixed || ++frames < 90 || ms > 200) return
+    if (fixed || ++frames < 240 || ms > 200) return
     // The usual frame, not the worst: half the frames late already looks like half the speed.
-    usual += (ms - usual) * .025
+    usual += (ms - usual) * .012
     quick = usual < 17.4 ? quick + 1 : 0
     if (usual > 20.5) {
       usual = 16
-      frames = 30
+      quick = 0
+      frames = 120
       // It grew and couldn't keep it up: stay at this size.
       if (grew) best = Math.max(.6, ratio * .9)
       grew = false
@@ -195,6 +210,12 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
       quick = 0
       grew = true
       scale(ratio * 1.1)
+    } else if (quick > 1200 && tier !== first && climbs) {
+      // Something else kept the computer busy, such as loading. One try at the better picture.
+      climbs--
+      quick = 0
+      frames = 120
+      setTier(TIERS[TIERS.indexOf(tier) - 1]!)
     }
   }
 
