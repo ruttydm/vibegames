@@ -18,12 +18,67 @@ function play(night: Night, slug: string) {
 }
 
 describe('game night', () => {
-  test('a shared-screen game cannot open a phone room', () => {
+  test('PIVOT! can be voted on, picked on TV with 0–2 phones, and opens a PIV room', () => {
+    const soloTv = evening(0, true)
+    soloTv.pick(TV_SEAT, 'pivot', 0)
+    expect(soloTv.view).toMatchObject({ phase: 'play', game: 'pivot', maker: TV_SEAT })
+
     const night = evening(2, true)
     night.choose(1, 'pivot', 0)
+    expect(night.view.guests[0]?.vote).toBe('pivot')
     night.pick(TV_SEAT, 'pivot', 0)
-    expect(night.view).toMatchObject({ phase: 'vote', end: 0 })
-    expect(night.view.guests[0]?.vote).toBeUndefined()
+    expect(night.view).toMatchObject({ phase: 'play', game: 'pivot', maker: TV_SEAT })
+    night.opened(TV_SEAT, 'PIV-AAAA')
+    expect(night.view).toMatchObject({ room: 'PIV-AAAA', end: 0 })
+
+    // Too many players for a 2-player room
+    const crowd = evening(3, true)
+    crowd.choose(1, 'pivot', 0)
+    crowd.pick(TV_SEAT, 'pivot', 0)
+    expect(crowd.view).toMatchObject({ phase: 'vote', end: 0 })
+    expect(crowd.view.guests[0]?.vote).toBeUndefined()
+  })
+
+  test('shared-screen games require a TV, play without a room timeout, and handle disconnects and transitions', () => {
+    const couch = () => [{ slug: 'couch', maxPlayers: 2, sharedScreen: true }, { slug: 'snake', maxPlayers: 16 }]
+    const phonesOnly = new Night('PLAY-NO-TV', () => 0, couch)
+    phonesOnly.online(phonesOnly.add('P1', 0)!, true, 0)
+    phonesOnly.online(phonesOnly.add('P2', 0)!, true, 0)
+    phonesOnly.choose(1, 'couch', 0)
+    expect(phonesOnly.view.guests[0]?.vote).toBeUndefined()
+    // Cannot adopt a shared-screen game without a TV
+    phonesOnly.adopt('couch', 'SNAK-AAAA', 0)
+    expect(phonesOnly.view.phase).toBe('vote')
+
+    const withTv = new Night('PLAY-TV', () => 0, couch)
+    withTv.online(TV_SEAT, true, 0)
+    for (let i = 1; i <= 4; i++) withTv.online(withTv.add('P' + i, 0)!, true, 0)
+    withTv.choose(1, 'couch', 0)
+    expect(withTv.view.guests[0]?.vote).toBe('couch')
+    withTv.pick(TV_SEAT, 'couch', 0)
+    expect(withTv.view).toMatchObject({ phase: 'play', game: 'couch', room: undefined, end: 0 })
+    // Ignores stray room opens and never times out waiting for a room code
+    withTv.opened(TV_SEAT, 'SNAK-AAAA')
+    expect(withTv.view.room).toBeUndefined()
+    expect(withTv.tick(60000)).toBe(false)
+    expect(withTv.view.phase).toBe('play')
+    withTv.done(TV_SEAT, 60000)
+    expect(withTv.view).toMatchObject({ phase: 'vote', played: ['couch'] })
+
+    // If the TV disconnects during the winner banner ('next'), fall back to vote instead of stranding phones
+    withTv.choose(1, 'couch', 70000)
+    withTv.tick(withTv.view.end)
+    expect(withTv.view).toMatchObject({ phase: 'next', game: 'couch' })
+    withTv.online(TV_SEAT, false, 71000)
+    withTv.tick(withTv.view.end)
+    expect(withTv.view).toMatchObject({ phase: 'vote', game: undefined })
+
+    // Taking another room from a shared-screen game records the shared-screen game in `played`
+    const singleTv = new Night('PLAY-ONE', () => 0, couch)
+    singleTv.online(TV_SEAT, true, 0)
+    singleTv.pick(TV_SEAT, 'couch', 0)
+    singleTv.take(TV_SEAT, 'snake', 'SNAK-BBBB', 1000)
+    expect(singleTv.view).toMatchObject({ phase: 'play', game: 'snake', room: 'SNAK-BBBB', played: ['couch'] })
   })
 
   test('its code opens the night', () => {

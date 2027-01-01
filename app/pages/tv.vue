@@ -12,11 +12,11 @@ const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const word = computed(() => {
   if (!night.value) return problem.value || 'Opening your game night…'
   if (night.value.phase === 'next') return 'This one won. Get ready…'
-  if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : 'Opening the room…'
+  if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : game.value?.sharedScreen ? 'Playing on this TV.' : 'Opening the room…'
   return left.value ? `Counting the votes in ${left.value}` : here.value.length ? 'Vote on your phone, or pick one here.' : 'Scan the code once. You stay together for every game.'
 })
 usePageTheme('drawer')
-useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones, or play PIVOT! with a shared mic.')
+useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones and go from game to game together.')
 
 onMounted(() => {
   const code = typeof route.query.join === 'string' ? route.query.join.toUpperCase() : undefined
@@ -64,12 +64,7 @@ function change() {
           <h1>{{ game?.title ?? 'What’s next?' }}</h1>
           <NuxtLink to="/" @click="leave">Exit <Icon name="mdi:close" /></NuxtLink>
         </header>
-        <p role="status">
-          {{ word }}
-          <NuxtLink v-if="!game && !here.length" to="/games/pivot?play=1&tv=1" @click="leave">
-            <Icon name="mdi:microphone" /> <u>Play PIVOT!</u> Two players, one shared mic, no phones.
-          </NuxtLink>
-        </p>
+        <p role="status">{{ word }}</p>
         <div v-if="game" class="winner">
           <img :src="game.thumbnail" alt="" width="320" height="180">
           <NightNext big />
