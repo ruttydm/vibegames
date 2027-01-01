@@ -1,3 +1,5 @@
+import type { Worn } from '../utils/levels'
+
 /** Games whose rooms run in step: the server deals out seeds and orders, and every browser plays the same battle. */
 
 /** What the host decides before a round; each game adds its own. */
@@ -9,7 +11,7 @@ export interface RoomState<S extends BattleSetup = BattleSetup> {
   code: string
   you: number
   host: number
-  people: { id: number; name: string }[]
+  people: { id: number; name: string; /** Only for who has an account */ worn?: Worn }[]
   /** TVs that show this room */
   screens: number
   running: boolean

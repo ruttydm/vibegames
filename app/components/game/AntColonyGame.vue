@@ -151,6 +151,8 @@ function loop(t: number) {
 }
 const { opened, ticket } = useNight()
 const { met } = useRatings()
+const plays = usePlays()
+watch(() => !g.value.speed || !g.value.hp, still => plays.rest('speed', still), { immediate: true })
 function connect(create: boolean) {
   if (socket) return
   error.value = ''
@@ -316,6 +318,7 @@ function keys(e: KeyboardEvent) {
   if (/^[1-6]$/.test(e.key)) select(Number(e.key) - 1)
 }
 onMounted(async () => {
+  if (!tv) plays.begin('antcolony')
   view = new View(canvas.value!.getContext('2d')!)
   restore()
   if (route.query.create === '1' || typeof route.query.join === 'string') {
@@ -336,6 +339,8 @@ onMounted(async () => {
   }
 })
 onBeforeUnmount(() => {
+  plays.leave()
+  plays.rest('speed', false)
   opened('antcolony')
   disposed = true
   save()

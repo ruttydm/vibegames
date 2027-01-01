@@ -47,7 +47,7 @@ let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0, d
 let counter: ReturnType<typeof setInterval> | undefined
 const held = new Set<string>()
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('mudcrowns', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('mudcrowns', {
   begin,
   play({ orders, hands }) {
     if (!feud) return
@@ -102,7 +102,7 @@ watch(setup, (next) => {
 
 function start() {
   if (room.value) return startRoom()
-  begin({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, LORDS), people: 1, setup: { ...setup }, team: 0, key: '' })
+  alone({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, LORDS), people: 1, setup: { ...setup }, team: 0, key: '' })
 }
 function begin(round: RoundStart<Setup>, returning = false) {
   halt()
@@ -643,7 +643,7 @@ function decide() {
   phase.value = 'over'
   clear()
   stopSong()
-  if (online.value) done()
+  done({ won })
   playSfx(won || tv ? 'mudcrowns.victory' : 'mudcrowns.defeat')
   const who = winners.length > 1 ? `${winners.slice(0, -1).join(', ')} and ${winners.at(-1)}` : winners[0]
   outcome.value = {

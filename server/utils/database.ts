@@ -27,7 +27,30 @@ const MIGRATIONS: [string, string][] = [
     account integer not null references accounts on delete cascade,
     used date not null default current_date
   );
-  create index sessions_account on sessions (account)`]
+  create index sessions_account on sessions (account)`],
+  ['003_plays', `alter table accounts add column sticks integer not null default 0 check (sticks >= 0);
+  create table plays (
+    id bigint generated always as identity primary key,
+    account integer not null references accounts on delete cascade,
+    game text not null check (length(game) between 1 and 40),
+    kind text not null check (kind in ('solo', 'public', 'private')),
+    people smallint not null check (people between 1 and 50),
+    seconds integer not null check (seconds between 0 and 604800),
+    ended text not null check (ended in ('won', 'lost', 'played', 'left')),
+    place smallint,
+    places smallint,
+    score integer,
+    sticks integer not null check (sticks >= 0),
+    ended_at timestamptz not null default now()
+  );
+  create index plays_account on plays (account, ended_at desc)`],
+  ['004_achievements', `alter table plays add column marks text[];
+  create table achievements (
+    account integer not null references accounts on delete cascade,
+    achievement text not null check (length(achievement) between 1 and 40),
+    got_at timestamptz not null default now(),
+    primary key (account, achievement)
+  )`]
 ]
 
 interface Options { /** Milliseconds before a question to the database is given up */ patience?: number; /** Between two tries to reach it */ pause?: number; schema?: string }

@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -53,14 +53,28 @@ assert.match(await get('/me'), /Your page/)
 assert.equal((await me('')).me, undefined)
 assert.equal((await account('new', {}, '', 'text/plain')).status, 415)
 assert.equal((await account('nothing', {})).status, 404)
+assert.equal((await fetch(new URL('/api/play/begin', base), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401)
+assert.ok([401, 503].includes((await fetch(new URL('/api/shelf', base), { signal })).status))
 assert.ok([401, 503].includes((await account('delete', { password: 'nine lives' })).status))
 if (process.env.DATABASE_URL) {
   const name = 'Smoke' + crypto.randomUUID().slice(0, 8), password = 'nine lives of a teapot', enter = async (deed, secret) => {
     const response = await account(deed, { name, password: secret }), [cookie] = response.headers.getSetCookie()
     return { status: response.status, cookie, token: cookie?.split(';')[0] }
   }
-  const made = await enter('new', password)
+  const pocket = [{ game: 'snake', kind: 'solo', people: 1, seconds: 384, ended: 'lost', at: Date.now() - 60000 }]
+  const first = await account('new', { name, password, pocket }), made = { status: first.status, cookie: first.headers.getSetCookie()[0], token: first.headers.getSetCookie()[0]?.split(';')[0] }
   assert.equal(made.status, 200)
+  // What a guest played comes along, and a game starts, goes on and ends.
+  assert.equal((await first.json()).me.sticks, 38)
+  const plays = async (deed, more = {}) => (await fetch(new URL('/api/play/' + deed, base), { method: 'POST', signal, headers: { 'content-type': 'application/json', cookie: made.token }, body: JSON.stringify({ game: 'poker', kind: 'public', people: 2, seconds: 3600, ended: 'won', ...more }) })).json()
+  const { id } = await plays('begin')
+  assert.match(id, /^[\w-]{36}$/)
+  assert.deepEqual(await plays('beat', { id }), {})
+  assert.deepEqual([await plays('end', { id: 'x' }), await plays('end', { id, seconds: 20 }), await plays('end', { id })], [{ gone: 'elsewhere' }, {}, { gone: 'here' }])
+  // Their own page has it, with the achievement it brought.
+  const shelf = await fetch(new URL('/api/shelf', base), { headers: { cookie: made.token }, signal }), { plays: played, got, last } = await shelf.json()
+  assert.match(shelf.headers.get('cache-control'), /no-store/)
+  assert.deepEqual([played, Object.keys(got), last.map(({ game, sticks }) => [game, sticks])], [1, ['first'], [['snake', 38]]])
   assert.match(made.cookie, /^__Host-player=.{43};.*Path=\/.*HttpOnly.*Secure.*SameSite=Lax/i)
   assert.equal((await me(made.token)).me.name, name)
   assert.deepEqual([(await enter('new', password)).status, (await enter('login', 'wrong words')).status], [409, 403])

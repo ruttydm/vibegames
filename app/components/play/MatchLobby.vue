@@ -25,7 +25,7 @@ const share = () => invite(`Play ${props.title} with me`, location.origin + publ
       <p class="clock" role="timer">Starts in <b>{{ left }}</b> s</p>
       <MatchDrawer :size="open.size" :people="people.length" />
       <ul>
-        <li v-for="(person, i) in people" :key="person.id"><i :style="{ background: inks[i] }" />{{ person.name }}{{ person.id === you ? ' (you)' : '' }}</li>
+        <li v-for="(person, i) in people" :key="person.id"><i :style="{ background: inks[i] }" />{{ person.name }}{{ person.id === you ? ' (you)' : '' }}<WornBy :id="person.id" /></li>
       </ul>
       <p class="dim">{{ rest ? `Computer players take ${rest === 1 ? 'the last place' : `the other ${rest} places`}, unless somebody comes in first.` : 'Everybody in this match is real.' }}</p>
       <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="share">{{ copied ? 'Link copied' : 'Bring a friend' }}</Button>
@@ -79,6 +79,9 @@ li {
   padding-block: 7px;
   border-top: 1px solid var(--color-stage-line);
   overflow-wrap: anywhere;
+}
+li .worn {
+  margin-left: auto;
 }
 i {
   flex: none;

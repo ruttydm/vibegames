@@ -83,7 +83,7 @@ function read() {
     about: slot < 0 ? '' : describe(w, side, slot)
   }
 }
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('overthetop', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('overthetop', {
   begin,
   play({ orders, hands }) {
     if (!war) return
@@ -125,7 +125,7 @@ watch(setup, (next) => {
 
 function start() {
   if (room.value) return startRoom()
-  begin({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, GENERALS), people: 1, setup: { ...setup }, team: 0, key: '' })
+  alone({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, GENERALS), people: 1, setup: { ...setup }, team: 0, key: '' })
 }
 function begin(round: RoundStart<Setup>, returning = false) {
   halt()
@@ -275,7 +275,7 @@ function decide() {
   wire.value = tale.value = ''
   chapter.value = undefined
   stopSong()
-  if (online.value) done()
+  done({ won: war.won === mySide.value })
   playSfx(war.won === mySide.value || tv ? 'overthetop.victory' : 'overthetop.defeat')
   outcome.value = ending(war, mySide.value, tv)
 }

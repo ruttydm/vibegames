@@ -15,7 +15,12 @@ const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, you, tv, leading, left, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<SnailView, undefined>('/snail', 'escargo')
+/** After the last race: by points, then wins, then who was ahead in the last one. */
+const ranking = ({ racers, places }: SnailView) => racers.slice().sort((a, b) => b.points - a.points || b.wins - a.wins || places.findIndex(({ id }) => id === a.id) - places.findIndex(({ id }) => id === b.id))
+const { view, you, tv, leading, left, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<SnailView, undefined>('/snail', 'escargo', (view, you) => {
+  const order = ranking(view), place = order.findIndex(({ id }) => id === you) + 1
+  return view.phase === 'podium' ? { won: place === 1, place, of: order.length, score: order[place - 1]?.points } : undefined
+})
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
@@ -72,7 +77,7 @@ const bots = computed(() => Math.min(PLAYERS - names.value.length, Math.max(view
 const order = computed(() => view.value?.race ? standings(view.value.race) : [])
 /** In the order of their turns, with what you want to know about them */
 const field = computed(() => view.value?.race?.snails.map(snail => ({ ...snail, ...racer(snail.id), ...order.value.find(({ id }) => id === snail.id)!, place: order.value.findIndex(({ id }) => id === snail.id) + 1 })) ?? [])
-const podium = computed(() => view.value?.racers.slice().sort((a, b) => b.points - a.points || b.wins - a.wins || view.value!.places.findIndex(({ id }) => id === a.id) - view.value!.places.findIndex(({ id }) => id === b.id)) ?? [])
+const podium = computed(() => view.value ? ranking(view.value) : [])
 const called = ({ id, name }: Pick<Racer, 'id' | 'name'>) => id === you.value ? 'You' : name
 
 const pass = computed(() => view.value && ticket(view.value.code))
@@ -214,7 +219,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
           <ul class="grid">
             <li v-for="i in PLAYERS" :key="i" :class="{ empty: i > view.people.length + bots, away: view.people[i - 1] && !view.people[i - 1]!.online }">
               <svg viewBox="-50 -56 100 108" aria-hidden="true"><SnailArt :ink="i - 1" /></svg>
-              <span><b>{{ view.people[i - 1]?.name ?? (i <= view.people.length + bots ? 'Computer' : 'Free') }}</b>{{ view.people[i - 1]?.id === you ? ' (you)' : '' }}</span>
+              <span><b>{{ view.people[i - 1]?.name ?? (i <= view.people.length + bots ? 'Computer' : 'Free') }}</b>{{ view.people[i - 1]?.id === you ? ' (you)' : '' }}</span><WornBy v-if="view.people[i - 1]" :id="view.people[i - 1]!.id" />
               <button v-if="leading && view.people[i - 1] && view.people[i - 1]!.id !== you" :aria-label="`Remove ${view.people[i - 1]!.name}`" @click="send({ remove: view.people[i - 1]!.id })"><Icon name="mdi:close" /></button>
             </li>
           </ul>
@@ -270,6 +275,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
             <div><strong>{{ i + 1 }}</strong><span>{{ one.points }} pts</span></div>
           </li>
         </ol>
+        <PlayHaul center />
         <div class="row">
           <Button v-if="leading" size="lg" icon="mdi:replay" @click="send({ again: true })">Race again</Button>
           <NightNext big /><NextUp v-if="stage" />

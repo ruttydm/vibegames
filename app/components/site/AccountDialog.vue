@@ -3,6 +3,7 @@ import { SHORTEST } from '~/utils/accounts'
 
 /** What we call you: a name for tonight, or an account of a name and a password. */
 const { playerName, setPlayerName, randomizeName } = usePlayer()
+const { waiting } = usePlays()
 const { open: ready, door, check, signUp, logIn } = useAccount()
 const draft = ref(''), name = ref(''), password = ref('')
 const problem = ref(''), where = ref<'name' | 'password'>('name'), busy = ref(false)
@@ -20,7 +21,7 @@ watch(door, (now, before) => {
 watch([name, password], () => {
   problem.value = ''
 })
-const title = computed(() => door.value === 'new' ? 'Keep your name' : door.value === 'login' ? 'Welcome back' : 'What should we call you?')
+const title = computed(() => door.value === 'new' ? 'Keep what you earn' : door.value === 'login' ? 'Welcome back' : 'What should we call you?')
 
 function save() {
   setPlayerName(draft.value)
@@ -60,7 +61,8 @@ async function enter() {
         </div>
       </form>
       <section v-if="ready" class="offer">
-        <p><b>Want to keep your name?</b> Make an account: a name and a password, no email. You never need one to play.</p>
+        <p><b>Want to keep your name?</b> Make an account: a name and a password, no email. Then your games give sticks that take you up a level, and you can earn achievements. You never need one to play.</p>
+        <p v-if="waiting" class="pocket"><MatchStick lit /><span><b>{{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }}</b> from games you played are waiting in this browser.</span></p>
         <div class="actions">
           <Button variant="line" icon="mdi:fire" @click="door = 'new'">Make an account</Button>
           <Button variant="line" @click="door = 'login'">Log in</Button>
@@ -69,7 +71,7 @@ async function enter() {
     </template>
 
     <form v-else-if="door" :key="door" novalidate @submit.prevent="enter">
-      <p v-if="door === 'new'" class="lead">A username and a password. That’s all we ask.</p>
+      <p v-if="door === 'new'" class="lead">A username and a password. That’s all we ask.<template v-if="waiting"> The {{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }} you already have come along.</template></p>
       <label for="account-name">Username</label>
       <input
         id="account-name" v-model="name" autofocus class="text-field" name="username" maxlength="16" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required
@@ -125,6 +127,20 @@ p {
   margin: 24px 0 0;
   padding-top: 18px;
   border-top: 2px solid;
+}
+.offer .pocket {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: var(--color-sulphur);
+  color: var(--color-ink);
+  border-radius: 4px;
+}
+.pocket .match {
+  width: 10px;
+  height: 42px;
+  margin-top: 10px;
 }
 .offer p {
   margin: 0 0 14px;

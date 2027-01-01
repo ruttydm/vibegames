@@ -26,6 +26,19 @@ const {
 const { active, ticket, opened } = useNight()
 const { look, met } = useRatings()
 onMounted(look)
+const plays = usePlays()
+/** The phones play; the TV only shows. */
+watch(() => s.value?.phase, (phase) => {
+  if (props.host || !phase || !me.value) return
+  if (phase === 'lobby') plays.leave()
+  else if (phase === 'final') plays.end(ranked(s.value!.guests.map(({ score }) => score), me.value?.score ?? 0))
+  else plays.begin('party', code)
+})
+watch(() => s.value?.paused !== null, still => plays.rest('table', still))
+onBeforeUnmount(() => {
+  plays.leave()
+  plays.rest('table', false)
+})
 watch(() => s.value?.guests.length, (guests) => met(guests ?? 1))
 const { playerName, known, initPlayer } = usePlayer()
 const pass = computed(() => ticket(code))
@@ -291,6 +304,7 @@ function release() {
         <button v-if="host" class="hot" @click="act('back')">Play again</button>
         <template v-else>
           <p>Cheers! Look up for the next show.</p>
+          <PlayHaul center />
           <RateGame game="party" center />
         </template>
       </main>

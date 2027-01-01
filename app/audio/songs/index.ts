@@ -12,6 +12,7 @@ import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
 import { createMudSong } from '~/games/mudcrowns/audio'
 import { createMessSong } from '~/games/notmymess/audio'
+import { peelSongs } from '~/games/peelout/audio'
 import { createRuleMess, createRuleSong } from '~/games/onemorerule/audio'
 import { createTopSong } from '~/games/overthetop/audio'
 import { createPromptWarsSong } from '~/games/promptwars/audio'
@@ -42,6 +43,7 @@ const songs = {
   lunar: createLunarSong,
   mudcrowns: createMudSong,
   notmymess: createMessSong,
+  ...peelSongs,
   onemorerule: createRuleSong,
   onemorerulemess: createRuleMess,
   overthetop: createTopSong,

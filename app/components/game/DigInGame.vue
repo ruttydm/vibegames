@@ -66,7 +66,7 @@ let walkPad: number | undefined
 const hands = new Hands()
 const seen = new Set<number>()
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, settled, start: startRoom, settle } = useBattle<Setup, Order>('digin', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone: play, done, order, advance, part, settled, start: startRoom, settle } = useBattle<Setup, Order>('digin', {
   begin,
   play({ orders, hands: turns }) {
     if (!game) return
@@ -85,6 +85,7 @@ const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, 
     Object.assign(setup, { bots: now.setup.bots, map: now.setup.map, hard: now.setup.hard })
   }
 })
+const plays = usePlays()
 const playing = computed(() => phase.value === 'play')
 const dealt = computed(() => JSON.stringify(desk.value?.hand ?? ''))
 /** Alone the cards open by themselves, and so they do by day. At night with friends you open them when you dare. */
@@ -146,13 +147,13 @@ function remember() {
 function start() {
   if (room.value) return startRoom()
   keep(undefined)
-  begin({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, HELPERS), people: 1, setup: { ...setup }, team: 0, key: '' })
+  play({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, HELPERS), people: 1, setup: { ...setup }, team: 0, key: '' })
 }
 /** Back to where you left. */
 function carry() {
   const { value: old } = run
   if (!old) return
-  begin({ seed: 1, names: rollCall([playerName.value], old.setup.bots, HELPERS), people: 1, setup: old.setup, team: 0, key: '', state: old.state } as RoundStart<Setup>)
+  play({ seed: 1, names: rollCall([playerName.value], old.setup.bots, HELPERS), people: 1, setup: old.setup, team: 0, key: '', state: old.state } as RoundStart<Setup>)
   banked = { ...old.banked }
 }
 function begin(round: RoundStart<Setup>, returning = false) {
@@ -312,6 +313,7 @@ function heard(item: News, now: number) {
   else if (what === 'won') {
     record()
     victory.value = true
+    if (!tv) plays.end({ won: true, score: game.night })
   }
   if (behind.value) return
   view?.tell(item, now)
@@ -377,12 +379,18 @@ function finish() {
   banner.value = undefined
   line.value = ''
   stopSong()
-  if (online.value) done()
-  else keep(undefined)
+  // Whoever stayed after the Landlord has won already.
+  done({ ...!game.won && { won: false }, score: game.night })
+  if (!online.value) keep(undefined)
   playSfx('digin.lost')
   outcome.value = { ...ending(game), ...sums(game, me), news: [...new Set(news)] }
 }
 
+/** After the Landlord it goes on for as long as you like. */
+function stay() {
+  victory.value = false
+  plays.begin('digin')
+}
 function toSetup() {
   store()
   halt()
@@ -767,7 +775,7 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
     <PlayCard v-else-if="victory && playing && !tv" over title="The ground is yours">
       <p>The last grave is closed, and the Landlord is under it. New ones will open tonight, if you like it here.</p>
       <template #actions>
-        <Button icon="mdi:shovel" @click="victory = false">Stay a while</Button>
+        <Button icon="mdi:shovel" @click="stay">Stay a while</Button>
         <Button variant="line" @click="emit('exit')">Go home</Button>
       </template>
     </PlayCard>

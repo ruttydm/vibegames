@@ -4,7 +4,7 @@ import { PUBLIC } from '~/utils/matches'
 /** Solo play and rooms live in the URL, so the back button leaves the game. */
 export function playsFromUrl({ params, query }: Pick<RouteLocationNormalizedLoaded, 'params' | 'query'>) {
   if (query.play === '1') return true
-  return ['snake', 'asteroids', 'antcolony', 'auldlangsea', 'brightspark', 'deepfurrow', 'digin', 'escargo', 'evosim', 'gutfeeling', 'heavystarch', 'liquidwar', 'lunar', 'mudcrowns', 'notmymess', 'onemorerule', 'overthetop', 'pivot', 'poker', 'promptwars', 'treadlightly', 'waterloo', 'whatgoesaround'].includes(String(params.slug)) && !!(query.join || query.create)
+  return ['snake', 'asteroids', 'antcolony', 'auldlangsea', 'brightspark', 'deepfurrow', 'digin', 'escargo', 'evosim', 'gutfeeling', 'heavystarch', 'liquidwar', 'lunar', 'mudcrowns', 'notmymess', 'onemorerule', 'overthetop', 'peelout', 'pivot', 'poker', 'promptwars', 'treadlightly', 'waterloo', 'whatgoesaround'].includes(String(params.slug)) && !!(query.join || query.create)
 }
 
 /** While the stage is up, the site chrome steps aside. */

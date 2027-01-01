@@ -27,7 +27,8 @@ let me = 0, watched = 0, names: string[] = [], frame = 0, last = 0, due = 0, ref
 let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
 const sprint = ref(false)
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
+const { mark } = usePlays()
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
   begin,
   play({ orders, hands }) {
     if (!battle) return
@@ -78,7 +79,7 @@ watch(setup, ({ field, bots }) => {
 
 function start() {
   if (room.value) return startRoom()
-  begin({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, RIVALS), people: 1, setup: { ...setup }, team: 0, key: '' })
+  alone({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, RIVALS), people: 1, setup: { ...setup }, team: 0, key: '' })
 }
 
 function begin(round: RoundStart<Setup>, returning = false) {
@@ -185,6 +186,7 @@ function refresh() {
   ghost.value = Math.ceil(mine.ghost / RATE)
   closing.value = battle.closing()
   if (!tv) emit('score', mine.score)
+  if (!tv && mine.body.length >= 40) mark('long')
 }
 
 function decide() {
@@ -193,7 +195,8 @@ function decide() {
   phase.value = 'over'
   letGo()
   stopSong()
-  if (online.value) done()
+  const place = table.value.findIndex(row => row.team === me) + 1
+  done({ won: won === -2 ? undefined : won === me, place, of: names.length, score })
   if (tv) {
     outcome.value = { title: names[won] + ' wins', text: 'Last snake moving' }
     return
@@ -213,7 +216,6 @@ function decide() {
     return
   }
   playSfx(won === me ? 'score.up' : 'game.over')
-  const place = table.value.findIndex(row => row.team === me) + 1
   outcome.value = won === me
     ? { title: 'Last snake moving', text: `You outlived ${names.length - 1} ${names.length === 2 ? 'other' : 'others'} and scored ${score}.` }
     : { title: `${names[won]} wins`, text: `You came in at number ${place} of ${names.length}. ${by < 0 ? 'A hedge got you.' : by === me ? 'You bit yourself.' : `${names[by]} got in your way.`}` }

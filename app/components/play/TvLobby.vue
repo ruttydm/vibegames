@@ -38,7 +38,7 @@ onMounted(() => {
         <h3 aria-live="polite">{{ count ? count + (count === 1 ? ' player' : ' players') + ' connected' : 'Waiting for phones…' }}</h3>
         <ul v-if="people?.length">
           <li v-for="(person, i) of people" :key="person.id">
-            <i v-if="inks?.[i]" :style="{ background: inks[i] }" />{{ person.name }}
+            <i v-if="inks?.[i]" :style="{ background: inks[i] }" />{{ person.name }}<WornBy :id="person.id" />
           </li>
         </ul>
         <slot />

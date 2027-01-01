@@ -153,7 +153,7 @@ const realClock = computed(() => {
         <h2>{{ sea.captains.length ? 'On board' : 'Waiting for captains' }}</h2>
         <ul :class="{ pairs: sea.captains.length > 4 }">
           <li v-for="captain in sea.captains" :key="captain.id" :data-on="look(captain.id).on" :style="{ background: look(captain.id).ink }" :class="{ away: !captain.online }">
-            <Icon :name="look(captain.id).icon" /> <b>{{ captain.name }}</b>
+            <Icon :name="look(captain.id).icon" /> <b>{{ captain.name }}</b><WornBy :id="captain.id" />
             <span v-if="captain.id === you">you</span><Icon v-else-if="captain.bot" name="mdi:robot" aria-label="computer" />
             <button v-if="leading && captain.id !== you" :aria-label="`Remove ${captain.name}`" @click="send({ remove: captain.id })"><Icon name="mdi:close" /></button>
           </li>
@@ -242,6 +242,7 @@ const realClock = computed(() => {
             <Icon :name="look(captain.id).icon" /> <b>{{ captain.id === you ? 'You' : captain.name }}</b> <span class="coins">{{ captain.coins }}</span>
           </li>
         </ol>
+        <PlayHaul center />
         <div class="row">
           <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
           <NightNext big /><NextUp v-if="stage" />

@@ -6,7 +6,7 @@ const deck = (y: number) => bar(40, y, 880, 20, WOOD) + line(`M40 ${y}H920M40 ${
 export const spud: Picture = {
   id: 'spud',
   title: 'Below decks',
-  games: ['heavystarch', 'deepfurrow'],
+  games: ['heavystarch', 'deepfurrow', 'peelout'],
   ground: '#3f5a66',
   on: 'paper',
   hole: [PAPER, 0.3],

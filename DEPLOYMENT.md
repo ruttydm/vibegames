@@ -12,7 +12,7 @@ minute and when it stops, and opens it again when somebody comes back. That fold
 moves to the next allocation with a release, but it is not a backup: after a lost host the wars are gone, and the
 game starts without them. The server keeps the newest 80 wars, for at most 30 days, so the folder stays below its 300 MB.
 
-Star ratings and accounts are kept for good. They live in the database `vibegames` of the shared PostgreSQL, whose
+Star ratings, accounts and what people with an account played are kept for good. They live in the database `vibegames` of the shared PostgreSQL, whose
 password is `DB_PASSWORD` in the Nomad Variable `nomad/jobs/vibegames-production`. The site makes its own tables when it
 starts. Without the variable, or while the database is away, the site runs, no stars show and everybody plays as a guest; it
 looks again every 30 seconds. It uses one connection of the two that the role may have; the other one is for the ranking.
