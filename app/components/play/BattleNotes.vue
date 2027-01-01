@@ -38,6 +38,7 @@ const emit = defineEmits<{ next: [] }>()
   cursor: default;
 }
 .note .rate {
+  grid-template-columns: 260px;
   margin-top: 0;
 }
 </style>
