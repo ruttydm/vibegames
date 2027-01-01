@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'heavystarch']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -450,6 +450,7 @@ async function playOnTv(game, setup, order) {
 }
 await Promise.all([
   playOnTv('asteroids', { bots: 0 }, 12),
+  playOnTv('heavystarch', { bots: 0, skill: 1, chapter: 0 }, 17),
   playOnTv('snake', { bots: 0, field: 'meadow' }, 3),
   playOnTv('waterloo', { bots: 0, field: 'ridge', skill: 1, together: false }),
   playOnTv('mudcrowns', { map: 'meadow', bots: 0, skill: 1, pact: 0 }, [8, 1]),
@@ -457,7 +458,7 @@ await Promise.all([
   playOnTv('treadlightly', { bots: 0, skill: 0 }, 12),
   playOnTv('liquidwar', { map: 'world1', bots: 0, rules: { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 } }, [40, 60])
 ])
-console.log('Two phones and a spectator TV synchronized in all seven battle games and started a rematch.')
+console.log('Two phones and a spectator TV synchronized in all eight battle games and started a rematch.')
 
 // A laptop plays and gets a TV halfway: the TV catches up, comes back after a drop, and can't look into public battles.
 {

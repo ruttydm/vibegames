@@ -409,6 +409,30 @@ const games: Game[] = [
     company: 'Two on one keyboard, online, or solo'
   },
   {
+    slug: 'heavystarch',
+    title: 'Heavy Starch',
+    label: 'Heavy Starch',
+    tagline: 'Two potatoes, two laptops, one TV',
+    description: 'You are a potato inside a walking war machine. Shovel coal, load shells and dodge what comes at you on the TV. Fight your brother for the driveway, then weld your two halves back together against the county.',
+    thumbnail: '/games/heavystarch/thumbnail.svg',
+    categories: ['strategy', 'shooter', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Arrow Keys / WASD', action: 'Walk and climb; down on a trapdoor to drop' },
+      { key: 'E', action: 'Pick up and load; hold it at a lever, the cannon or a fire' },
+      { key: 'Space', action: 'Jump; on the jump pad the whole machine jumps' },
+      { key: 'F', action: 'Throw what you carry, also through the hatch' },
+      { key: 'Tab', action: 'Without a TV: make the outside view big' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#e58a1f',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch'],
+    company: 'Solo or two laptops and a TV'
+  },
+  {
     slug: 'party',
     title: 'Midnight Fever',
     label: 'Midnight Fever',

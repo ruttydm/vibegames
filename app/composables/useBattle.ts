@@ -92,6 +92,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       due = 0
       heard = Infinity
       hooks.begin(message.start, away.value || !!message.start.late)
+      // The tab was already hidden in the lobby: the computer plays until you look.
+      if (document.hidden && !tv) link.send({ away: true })
     } else if ('missed' in message) {
       const { beats: count, log } = message.missed, from = beats.length
       for (let i = 0; i < count; i++) beats.push({ orders: [] })
@@ -217,6 +219,15 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     forget()
     online.value = false
   }
+  /** This screen can't show the game: step out, so nobody waits for it or looks at it. */
+  function giveUp(why: string) {
+    resign()
+    shown = undefined
+    room.value = null
+    link.close()
+    hooks.stop()
+    trouble.value = why
+  }
   /** Your browser saw the end. */
   function done() {
     link.send({ done: true, seed })
@@ -252,6 +263,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     due += ticks
     if (heard === Infinity) heard = now
     const until = performance.now() + 14
+    // Before the first old beat, or its bangs still sound.
+    behind.value = beats.length > 60 ? beats.length : 0
     for (; beats.length && (due >= 1 || (beats.length > 4 && performance.now() < until)); due = Math.max(0, due - 1)) hooks.play(beats.shift()!)
     if (!beats.length) due = Math.min(due, 1)
     behind.value = beats.length > 60 ? beats.length : 0
@@ -293,7 +306,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   return {
     tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
-    enter, create: openRoom, createWithTv, joinPublic, resign, done, order, advance, part,
+    enter, create: openRoom, createWithTv, joinPublic, resign, giveUp, done, order, advance, part,
     start: () => link.send({ start: true }),
     settle: (setup: S) => link.send({ setup })
   }

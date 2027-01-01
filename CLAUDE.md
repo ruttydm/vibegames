@@ -39,6 +39,16 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
 - `app/games/notmymess/` - Not My Mess: the TV is a street and each phone is a room under it. `air.ts` works out a whole flight when something is thrown, `engine.ts` holds the rules, `neighbours.ts` the computer neighbours; `street.ts` draws the TV, `den.ts` is the phone and its physics, `art.ts` all junk as path data (the label uses it too). The server only knows who has what; where junk lies in a room is the phone's own business. Shaft width on the TV equals screen width on the phone, so keep positions and sizes as parts of it
 - `app/games/treadlightly/` - Tread Lightly, for two: `engine.ts` holds the rules, what the Landlady hears and the computer tinker; `view.ts` draws it. It runs in step like the battles, but with two seats it stays out of `ROTATION`. Two people can also share one keyboard
+- `app/games/heavystarch/` - Heavy Starch (two laptops and a TV, 1v1 and co-op on the spud kit): `plan.ts` holds the decks, stations, shells and
+  how a potato moves, `engine.ts` the rules from practice to boss, `bot.ts` the computer, `script.ts` every word, `ahead.ts` draws your own potato before
+  the server answers, `inside.ts` the laptop's cutaway, `outside.ts` the TV's world and its cameras, `announcer.ts` turns what happens into words and
+  sounds per screen. An order is the keys you hold plus a count. Whoever presses nothing for a minute gets the computer's help
+  (`awake()`), and when nobody plays the story pauses. Never show on a laptop what winds up: that is what the TV is for. Look at any
+  moment with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/heavystarch.ts duel kip`
+- `app/games/spud/` - The 3D kit of the potato games, on Three.js' WebGPU renderer (WebGL 2 where that is missing): `stage.ts` the
+  renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
+  the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
+  `bun scripts/spud-lab/shoot.ts scripts/spud-lab/kit.ts face golden`; it writes a PNG per scene and prints the frame time
 - `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
@@ -83,7 +93,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker and Not My Mess also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess and Heavy Starch also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns, Over the Top and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.

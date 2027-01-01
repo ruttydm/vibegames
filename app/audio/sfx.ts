@@ -2,6 +2,7 @@ import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
 import { gutSfx } from '~/games/gutfeeling/audio'
+import { starchSfx } from '~/games/heavystarch/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { messSfx } from '~/games/notmymess/audio'
@@ -233,6 +234,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...pokerSfx,
   ...sandSfx,
   ...gutSfx,
+  ...starchSfx,
   ...mudSfx,
   ...messSfx,
   ...topSfx,

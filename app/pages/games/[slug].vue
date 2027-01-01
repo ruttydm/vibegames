@@ -21,9 +21,9 @@ const primary = computed(() => {
 })
 /** These take turns as the public battle. */
 const battles = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo']
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B' }
 /** You can add a TV to an open room of these. */
-const tvs = [...battles, 'asteroids', 'treadlightly']
+const tvs = [...battles, 'asteroids', 'treadlightly', 'heavystarch']
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -97,6 +97,7 @@ useHead({
     <LazyEvoSimGame v-else-if="slug === 'evosim'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
     <LazyAntColonyGame v-else-if="slug === 'antcolony'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
     <LazyLiquidWarGame v-else-if="slug === 'liquidwar'" @exit="leave" />
+    <LazyHeavyStarchGame v-else-if="slug === 'heavystarch'" @exit="leave" />
     <LazyLunarGame v-else-if="slug === 'lunar'" @score="score = $event" @exit="leave" />
     <LazyAuldLangSeaGame v-else-if="slug === 'auldlangsea'" @exit="leave" />
     <LazyPokerGame v-else-if="slug === 'poker'" @score="score = $event" @exit="leave" />

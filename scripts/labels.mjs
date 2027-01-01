@@ -499,6 +499,40 @@ ${pot(44, 128, -8)}${pot(41, 108, 6)}${pot(44, 88, -5)}${pot(40, 68, 9)}
 <ellipse cx="72" cy="83" rx="21" ry="5.500" fill="${INK}"/><path d="M58 82Q58 64 72 64T86 82Z" fill="${INK}"/><path d="M59 79H85" stroke="${T}" stroke-width="4"/><path d="M80 68L86 54" stroke="${INK}" stroke-width="2.500"/><circle cx="86" cy="52" r="6" fill="${PAPER}"/><circle cx="86" cy="52" r="2.500" fill="${SUN}"/>`, 620)
 }
 
+// Heavy Starch: a walking machine sawn in two, one brother on each half.
+{
+  const G = '#e58a1f', B = '#2166b8', BRASS = '#ffcf5e', SKIN = '#d9a05a', EARTH = '#8a3f16'
+  // One half, drawn as the red one: round hull on the left, saw cut on the right.
+  const half = (fill, dark, hat, mood) => {
+    const hull = 'M0 34L-8 42L0 50L-8 58L0 66L-8 74L0 82L-8 90L0 98L-8 106L0 114V124H-34Q-74 120-76 80Q-76 38-36 32Z'
+    return `<g stroke="${INK}" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-46 122L-56 146L-42 164" fill="none" stroke-width="15"/><path d="M-46 122L-56 146L-42 164" fill="none" stroke="${BRASS}" stroke-width="8"/>
+<path d="M-62 176V168Q-60 160-44 160Q-28 160-26 168V176Z" fill="${dark}"/>
+<path d="${hull}" fill="${INK}" transform="translate(0 4)"/><path d="${hull}" fill="${fill}"/>
+<path d="M-1 52H-4L-8 58L0 66L-8 74L0 82V84H-62" fill="none" stroke="${BRASS}" stroke-width="5"/>
+<circle cx="-34" cy="62" r="17" fill="${BRASS}"/><circle cx="-34" cy="62" r="11" fill="${PAPER}"/><circle cx="-30" cy="63" r="5" fill="${INK}"/>
+<path d="M-54 ${mood ? 50 : 44}L-18 ${mood ? 46 : 52}" stroke-width="6"/>
+<path d="M-64 94Q-44 112-2 112V98Q-36 98-56 88Z" fill="${INK}"/><path d="M-52 95V103M-40 99V108M-27 101V111M-14 101V112" stroke="${PAPER}" stroke-width="6" stroke-linecap="butt"/>
+<path d="M-80 66H-104V84H-80Z" fill="${dark}"/><path d="M-104 62H-112V88H-104Z" fill="${BRASS}"/>
+<path d="M-66 34V14H-54V32Z" fill="${BRASS}"/>
+<path d="M-34 34Q-44 24-41 10Q-38-4-26-4Q-13-4-11 10Q-9 26-20 34Z" fill="${SKIN}"/>${hat}
+<path d="M-12 16L4 8M-40 18L-50 ${mood ? 26 : 8}" fill="none" stroke-width="4.500"/></g>
+<g fill="${INK}"><circle cx="-26" cy="9" r="2.400"/><circle cx="-17" cy="9" r="2.400"/></g><path d="M-27 ${mood ? 19 : 17}q5 ${mood ? -5 : 5} 10 0" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`
+  }
+  const cap = `<path d="M-42 2Q-40-13-25-13Q-11-13-10 1Q-24-4-42 2Z" fill="${SUN}"/><path d="M-12 0L-1 1" stroke-width="5"/>`
+  const bowler = `<path d="M-40-1Q-40-18-26-18Q-12-18-12-1Z" fill="${INK}"/><path d="M-46-1H-6" stroke-width="5"/>`
+  const mesas = [[-690, 92, 130], [-470, 76, 110], [-270, 100, 150], [-60, 84, 90], [212, 78, 120]].map(([x, y, w]) => `<path d="M${x} 160L${x + 12} ${y}H${x + w - 14}L${x + w} 160Z"/>`).join('')
+  save('heavystarch', 'A walking machine sawn in two: a potato on the red half and a potato on the blue half shout at each other', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${RED}" opacity=".34">${mesas}</g>
+<circle cx="160" cy="58" r="44" fill="${SUN}"/>
+<path d="M-760 156h1100v60h-1100z" fill="${EARTH}"/><path d="M-760 156h1100" stroke="${INK}" stroke-width="4"/>
+<g transform="translate(136 0) translate(0 20) scale(.9)">${half(RED, '#9c1713', cap, 0)}</g>
+<g transform="translate(184 0) translate(0 20) scale(-.9 .9)">${half(B, '#123f7c', bowler, 1)}</g>
+<path d="${star(160, 92, 17, 8, .5)}" fill="${PAPER}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+<g fill="${PAPER}"><path d="M28 22q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1ZM276 14q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1Z"/></g>`, 470)
+}
+
 // Escargo!: two snails flat out, between a fence of matches and one that has caught fire.
 {
   const G = '#d3e97a', L = '#a9cf4e', B = '#2f6fd0', F = '#f0d3a8', W = '#eec88c'
