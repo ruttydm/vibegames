@@ -9,13 +9,19 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 404)
     return `There is no "${String(what).slice(0, 20)}". Commands: ${COMMANDS.join(', ')}`
   }
-  const size = Number(getHeader(event, 'content-length') ?? 0)
-  if (size > LIMITS.body) {
-    setResponseStatus(event, 413)
-    return 'Too much at once: 64 kB at most'
+  // Counted while it comes in, because not everybody says beforehand how long it is.
+  const parts: Buffer[] = []
+  let size = Number(getHeader(event, 'content-length') ?? 0)
+  if (size <= LIMITS.body) {
+    size = 0
+    for await (const part of event.node.req) {
+      size += part.length
+      if (size > LIMITS.body) break
+      parts.push(part)
+    }
   }
-  const raw = (await readRawBody(event, 'utf8')) ?? ''
-  if (raw.length > LIMITS.body) {
+  const raw = Buffer.concat(parts).toString('utf8')
+  if (size > LIMITS.body) {
     setResponseStatus(event, 413)
     return 'Too much at once: 64 kB at most'
   }

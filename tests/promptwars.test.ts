@@ -57,7 +57,7 @@ test('nobody hears about an enemy that is out of sight', () => {
   const said = [war.code(hidden), 'Br999'].map(code => desk.orders([{ to: '1/I', do: 'attack', target: code }], true).answers[0]!)
   expect(said.map(a => a.ok)).toEqual([false, false])
   expect(said[0]!.text.replaceAll(war.code(hidden), 'X')).toBe(said[1]!.text.replaceAll('Br999', 'X'))
-  expect(desk.estimate([hidden.x, hidden.y])).not.toContain(war.code(hidden))
+  expect(desk.estimate([hidden.x, hidden.y]).text).not.toContain(war.code(hidden))
 })
 
 test('no order, however strange, breaks the war', () => {
@@ -342,12 +342,12 @@ describe('what the playing agents asked for', () => {
   })
   test('estimates and places take corps and units', () => {
     const { war, desk } = fresh(), foe = war.of(1)[0]!
-    expect(desk.estimate('Cav')).toContain('Ours:')
-    expect(desk.estimate('Cav', war.code(foe))).toContain('I know of no enemy')
+    expect(desk.estimate('Cav').text).toContain('Ours:')
+    expect(desk.estimate('Cav', war.code(foe)).text).toContain('I know of no enemy')
     const mine = war.of(0).find(u => u.corps === 'Cav')!
     Object.assign(foe, { x: mine.x + 300, y: mine.y })
     run(war, 2)
-    const text = desk.estimate('Cav', war.code(foe))
+    const text = desk.estimate('Cav', war.code(foe)).text
     expect(text).toContain('Odds in an open fight')
     expect(text).toContain(war.code(foe))
   })
@@ -515,4 +515,68 @@ describe('money, towns and the chase', () => {
     run(war, 60)
     expect(war.works[0]!.built).toBe(1)
   })
+})
+
+describe('what the audit found', () => {
+  test('a rider who comes too late for one unit still reaches the others', () => {
+    const war = duel(7)
+    war.teams[0]!.hq.x = 1900
+    new Desk(war, { team: 0 }).orders([{ to: 'I', rules: [] }])
+    const [late, other] = war.riders[0]!.loads.flatMap(l => l.units).map(id => war.unit(id)!) as [typeof war.units[0], typeof war.units[0]]
+    late.gone = true
+    expect(other.rules).not.toEqual([])
+    run(war, 80)
+    expect(war.riders.every(r => r.back)).toBe(true)
+    expect(other.rules).toEqual([])
+  })
+
+  test('nobody draws more from the stores than there is', () => {
+    const war = duel(7), { store } = war.teams[0]!, town = war.towns.find(t => t.team === 0)!, foot = war.of(0).filter(u => u.kind === 0)
+    for (const t of war.towns) Object.assign(t, { trade: 'market', level: 0 })
+    town.buildings.hospital = 3
+    for (const u of foot) Object.assign(u, { x: town.x, y: town.y, men: 300, powder: 10, camp: false, rules: [] })
+    Object.assign(store, { men: 4, powder: 0.3 })
+    for (let i = 0; i < 40; i++) {
+      war.step()
+      expect(Math.min(store.men, store.powder)).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  test('the war is only won with every town, also those of nobody, unless the others give up', () => {
+    const win = () => {
+      const war = duel(7)
+      for (const t of war.towns) if (t.team === 1) t.team = 0
+      for (const u of war.of(1)) u.gone = true
+      return war
+    }
+    const war = win()
+    run(war, 2)
+    expect([war.won, war.towns.some(t => t.team < 0)]).toEqual([-1, true])
+    for (const t of war.towns) t.team = 0
+    run(war, 2)
+    expect(war.won).toBe(0)
+    const calm = duel(7)
+    calm.surrender(1)
+    expect(calm.won).toBe(0)
+  })
+
+  test('the clock can stand still, and an agent that waits still gets an answer; news and mistakes are told', async () => {
+    const ann = screen(), bo = screen()
+    await ann.say({ create: 'duel', level: 1, name: 'Ann' })
+    await bo.say({ join: ann.room.room.code, name: 'Bo' })
+    await ask(ann.token, 'join', { model: 'Test 1' })
+    await ann.say({ start: true })
+    await ask(ann.token, 'report')
+    const waiting = ask(ann.token, 'wait', { seconds: 30, quiet: true })
+    await ann.say({ pause: true })
+    expect((await waiting).text).toContain('paused')
+
+    for (let i = 0; i < 13; i++) await ann.say({ mark: { kind: 'pin', x: 1000 + i * 10, y: 1000 } })
+    expect((await ask(ann.token, 'report')).text).toContain('older ones')
+    expect((await ask(ann.token, 'report', { what: 'news' })).text).toContain('pin A')
+    expect((await ask(ann.token, 'report', { what: 'news' })).text).not.toContain('pin A')
+    expect((await ask(ann.token, 'estimate', { at: 'nowhere at all' })).ok).toBe(false)
+    expect((await ask(ann.token, 'estimate', { at: 'K7' })).ok).toBe(true)
+    for (const s of [ann, bo]) s.leave()
+  }, 15000)
 })

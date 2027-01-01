@@ -133,6 +133,8 @@ export interface Team {
   bled: Record<string, [number, number]>
   /** The war chest is empty and the army isn't paid */
   unpaid: boolean
+  /** Its player laid down the arms */
+  yielded?: boolean
   raised: number
   out: boolean
   numbers: Record<string, number>
@@ -333,7 +335,12 @@ export class War {
     return RIDE * (this.has(team, 'semaphore') ? 2 : 1)
   }
   private deliver(team: number, { units, parcel: { kind, order, when, each, rules, more, text } }: Load) {
-    const list = units.filter(id => !this.byId.get(id)?.gone)
+    // Who died while the rider was on the way isn't in the list of units any more.
+    const list = units.filter((id) => {
+      const u = this.byId.get(id)
+      return !!u && !u.gone
+    })
+    if (!list.length) return
     if (kind === 'rules') {
       for (const id of list) this.standing(this.byId.get(id)!, rules!, more)
     } else if (kind === 'plan') this.plans.push({ id: this.next++, team, units: list, when: when!, order: order!, born: this.tick, each: !!each, label: text })
@@ -1004,11 +1011,14 @@ export class War {
     for (const side of [0, 1]) {
       if (!this.teams.filter(t => t.side !== side).every(t => t.out)) continue
       if (!this.teams.some(t => t.side === side && !t.out)) continue
+      // Everything is everything: a town that nobody holds still has to be taken, unless the others gave up.
+      if (!this.towns.every(t => this.side(t) === side) && !this.teams.some(t => t.side !== side && t.yielded)) continue
       this.won = side
       this.tell('won', `${SIDES[side]} holds everything. The war is over.`, W / 2, H / 2, 3, -1, 10, true)
     }
   }
   surrender(team: number) {
+    this.teams[team]!.yielded = true
     for (const u of this.of(team)) u.gone = true
     const heir = this.teams.findIndex((t, i) => i !== team && t.side === this.teams[team]!.side && !t.out), winner = this.teams.findIndex((t, i) => i !== team && t.side !== this.teams[team]!.side && !t.out)
     for (const t of this.towns) if (t.team === team) Object.assign(t, { team: heir >= 0 ? heir : winner, jobs: [], taking: 0 })
@@ -1566,14 +1576,14 @@ export class War {
       const town = this.towns.find(t => this.side(t) === side && Math.hypot(t.x - u.x, t.y - u.y) < DEPOT), depot = this.works.some(w => w.kind === 'depot' && w.built >= 1 && this.side(w) === side && Math.hypot(w.x - u.x, w.y - u.y) < DEPOT)
       const { store } = this.teams[u.team]!
       if ((town || depot) && u.powder < 100 && quiet && store.powder >= 0.3) {
-        const add = Math.min(4, 100 - u.powder)
+        const each = armOf(u) === 'guns' ? 0.35 : 0.14, add = Math.min(4, 100 - u.powder, store.powder / each)
         u.powder += add
-        store.powder -= add * (armOf(u) === 'guns' ? 0.35 : 0.14)
+        store.powder = Math.max(0, store.powder - add * each)
       }
       if (town?.buildings.hospital && quiet && u.speed === 0 && u.men < u.most && store.men >= 4) {
-        const add = Math.min(u.most - u.men, 2.5 * town.buildings.hospital)
+        const add = Math.min(u.most - u.men, 2.5 * town.buildings.hospital, store.men)
         u.men += add
-        store.men -= add
+        store.men = Math.max(0, store.men - add)
       }
     }
     if ((u.id + this.tick) % 2 === 0 && !u.camp && !u.morph && this.land.ground(u.x, u.y) !== WATER && !this.bridged(u.x, u.y)) this.elbow(u, side)

@@ -634,9 +634,9 @@ export class Desk {
   }
 
   /** Numbers on both sides of a place, from what this side knows */
-  estimate(at: unknown, radius: unknown = 900): string {
+  estimate(at: unknown, radius: unknown = 900): Answer {
     try {
-      if (typeof radius === 'string' && !/^\d+ ?m?$/.test(radius.trim())) return this.duel(at, radius)
+      if (typeof radius === 'string' && !/^\d+ ?m?$/.test(radius.trim())) return { ok: true, text: this.duel(at, radius) }
       const { war } = this, spot = this.spot(at), [x, y] = war.where(spot), m = number(radius, 'radius', 100, 3000) ?? 900
       const close = (u: { x: number; y: number }) => Math.hypot(u.x - x, u.y - y) < m
       const ours = war.units.filter(u => !u.gone && war.side(u) === this.side && close(u)), seen = war.units.filter(u => !u.gone && war.side(u) !== this.side && war.visible(u, this.side) && close(u))
@@ -646,11 +646,11 @@ export class Desk {
         const [fx, fy] = facing(d)
         return war.land.high(x + fx * 250, y + fy * 250)
       }))
-      return [`Within ${m} m of ${squareOf(x, y)} [${Math.round(x)}, ${Math.round(y)}]:`, `Ours:  ${this.count(ours, true)}`, `Theirs, seen now: ${this.count(seen, false)}`, ghosts.length ? `Theirs, seen earlier: ${ghosts.length} units, about ${ghosts.reduce((s, [, g]) => s + g.men, 0)} men; last ${Math.round((war.tick - Math.max(...ghosts.map(([, g]) => g.tick))) / RATE)} s ago` : '',
+      return { ok: true, text: [`Within ${m} m of ${squareOf(x, y)} [${Math.round(x)}, ${Math.round(y)}]:`, `Ours:  ${this.count(ours, true)}`, `Theirs, seen now: ${this.count(seen, false)}`, ghosts.length ? `Theirs, seen earlier: ${ghosts.length} units, about ${ghosts.reduce((s, [, g]) => s + g.men, 0)} men; last ${Math.round((war.tick - Math.max(...ghosts.map(([, g]) => g.tick))) / RATE)} s ago` : '',
         `Odds in an open fight: ${!b ? 'nobody in sight to fight' : `${(a / b).toFixed(1)} to 1 for us`}${b ? ' (the one who attacks needs about 1.5; a square, a redoubt, a town or a hill makes the defender stronger)' : ''}`,
-        `Ground: ${['open', 'wood: slow, hides, no horse', 'river', 'town: cover'][ground]}, height ${Math.round(high)} m${high > around + 4 ? ', higher than everything around it' : high < around - 8 ? `, there is higher ground nearby (${Math.round(around)} m)` : ''}`].filter(Boolean).join('\n')
+        `Ground: ${['open', 'wood: slow, hides, no horse', 'river', 'town: cover'][ground]}, height ${Math.round(high)} m${high > around + 4 ? ', higher than everything around it' : high < around - 8 ? `, there is higher ground nearby (${Math.round(around)} m)` : ''}`].filter(Boolean).join('\n') }
     } catch (e) {
-      if (e instanceof Wrong) return e.message
+      if (e instanceof Wrong) return { ok: false, text: e.message }
       throw e
     }
   }

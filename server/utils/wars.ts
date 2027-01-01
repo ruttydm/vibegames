@@ -50,6 +50,8 @@ interface Room {
   seats: Seat[]
   screens: Map<Peer, Screen>
   waiters: Set<Waiter>
+  /** Ticks in a row that failed */
+  faults?: number
   timer?: ReturnType<typeof setInterval>
   /** Everybody's orders, for the TV and for the film afterwards */
   orders: Told[]
@@ -121,7 +123,22 @@ function drive(room: Room) {
     void store(room)
   }
 }
+/** One war that goes wrong must not take the others, or the whole site, along. */
 function beat(room: Room) {
+  try {
+    turn(room)
+    room.faults = 0
+  } catch (e) {
+    room.faults = (room.faults ?? 0) + 1
+    if (room.faults === 1) console.error(`Prompt Wars: ${room.code} stumbled:`, e)
+    if (room.faults < 25) return
+    room.paused = true
+    remind(room)
+    announce(room)
+    drive(room)
+  }
+}
+function turn(room: Room) {
   const { war } = room, from = performance.now()
   for (const { team, computer } of room.seats) if (computer) command(war, team, room.level)
   war.step()
@@ -288,8 +305,11 @@ export async function hear(peer: Peer, data: Record<string, unknown>, from: stri
     room.phase = 'war'
     war.tell('start', `The war begins. ${SIDES[0]} against the ${SIDES[1]}.`, W / 2, H / 2, 3, -1, 8, true)
     for (const s of room.seats) if (!s.computer) note(room, s, 'staff', 'The war has begun.')
-  } else if (typeof data.pause === 'boolean' && room.phase === 'war') room.paused = data.pause
-  else if (data.newToken === true) {
+  } else if (typeof data.pause === 'boolean' && room.phase === 'war') {
+    room.paused = data.pause
+    // The clock stands still, so nobody else tells the agents who wait.
+    remind(room)
+  }  else if (data.newToken === true) {
     // The old prompt stops working at once, and so do the helpers.
     for (const token of [mine.token, ...mine.helpers.map(h => h.token)]) keys.delete(token)
     Object.assign(mine, { token: seatOf(mine.team, false, room.code).token, helpers: [], heard: 0, model: '' })
@@ -335,15 +355,20 @@ function beatOnce(room: Room) {
 function refresh(room: Room, team: number) {
   for (const s of room.screens.values()) if (s.team === team) show(room, s)
 }
+async function makeWay() {
+  for (const old of [...rooms.values()].filter(r => !busy(r)).sort((a, b) => a.used - b.used).slice(0, Math.max(0, rooms.size - LIMITS.wars + 1))) await putAway(old)
+}
+/** Out of the memory, but never a war that is going on and couldn't be saved. */
+async function putAway(room: Room) {
+  const safe = await store(room)
+  if (!busy(room) && (safe || !DIR || room.phase !== 'war' || Date.now() - room.used > 24 * 3600000)) forget(room)
+}
 async function enter(peer: Peer, data: Record<string, unknown>, from: string) {
   if (typeof data.create === 'string') {
     if (!(data.create in MODES)) return
     if (!mayMake(from) || rooms.size >= LIMITS.wars + 20) return tell(peer, { error: 'busy' })
     // Make room: wars that nobody looks at go to the disk, or away.
-    for (const old of [...rooms.values()].filter(r => !busy(r)).sort((a, b) => a.used - b.used).slice(0, Math.max(0, rooms.size - LIMITS.wars + 1))) {
-      await store(old)
-      forget(old)
-    }
+    await makeWay()
     if (rooms.size >= LIMITS.wars || [...rooms.values()].filter(r => r.timer).length >= LIMITS.running) return tell(peer, { error: 'busy' })
     const level = [0, 1, 2].includes(data.level as number) ? data.level as number : 1, room = makeRoom(data.create as Mode, level)
     if (data.tv === true) return seat(room, peer, -1)
@@ -452,8 +477,10 @@ export async function agentCall(token: string, what: Command, args: Record<strin
       if (some) return fine([standing(), roll(war, team, some)].filter(Boolean).join('\n'))
       const names = text('corps').split(/\s*,\s*/).filter(Boolean), wanted = names.length ? names.map(n => n.replace(/^corps /i, '')) : undefined
       if (wanted && !war.of(team).some(u => wanted.includes(u.corps))) return no(`You have no corps "${names.join(', ')}". Your corps: ${[...new Set(war.of(team).map(u => u.corps))].join(', ')}`)
-      const answer = [standing(), report(war, team, what2!, what2 === 'news' && (args.old || room.phase === 'over') ? 0 : since, wanted ? wanted.filter(c => !corps || corps.includes(c)) : corps)].filter(Boolean).join('\n')
+      const answer = [standing(), report(war, team, what2!, what2 !== 'news' ? since : args.old || room.phase === 'over' ? 0 : mine.read[reader + ' news'] ?? 0, wanted ? wanted.filter(c => !corps || corps.includes(c)) : corps)].filter(Boolean).join('\n')
       if (what2 !== 'units') read()
+      // A summary leaves the older news out, so the news page remembers by itself what it has told.
+      if (what2 === 'news') mine.read[reader + ' news'] = mine.read[reader] ?? 0
       return fine(answer)
     }
     case 'map': {
@@ -496,7 +523,10 @@ export async function agentCall(token: string, what: Command, args: Record<strin
       const good = answers.filter(a => a.ok).length
       return { text: [`${dry ? 'DRY RUN, nothing was sent. ' : ''}${good} of ${answers.length} orders ${dry ? 'are right' : 'given'}${riders ? `, ${riders} rider${riders > 1 ? 's' : ''}` : ''}${dry ? '' : `, ${war.teams[team]!.riders} riders free`}. War time ${clockOf(war.tick)}`, standing(), ...answers.map((a, i) => `${i + 1}. ${a.ok ? 'ok   ' : 'WRONG'} ${a.text}`)].filter(Boolean).join('\n'), ok: ok || good > 0, status: ok || good > 0 ? 200 : 400 }
     }
-    case 'estimate': return fine(desk.estimate(text('at') || undefined, text('against') || text('radius') || undefined))
+    case 'estimate': {
+      const { ok, text: words } = desk.estimate(text('at') || undefined, text('against') || text('radius') || undefined)
+      return ok ? fine(words) : no(words)
+    }
     case 'wait': {
       const until = text('until'), cond = until ? desk.try(() => desk.when(until)) : undefined
       if (typeof cond === 'string') return no(cond)
@@ -509,6 +539,7 @@ export async function agentCall(token: string, what: Command, args: Record<strin
         const waiter: Waiter = {
           at: Date.now(), until: Date.now() + seconds * 1000,
           done(answer) {
+            clearTimeout(late)
             room.waiters.delete(waiter)
             gone?.removeEventListener('abort', stop)
             resolve(answer)
@@ -536,7 +567,8 @@ export async function agentCall(token: string, what: Command, args: Record<strin
             return now >= waiter.until ? '' : undefined
           }
         }
-        const stop = () => waiter.done('')
+        // Whatever happens to the clock of the war, nobody waits longer than they asked.
+        const late = setTimeout(() => waiter.done(''), seconds * 1000 + 1500), stop = () => waiter.done('')
         gone?.addEventListener('abort', stop)
         const same = [...room.waiters].filter(w => owners.get(w) === token)
         if (same.length >= LIMITS.waits) same[0]!.done('')
@@ -669,25 +701,29 @@ async function tidy() {
   }
 }
 if (DIR) setInterval(() => void tidy().catch(e => console.warn('Prompt Wars could not tidy its folder:', (e as Error).message)), 3600000).unref?.()
-const writing = new Map<string, Promise<void>>()
-async function store(room: Room) {
+const writing = new Map<string, Promise<boolean>>()
+/** True when the war is safe, or when there is nothing in it to keep. One save at a time for each war. */
+async function store(room: Room): Promise<boolean> {
   room.saved = Date.now()
-  if (!DIR || (room.phase === 'lobby' && !room.seats.some(s => s.heard))) return
-  await writing.get(room.code)
-  const { code, mode, level, phase, paused, war, seats, orders, film, every } = room
-  const job = (async () => {
-    try {
-      const path = join(DIR, code + '.json')
-      await writeFile(path + '.new', JSON.stringify({ format: FORMAT, code, mode, level, phase, paused, war: war.save(), seats, orders, film, every }), { mode: 0o600 })
-      await rename(path + '.new', path)
-      stored.add(code)
-    } catch (e) {
-      console.warn(`Prompt Wars could not save ${code}:`, (e as Error).message)
-    }
-  })()
-  writing.set(code, job)
-  await job
-  writing.delete(code)
+  if (room.phase === 'lobby' && !room.seats.some(s => s.heard)) return true
+  if (!DIR) return false
+  const job = (writing.get(room.code) ?? Promise.resolve(true)).then(() => write(room))
+  writing.set(room.code, job)
+  const safe = await job
+  if (writing.get(room.code) === job) writing.delete(room.code)
+  return safe
+}
+async function write(room: Room) {
+  const { code, mode, level, phase, paused, war, seats, orders, film, every } = room, path = join(DIR, code + '.json')
+  try {
+    await writeFile(path + '.new', JSON.stringify({ format: FORMAT, code, mode, level, phase, paused, war: war.save(), seats, orders, film, every }), { mode: 0o600 })
+    await rename(path + '.new', path)
+    stored.add(code)
+    return true
+  } catch (e) {
+    console.warn(`Prompt Wars could not save ${code}:`, (e as Error).message)
+    return false
+  }
 }
 const loading = new Map<string, Promise<Room | undefined>>()
 async function find(code: string): Promise<Room | undefined> {
@@ -695,6 +731,10 @@ async function find(code: string): Promise<Room | undefined> {
   if (room) return room
   await opened
   if (!stored.has(code)) return
+  // Opening old wars must not fill the memory.
+  await makeWay()
+  if (rooms.size >= LIMITS.wars + 20) return
+  if (rooms.has(code)) return rooms.get(code)
   const now = loading.get(code) ?? (async () => {
     try {
       const d = JSON.parse(await readFile(join(DIR, code + '.json'), 'utf8'))
@@ -715,6 +755,8 @@ async function find(code: string): Promise<Room | undefined> {
 /** Before the server stops */
 export async function storeAll() {
   await Promise.all([...rooms.values()].filter(r => r.phase !== 'over').map(store))
+  // A war that just ended may still be on its way to the disk.
+  await Promise.all(writing.values())
 }
 // Wars that nobody has looked at for a while leave the memory when they are safe on disk.
 setInterval(() => {
@@ -722,7 +764,7 @@ setInterval(() => {
     if (busy(room)) continue
     drive(room)
     const away = Date.now() - room.used
-    if (away > 30 * 60000 && (stored.has(room.code) || room.phase !== 'war' || away > 24 * 3600000)) void store(room).then(() => busy(room) || forget(room))
+    if (away > 30 * 60000) void putAway(room)
   }
 }, 60000).unref?.()
 
