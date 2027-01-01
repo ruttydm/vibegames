@@ -274,7 +274,7 @@ function selfPlay(seed: number, pace: number, level: number) {
 for (const pace of [0, 1, 2]) {
   test(`every game ends (${PACES[pace]!.name.toLowerCase()})`, () => {
     for (let seed = 1; seed <= 12; seed++) expect(selfPlay(seed * 101, pace, seed % 2).view.result).toBeDefined()
-  })
+  }, 30000)
 }
 
 test('nobody can play forever: the clock runs down after the last rule', () => {

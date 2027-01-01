@@ -1,5 +1,5 @@
-import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RendererUtils, RenderPipeline, type RenderTarget, WebGPURenderer, type DirectionalLight, type Object3D, type Scene, type Node } from 'three/webgpu'
-import { builtinAOContext, convertToTexture, float, int, mix, mrt, normalView, packNormalToRGB, pass, roughness, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
+import { Color, MathUtils, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RendererUtils, RenderPipeline, type RenderTarget, Vector4, WebGPURenderer, type DirectionalLight, type Object3D, type PassNode, type Scene, type Node } from 'three/webgpu'
+import { builtinAOContext, convertToTexture, float, int, mix, mrt, normalView, output, packNormalToRGB, pass, roughness, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js'
@@ -59,10 +59,14 @@ export interface StageOptions {
   tier?: Tier
   /** A TV is big and far away: more pixels are wasted on it. */
   tv?: boolean
+  /** For a game that draws a lot, or two windows on one computer: cheaper contact shadows and shafts of light that look nearly the same */
+  thrifty?: boolean
+  /** The graphics card gave up while playing. Nothing is drawn from here on. */
+  lost?: () => void
 }
 
 /** Renderer, post-processing and quality control for one canvas. */
-export async function createStage({ canvas, scene: first, camera: eye, sun: shine, look: wanted, tier: fixed, tv }: StageOptions) {
+export async function createStage({ canvas, scene: first, camera: eye, sun: shine, look: wanted, tier: fixed, tv, thrifty, lost }: StageOptions) {
   let scene = first, camera = eye, sun = shine
   const look: Look = { ...LOOK, ...wanted }
   const renderer = new WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -70,6 +74,13 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   renderer.shadowMap.type = PCFShadowMap
   renderer.toneMapping = NeutralToneMapping
   await renderer.init()
+  if (lost) {
+    const tell = renderer.onDeviceLost.bind(renderer)
+    renderer.onDeviceLost = (info) => {
+      tell(info)
+      lost()
+    }
+  }
   const native = 'isWebGPUBackend' in renderer.backend, { device } = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone: () => Promise<void> } } }
   let tier: Tier = fixed ?? (native ? 'high' : 'medium')
   // Everything in Look that is a plain number or colour in the shader
@@ -88,6 +99,9 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   const main = pass(scene, lens), pre = pass(scene, lens)
   pre.transparent = false
   const polished = look.gloss !== undefined
+  // One small shader for depth, direction and movement, instead of every material a second time. Reflections need to know what is rough.
+  const plain = thrifty && !polished ? new MeshBasicNodeMaterial() : undefined
+  if (plain) simply(pre, plain)
   pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), polished ? roughness : 1), velocity }))
   const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
   const normal = sample(uv => unpackRGBToNormal(packed.sample(uv).rgb)), shade = ao(depth, normal as never, lens)
@@ -112,9 +126,36 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     RendererUtils.restoreRendererState(renderer, state)
   }
 
+  /** Draw this pass with the plain material. Three takes over what moves the corners, but not which sides show nor what is cut out. */
+  function simply(pre: PassNode, plain: MeshBasicNodeMaterial) {
+    pre.overrideMaterial = plain
+    const update = pre.updateBefore.bind(pre)
+    pre.updateBefore = (at) => {
+      const before = renderer.getRenderObjectFunction()
+      renderer.setRenderObjectFunction((object, scene, camera, geometry, material, ...rest) => {
+        plain.side = material.side
+        // Holes are in its own shader
+        if (material.alphaTest > 0) scene.overrideMaterial = null
+        renderer.renderObject(object, scene, camera, geometry, material, ...rest)
+        scene.overrideMaterial = plain
+      })
+      try {
+        return update(at)
+      } finally {
+        renderer.setRenderObjectFunction(before)
+      }
+    }
+  }
+
+  /** A second camera, for a picture in the picture */
+  let second: PerspectiveCamera | undefined
+  const frame = uniform(new Vector4(0, 0, .25, .25))
+  /** Its own kind of target. Otherwise the two passes share their shaders, and each throws away those of the other in every frame. One for good: three.js remembers every one it sees. */
+  const apart = mrt({ output })
+
   /** Picks the chain for this scene, and builds it when it is the first of its kind. */
   function build() {
-    const shafts = look.rays > 0 && sun?.castShadow ? sun : undefined, soft = look.blur > 0, smear = look.smear !== undefined, key = `${shafts?.uuid}/${soft}/${smear}`
+    const shafts = look.rays > 0 && sun?.castShadow ? sun : undefined, soft = look.blur > 0, smear = look.smear !== undefined, key = `${shafts?.uuid}/${soft}/${smear}/${second?.uuid}`
     chain = chains.get(key) ?? link(shafts, soft, smear)
     chains.delete(key)
     chains.set(key, chain)
@@ -138,13 +179,13 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     }
     const fancy = tier === 'film' || tier === 'high'
     passes.push(main)
-    shade.resolutionScale = fancy ? 1 : .5
+    shade.resolutionScale = !fancy ? .5 : thrifty ? .7 : 1
     shade.useTemporalFiltering = fancy
     blank = false
     let color: Node<'vec4'>
     if (tier === 'low') color = main.getTextureNode() as unknown as Node<'vec4'>
     else {
-      passes.push(pre)
+      if (!plain) passes.push(pre)
       const beauty = main.getTextureNode()
       color = beauty as unknown as Node<'vec4'>
       if (tier === 'film') {
@@ -171,6 +212,10 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
         shafts.density.value = .5
         shafts.maxDensity.value = .55
         const even = keep(bilateralBlur(shafts.getTextureNode()))
+        if (thrifty) {
+          shafts.raymarchSteps.value = 28
+          Object.assign(even, { resolutionScale: .5 })
+        }
         color = vec4(color.rgb.add((even.getTextureNode() as unknown as Node<'vec4'>).r.mul(u.rays).mul(u.raysColor)), color.a)
       }
       if (fancy) {
@@ -181,7 +226,19 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
       }
     }
     const halo = keep(bloom(color as never, 1, .65, 1.05))
-    let rgb = color.rgb.add((halo as unknown as Node<'vec4'>).rgb.mul(u.bloom)) as Node<'vec3'>
+    let bright = color.rgb as Node<'vec3'>
+    if (second) {
+      const other = keep(pass(scene, second))
+      passes.push(other)
+      other.setResolutionScale(.5)
+      other.setMRT(apart)
+      // No size, no work
+      const update = other.updateBefore.bind(other)
+      other.updateBefore = at => frame.value.z ? update(at) : undefined
+      const at = screenUV.sub(frame.xy).div(frame.zw), inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(at.y.lessThan(1))
+      bright = mix(bright, (other.getTextureNode() as unknown as { sample: (uv: unknown) => Node<'vec4'> }).sample(at.clamp(0, 1)).rgb, float(inside as never)) as never
+    }
+    let rgb = bright.add((halo as unknown as Node<'vec4'>).rgb.mul(u.bloom)) as Node<'vec3'>
     // Grade: split toning, contrast around middle grey, saturation, then the corners
     const grey = luminance(rgb)
     rgb = rgb.mul(mix(u.shadows, u.lights, smoothstep(0, .7, grey))) as never
@@ -309,7 +366,13 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   }
   /** The sun's shadows are redrawn every second frame: nobody sees the difference, and it is a third of the work. */
   let turn = 0, lit = sun
+  /** Other lights with a shadow. Every camera shares their shadow maps, drawn once a frame. */
+  let lamps: DirectionalLight[] = []
   function shadows() {
+    for (const { shadow } of lamps) {
+      shadow.autoUpdate = false
+      shadow.needsUpdate = true
+    }
     if (sun !== lit) turn = 0
     lit = sun
     if (!sun?.castShadow) return
@@ -331,6 +394,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     throw error
   }
   let flash = 0, flashed = 0
+  let gone = false
   return {
     renderer, look, native,
     get tier() { return tier },
@@ -353,6 +417,36 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
       frames = 0
     },
     /**
+     * After building or changing the scene: make all its shaders side by side, and draw it once. Without this the first frame makes them one by one.
+     * Waits no longer than a few seconds: a browser that never answers gets a slow first frame instead of none.
+     */
+    async ready() {
+      build()
+      aim()
+      lamps = []
+      scene.traverse((o) => {
+        if ('isLight' in o && o.castShadow && o !== sun) lamps.push(o as DirectionalLight)
+      })
+      const hide = reveal(), made = Promise.all(chain.passes.map(pass => pass.compileAsync(renderer)))
+      hide()
+      let late: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([made, new Promise((done) => {
+        late = setTimeout(done, 8000)
+      })])
+      clearTimeout(late)
+      // The effects and the shadows have shaders of their own, and only a real frame builds those.
+      if (width && !gone) draw()
+    },
+    /** A second camera in a corner of the picture, in parts of the screen from the top left. Without a camera it goes away. */
+    async inset(camera?: PerspectiveCamera) {
+      if (camera === second) return
+      second = camera
+      if (camera) await this.ready()
+      else build()
+    },
+    /** Where the second picture is: left, top, width, height. Without a width it isn't drawn. */
+    frame: frame.value,
+    /**
      * Let the computer make the shaders in the background, for instance while people are still in a lobby. It keeps them, so the real stage starts at once.
      * Don't count on it: with three screens on one computer Chrome sometimes never finishes.
      */
@@ -370,7 +464,9 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
       draw()
     },
     dispose() {
+      gone = true
       drop()
+      plain?.dispose()
       for (const node of [main, pre, shade]) node.dispose()
       renderer.dispose()
     }

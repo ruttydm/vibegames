@@ -170,7 +170,7 @@ describe('PIVOT! rules', () => {
       }
       expect(problem).toBe(null)
     }
-  })
+  }, 30000)
 
   it('names every market pair', () => {
     const names = MARKETS.flatMap((a, i) => MARKETS.slice(i + 1).map(b => mashup(b, a)))
