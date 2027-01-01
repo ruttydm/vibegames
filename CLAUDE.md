@@ -136,8 +136,8 @@ Game components in `app/components/game/` must:
 
 - A result asks "How was Snake?" with five stars, and after a tap for a few words. `PlayCard` with `over` has it already; a game
   with its own last screen puts `<RateGame />` after its buttons (`center` when that screen is centred, `--star: var(--color-sulphur)`
-  on a dark ground). Players who are out of a public match get them next to
-  "Next match", since most don't wait for the end. It never shows on a shared TV and never moves the buttons. A game without an end needs nothing: after
+  on a dark ground). Whoever is out while the others play on gets the stars right away, since most don't wait for the end and only winners
+  would rate. `BattleNotes` has them as one row (`slim`), because people still watch the game behind it. It never shows on a shared TV and never moves the buttons. A game without an end needs nothing: after
   a few minutes of play the stars are on the game's own page.
 - A new kind of room tells `useRatings().met(count)` how many people are in it; `useTable()` and `useBattle()` do that.
 - We keep the game, the stars, the words, the version, solo, public or private, how many people, and a random number from the

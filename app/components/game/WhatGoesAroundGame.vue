@@ -688,7 +688,7 @@ onBeforeUnmount(() => {
             <li v-for="row in standing" :key="row.id" :class="{ out: row.out !== undefined }"><i :style="{ background: ink(row.id) }" /><span>{{ row.id === you ? 'You' : row.name }}</span><b>{{ row.out !== undefined ? 'out' : `${row.worlds} of ${view.worlds.length}` }}</b></li>
           </ol>
           <p v-if="me?.out !== undefined" class="dim">Your last world is gone. Stay and see who gets it.</p>
-          <template v-if="stage && me?.out !== undefined"><div class="row"><NextUp /></div><RateGame /></template>
+          <template v-if="me?.out !== undefined"><div v-if="stage" class="row"><NextUp /></div><RateGame /></template>
         </template>
       </aside>
 

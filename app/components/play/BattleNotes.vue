@@ -12,7 +12,7 @@ const emit = defineEmits<{ next: [] }>()
     <NextUp v-if="open" small />
     <Button v-else-if="alone" icon="mdi:replay" @click="emit('next')">New round</Button>
     <!-- Many go on from here and never see the result. -->
-    <RateGame v-if="open" class="rate" />
+    <RateGame slim />
   </div>
   <p v-else-if="relieved" class="note" role="status">{{ yours }}</p>
 </template>
@@ -37,8 +37,15 @@ const emit = defineEmits<{ next: [] }>()
   border-radius: 4px;
   cursor: default;
 }
-.note .rate {
-  grid-template-columns: 260px;
-  margin-top: 0;
+/* The words of a rating open below it; what is beside it stays where it is. */
+div.note {
+  align-items: start;
+}
+@media (min-width: 900px) {
+  div.note > p {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+  }
 }
 </style>

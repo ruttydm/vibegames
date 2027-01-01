@@ -4,8 +4,9 @@ import { LONGEST } from '~/utils/ratings'
 /**
  * "How was Snake?" and five stars, for a result. One tap saves; a few words are up to you.
  * It keeps its height whatever you do, so nothing around it moves, and it stays away from a shared TV.
+ * `slim` is one row, for somebody who is out and may still be watching: the words open below it, and close again.
  */
-const props = defineProps<{ /** Another game than the one of this page */ game?: string; center?: boolean }>()
+const props = defineProps<{ /** Another game than the one of this page */ game?: string; center?: boolean; slim?: boolean }>()
 const route = useRoute()
 const slug = props.game ?? String(route.params.slug)
 // "How was Escargo?", not "How was Escargo!?"
@@ -19,7 +20,7 @@ const step = ref<'ask' | 'tell' | 'told'>('ask')
 const words = ref('')
 const problem = ref('')
 const field = ref<HTMLInputElement>()
-const line = computed(() => step.value === 'told' ? 'Thanks, that helps!' : own.value ? `Your stars for ${title}` : `How was ${title}?`)
+const line = computed(() => step.value === 'told' ? 'Thanks, that helps!' : own.value ? props.slim ? 'Your stars' : `Your stars for ${title}` : `How was ${title}?`)
 
 async function tap(star: number, event: MouseEvent) {
   own.value = star
@@ -48,18 +49,20 @@ async function send() {
 
 <template>
   <!-- Games listen to the whole window; what you type here is not for them. -->
-  <section v-if="open && !shared && title" class="rate" :class="{ center }" :aria-label="`Rate ${title}`" @keydown.stop @keyup.stop>
+  <section v-if="open && !shared && title" class="rate" :class="{ center, slim }" :aria-label="`Rate ${title}`" @keydown.stop @keyup.stop>
+    <p v-if="slim" class="top" role="status">{{ line }}</p>
     <form v-if="step === 'tell'" class="top" @submit.prevent="send">
       <input ref="field" v-model="words" class="text-field" :maxlength="LONGEST" autocomplete="off" enterkeyhint="send" placeholder="What would make it better?" aria-label="What would make it better?" :aria-describedby="`rate-${slug}`" @keydown.esc="field?.blur()">
       <button class="send" :disabled="!words.trim()" aria-label="Send"><Icon name="mdi:send" /></button>
+      <button v-if="slim" type="button" class="send shut" aria-label="No thanks" @click="step = 'ask'"><Icon name="mdi:close" /></button>
     </form>
-    <p v-else class="top" role="status">{{ line }}</p>
+    <p v-else-if="!slim" class="top" role="status">{{ line }}</p>
     <div class="stars" role="group" :aria-label="`Stars for ${title}`" @pointerleave="over = 0">
       <button v-for="star in 5" :key="star" type="button" :class="{ lit: star <= (over || own) }" :aria-label="star === 1 ? '1 star' : `${star} stars`" :aria-pressed="star === own" @pointerenter="over = $event.pointerType === 'mouse' ? star : 0" @click="tap(star, $event)">
         <Icon :name="star <= (over || own) ? 'mdi:star' : 'mdi:star-outline'" />
       </button>
     </div>
-    <p :id="`rate-${slug}`" class="hint" :role="problem ? 'alert' : undefined">{{ problem || (step === 'tell' ? 'Saved. Please leave out names and personal things.' : '') }}</p>
+    <p v-if="!slim || step === 'tell'" :id="`rate-${slug}`" class="hint" :role="problem ? 'alert' : undefined">{{ problem || (step === 'tell' ? 'Saved. Please leave out names and personal things.' : '') }}</p>
   </section>
 </template>
 
@@ -133,13 +136,44 @@ async function send() {
   line-height: 20px;
   white-space: nowrap;
 }
+/* One row: the question and the stars. The rest comes below, so nothing that was there moves. */
+.rate.slim {
+  grid-template: 48px / minmax(0, 1fr) auto;
+  gap: 0 8px;
+  width: 390px;
+  max-width: 100%;
+  margin-top: 0;
+}
+.slim p.top {
+  grid-area: 1 / 1;
+  font-size: 16px;
+  text-align: left;
+}
+.slim .stars {
+  grid-area: 1 / 2;
+}
+.slim .stars button {
+  width: 44px;
+  height: 44px;
+  font-size: 32px;
+}
+.slim form.top {
+  grid-area: 2 / 1 / 3 / 3;
+}
+.slim .hint {
+  grid-area: 3 / 1 / 4 / 3;
+  padding-bottom: 4px;
+}
+.shut {
+  border-color: transparent;
+}
 /* A dark ground sets --star to sulphur. */
 .stars .lit {
   color: var(--star, currentColor);
 }
 /* A phone on its side: less air, and one row where there is the width. */
 @media (max-height: 480px) and (min-width: 560px) {
-  .rate {
+  .rate:not(.slim) {
     grid-template-rows: 44px 44px 18px;
     margin-top: 4px;
   }
