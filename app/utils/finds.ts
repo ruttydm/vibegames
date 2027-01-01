@@ -45,7 +45,8 @@ export const PICTURE_OF: Record<string, [id: string, title: string] | undefined>
   evosim: ['shallow', 'The shallow end'],
   pivot: ['garage', 'Worth a billion'],
   brightspark: ['exam', 'The control group'], gutfeeling: ['exam', 'The control group'],
-  party: ['saturday', '1:47 a.m.']
+  party: ['saturday', '1:47 a.m.'],
+  digin: ['plot', 'Somebody’s coming up']
 }
 
 /** A browser keeps a drawing for a week, so raise the number when drawings that people have change. */
