@@ -255,6 +255,31 @@ const games: Game[] = [
     company: 'Solo, online or in one room'
   },
   {
+    slug: 'promptwars',
+    title: 'Prompt Wars',
+    label: 'Prompt Wars',
+    tagline: 'Your agent commands, you lead',
+    description: 'A grand war in the age of Napoleon, fought by AI agents. Bring your own: copy one prompt, and your agent commands every battalion, battery and rider. You watch from above, draw on the map and say what you want.',
+    thumbnail: '/games/promptwars/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'coop',
+    controls: [
+      { key: 'Your agent', action: 'Gives every order, from the command line or over MCP' },
+      { key: 'Drag / Wheel', action: 'Look around and zoom' },
+      { key: 'Tap / click', action: 'See a unit, or the name of a place' },
+      { key: 'Pin, line, area', action: 'Draw on the map; your agent knows them by letter' },
+      { key: 'Q / E', action: 'Turn the camera' },
+      { key: 'H / Space', action: 'My army, and where something happened' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 4,
+    ground: '#fdfaf0',
+    on: 'ink',
+    plays: ['tv', 'touch', 'mouse', 'keyboard'],
+    company: 'Solo or online'
+  },
+  {
     slug: 'auldlangsea',
     title: 'Auld Lang Sea',
     label: 'Auld Lang Sea',

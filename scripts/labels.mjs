@@ -515,6 +515,26 @@ ${put('sneaker', 92, 54, 29, -28)}${put('duck', 256, 48, 27, 16)}${put('pizza', 
 <g data-label fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M262 34l14-10M272 52l17-3M258 16l6-13"/></g>`, 460)
 }
 
+// Prompt Wars: a command line in a bicorne. The cursor is the face.
+{
+  const B = '#20398f', G = '#ffcf21', Y = '#e0a800'
+  const man = (x, y) => `<path d="M${x - 5} ${y}v-15h10v15z" fill="${B}"/><path d="M${x - 5} ${y - 7}h10v2h-10z" fill="${PAPER}"/><circle cx="${x}" cy="${y - 19}" r="4" fill="#f2c196"/><path d="M${x - 5} ${y - 20}v-8h10v8z" fill="${INK}"/><path d="M${x + 7} ${y - 3}V${y - 40}" stroke="${INK}" stroke-width="2.200" stroke-linecap="round"/>`
+  const ranks = (from, n, y) => Array.from({ length: n }, (_, i) => man(from + i * 21, y)).join('')
+  const hat = 'M52 88Q66 70 84 50Q112 8 176 8Q240 8 268 50Q286 70 300 88Q272 82 246 74Q176 58 106 74Q80 82 52 88Z'
+  save('promptwars', 'A computer terminal in a Napoleonic bicorne, with a line of soldiers in front', `
+<path fill="#fdfaf0" d="M0 0h320v180H0z"/>
+<g data-hero transform="translate(0 54) scale(.72)">${ranks(-640, 36, 172)}</g>
+<path d="M96 176Q96 138 130 132H222Q256 138 256 176V190H96Z" fill="${INK}" transform="translate(0 4)"/><path d="M96 176Q96 138 130 132H222Q256 138 256 176V190H96Z" fill="${B}"/><path d="M150 132H202L190 190H162Z" fill="${PAPER}"/>
+<g fill="${G}" stroke="${INK}" stroke-width="2.500"><path d="M88 158Q88 142 108 140L126 146L122 160Z"/><path d="M264 158Q264 142 244 140L226 146L230 160Z"/></g>
+<path d="M92 160v12M100 162v12M108 162v12M116 162v12M260 160v12M252 162v12M244 162v12M236 162v12" stroke="${Y}" stroke-width="4" stroke-linecap="round"/>
+<rect x="110" y="62" width="132" height="82" rx="9" fill="${INK}"/><rect x="118" y="68" width="116" height="68" rx="4" fill="#1a2c26"/>
+<path d="M134 92L154 106L134 120" fill="none" stroke="${G}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M166 120H204" stroke="${G}" stroke-width="10" stroke-linecap="round"/>
+<path d="${hat}" fill="${INK}"/><path d="M62 82Q108 60 176 58Q244 60 290 82" fill="none" stroke="${G}" stroke-width="5" stroke-linecap="round"/>
+<path d="M118 32Q138 18 164 16" fill="none" stroke="#3a4262" stroke-width="7" stroke-linecap="round"/>
+<circle cx="226" cy="40" r="17" fill="${B}"/><circle cx="226" cy="40" r="11.500" fill="${PAPER}"/><circle cx="226" cy="40" r="6" fill="${RED}"/>
+<g data-label>${ranks(20, 3, 172)}${ranks(276, 3, 172)}</g>`, 470)
+}
+
 // Gut Feeling: a row of sheep under two suns. One of them is not a sheep.
 {
   const one = (k, x, y, s, more) => draw({ k, x, y, s, ...more })

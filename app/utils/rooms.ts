@@ -22,6 +22,7 @@ export function roomPath(input: string): string | null {
   if (/^TOP-[A-Z0-9]{4}$/.test(code)) return `/games/overthetop?join=${code}`
   if (/^SPUD-[A-Z0-9]{4}$/.test(code)) return `/games/heavystarch?join=${code}`
   if (/^PEEL-[A-Z0-9]{4}$/.test(code)) return `/games/peelout?join=${code}`
+  if (/^WAR-[A-Z0-9]{4}$/.test(code)) return `/games/promptwars?join=${code}`
   if (/^MOON-[A-Z0-9]{4}$/.test(code)) return `/games/lunar?join=${code}`
   if (/^PIV-[A-Z0-9]{4}$/.test(code)) return `/games/pivot?join=${code}`
   const party = code.match(/^(?:PRTY-)?([A-Z0-9]{4})$/)
