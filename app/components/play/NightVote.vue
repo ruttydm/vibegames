@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { misfit } from '~/utils/night'
+
+/** Tonight's games with the votes on them. On a phone you vote; on the TV you pick at once. */
+const { night, me, tv, vote, pick } = useNight()
+const games = useGames().getMultiplayerGames()
+const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
+const rows = computed(() => games.map((game) => {
+  const voters = here.value.filter(guest => guest.vote === game.slug), why = misfit(game, here.value.length, !!night.value?.tv)
+  // The remote may pick a game before everybody is in.
+  return { game, voters, why, shut: tv.value ? !night.value || here.value.length > (game.maxPlayers ?? 1) : !!why, mine: me.value?.vote === game.slug, last: night.value?.played.at(-1) === game.slug }
+}))
+const most = computed(() => Math.max(0, ...rows.value.map(({ voters }) => voters.length)))
+const grid = ref<HTMLElement>()
+/** A remote control only has arrows. */
+function move(event: KeyboardEvent) {
+  const all = [...grid.value!.querySelectorAll('button')], i = all.indexOf(document.activeElement as HTMLButtonElement)
+  if (i < 0) return
+  const columns = all.filter(one => one.offsetTop === all[0]!.offsetTop).length
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key]
+  if (!step) return
+  event.preventDefault()
+  for (let j = i + step; all[j]; j += step) if (!all[j]!.disabled) return all[j]!.focus()
+}
+onMounted(() => tv.value && grid.value?.querySelector('button')?.focus({ preventScroll: true }))
+</script>
+
+<template>
+  <div ref="grid" class="games" :class="{ tv }" role="group" aria-label="Choose the next game" @keydown="move">
+    <button
+      v-for="{ game, voters, why, shut, mine, last } in rows"
+      :key="game.slug"
+      :data-on="game.on"
+      :style="{ '--ground': game.ground }"
+      :class="{ mine, ahead: most && voters.length === most }"
+      :disabled="shut"
+      :aria-pressed="tv ? undefined : mine"
+      @click="tv ? pick(game.slug) : vote(game.slug)"
+    >
+      <img :src="game.thumbnail" alt="" width="320" height="180">
+      <span class="name">
+        <strong>{{ game.label }}</strong>
+        <small>{{ why || (last ? 'Just played' : `Up to ${game.maxPlayers}`) }}</small>
+      </span>
+      <span v-if="voters.length" class="votes"><b><span class="sr-only">Votes: </span>{{ voters.length }}</b><span v-if="tv" class="who">{{ voters.map(({ name }) => name).join(', ') }}</span></span>
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+.games.tv {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: min(1.4vw, 2.2vh);
+}
+button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: var(--ground);
+  color: var(--on);
+  border: 4px solid var(--color-ink);
+  border-radius: 4px;
+}
+button:disabled {
+  opacity: 0.45;
+}
+button:not(:disabled):is(:hover, :focus-visible),
+.tv button:focus {
+  outline: 4px solid var(--color-paper);
+  outline-offset: 0;
+}
+.mine,
+.ahead {
+  border-color: var(--color-match);
+}
+img {
+  width: 100%;
+  height: auto;
+}
+.tv img {
+  aspect-ratio: 16 / 7;
+  object-fit: cover;
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 7px 9px 8px;
+  line-height: 1.15;
+}
+.tv .name {
+  font-size: clamp(13px, 1.15vw, 2.1vh);
+  padding-block: 0.3em 0.35em;
+}
+strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+small {
+  font-size: 0.94em;
+  font-weight: 700;
+}
+.votes {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  max-width: calc(100% - 12px);
+  background: var(--color-match);
+  color: var(--color-paper);
+  border-radius: 4px;
+  padding: 2px 9px;
+  font-size: 18px;
+}
+.tv .votes {
+  font-size: clamp(16px, 1.3vw, 2.4vh);
+}
+.who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
-import { roomPath } from '~/utils/rooms'
 
 const props = defineProps<{ code?: string; count: number; people?: { id: number; name: string }[]; inks?: string[]; tip?: string; problem?: string }>()
 const game = useGames().getGameBySlug(String(useRoute().params.slug))!
+const { ticket } = useNight()
+/** The code of the evening, or of this room alone */
+const pass = computed(() => props.code ? ticket(props.code) : undefined)
 const qr = ref('')
 const address = ref('')
 onMounted(() => {
   address.value = location.host + '/multiplayer'
-  watch(() => props.code, async code => {
-    const path = code && roomPath(code)
+  watch(() => pass.value?.path, async path => {
     qr.value = path ? await QRCode.toDataURL(location.origin + path, { width: 480, margin: 4 }) : ''
   }, { immediate: true })
 })
@@ -27,7 +28,7 @@ onMounted(() => {
       <div class="ticket">
         <h2>Scan to play</h2>
         <img v-if="qr" :src="qr" alt="Scan with your phone to join this game">
-        <strong>{{ code }}</strong>
+        <strong>{{ pass?.code }}</strong>
         <p>Or enter this code at<br>{{ address }}</p>
       </div>
       <section>

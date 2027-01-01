@@ -149,6 +149,7 @@ function loop(t: number) {
   }
   frame = requestAnimationFrame(loop)
 }
+const { opened, ticket } = useNight()
 function connect(create: boolean) {
   if (socket) return
   error.value = ''
@@ -165,7 +166,10 @@ function connect(create: boolean) {
       leave()
       return
     }
-    if (msg.code) code.value = msg.code
+    if (msg.code) {
+      code.value = msg.code
+      if (create) opened('antcolony', msg.code, tv)
+    }
     if (typeof msg.count === 'number') {
       count.value = msg.count
       if (tv && !count.value) online.value = false
@@ -197,6 +201,7 @@ function startRoom() {
   socket?.send(JSON.stringify({ start: true }))
 }
 function leave() {
+  opened('antcolony')
   const old = socket
   socket = undefined
   old?.close()
@@ -329,6 +334,7 @@ onMounted(async () => {
   }
 })
 onBeforeUnmount(() => {
+  opened('antcolony')
   disposed = true
   save()
   socket?.close()
@@ -571,7 +577,7 @@ onBeforeUnmount(() => {
             <button :disabled="join.trim().length !== 6" @click="connect(false)">Join room</button>
           </template>
           <template v-else>
-            <h3>{{ code }}</h3>
+            <h3>{{ ticket(code).code }}</h3>
             <p>{{ count }} / 4 players · {{ online ? 'Playing' : 'Share this code before starting' }}</p>
             <button v-if="!online" @click="startRoom">Start together</button>
             <button @click="leave">Leave room</button>

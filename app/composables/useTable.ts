@@ -14,6 +14,9 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   let seat: { code: string; ticket: string } | undefined
   let offset = 0, retry: ReturnType<typeof setTimeout> | undefined
   let fallback: (() => void) | undefined
+  const evening = useNight()
+  /** This screen opened the room for others, so it tells the game night about it. */
+  let made = false
 
   const link = useGameRoom<News<View, Mine>>(path, (message) => {
     heard?.(message.view, view.value)
@@ -24,6 +27,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     you.value = message.you
     lead.value = message.lead
     fallback = undefined
+    if (made) evening.opened(game, message.view.code, message.you === -1)
     seat = { code: message.view.code, ticket: message.ticket }
     try {
       sessionStorage.setItem(SEAT, JSON.stringify(seat))
@@ -48,8 +52,14 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   function send(message: object) {
     link.send({ ...message, serial: view.value?.serial })
   }
-  const create = (hello: { tv?: boolean; solo?: boolean } = {}) => link.open({ create: true, name: playerName.value, ...hello })
-  const join = (code: string) => link.open({ join: code, name: playerName.value })
+  function create(hello: { tv?: boolean; solo?: boolean } = {}) {
+    made = !hello.solo
+    link.open({ create: true, name: playerName.value, ...hello })
+  }
+  function join(code: string) {
+    made = false
+    link.open({ join: code, name: playerName.value })
+  }
   /** Take the old seat again after a reload; otherwise do `other`. */
   function resume(code: string | undefined, other: () => void) {
     try {
@@ -66,6 +76,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   }
   watch(link.status, (status) => {
     if (status !== 'closed') return
+    evening.opened(game)
     const refused = link.refused.value
     if (refused) {
       view.value = undefined
@@ -105,6 +116,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     void awake()
   })
   onBeforeUnmount(() => {
+    evening.opened(game)
     send({ leave: true })
     forget()
     clearInterval(clock)

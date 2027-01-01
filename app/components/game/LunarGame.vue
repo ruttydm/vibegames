@@ -21,6 +21,7 @@ const link = useGameRoom<FromMoon>('/moonroom', (message) => {
   if ('room' in message) {
     const moved = !!room.value && room.value.body !== message.room.body
     room.value = message.room
+    if (made) opened('lunar', message.room.code, tv)
     bodyId.value = message.room.body
     for (const id of others.keys()) if (!message.room.people.some(p => p.id === id)) others.delete(id)
     if (tv && !room.value.people.length) toSetup()
@@ -34,6 +35,9 @@ const link = useGameRoom<FromMoon>('/moonroom', (message) => {
   } else if ('shot' in message) flight?.incoming(message.shot)
 })
 const { copied, invite } = useInvite()
+const { opened, ticket } = useNight()
+/** This screen opened the room, so it tells the game night about it. */
+let made = false
 const hosting = computed(() => !room.value || room.value.host === room.value.you)
 const others = new Map<number, { report: Report; seen: number }>()
 
@@ -65,6 +69,7 @@ onMounted(() => {
   else if (route.query.create === '1') openRoom()
 })
 onBeforeUnmount(() => {
+  opened('lunar')
   halt()
   flight = undefined
   motor?.dispose()
@@ -75,9 +80,11 @@ onBeforeUnmount(() => {
 })
 
 function openRoom() {
+  made = true
   link.open({ create: true, tv, name: playerName.value, body: bodyId.value })
 }
 watch(link.status, (status) => {
+  if (status === 'closed') opened('lunar')
   if (status !== 'closed' || !room.value) return
   room.value = null
   others.clear()
@@ -289,7 +296,7 @@ function hold(key: string, on: boolean) {
   else held.delete(key)
 }
 const one = (value: number) => value.toFixed(1)
-const url = () => `${location.origin}/games/lunar?join=${room.value?.code}`
+const url = () => location.origin + ticket(room.value!.code).path
 const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right', 'Turn right'], ['fire', 'target', 'Fire'], ['brake', 'arrow-collapse-down', 'Brake'], ['thrust', 'fire', 'Thrust']] as const
 </script>
 
@@ -300,7 +307,7 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
       <section v-if="room" class="crew" aria-label="Room">
         <div>
           <p>Room code</p>
-          <p class="code">{{ room.code }}</p>
+          <p class="code">{{ ticket(room.code).code }}</p>
         </div>
         <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="invite('Fly Lunar with me', url())">{{ copied ? 'Link copied' : 'Share invite link' }}</Button>
         <ul>
@@ -375,7 +382,7 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
 
     <div class="tools">
       <button class="key" :class="{ held: whole }" aria-label="Map" :aria-pressed="whole" @click="whole = !whole"><Icon name="mdi:map" /></button>
-      <span v-if="tv">{{ room?.code }}</span>
+      <span v-if="tv && room">{{ ticket(room.code).code }}</span>
       <button v-else class="key" aria-label="Next deck" @click="flight?.nextPad()"><Icon name="mdi:flag" /></button>
       <button v-if="!room" class="key" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
     </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Message over a game board: ready, paused, finished. */
-defineProps<{ title: string }>()
+defineProps<{ title: string; over?: boolean }>()
 const el = ref<HTMLElement>()
 onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({ focusVisible: false } as FocusOptions))
 </script>
@@ -10,7 +10,7 @@ onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({
     <div class="card" role="group" :aria-label="title">
       <h2>{{ title }}</h2>
       <slot />
-      <div class="actions"><slot name="actions" /></div>
+      <div class="actions"><slot name="actions" /><NightNext v-if="over" big /></div>
     </div>
   </div>
 </template>
