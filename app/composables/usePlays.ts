@@ -67,6 +67,11 @@ export function usePlays() {
     })
     window.addEventListener('pagehide', () => void beat())
     hidden()
+    // A link straight into a game starts it before we know who this is. This watches for as long as the page is open, not only in this component.
+    effectScope(true).run(() => watch(() => account.value?.name, (name) => {
+      const play = current.value
+      if (name && play && !play.id) started = open(play)
+    }))
   }
 
   /** Add up the time until now. */

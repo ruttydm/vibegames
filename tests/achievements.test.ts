@@ -115,7 +115,8 @@ describe.skipIf(!url)('with a database', () => {
       expect(await kept(account)).toEqual(reached(browser, slugs.length).sort())
       expect(account.sticks).toBe(FROM_BEFORE)
     }
-  })
+  // 120 plays, each written down for good: seconds of work on a busy machine
+  }, 30_000)
   test('something else can bring one too, and nobody gets one that doesn’t exist', async () => {
     const account = await somebody()
     expect(await award(sql, account.id, ['find.first', 'picture.first', 'free.money'])).toEqual(['find.first', 'picture.first'])
