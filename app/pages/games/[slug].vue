@@ -22,6 +22,8 @@ const primary = computed(() => {
 /** These take turns as the public battle. */
 const battles = ['snake', 'liquidwar', 'mudcrowns', 'waterloo']
 const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', onemorerule: 'RULE-7Q2B', waterloo: 'WAT-7Q2B' }
+/** You can add a TV to an open room of these. */
+const tvs = [...battles, 'asteroids']
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -33,6 +35,11 @@ function play(event: MouseEvent) {
 }
 function leave() {
   score.value = undefined
+  if (route.query.window === '1') {
+    // The TV's own window. Some browsers won't let a page close it; then the TV menu opens in it.
+    window.close()
+    if (window.closed) return
+  }
   return navigateTo(route.query.tv === '1' ? '/tv' : route.path, { replace: true })
 }
 
@@ -114,6 +121,7 @@ useHead({
         <div>
           <h2>How to play</h2>
           <p v-if="online" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone.</p>
+          <p v-if="tvs.includes(slug)" class="touch">Rather play on your laptop? Open a room and choose Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
           <dl>
             <div v-for="control in game.controls" :key="control.key">
               <dt><kbd>{{ control.key }}</kbd></dt>

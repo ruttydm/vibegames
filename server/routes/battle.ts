@@ -29,7 +29,8 @@ interface Room {
   slug: string
   game: BattleGame
   code: string
-  screen?: Peer
+  /** TVs that show the battle. They take no seat. */
+  screens: Set<Peer>
   seats: Map<Peer, Seat>
   setup: BattleSetup
   round?: Round
@@ -43,6 +44,8 @@ const COUNT_IN = 3200
 const GRACE = 5 * 60000
 /** Two hours of orders at 20 a second. After that a round goes on, but nobody can come back into it. */
 const LOG = 144000
+/** TVs in one room */
+const SCREENS = 4
 
 /** The public battle that still takes players. As soon as it starts, the next one opens. */
 let upcoming: Room | undefined
@@ -50,7 +53,7 @@ let turn = Math.floor(Math.random() * 1000)
 
 function newRoom(slug: string, setup: BattleSetup, open?: Room['open']) {
   const game = GAMES[slug]!
-  const room: Room = { slug, game, code: roomCode(game.prefix, rooms), seats: new Map(), setup, next: 1, open }
+  const room: Room = { slug, game, code: roomCode(game.prefix, rooms), screens: new Set(), seats: new Map(), setup, next: 1, open }
   rooms.set(room.code, room)
   return room
 }
@@ -76,10 +79,9 @@ const fighting = (room: Room) => [...room.seats.values()].some(seat => seat.team
 function show(room: Room) {
   const people = [...room.seats.values()].map(({ id, name }) => ({ id, name }))
   const open = room.open && { name: room.open.name, about: room.open.about, starts: Math.max(0, room.open.at - Date.now()) }
-  if (room.screen) tell(room.screen, { room: { code: room.code, you: 0, host: people[0]?.id ?? 0, people, running: !!room.round, setup: room.setup } })
-  for (const [peer, seat] of room.seats) {
-    tell(peer, { room: { code: room.code, you: seat.id, host: people[0]!.id, people, running: !!room.round, setup: room.setup, open } })
-  }
+  const state = { code: room.code, host: people[0]?.id ?? 0, people, screens: room.screens.size, running: !!room.round, setup: room.setup, open }
+  for (const peer of room.screens) tell(peer, { room: { ...state, you: 0 } })
+  for (const [peer, seat] of room.seats) tell(peer, { room: { ...state, you: seat.id } })
 }
 
 function finish(room: Room) {
@@ -89,7 +91,7 @@ function finish(room: Room) {
     room.round = undefined
     for (const seat of room.seats.values()) seat.team = -1
   }
-  if (!room.seats.size && !room.screen && room !== upcoming) rooms.delete(room.code)
+  if (!room.seats.size && !room.screens.size && room !== upcoming) rooms.delete(room.code)
 }
 
 function start(room: Room) {
@@ -108,7 +110,7 @@ function start(room: Room) {
     if ((beat.orders.length || beat.hands) && round.beats < LOG) round.log.push([round.beats, beat])
     round.beats++
     const data = JSON.stringify({ beat } satisfies FromRoom)
-    room.screen?.send(data)
+    for (const peer of room.screens) peer.send(data)
     for (const [peer, seat] of room.seats) if (seat.team >= 0) peer.send(data)
   }
   const round: Round = room.round = {
@@ -126,7 +128,7 @@ function start(room: Room) {
     Object.assign(seat, { team, key: crypto.randomUUID(), away: false })
   })
   show(room)
-  if (room.screen) tell(room.screen, { start: { ...round.start, team: 0, key: '' } })
+  for (const peer of room.screens) tell(peer, { start: { ...round.start, team: 0, key: '' } })
   for (const [peer, { team, key }] of seats) tell(peer, { start: { ...round.start, team, key } })
 }
 
@@ -158,10 +160,10 @@ function retire(room: Room, seat: Seat) {
 function leave(peer: Peer) {
   const room = joined.get(peer)
   if (!room) return
-  if (room.screen === peer) {
+  if (room.screens.delete(peer)) {
     joined.delete(peer)
-    room.screen = undefined
-    if (!room.seats.size && !room.round) rooms.delete(room.code)
+    if (!room.seats.size && !room.screens.size && !room.round) rooms.delete(room.code)
+    else show(room)
     return
   }
   const seat = room.seats.get(peer)!, { round } = room
@@ -172,10 +174,10 @@ function leave(peer: Peer) {
     round.lost.set(seat.key, seat)
     if (!fighting(room)) round.grace = setTimeout(() => {
       finish(room)
-      if (room.screen) show(room)
+      if (room.screens.size) show(room)
     }, GRACE)
   }
-  if (room.seats.size || room.screen) return show(room)
+  if (room.seats.size || room.screens.size) return show(room)
   if (room === upcoming) {
     clearTimeout(room.open!.timer)
     room.open!.at = 0
@@ -197,9 +199,25 @@ function comeBack(peer: Peer, code: unknown, key: unknown, at: unknown) {
   joined.set(peer, room)
   hand(round, seat, false)
   show(room)
+  replay(peer, round, seat, at)
+}
+function replay(peer: Peer, round: Round, { team, key }: { team: number; key: string }, at: unknown) {
   const whole = !Number.isInteger(at) || (at as number) < 0 || (at as number) > round.beats, from = whole ? 0 : at as number
-  if (whole) tell(peer, { start: { ...round.start, team: seat.team, key: seat.key } })
+  if (whole) tell(peer, { start: { ...round.start, team, key, late: true } })
   tell(peer, { missed: { beats: round.beats - from, log: round.log.filter(([place]) => place >= from).map(([place, beat]) => [place - from, beat]) } })
+}
+
+/** A TV joins a room that is already there, also halfway through a round. It has played `at` beats of the round with this seed. */
+function watchRoom(peer: Peer, slug: string, code: unknown, seed: unknown, at: unknown) {
+  const room = rooms.get(code as string), round = room?.round
+  // In public you would be looking over the shoulders of strangers.
+  if (!room || room.open || room.slug !== slug) return tell(peer, { error: 'missing' })
+  if (room.screens.size >= SCREENS) return tell(peer, { error: 'full' })
+  if (round && round.beats >= LOG) return tell(peer, { error: 'over' })
+  room.screens.add(peer)
+  joined.set(peer, room)
+  show(room)
+  if (round) replay(peer, round, { team: 0, key: '' }, seed === round.start.seed ? at : undefined)
 }
 
 export default defineWebSocketHandler({
@@ -224,11 +242,12 @@ export default defineWebSocketHandler({
         if (!setup) return tell(peer, { error: 'setup' })
         room = newRoom(slug, setup)
         if (data.tv === true) {
-          room.screen = peer
+          room.screens.add(peer)
           joined.set(peer, room)
           return show(room)
         }
-      } else {
+      } else if (data.tv === true) return watchRoom(peer, slug, data.join, data.seed, data.at)
+      else {
         room = data.join === PUBLIC ? publicRoom() : rooms.get(data.join)
         // A public battle that has begun takes nobody in, but the next one does.
         if (room?.open) room = publicRoom()
@@ -253,9 +272,11 @@ export default defineWebSocketHandler({
       }
       return show(room)
     }
-    if (room.screen === peer) {
+    // A screen that runs behind may still report the end of an earlier round.
+    const done = data.done === true && (data.seed === undefined || data.seed === room.round?.start.seed)
+    if (room.screens.has(peer)) {
       if (!room.round && data.start === true) start(room)
-      else if (room.round && data.done === true) {
+      else if (room.round && done) {
         finish(room)
         show(room)
       }
@@ -268,7 +289,7 @@ export default defineWebSocketHandler({
       else if (room.game.validOrder(data.order)) {
         if (!seat.away) take(room, seat.team, data.order)
       } else if (data.quit === true) retire(room, seat)
-      else if (data.done === true) {
+      else if (done) {
         // Strangers can't end each other's battle, so in public everyone is done on their own.
         if (room.open) retire(room, seat)
         else {

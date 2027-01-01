@@ -20,6 +20,9 @@ class AudioEngine {
   private static instance: AudioEngine | null = null
   private initialized = false
   private muted = false
+  /** Quiet for now, because another window plays the sound. Not kept. */
+  private hushed = false
+  private starting: Promise<boolean> | undefined
   private volume = 0.7
   private masterGain: Tone.Gain | null = null
   private currentSong: Song | null = null
@@ -72,13 +75,21 @@ class AudioEngine {
   async init(): Promise<boolean> {
     if (this.initialized) return true
     if (typeof window === 'undefined') return false
+    // Until somebody clicks, the browser holds this back. Ask again with each click, but set up only once.
+    if (this.starting) void Tone.start().catch(() => {})
+    this.starting ??= this.begin().finally(() => {
+      this.starting = undefined
+    })
+    return this.starting
+  }
 
+  private async begin(): Promise<boolean> {
     try {
       // Start Tone.js context (requires user gesture)
       await Tone.start()
 
       // Create master gain node
-      this.masterGain = new Tone.Gain(this.muted ? 0 : this.volume).toDestination()
+      this.masterGain = new Tone.Gain(this.level()).toDestination()
 
       this.initialized = true
       return true
@@ -86,6 +97,25 @@ class AudioEngine {
       console.warn('Failed to initialize audio:', error)
       return false
     }
+  }
+
+  private level(): number {
+    return this.muted || this.hushed ? 0 : this.volume
+  }
+
+  /**
+   * Keep quiet while another window of this game plays the sound
+   */
+  hush(quiet: boolean): void {
+    this.hushed = quiet
+    if (this.masterGain) this.masterGain.gain.value = this.level()
+  }
+
+  /**
+   * Whether the browser lets sound out
+   */
+  sounding(): boolean {
+    return this.initialized && Tone.getContext().state === 'running'
   }
 
   /**
@@ -121,8 +151,8 @@ class AudioEngine {
    */
   setVolume(value: number): void {
     this.volume = Math.max(0, Math.min(1, value))
-    if (this.masterGain && !this.muted) {
-      this.masterGain.gain.value = this.volume
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.level()
     }
     this.saveSettings()
   }
@@ -133,7 +163,7 @@ class AudioEngine {
   toggleMute(): boolean {
     this.muted = !this.muted
     if (this.masterGain) {
-      this.masterGain.gain.value = this.muted ? 0 : this.volume
+      this.masterGain.gain.value = this.level()
     }
     this.saveSettings()
     return this.muted
@@ -145,7 +175,7 @@ class AudioEngine {
   setMuted(muted: boolean): void {
     this.muted = muted
     if (this.masterGain) {
-      this.masterGain.gain.value = this.muted ? 0 : this.volume
+      this.masterGain.gain.value = this.level()
     }
     this.saveSettings()
   }

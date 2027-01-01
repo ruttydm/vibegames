@@ -5,6 +5,7 @@ import { flood, GRASS, growLand, MAPS } from '../app/games/mudcrowns/land'
 import { place } from '../app/games/mudcrowns/lords'
 import { LORDS, mudcrowns, validOrder, validSetup } from '../app/games/mudcrowns/room'
 import { AGE, ARCHER, BLADES, BUILDINGS, CASTLE, CATAPULT, FARM, FOOD, GOLD, HALL, HOUSE, KNIGHT, MONK, RAM, RATE, SMITHY, SPEAR, STONE, STORE, SWORD, TOWER, UNITS, VILLAGER, WALL, WOOD } from '../app/games/mudcrowns/rules'
+import { Sight } from '../app/games/mudcrowns/sight'
 
 const run = (feud: Feud, seconds: number) => {
   for (let i = 0; i < seconds * RATE; i++) feud.step()
@@ -320,4 +321,41 @@ test('every public battle has a map, lords with names and a full table', () => {
     expect(size).toBeLessThanOrEqual(LORDS.length)
   }
   expect(new Set(LORDS).size).toBe(mudcrowns.seats)
+})
+
+test('a TV between rivals keeps an army hidden until another side sees it', () => {
+  const feud = quiet(), home = hall(feud, 0), foe = hall(feud, 1), sight = new Sight(feud, -1, 2)
+  const spear = make(feud).recruit(0, SPEAR, home.x + 3, home.y), smithy = make(feud).raise(0, SMITHY, Math.round(home.x) - 6, Math.round(home.y), true)
+  feud.step()
+  sight.look()
+  expect(sight.side).toBe(-1)
+  expect(sight.spots(spear, spear.x, spear.y)).toBeFalse()
+  expect(sight.shows(smithy)).toBeFalse()
+  // The land, the homes and the villagers are no secret.
+  expect([home, foe].every(b => sight.shows(b))).toBeTrue()
+  expect(feud.units.filter(u => u.kind === VILLAGER).every(u => sight.spots(u, u.x, u.y))).toBeTrue()
+  expect(sight.ours(0)).toBeFalse()
+  // Next to the other hall, the other side sees the soldier, and so does the TV.
+  spear.x = foe.x + 3
+  spear.y = foe.y
+  for (let i = 0; i < 3; i++) feud.step()
+  sight.look()
+  expect(sight.spots(spear, spear.x, spear.y)).toBeTrue()
+  expect(sight.shows(smithy)).toBeFalse()
+})
+
+test('a TV with everybody on one side shows what they see together', () => {
+  // One person against the computer, and two friends against it
+  for (const [people, pact] of [[1, 0], [2, 1]] as const) {
+    const feud = new Feud('meadow', 3, people, 5, pact), sight = new Sight(feud, -1, people)
+    feud.step()
+    sight.look()
+    expect(sight.side).toBe(0)
+    for (let team = 0; team < 3; team++) {
+      const { x, y } = hall(feud, team), friend = team < people
+      expect(sight.sees(x, y)).toBe(friend)
+      expect(sight.shows(hall(feud, team))).toBe(friend)
+      expect(sight.ours(team)).toBe(friend)
+    }
+  }
 })

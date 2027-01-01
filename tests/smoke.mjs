@@ -341,6 +341,54 @@ await Promise.all([
 ])
 console.log('Two phones and a spectator TV synchronized in all five battle games and started a rematch.')
 
+// A laptop plays and gets a TV halfway: the TV catches up, comes back after a drop, and can't look into public battles.
+{
+  const [laptop, tv, again] = await Promise.all(Array.from({ length: 3 }, () => simulationPeer('/battle')))
+  const until = async (peer, key) => {
+    for (;;) {
+      const message = await peer.read()
+      if (key in message) return message[key]
+    }
+  }
+  try {
+    laptop.send({ game: 'snake', create: true, name: 'Ann', setup: { bots: 1, field: 'meadow' } })
+    const { code } = await until(laptop, 'room')
+    laptop.send({ start: true })
+    const { seed } = await until(laptop, 'start')
+    laptop.send({ order: 3 })
+    while (!(await until(laptop, 'beat')).orders.length) { /* wait for the turn */ }
+    tv.send({ game: 'snake', join: code, tv: true })
+    const room = await until(tv, 'room')
+    assert.equal(room.people.length, 1)
+    assert.equal(room.screens, 1)
+    const start = await until(tv, 'start')
+    assert.deepEqual([start.seed, start.late, start.key], [seed, true, ''])
+    const { beats, log } = await until(tv, 'missed')
+    assert.deepEqual(log.at(-1)[1].orders, [[0, 3]])
+    tv.send({ done: true, seed: seed + 1 })
+    await until(tv, 'beat')
+    tv.close()
+    again.send({ game: 'snake', join: code, tv: true, seed, at: beats })
+    assert.ok((await until(again, 'missed')).beats < beats + 200)
+    laptop.send({ done: true, seed })
+    while ((await until(again, 'room')).running) { /* the end */ }
+  } finally {
+    for (const p of [laptop, tv, again]) p.close()
+  }
+  const [player, spy] = await Promise.all([simulationPeer('/battle'), simulationPeer('/battle')])
+  try {
+    const { game } = JSON.parse(await get('/api/next'))
+    player.send({ game, join: 'PUBLIC', name: 'Ann' })
+    const { code } = await until(player, 'room')
+    spy.send({ game, join: code, tv: true })
+    assert.deepEqual(await spy.read(), { error: 'missing' })
+  } finally {
+    player.close()
+    spy.close()
+  }
+}
+console.log('A TV joined a running battle, came back after a drop and was kept out of the public one.')
+
 const screen = await simulationPeer('/sea'), captain = await simulationPeer('/sea'), mate = await simulationPeer('/sea')
 const reboarded = await simulationPeer('/sea')
 try {

@@ -16,6 +16,7 @@ const RULES: [keyof Rules, string][] = [
 const emit = defineEmits<{ exit: [] }>()
 const { playerName, initPlayer } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
+const { roomy } = useBigScreen()
 
 type Phase = 'setup' | 'count' | 'fight' | 'paused' | 'over'
 const phase = ref<Phase>('setup')
@@ -25,7 +26,7 @@ const setup = reactive<Setup>({ map: '2d', bots: 1, rules: { ...CLASSIC } })
 const showAll = ref(false)
 const search = ref('')
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
   begin: (start, returning) => void begin(start, returning),
   play: playBeat,
   played: () => battle && battle.clock - 2,
@@ -311,8 +312,8 @@ function drop() {
 </script>
 
 <template>
-  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" :inks="INKS">
-    <Button v-if="room.people.length && ready" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
+  <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="INKS">
+    <Button v-if="room?.people.length && ready" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
   <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="tent">
@@ -349,6 +350,7 @@ function drop() {
           <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="!maps.length || opening" @click="create({ ...setup })">
             {{ opening ? 'Opening room…' : 'Open a room' }}
           </Button>
+          <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="!maps.length || opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
           <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || opening" @click="joinPublic">Join the public battle</Button>
         </div>
         <p v-if="open" class="tip">You lead the army in your colour. Tap or click a spot, or use the arrow keys.</p>

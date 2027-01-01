@@ -4,6 +4,8 @@ VibeGames is a set of small browser games built with Nuxt 4, Vue, Tailwind CSS, 
 
 Open [the TV menu](https://games.gingermedia.biz/tv) on a shared display. Pick a game with the arrow keys and Enter, then scan the QR code on each phone. You can also type the room code at `/multiplayer`. The display takes no player slot. The first player can configure battle rooms. In Lunar each pilot launches separately. Midnight Fever has its own show setup.
 
+To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay, Miracast or a cable) and choose Laptop and TV in Snake, Liquid War, Waterloo or Mud & Crowns. In an open room, Add a TV does the same, also during a battle. Chrome and Edge can send the window to the TV; in other browsers, drag it there and click Full screen. A TV with its own browser can show a room from `/tv` with the room code.
+
 | Game | How to play |
 | --- | --- |
 | Snake | Play solo or share an online room with up to 16 players. Swipe or use the arrow keys or WASD. |

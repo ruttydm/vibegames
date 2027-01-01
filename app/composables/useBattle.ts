@@ -20,7 +20,8 @@ interface Hooks<S extends BattleSetup, O> {
 export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S, O>) {
   const { playerName } = usePlayer()
   const route = useRoute()
-  const tv = useTv()
+  const tv = useTv(true)
+  const big = useBigScreen()
   const room = shallowRef<RoomState<S> | null>(null)
   /** Set in the public battle, where nobody is the host. */
   const open = computed(() => room.value?.open)
@@ -42,6 +43,10 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   let sent = '', heard = 0, awaySince = 0, due = 0
   let retry: ReturnType<typeof setTimeout> | undefined, relief: ReturnType<typeof setTimeout> | undefined
   let creating: (() => void) | undefined
+  /** The seed of the last round, and for a TV: the room it shows and whether it saw the end. */
+  let seed: number | undefined, shown: string | undefined, ended = false
+  /** Open the TV's window as soon as the room is there. */
+  let adding = false
 
   const link = useGameRoom<FromRoom<S, O>>('/battle', (message) => {
     if ('room' in message) {
@@ -50,21 +55,38 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
         online.value = false
         hooks.stop()
       }
+      if (tv) {
+        shown = message.room.code
+        if (away.value && !message.room.running) {
+          // The round ended while the TV was gone.
+          away.value = false
+          if (online.value && !ended) {
+            online.value = false
+            hooks.stop()
+          }
+        }
+      }
       const joined = !!room.value && message.room.people.length > room.value.people.length
       room.value = message.room
       if (message.room.open) starts.value = Date.now() + message.room.open.starts
       hooks.changed?.(message.room, joined)
+      if (adding) {
+        adding = false
+        void nextTick(big.open)
+      }
     } else if ('start' in message) {
       if (!tv) {
         seat = { code: room.value!.code, key: message.start.key }
         remember()
       }
+      seed = message.start.seed
+      ended = false
       online.value = true
       beats = []
       sent = ''
       due = 0
       heard = Infinity
-      hooks.begin(message.start, away.value)
+      hooks.begin(message.start, away.value || !!message.start.late)
     } else if ('missed' in message) {
       const { beats: count, log } = message.missed, from = beats.length
       for (let i = 0; i < count; i++) beats.push({ orders: [] })
@@ -98,12 +120,17 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     } else follow()
   }
   function follow() {
-    if (typeof route.query.join === 'string') link.open({ game: slug, join: route.query.join.toUpperCase(), name: playerName.value })
+    if (typeof route.query.join === 'string') link.open({ game: slug, join: route.query.join.toUpperCase(), tv, name: playerName.value })
     else if (route.query.create === '1') creating?.()
   }
   function openRoom(setup: S) {
     trouble.value = ''
     link.open({ game: slug, create: true, tv, name: playerName.value, setup })
+  }
+  /** A room for this laptop, with a window for the TV. */
+  function createWithTv(setup: S) {
+    adding = true
+    openRoom(setup)
   }
   async function joinPublic() {
     trouble.value = ''
@@ -116,6 +143,27 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
 
   watch(link.status, (status) => {
     if (status !== 'closed') return
+    adding = false
+    if (tv) {
+      if (shown && !link.refused.value) {
+        if (!away.value) lose()
+        if (performance.now() - awaySince < PATIENCE) {
+          retry = setTimeout(comeBack, 1500)
+          return
+        }
+      }
+      // A TV that opened the room itself opens another one; its phones have to scan again.
+      const again = !!shown && !!link.refused.value && route.query.create === '1'
+      shown = undefined
+      away.value = false
+      room.value = null
+      if (online.value) {
+        online.value = false
+        hooks.stop()
+      }
+      if (again) creating?.()
+      return
+    }
     if (seat && link.refused.value) {
       // The round ended without us.
       const fresh = !online.value
@@ -143,11 +191,12 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   }
   function comeBack() {
     const played = online.value ? hooks.played() : undefined
+    if (shown) return link.open({ game: slug, join: shown, tv, seed, at: played === undefined ? undefined : played + beats.length })
     if (seat) link.open({ game: slug, join: seat.code, back: seat.key, at: played === undefined ? undefined : played + beats.length })
   }
   function forget() {
-    if (tv) return
     clearTimeout(retry)
+    if (tv) return
     seat = undefined
     away.value = false
     behind.value = 0
@@ -161,7 +210,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   }
   /** Your browser saw the end. */
   function done() {
-    link.send({ done: true })
+    link.send({ done: true, seed })
+    ended = true
     forget()
   }
   function remember() {
@@ -197,7 +247,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     if (!beats.length) due = Math.min(due, 1)
     behind.value = beats.length > 60 ? beats.length : 0
     // A phone that was locked may still think it is connected.
-    if (seat && !away.value && now - heard > 5000) {
+    if ((seat || (shown && !ended)) && !away.value && now - heard > 5000) {
       lose()
       comeBack()
     }
@@ -217,8 +267,13 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       relieved.value = false
     }, 5000)
   }
+  // The stage has the button that adds a TV, and the TV shows the code.
+  watch(room, (now) => {
+    big.place.value = now && !now.open ? { slug, code: now.code, screens: now.screens, tv } : undefined
+  })
   onMounted(() => document.addEventListener('visibilitychange', hidden))
   onBeforeUnmount(() => {
+    big.place.value = undefined
     resign()
     clearTimeout(relief)
     document.removeEventListener('visibilitychange', hidden)
@@ -227,7 +282,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   return {
     tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
-    enter, create: openRoom, joinPublic, resign, done, order, advance, part,
+    enter, create: openRoom, createWithTv, joinPublic, resign, done, order, advance, part,
     start: () => link.send({ start: true }),
     settle: (setup: S) => link.send({ setup })
   }
