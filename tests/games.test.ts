@@ -18,8 +18,22 @@ test('each listed game has a thumbnail and a playable category', async () => {
   for (const category of catalog.getAllCategories()) {
     expect(catalog.getGamesByCategory(category.slug).length).toBeGreaterThan(0)
   }
-  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'overthetop', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
+  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'overthetop', 'whatgoesaround', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
   expect(catalog.getNightGames().map(game => game.slug)).toEqual(catalog.getMultiplayerGames().map(game => game.slug))
+})
+
+test('a browser can read every label: each tag that opens also closes', async () => {
+  for (const { slug } of useGames().getAllGames()) {
+    for (const name of ['thumbnail', 'hero']) {
+      const file = Bun.file(`public/games/${slug}/${name}.svg`), open: string[] = []
+      if (!await file.exists()) continue
+      for (const [, end, tag, alone] of (await file.text()).matchAll(/<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g)) {
+        if (end) expect([slug, name, open.pop()]).toEqual([slug, name, tag])
+        else if (!alone) open.push(tag!)
+      }
+      expect([slug, name, ...open]).toEqual([slug, name])
+    }
+  }
 })
 
 test('every kind of room code opens its own game', () => {
@@ -34,6 +48,7 @@ test('every kind of room code opens its own game', () => {
   expect(roomPath('gut-7q2b')).toBe('/games/gutfeeling?join=GUT-7Q2B')
   expect(roomPath('rule-7q2b')).toBe('/games/onemorerule?join=RULE-7Q2B')
   expect(roomPath('slow-7q2b')).toBe('/games/escargo?join=SLOW-7Q2B')
+  expect(roomPath('orb-7q2b')).toBe('/games/whatgoesaround?join=ORB-7Q2B')
   expect(roomPath('mess-7q2b')).toBe('/games/notmymess?join=MESS-7Q2B')
   expect(roomPath('wat-7q2b')).toBe('/games/waterloo?join=WAT-7Q2B')
   expect(roomPath('mud-7q2b')).toBe('/games/mudcrowns?join=MUD-7Q2B')
@@ -54,6 +69,6 @@ test('the player picker finds games that seat the group', () => {
   expect(fits(2)).toContain('asteroids')
   expect(fits(2)).toContain('pivot')
   expect(fits(2)).toContain('heavystarch')
-  expect(fits(5)).toEqual(['snake', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'overthetop', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'poker', 'notmymess', 'party'])
+  expect(fits(5)).toEqual(['snake', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'overthetop', 'whatgoesaround', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'poker', 'notmymess', 'party'])
   expect(fits(9)).toEqual(['snake', 'liquidwar', 'brightspark', 'gutfeeling', 'party'])
 })

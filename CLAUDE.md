@@ -50,7 +50,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
   the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
   `bun scripts/spud-lab/shoot.ts scripts/spud-lab/kit.ts face golden`; it writes a PNG per scene and prints the frame time
-- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
+- `app/games/whatgoesaround/` - What Goes Around, a space war on real orbits for one to six: `orbit.ts` holds the maths (kilometres and seconds of flight, `CLOCK` seconds of flight in one second on the clock), `worlds.ts` the made-up system, `trip.ts` what a journey costs, `rules.ts` every cost and strength, `engine.ts` the war, `captains.ts` the computer players; `plan.ts` is the planner on the phone, `view.ts` draws it. The phone and the server work a trip out with the same code and the server never takes the phone's word for it. A plan is a secret until the burn: it stays in `mine`, and `view` only says what everybody could work out (`near`). No clock: only holding every world ends it. After a change of a number, let computers fight a few dozen wars for 2, 3 and 6 players: inner and outer homes must win about as often
+- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess, What Goes Around): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
@@ -94,7 +95,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess and Heavy Starch also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess, Heavy Starch and What Goes Around also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - Public matches are for whoever comes alone: no host, no code, no voting. `server/utils/matches.ts` keeps three open in
   different games, one starting every 20 seconds. Computer players fill the empty places, so a match goes ahead with one person; one
   that nobody joined makes way without ever having a room. To bring people together, matches with people come first on the board,

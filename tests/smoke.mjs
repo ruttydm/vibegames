@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'heavystarch']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -131,6 +131,62 @@ async function throwJunk() {
   }
 }
 const street = throwJunk()
+
+// What Goes Around: a plan is a secret, and the server checks every trip by itself.
+async function orbits() {
+  const ann = await simulationPeer('/orbit'), bo = await simulationPeer('/orbit')
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (test(message)) return message
+    }
+  }
+  try {
+    ann.send({ create: true, name: 'Ann' })
+    const { view: { code } } = await ann.read()
+    assert.match(code, /^ORB-[A-Z0-9]{4}$/)
+    bo.send({ join: code, name: 'Bo' })
+    await until(ann, ({ view }) => view.people.length === 2)
+    ann.send({ start: true, serial: 0 })
+    const { view, mine, you } = await until(ann, ({ view }) => view.phase === 'play')
+    const { view: { serial } } = await until(bo, ({ view }) => view.phase === 'play')
+    const { key, places } = view.worlds.find(({ who }) => who === you)
+    assert.equal(places.filter(Boolean).length, 3)
+    // A trip that nobody can pay, and a yard that belongs to somebody else
+    const other = view.worlds.find(({ who }) => who !== you && who !== null).key
+    ann.send({ send: { from: key, crew: { raider: 1, lander: 1, tug: 0 }, to: { world: other }, leave: 1.5, arrive: 7, end: 'brake' }, serial })
+    ann.send({ make: 'raider', world: other, serial })
+    ann.send({ build: 'mine', world: key, spot: 3, serial })
+    const built = await until(ann, ({ view }) => view.worlds.find(world => world.key === key).places[3])
+    assert.ok(built.mine.metal < mine.metal)
+    assert.ok(Object.values(built.mine.fleets).every(({ next, course }) => !next && !course))
+    const seen = await until(bo, ({ view }) => view.worlds.find(world => world.key === key).places[3])
+    assert.ok(Object.keys(seen.mine.fleets).every(id => seen.view.fleets.find(fleet => fleet.id === Number(id)).who !== you))
+    // A trip that is accepted: this test can't work out orbits, so it tries a few with an extra tank until the only lander has an order.
+    const before = seen.view.fleets, pool = before.find(({ who, at }) => who === you && at === key), leave = built.view.clock.t + (built.now - built.view.clock.at) / 1000 + 9
+    for (const [world, fly] of [['nib', 130], ['tuck', 130], ['ochre', 80], ['bellow', 160], ['nib', 200], ['ochre', 100], ['tuck', 200]]) {
+      if (world !== key) ann.send({ send: { from: key, crew: { raider: 0, lander: 1, tug: 0 }, to: { world }, leave, arrive: leave + fly, end: 'brake', boost: true }, serial })
+    }
+    const { mine: { waits: [wait] } } = await until(ann, ({ mine }) => mine.waits.length)
+    assert.deepEqual([wait.crew.lander, wait.since], [1, leave])
+    // The others see all ships in their old place, until the engines burn.
+    const time = ({ view: { clock }, now }) => clock.t + (now - clock.at) / 1000 * clock.rate
+    for (;;) {
+      const next = await bo.read()
+      if (time(next) >= leave) break
+      assert.deepEqual(next.view.fleets, before)
+      assert.deepEqual([next.mine.waits, next.mine.notes], [[], []])
+      assert.ok(!JSON.stringify(next).includes(String(leave)))
+    }
+    const { view: { fleets } } = await until(bo, ({ view }) => view.fleets.some(({ who, arc }) => who === you && arc))
+    assert.equal(fleets.find(({ who, arc }) => who === you && arc).crew.lander, 1)
+    assert.deepEqual(fleets.find(({ id }) => id === pool.id).crew, { ...pool.crew, lander: 0 })
+    console.log('What Goes Around builds a mine, refuses a trip without fuel and shows a plan to nobody before it burns.')
+  } finally {
+    for (const peer of [ann, bo]) peer.close()
+  }
+}
+const system = orbits()
 
 // A game night: one code, a vote, a game on the TV, and everybody back for the next one.
 async function gameNight() {
@@ -811,3 +867,4 @@ try {
 await evening
 await alone
 await street
+await system

@@ -11,6 +11,7 @@ import { ruleSfx } from '~/games/onemorerule/audio'
 import { topSfx } from '~/games/overthetop/audio'
 import { pokerSfx } from '~/games/poker/audio'
 import { sandSfx } from '~/games/treadlightly/audio'
+import { orbitSfx } from '~/games/whatgoesaround/audio'
 import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
 import {
   playSnakeEat,
@@ -237,6 +238,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...starchSfx,
   ...mudSfx,
   ...messSfx,
+  ...orbitSfx,
   ...topSfx,
   ...ruleSfx,
   ...snailSfx,

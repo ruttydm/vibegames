@@ -34,7 +34,7 @@ const primary = computed(() => {
   if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : slug === 'pivot' ? 'Continue your match' : 'Continue your world'
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B', whatgoesaround: 'ORB-7Q2B' }
 /** You can add a TV to an open room of these. */
 const tvs = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo', 'asteroids', 'treadlightly', 'heavystarch']
 
@@ -143,6 +143,7 @@ useHead({
     <LazyEscargoGame v-else-if="slug === 'escargo'" :key="round" @score="score = $event" @exit="leave" />
     <LazyGutFeelingGame v-else-if="slug === 'gutfeeling'" @score="score = $event" @exit="leave" />
     <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" :key="round" @exit="leave" />
+    <LazyWhatGoesAroundGame v-else-if="slug === 'whatgoesaround'" @exit="leave" />
     <LazyNotMyMessGame v-else-if="slug === 'notmymess'" :key="round" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" :key="round" @exit="leave" />
     <LazyOverTheTopGame v-else-if="slug === 'overthetop'" :key="round" @exit="leave" />

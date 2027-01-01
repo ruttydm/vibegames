@@ -12,6 +12,7 @@ const how: Record<string, [string, string, string]> = {
   waterloo: ['Open a room', '/games/waterloo?create=1', 'Up to eight generals share two armies. Fight each other, or together against the computer.'],
   overthetop: ['Open a room', '/games/overthetop?create=1', 'Two armies, up to six generals. Share a trench with your friends, or sit in the one across.'],
   mudcrowns: ['Open a room', '/games/mudcrowns?create=1', 'Up to eight towns on one map, each on its own phone. Alone, in two sides, or together against the computer.'],
+  whatgoesaround: ['Open a room', '/games/whatgoesaround?create=1', 'Up to six players, each with a planet round the same sun. Real orbits, real fuel, and everything you throw comes back.'],
   auldlangsea: ['Open a room', '/games/auldlangsea?create=1', 'Up to eight pirate captains bluff for islands with a hand of poker. Your cards stay secret on your own phone.'],
   poker: ['Open a table', '/games/poker?create=1', 'Up to eight people, twenty-one kinds of poker and a box of matches each. Computer players fill the empty chairs.'],
   brightspark: ['Open a room', '/games/brightspark?create=1', 'Up to twelve people take the same IQ test. Everyone answers on their own screen, and the fastest right answer earns the most.'],
