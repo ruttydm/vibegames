@@ -2,8 +2,8 @@ import { shallowReactive } from 'vue'
 import type { SongId } from '~/audio/songs'
 import type { Mood } from '../spud/potato'
 import { COAL, RACKS, STARCH, STATIONS, TOTS, deckOf, type Body, type Part, type StationId } from './plan'
-import { BOSS, CHAPTERS, DRAWERS, type HeavyStarch, type News } from './engine'
-import { AIMS, BARKS, DOWN, LESSON, SHOUTS, SPEAKERS, lineAt, sceneLine, type Aim, type Line, type Speaker } from './script'
+import { BOSS, CHAPTERS, DRAWERS, JUMP_STEAM, type HeavyStarch, type News } from './engine'
+import { AIMS, BARKS, DOWN, LESSON, PRAISE, SHOUTS, SPEAKERS, WAITING, lineAt, sceneLine, type Aim, type Line, type Speaker } from './script'
 import { TONES } from './forge'
 import { mumble } from './audio'
 
@@ -24,6 +24,8 @@ export interface Words {
   /** The laptop's top edge calls: look up! */
   look: boolean
   note: string
+  /** Who is who, over the machines */
+  names: boolean
   skips: [boolean, boolean] | undefined
   bench?: { parts: Part[]; point: number; chooser: number; taken?: Part }
 }
@@ -41,7 +43,7 @@ interface Screens {
 
 /** Turns what happens in the engine into words and sounds. Every screen has one, and each says only what belongs there. */
 export class Announcer {
-  readonly words: Words = shallowReactive({ signs: [], look: false, note: '', skips: undefined })
+  readonly words: Words = shallowReactive({ signs: [], look: false, note: '', names: false, skips: undefined })
   private said = ''
   private barkOver = 0
   private barkNext = 0
@@ -56,11 +58,15 @@ export class Announcer {
   private doing = ''
   private hinted = 0
   private stepped = 0
+  private waits = 0
 
   constructor(private on: Screens) {}
 
   private shout(key: keyof typeof SHOUTS, tone = '#ffc629', seconds = 1.9) {
-    this.words.shout = { id: ++this.serial, text: SHOUTS[key], tone }
+    this.cry(SHOUTS[key], tone, seconds)
+  }
+  private cry(text: string, tone: string, seconds: number) {
+    this.words.shout = { id: ++this.serial, text, tone }
     this.shoutOver = performance.now() + seconds * 1000
   }
   private note(text: string, seconds = 3) {
@@ -204,7 +210,7 @@ export class Announcer {
       case 'load':
       case 'swap':
         own('load')
-        if (mine) this.once('load', kind === STARCH ? '' : 'Loaded. Hold E to fire, or aim with W and S.')
+        if (mine && game.phase !== 'lesson') this.once('load', kind === STARCH ? '' : 'Loaded. Hold E to fire, or aim with W and S.')
         break
       case 'caughtshell': own('pick'); break
       case 'pass': if (hands()) sfx('heavystarch.pass'); break
@@ -255,6 +261,8 @@ export class Announcer {
     // ------------------------------------------------------------ what to do
     const aim = this.aim(game, me)
     if (aim?.laptop !== w.aim?.laptop || aim?.tv !== w.aim?.tv) w.aim = aim
+    if (phase === 'lesson') this.cheer(game, now)
+    w.names = (phase === 'lesson' && !game.beat) || (phase === 'duel' && game.t < 170)
     // ------------------------------------------------------------ signs over the machines
     const signs: Sign[] = []
     for (const s of game.shots) {
@@ -306,11 +314,29 @@ export class Announcer {
     if (game.phase === 'scene' && (game.scene.startsWith('duel2_') && game.scene !== 'duel2_intro')) return 'heavystarchstand'
     return (['heavystarchyard', 'heavystarchduel', 'heavystarchraid', 'heavystarchduel', 'heavystarchstand', 'heavystarchboss'] as const)[game.phase === 'pick' ? 0 : game.act]
   }
+  /** Practice: a word for the quick one who waits, and one for both when the beat is done */
+  private cheer(game: HeavyStarch, now: number) {
+    const [a, b] = game.done
+    if (a && b) {
+      const key = 'well' + game.beat
+      if (!this.told.has(key) && (game.beat < 4 || game.machines.some(m => m.damage.length))) this.cry(PRAISE[game.beat]!, '#fff1d0', 1.5)
+      this.told.add(key)
+    }
+    if (a === b) this.waits = 0
+    else if (!this.waits) this.waits = now + 3500
+    else if (now > this.waits && !this.told.has('waits' + game.beat)) {
+      this.told.add('waits' + game.beat)
+      this.say(WAITING[a ? 0 : 1], false)
+      this.barkOver = now + 3000
+    }
+  }
   private aim(game: HeavyStarch, me: number): Aim | undefined {
     const { phase } = game
     if (phase === 'lesson') {
-      const aim = AIMS.lesson[game.beat]!
-      return game.done[me] && !(game.done[0] && game.done[1]) ? { laptop: 'Done. Your brother is still at it.', tv: aim.tv } : aim
+      const { laptop, tv } = AIMS.lesson[game.beat]!, p = game.pilots[me]!
+      if (game.done[me] && !(game.done[0] && game.done[1])) return { laptop: AIMS.done, tv }
+      const step = game.beat === 2 ? game.fed[me] ? 2 : p.hands === COAL ? 1 : 0 : game.machines[me]!.loaded.length ? 2 : p.hands !== null ? 1 : 0
+      return { laptop: laptop[Math.min(step, laptop.length - 1)]!, tv }
     }
     if (phase === 'duel') return game.duelling === 2 ? AIMS.duel2 : AIMS.duel1
     if (phase === 'raid') return game.wave > 3 ? AIMS.carrier : AIMS.raid
@@ -319,7 +345,7 @@ export class Announcer {
   }
 }
 
-export interface Prompt { key: 'E' | 'F' | 'Space' | 'W S'; hold: boolean; text: string; /** Progress, 0 to 1 */ k: number; second?: { key: string; text: string } }
+export interface Prompt { key: 'WASD' | 'E' | 'F' | 'Space' | 'W S'; hold: boolean; text: string; /** Progress, 0 to 1 */ k: number; second?: { key: string; text: string } }
 /** What your hands can do right here */
 export function prompt(game: HeavyStarch, team: number, b: Body): Prompt | undefined {
   const p = game.pilots[team]!, m = game.machines[team]!, deck = deckOf(b.y), c = game.core(team)
@@ -332,19 +358,21 @@ export function prompt(game: HeavyStarch, team: number, b: Body): Prompt | undef
     const loose = m.items.find(i => Math.abs(i.x - b.x) < 1.1 && Math.abs(i.y - b.y) < 1.9)
     if (loose) return press(`Pick up ${THINGS[loose.thing]!.replace('Heavy', 'the Heavy').replace(/^[FMTC]/, s => s.toLowerCase())}`)
     const kind = RACKS.findIndex(id => at(id) && game.usable(team, id))
-    if (kind >= 0) return m.rack[kind as 0] > 0 ? undefined : press(THINGS[kind]!)
+    if (kind >= 0) return m.rack[kind as 0] > 0 ? undefined : press(THINGS[kind]! + ' shell')
     if (at('coal') && game.usable(team, 'coal')) return press('Take coal')
   }
-  if (p.hands === COAL && at('boiler') && game.usable(team, 'boiler')) return press('Feed the fire')
+  if (p.hands === COAL && at('boiler') && game.usable(team, 'boiler')) return press('Feed the boiler')
   if (at('cannon') && game.usable(team, 'cannon')) {
     const aim = { key: 'W S', text: 'Aim' }
     if (p.hands !== null && p.hands !== COAL) return { ...press(m.loaded.length ? 'Swap shells' : 'Load'), second: aim }
     if (game.phase === 'boss' && game.bossPhase === 4 && game.machines.some(m => m.loaded[0] === STARCH)) return hold('Fire together', game.trigger)
-    if (m.loaded.length) return { ...hold(m.cool > 0 ? 'Cooling down' : 'Fire', p.act === 'fire' ? p.hold : 0), second: aim }
+    if (m.loaded.length) return { ...(m.cool > 0 ? press('Cooling down') : hold('Fire', p.act === 'fire' ? p.hold : 0)), second: aim }
   }
   if (at('shield') && game.usable(team, 'shield')) return hold('Shield', p.act === 'shield' ? c.shield : 0)
   if (at('whistle') && game.usable(team, 'whistle')) return hold('Blow the whistle', p.act === 'whistle' ? p.hold : 0)
   if (at('hatch') && game.phase === 'stand') return hold('Crank', game.winch)
-  if (at('pad') && game.usable(team, 'pad')) return press('Jump', 'Space')
+  if (at('pad') && game.usable(team, 'pad')) return c.steam < JUMP_STEAM && !game.has(team, 'springs') ? press('No steam: feed the boiler', 'Space') : press('Jump', 'Space')
   if (p.hands !== null && game.open && p.hands !== STARCH && deck === 1 && b.face === 1 && b.x > 8) return press('Throw', 'F')
+  // Nobody has told them yet that they can walk.
+  if (game.phase === 'lesson' && !game.beat && !game.done[team] && p.hands === null && !m.loaded.length) return press('Walk and climb', 'WASD')
 }

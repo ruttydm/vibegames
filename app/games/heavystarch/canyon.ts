@@ -181,8 +181,8 @@ export function canyon(scene: Scene, lean = false): Canyon {
   for (const y of [4, 9]) for (const t of [0, PI / 2]) f.add(tower, s.pole, box(5.4, .25, .25, .03), { at: [t ? 0 : 0, y, t ? 0 : 2.2], turn: [0, t, .35] })
   f.add(tower, s.plank, lathe([[0, 0], [3.9, 0], [4, .2], [4, 5.6], [3.9, 5.8], [0, 5.8]], 30), { at: [0, 15, 0] }).add(tower, s.tin, cone(4.6, 2.6, 30), { at: [0, 22, 0] })
   for (const y of [15.7, 17.8, 19.9]) f.add(tower, s.iron, ring(4.04, .1), { at: [0, y, 0], turn: [PI / 2, 0, 0] })
-  const proud = sign(['SPUDVILLE', 'pop. 212, all good eyes'], { wide: 760, high: 260, tone: '#fff0d4', font: '900 92px "Dela Gothic One", Impact, sans-serif' })
-  proud.scale.setScalar(2.1)
+  const proud = sign(['SPUDVILLE', 'pop. 212, all good eyes'], { wide: 900, high: 260, tone: '#fff0d4', font: '900 74px "Dela Gothic One", Impact, sans-serif' })
+  proud.scale.setScalar(1.9)
   proud.position.set(0, 18, 4.12)
   tower.add(proud)
   // The yard's gate
@@ -191,7 +191,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
   group.add(gate)
   for (const x of [-6.5, 6.5]) f.add(gate, s.pole, rod(.3, 8, .24, 8), { at: [x, 4, 0] })
   f.add(gate, s.plank, box(14.5, 2.1, .25, .05), { at: [0, 7.6, 0], turn: [0, 0, .03] })
-  const yard = sign('YUKON & SONS  SCRAP', { wide: 1300, high: 190, tone: '#fff0d4', font: '900 104px "Dela Gothic One", Impact, sans-serif' })
+  const yard = sign('YUKON & SONS  SCRAP', { wide: 1300, high: 190, tone: '#fff0d4', font: '900 84px "Dela Gothic One", Impact, sans-serif' })
   yard.scale.setScalar(2)
   yard.position.set(0, 7.6, .16)
   yard.rotation.z = .03

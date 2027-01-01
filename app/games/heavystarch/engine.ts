@@ -100,7 +100,8 @@ const STARTS = [0, 2, 6, 9, 13, 16]
 export const HULL = 24, GIANT = 24, CARRIER_HULL = 10, KO = 105
 /** Hits each boss phase needs */
 export const DRAWERS = [0, 4, 4, 4, 1]
-const FIRE_STEAM = 5, JUMP_STEAM = 24, VENT_STEAM = 24, SHIELD_STEAM = 11 / RATE
+export const JUMP_STEAM = 24
+const FIRE_STEAM = 5, VENT_STEAM = 24, SHIELD_STEAM = 11 / RATE
 export const HOLDS = { fire: 16, whistle: 10, fix: 26 }
 const FUSE = 13 * RATE
 /** Practice beats: shoot, shield, coal and jump, whistle, first hit wins */
@@ -985,9 +986,12 @@ export class HeavyStarch {
     if (this.beat === 4 && this.t - this.since > 50 * RATE) this.done = [true, true]
     const kind = [undefined, FRY, MASH, TOTS, undefined][this.beat]
     if (kind === undefined) return
+    // The log waits for somebody with steam, and then comes at once.
+    const ready = [0, 1].filter(team => !this.done[team] && (this.beat !== 2 || this.fed[team]))
+    if (!ready.length) this.next = Math.max(this.next, 45)
     if (--this.next > 0) return
     this.next = 250
-    for (const team of [0, 1]) if (!this.done[team] && (this.beat !== 2 || this.fed[team])) this.attack(BOSS, team, kind as Shell, [0, 1, 0, 1][this.beat]!, 1.7)
+    for (const team of ready) this.attack(BOSS, team, kind as Shell, [0, 1, 0, 1][this.beat]!, 1.7)
   }
 
   // ------------------------------------------------------------ acts 1 to 4

@@ -32,6 +32,9 @@ const lines = computed(() => {
         <span>{{ PART_WORDS[words.bench.taken ?? words.bench.parts[words.bench.point] ?? 'double'].name }}</span>
       </p>
     </template>
+    <template v-if="words.names">
+      <b v-for="(spot, i) in spots" :key="i" class="name" :style="{ left: spot[0] * 100 + '%', top: Math.max(.1, spot[1]) * 100 + '%', background: INKS[i] }">{{ BROTHERS[i] }}</b>
+    </template>
     <div v-for="sign in words.signs" :key="sign.id" class="sign" :class="{ near: sign.near && !still }" :style="{ left: (spots[sign.team]?.[0] ?? .5) * 100 + '%', top: Math.max(.1, spots[sign.team]?.[1] ?? .2) * 100 + '%', '--tone': sign.tone }">
       <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" /><circle class="left" cx="50" cy="50" r="43" pathLength="100" :stroke-dasharray="`${sign.left * 100} 100`" /></svg>
       <Icon :name="sign.icon" />
@@ -173,6 +176,17 @@ const lines = computed(() => {
   border-radius: 4px 0 0 4px;
   color: #fff;
   font-weight: 400;
+}
+.name {
+  position: absolute;
+  translate: -50% -60%;
+  padding: 0.2em 0.5em;
+  border-radius: 4px;
+  color: #fff;
+  font: 400 5cqh/1.1 var(--font-display);
+}
+.world:not(.big) .name {
+  font-size: 10cqh;
 }
 .sign {
   position: absolute;

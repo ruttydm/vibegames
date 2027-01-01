@@ -134,6 +134,10 @@ export const LESSON: Line[] = [
   ['kip', 'Crows! Blow that whistle, Russ!', 'shock'],
   ['kip', 'Done practising. First dent buys dinner.', 'brave']
 ]
+/** What the quicker brother says while he waits */
+export const WAITING: [Line, Line] = [['kip', 'Come on, Russ! I’m growing roots here!', 'smug'], ['russet', 'Do let me know when you’re ready, Kip.', 'smug']]
+/** When both have done it */
+export const PRAISE = ['DIRECT HIT!', 'SOLID BLOCK!', 'CLEAN JUMP!', 'ALL CLEAR!', 'FIRST DENT!']
 /** What the knocked-out giant says */
 export const DOWN: Line[] = [
   ['kip', 'Ow. My mash is in my boots.', 'sleepy'],
@@ -186,10 +190,12 @@ export interface Aim { laptop: string; tv: string }
 /** What to do now, in plain words. Keys only on the laptop. */
 export const AIMS = {
   lesson: [
-    { laptop: 'Grab a shell. Then hold E at the cannon.', tv: 'Fire a test shot' }, { laptop: 'Hold E at the shield lever.', tv: 'Big hit coming' }, { laptop: 'Feed the boiler. Then jump on the jump pad.', tv: 'Jump the log' },
-    { laptop: 'Hold E at the whistle.', tv: 'Steam off the crows' }, { laptop: 'Watch the TV. Hit the other machine.', tv: 'First hit wins' }
+    { laptop: ['Pick up a shell with E.', 'Load the shell at the cannon with E.', 'Hold E to fire. Aim with W and S.'], tv: 'Fire a test shot' }, { laptop: ['Hold E at the shield lever.'], tv: 'Block the hammer' },
+    { laptop: ['Pick up coal with E.', 'Feed the boiler with E.', 'Wait on the jump pad. Watch the TV. Jump with Space.'], tv: 'Jump the log' },
+    { laptop: ['Hold E at the whistle.'], tv: 'Scare off the crows' }, { laptop: ['Watch the TV. Hit the other machine.'], tv: 'First hit wins' }
   ],
-  duel1: { laptop: 'Load shells and break your brother’s armour.', tv: 'Break your brother’s armour' },
+  done: 'Done. Fire spare shells while your brother finishes.',
+  duel1: { laptop: 'Watch the TV. Block, jump, whistle, and fire back.', tv: 'Break your brother’s armour' },
   raid: { laptop: 'Shoot the drones off your brother.', tv: 'Clear your brother’s drones' },
   carrier: { laptop: 'Hit the carrier. Clear your brother’s drones first.', tv: 'Bring the carrier down' },
   duel2: { laptop: 'Hit your brother to pull the crate your way.', tv: 'Every hit pulls the crate' },

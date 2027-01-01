@@ -13,6 +13,8 @@ const PADS = [
   { bit: UP, icon: 'mdi:arrow-up-bold', name: 'Up' }, { bit: DOWN, icon: 'mdi:arrow-down-bold', name: 'Down' }
 ]
 const ACTS = [{ bit: THROW, name: 'Throw' }, { bit: JUMP, name: 'Jump' }, { bit: USE, name: 'Use' }]
+/** On a touch screen the keys are buttons with a name. */
+const plain = (text: string) => props.touch ? text.replace('W and S', 'the arrows').replace(/\bE\b/, 'Use').replace(/\bSpace\b/, 'Jump') : text
 function press(event: PointerEvent, bit: number) {
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   emit('hold', bit, true)
@@ -22,13 +24,13 @@ function press(event: PointerEvent, bit: number) {
 <template>
   <div class="hands" :class="{ blue: me, touch }">
     <div v-if="words.look" class="edge" :class="{ still, corner: above === 'corner' }"><p v-if="above === 'tv'"><Icon name="mdi:arrow-up-thick" /> Look up</p></div>
-    <p v-if="words.aim && above !== 'full' && !words.bench" class="aim">{{ words.aim.laptop }}</p>
-    <p v-if="words.note && above !== 'full'" class="note" role="status">{{ words.note }}</p>
+    <p v-if="words.aim && above !== 'full' && !words.bench" class="aim">{{ plain(words.aim.laptop) }}</p>
+    <p v-if="words.note && above !== 'full'" class="note" role="status">{{ plain(words.note) }}</p>
 
     <div v-if="prompt && above !== 'full'" class="badge" :class="{ lost: lost && !still }" :style="{ left: at[0] * 100 + '%', top: at[1] * 100 + '%' }">
       <p v-if="prompt.second"><kbd>{{ touch ? 'Up Down' : prompt.second.key }}</kbd> {{ prompt.second.text }}</p>
       <p>
-        <kbd :class="{ long: prompt.hold }"><i v-if="prompt.hold" :style="{ width: Math.min(1, prompt.k) * 100 + '%' }" /><span>{{ touch ? { E: 'Use', F: 'Throw', Space: 'Jump', 'W S': 'Up' }[prompt.key] : prompt.key }}</span></kbd>
+        <kbd :class="{ long: prompt.hold }"><i v-if="prompt.hold" :style="{ width: Math.min(1, prompt.k) * 100 + '%' }" /><span>{{ touch ? { E: 'Use', F: 'Throw', Space: 'Jump', 'W S': 'Up', WASD: 'Arrows' }[prompt.key] : prompt.key }}</span></kbd>
         {{ prompt.hold ? 'Hold: ' : '' }}{{ prompt.hold ? prompt.text.charAt(0).toLowerCase() + prompt.text.slice(1) : prompt.text }}
       </p>
     </div>
@@ -83,7 +85,7 @@ button {
   inset: 0 0 auto;
   display: grid;
   justify-items: center;
-  height: 18px;
+  height: clamp(16px, 2.6vh, 34px);
   background: var(--color-sulphur);
   animation: call 0.7s infinite alternate;
 }
@@ -91,12 +93,12 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 46px;
-  padding: 0 18px;
+  height: clamp(44px, 7.5vh, 96px);
+  padding: 0 0.8em;
   background: var(--color-sulphur);
   color: var(--color-ink);
   border-radius: 0 0 4px 4px;
-  font: 400 24px/1 var(--font-display);
+  font: 400 clamp(22px, 4.2vh, 54px) / 1 var(--font-display);
 }
 .edge.corner {
   display: none;
@@ -146,6 +148,24 @@ button {
 .touch .note {
   top: 104px;
   bottom: auto;
+}
+/* A phone on its side: the words go between the thumbs. */
+@media (max-height: 500px) {
+  .touch .aim {
+    top: auto;
+    bottom: 10px;
+    left: 42%;
+    max-width: 48%;
+    padding: 4px 12px;
+    font-size: 16px;
+  }
+  .touch .note {
+    top: 10px;
+    left: 62%;
+  }
+  .touch .caption {
+    display: none;
+  }
 }
 .badge {
   position: absolute;

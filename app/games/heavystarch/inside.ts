@@ -1,6 +1,6 @@
 import { ExtrudeGeometry, Group, MathUtils, Mesh, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Scene, Shape, Vector3, type Material } from 'three/webgpu'
 import { mix, mx_noise_float, positionGeometry, smoothstep, uniform, vec3 } from 'three/tsl'
-import { fbm, glow, ink } from '../spud/materials'
+import { fbm, glow, ink, wood } from '../spud/materials'
 import { Potato, dice, type Mood } from '../spud/potato'
 import { createStage, type Look, type Stage, type Tier } from '../spud/stage'
 import { Puffs, WEATHER, outdoors } from '../spud/world'
@@ -75,7 +75,7 @@ export class Inside {
   private facing = 1
   stage!: Stage
 
-  static look: Partial<Look> = { rays: .16, bloom: .24, contact: .9, exposure: 1.02, vignette: .3, blur: .9, focus: 34, depth: 16, saturation: 1.05 }
+  static look: Partial<Look> = { rays: .16, bloom: .24, contact: .9, exposure: 1.02, vignette: .3, blur: .9, focus: 34, depth: 16, saturation: 1.05, gloss: 1 }
   static async open(canvas: HTMLCanvasElement, team: number, options: { calm?: boolean; tier?: Tier } = {}) {
     const it = new Inside(team, options.calm)
     it.stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.air.sun, tier: options.tier, look: Inside.look })
@@ -121,11 +121,19 @@ export class Inside {
     for (const [from, to] of [[-1.2, DECKS[1] - .3], [DECKS[2] - .2, 11.2]] as const) for (let z = BACK + .3, i = 0; z < FRONT; z += .7, i++) f.add(h, [s.plank, s.tin, s.pole][i % 3]!, box(.16, to - from, .66, .04), { at: at(WIDE + .5 + (i % 2) * .06, (from + to) / 2, z), turn: [0, 0, (i * 29 % 5 - 2) * .008] })
 
     // ------------------------------------------------------------ floors
+    // Waxed by years of running feet: the lamps and the boiler shine in it.
+    const waxed = ['#9a6236', '#6f4729'].map((tone) => {
+      const m = wood(tone, { axis: 'z', scale: .7, gloss: 0 })
+      m.roughnessNode = (m.roughnessNode as ReturnType<typeof fbm>).mul(.6) as never
+      m.specularIntensity = .45
+      m.specularColor.set('#d08a4c')
+      return m
+    })
     DECKS.forEach((y, deck) => {
       const left = Math.max(wall(y - .15, .6), wall(y - .6, .5)) + .1
       for (let x = left + .3, i = 0; x < WIDE + .35; x += .64, i++) {
         const hole = deck > 0 && Math.abs(x - LADDER) < .62, trap = Math.abs(x - (TRAPS[deck] ?? -9)) < .96
-        const tone = (i * 7 + deck) % 4 === 0 ? s.pole : s.plank, plank = (z0: number, z1: number) => f.add(h, tone, box(.6, .2, z1 - z0, .04), { at: at(x, y - .11 - (i * 13 % 3) * .008, (z0 + z1) / 2) })
+        const tone = (i * 7 + deck) % 4 === 0 ? waxed[1]! : waxed[0]!, plank = (z0: number, z1: number) => f.add(h, tone, box(.6, .2, z1 - z0, .04), { at: at(x, y - .11 - (i * 13 % 3) * .008, (z0 + z1) / 2) })
         if (hole) {
           plank(BACK, -1.75)
           plank(-.35, FRONT - .15)
