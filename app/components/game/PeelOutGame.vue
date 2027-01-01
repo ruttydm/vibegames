@@ -24,6 +24,7 @@ const ready = ref(false)
 const broken = ref('')
 /** A round without a room: this browser plays it alone, with the computer as the friend. */
 const alone = ref(false)
+const plays = usePlays()
 const swap = ref(false)
 const seat = ref(0)
 const names = ref<string[]>([])
@@ -89,6 +90,7 @@ function begin(next: Ahead, swapped: boolean, team: number, who: string[]) {
 /** Alone: the computer is the friend. */
 function practise() {
   alone.value = true
+  plays.begin('peelout')
   begin(new Ahead(Math.floor(Math.random() * 1e9), 1, 0, news, undefined, Number(route.query.act) || 0), swap.value, 0, [nameOf(0), nameOf(1)])
 }
 /** Nothing is on: both potatoes wait on the chopping board. */
@@ -432,7 +434,7 @@ function tell(peel: Peel) {
       list: [0, 1].map(team => ({ name: nameOf(team), ink: INKS[role(team)]!, gold: points[team]!, ...list[team]! }))
     }
     void playSfx('peelout.won')
-    if (!alone.value) done()
+    done({ won: best < 0 ? undefined : best === seat.value, score: points[seat.value] })
   }
 }
 

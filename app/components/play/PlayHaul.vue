@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { achievement, artOf } from '~/utils/achievements'
 import { levelOf } from '~/utils/levels'
 
 /**
@@ -9,7 +10,7 @@ import { levelOf } from '~/utils/levels'
 const props = defineProps<{ /** Only the play of this game */ game?: string; center?: boolean }>()
 const STICKS = 34
 const route = useRoute()
-const { haul: last, waiting } = usePlays()
+const { haul: last, waiting, found } = usePlays()
 const { open, door } = useAccount()
 const shared = computed(() => route.query.tv === '1' && route.query.play !== '1')
 const haul = computed(() => shared.value || (props.game && last.value?.play.game !== props.game) ? undefined : last.value)
@@ -24,6 +25,7 @@ const why = computed(() => {
     [worth.time, time(play.seconds)], [worth.end, 'playing to the end'], [worth.win, 'winning'], [worth.people, 'playing with real people']
   ].filter(([sticks]) => sticks) as [number, string][]
 })
+const fresh = computed(() => haul.value!.achievements.flatMap(id => achievement(id) ?? []))
 const level = computed(() => {
   const { before, got } = haul.value!
   if (before === undefined) return
@@ -44,10 +46,14 @@ const level = computed(() => {
     <span v-if="level" class="tray" aria-hidden="true"><MatchStick v-for="i in STICKS" :key="i" :lit="i > level.old && i <= level.all" :class="{ none: i > level.all }" /></span>
     <!-- One row of a fixed height: first where the sticks come from, and instead of that what else this play brought. -->
     <div class="rest" :class="{ room: level }">
-      <p v-if="haul.got < haul.worth.total" class="why">That’s all the sticks for today. Your games still count.</p>
+      <div v-if="fresh.length" class="fresh" role="status">
+        <img v-for="one in fresh.slice(0, 2)" :key="one.id" :src="artOf(one)" alt="" width="320" height="180">
+        <p><span>{{ fresh.length > 1 ? `${fresh.length} new achievements` : 'New achievement' }}</span><b>{{ fresh.map(({ name }) => name).join(', ') }}</b></p>
+      </div>
+      <p v-else-if="haul.got < haul.worth.total" class="why">That’s all the sticks for today. Your games still count.</p>
       <p v-else class="why"><template v-for="([sticks, what], i) in why" :key="what">{{ i ? ', ' : '' }}<b>{{ sticks }}</b> for {{ what }}</template></p>
     </div>
-    <p v-if="!level && open" class="keep"><MatchStick lit /><span>{{ waiting }} {{ waiting === 1 ? 'stick is' : 'sticks are' }} waiting in this browser. <button type="button" @click="door = 'new'">Make an account</button> to keep them.</span></p>
+    <p v-if="!level && open" class="keep"><MatchStick lit /><span>{{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }}{{ found ? ` and ${found} ${found === 1 ? 'achievement' : 'achievements'}` : waiting === 1 ? ' is' : ' are' }}{{ found ? ' are' : '' }} waiting in this browser. <button type="button" @click="door = 'new'">Make an account</button> to keep them.</span></p>
   </section>
 </template>
 
@@ -112,6 +118,7 @@ const level = computed(() => {
   margin-top: 9px;
 }
 .rest.room {
+  container-type: inline-size;
   display: grid;
   align-content: center;
   height: 60px;
@@ -123,6 +130,46 @@ const level = computed(() => {
 }
 .why b {
   color: var(--color-stage-text);
+}
+.fresh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.fresh img {
+  flex: none;
+  width: 84px;
+  height: 52px;
+  object-fit: cover;
+  border: 3px solid var(--color-paper);
+}
+/* Something else may stand beside it. */
+@container (max-width: 300px) {
+  .fresh img + img {
+    display: none;
+  }
+  .fresh img {
+    width: 56px;
+  }
+}
+.fresh p {
+  flex: 1;
+  min-width: 0;
+  padding-left: 4px;
+  line-height: 1.15;
+}
+.fresh span {
+  display: block;
+  font: 500 17px/1.2 var(--font-label);
+  color: var(--color-stage-dim);
+}
+.fresh b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 17px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .haul .keep {
   display: flex;

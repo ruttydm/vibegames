@@ -23,6 +23,8 @@ export interface Play extends Omit<Result, 'won'> {
   /** Seconds at play: without pauses, and only while you looked */
   seconds: number
   ended: Ending
+  /** What the game saw happen, for its achievements */
+  marks?: string[]
 }
 /** The sticks of one play and where they come from */
 export interface Worth { total: number; time: number; end: number; win: number; people: number }
@@ -44,7 +46,7 @@ export function levelOf(sticks: number) {
 /** What everybody in a room may see beside your name. Strangers see this and nothing else. */
 export interface Worn { level: number }
 /** What the server answers when a play is settled: everything it brought, in one go. */
-export interface Settled { /** Sticks, after today's limit */ got: number; /** All of them together */ sticks: number }
+export interface Settled { /** Sticks, after today's limit */ got: number; /** All of them together */ sticks: number; /** Achievements they didn't have before */ achievements?: string[] }
 
 /** A result by points: everybody with the best number wins. Alone there is nothing to win. */
 export function ranked(scores: number[], score: number, low = false): Result {
