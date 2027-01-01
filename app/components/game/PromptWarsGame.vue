@@ -36,6 +36,8 @@ const words = ref('')
 const mode = ref<Mode>(route.query.play === '1' ? 'solo' : 'duel'), level = ref(1), name = ref(''), asking = ref(false)
 const qr = ref('')
 const { met } = useRatings()
+const plays = usePlays()
+const worn = useWorn()
 const caption = ref<Caption>({ title: '', line: '', team: -1 }), chapter = ref('')
 const told = ref<(Told & { id: number })[]>([])
 const film = shallowRef<{ pictures: string[]; every: number; log: Told[] }>()
@@ -105,6 +107,8 @@ const link = useGameRoom<FromServer>('/war', (message) => {
   if (message.ticket) keep({ code: message.room.code, ticket: message.ticket })
   if (made && (message.room.mode !== 'solo' || evening.active.value)) evening.opened('promptwars', message.room.code, tv)
   met(message.room.seats.filter(s => !s.computer).length)
+  worn.value = Object.fromEntries(message.room.seats.map(s => [s.team, s.worn]))
+  reckon(message.room)
   place.value = { slug: 'promptwars', code: message.room.code, screens: message.room.screens, tv }
   if (!view.value || before?.code !== message.room.code) raise()
   if (agent === 'none' && me.value?.agent === 'here') playSfx('promptwars.staff')
@@ -116,6 +120,16 @@ const link = useGameRoom<FromServer>('/war', (message) => {
     else home()
   }
 })
+/** A war counts from its first minute until it's over, or until your army is gone. */
+let counting = false
+function reckon({ phase, paused, seats, you, won, code }: RoomView) {
+  const mine = seats[you]
+  if (tv || !mine) return
+  if (phase === 'war' && !counting) plays.begin('promptwars', code)
+  else if (phase === 'over' && counting) plays.end({ won: won === mine.side })
+  counting = phase === 'war'
+  plays.rest('table', counting && paused)
+}
 const problem = computed(() => link.refused.value === 'busy' ? 'Too many wars are going on right now. Try again in a few minutes.' : link.refused.value === 'missing' ? 'There is no war with that code. It may have ended long ago.' : link.refused.value === 'full' ? 'Every army in that war has a commander already.' : link.problem.value)
 const lost = computed(() => !!room.value && link.status.value !== 'open')
 
@@ -177,6 +191,9 @@ function resume() {
 function again() {
   evening.opened('promptwars')
   made = false
+  plays.leave()
+  plays.rest('table', false)
+  counting = false
   link.send({ leave: true })
   link.close()
   keep()
@@ -221,6 +238,7 @@ function show(frame: Frame, full = false) {
   if (tv) story?.feed(frame, full)
   tick.value = frame.t
   if (frame.desk) desk.value = frame.desk
+  if (frame.desk?.out && counting) plays.out()
   if (frame.towns) towns.value = frame.towns
   if (frame.marks) marks.value = frame.marks
   for (const n of frame.n) {
@@ -487,6 +505,8 @@ onMounted(() => {
   frameId = requestAnimationFrame(loop)
 })
 onBeforeUnmount(() => {
+  plays.leave()
+  plays.rest('table', false)
   evening.opened('promptwars')
   gone = true
   cancelAnimationFrame(frameId)
@@ -559,7 +579,7 @@ onBeforeUnmount(() => {
       <ul class="seats">
         <li v-for="s in room.seats" :key="s.team">
           <i :style="{ background: TEAMS[s.team]!.coat }" />
-          <span><b>{{ s.army }}</b> {{ s.computer ? '' : s.name ? s.name + (s.team === room.you ? ' (you)' : '') : 'waiting for a player' }}</span>
+          <span><b>{{ s.army }}</b> {{ s.computer ? '' : s.name ? s.name + (s.team === room.you ? ' (you)' : '') : 'waiting for a player' }} <WornBy :id="s.team" /></span>
           <em :class="{ ok: s.model }">{{ s.computer || s.name ? chief(s) : '' }}</em>
         </li>
       </ul>
@@ -664,6 +684,7 @@ onBeforeUnmount(() => {
       <div v-if="room.phase === 'over' && !film" class="over">
         <h2>{{ won === undefined ? `${SIDES[room.won] ?? 'Nobody'} holds everything` : won ? 'Everything is yours' : 'Everything is lost' }}</h2>
         <p>{{ clock }} of war. {{ sides.map(s => s.seats.map(p => `${p.army}: ${chief(p)}`).join(', ')).join('. ') }}.<template v-if="desk"> You lost {{ desk.lost.toLocaleString('en') }} men, they lost {{ desk.killed.toLocaleString('en') }}.</template></p>
+        <PlayHaul v-if="won !== undefined" />
         <div class="row"><Button icon="mdi:movie-open-play" @click="link.send({ film: true })">Watch the film of the war</Button><Button variant="line" icon="mdi:refresh" @click="again">New war</Button><NightNext big /></div>
         <RateGame v-if="won !== undefined" />
       </div>
