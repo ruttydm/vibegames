@@ -365,7 +365,7 @@ function report({ what, who: id, world: key, other, count = 0, kind, t: at }: Ne
 }
 watch(view, (now, before) => {
   if (!now || now.phase === 'lobby') return
-  if (!before || before.phase === 'lobby' || before.serial !== now.serial) heard = now.phase === 'play' && now.clock.t < 1 ? -1 : now.news.at(-1)?.n ?? -1
+  if (!before || before.phase === 'lobby' || before.serial !== now.serial) heard = now.phase === 'play' && gameTime() < 2 ? -1 : now.news.at(-1)?.n ?? -1
   if (!before && now.phase === 'play') {
     came = gameTime()
     // You missed what happened before you came, but not that you came.
@@ -693,7 +693,7 @@ onBeforeUnmount(() => {
       </aside>
 
       <PlayCard v-if="phase === 'final'" over :title="won ? winners.length > 1 ? 'You hold the system together' : 'You hold the system' : `${winners.map(({ name }) => name).join(' and ')} ${winners.length > 1 ? 'hold' : 'holds'} the system`">
-        <p>{{ won ? 'What goes around is yours.' : 'What goes around, comes around.' }} It took {{ Math.max(1, Math.round(view.clock.t / 60)) }} minutes.</p>
+        <p>{{ won ? 'What goes around is yours.' : 'What goes around, comes around.' }} It took {{ view.clock.t < 90 ? 'a minute' : `${Math.round(view.clock.t / 60)} minutes` }}.</p>
         <template #actions>
           <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
           <NextUp v-if="stage" />
