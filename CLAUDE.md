@@ -34,6 +34,10 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/onemorerule/` - One More Rule (chess that keeps adding rules): `rules.ts` holds the cards and the order they come in, `moves.ts` the board under any set of laws, `engine.ts` the match, `bot.ts` the computer, which forgets rules too. A new rule needs a card, a law in `lawsOf()` and a sentence in `why()`. Every rule is shown one round before it starts, so nobody loses a king to a surprise
 - `app/games/pivot/` - PIVOT! (voice-controlled 2-player startup push-your-luck game for one shared screen): `engine/` holds the pure seeded rules and practice turn, `scene/` the 3D Three.js board, `ui/` the scaled HUD and Web Audio SFX, `voice/` local Vosk speech recognition (model & AudioWorklet live in `public/games/pivot/`), `onboarding.ts` the guided first-turn tutorial, and `director.ts` the mount/dispose lifecycle wrapper
 - `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
+- `app/games/spud/` - The 3D kit of the potato games, on Three.js' WebGPU renderer (WebGL 2 where that is missing): `stage.ts` the
+  renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
+  the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
+  `bun scripts/spud-lab/shoot.ts scripts/spud-lab/kit.ts face golden`; it writes a PNG per scene and prints the frame time
 - `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, One More Rule, Matchstick Poker): TV, seats, tickets to come back, who leads
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own

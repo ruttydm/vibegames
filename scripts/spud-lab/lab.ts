@@ -1,0 +1,51 @@
+/** Shows one scene in the browser. `?shot=1` renders it for a while and sends a PNG to the lab server. */
+import type { DirectionalLight, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
+import { createStage, type Look, type Tier } from '../../app/games/spud/stage'
+
+export interface LabScene {
+  scene: Scene
+  camera: PerspectiveCamera
+  sun?: DirectionalLight
+  look?: Partial<Look>
+  ready?: (renderer: WebGPURenderer) => void
+  update?: (dt: number, t: number) => void
+}
+export async function lab(scenes: Record<string, () => LabScene | Promise<LabScene>>) {
+  const query = new URLSearchParams(location.search), asked = query.get('scene') ?? '', name = asked || Object.keys(scenes)[0]!, shot = query.has('shot')
+  const post = (path: string, body: BodyInit) => fetch(path, { method: 'POST', body })
+  if (shot) for (const level of ['error', 'warn'] as const) {
+    const own = console[level]
+    console[level] = (...args) => {
+      own(...args)
+      void post('/log', level + ': ' + args.map(x => x instanceof Error ? x.stack : String(x)).join(' ').slice(0, 1500))
+    }
+  }
+  const fail = (reason: unknown) => {
+    console.error(reason)
+    if (shot) void post('/fail?name=' + asked, '')
+  }
+  addEventListener('error', e => fail(e.error ?? e.message))
+  addEventListener('unhandledrejection', e => fail(e.reason))
+  const canvas = document.querySelector('canvas')!, it = await scenes[name]!()
+  const stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.sun, look: it.look, tier: (query.get('tier') ?? (shot ? 'high' : undefined)) as Tier | undefined })
+  it.ready?.(stage.renderer)
+  stage.renderer.info.autoReset = false
+  const frames = Number(query.get('frames') ?? 60), started = performance.now()
+  let n = 0, last = started, warm = 0
+  const frame = async (now: number) => {
+    const dt = shot ? 1 / 60 : Math.min(.05, (now - last) / 1000)
+    it.update?.(dt, n / 60)
+    stage.renderer.info.reset()
+    stage.render(now - last)
+    last = now
+    if (++n === 20) warm = performance.now()
+    if (shot && n === frames) {
+      const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/png'))
+      await post('/log', `${name}: ${stage.native ? 'WebGPU' : 'WebGL 2'}, ${stage.tier}, ${((performance.now() - warm) / (n - 20)).toFixed(1)} ms a frame, ${stage.renderer.info.render.triangles} triangles, ${stage.renderer.info.render.drawCalls} draws`)
+      await post('/shot?name=' + encodeURIComponent(asked || name), blob!)
+      return
+    }
+    requestAnimationFrame(t => void frame(t))
+  }
+  requestAnimationFrame(t => void frame(t))
+}
