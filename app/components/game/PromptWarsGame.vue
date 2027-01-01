@@ -35,6 +35,7 @@ const sheet = ref(false), menu = ref(false), prompting = ref(false), giving = re
 const words = ref('')
 const mode = ref<Mode>(route.query.play === '1' ? 'solo' : 'duel'), level = ref(1), name = ref(''), asking = ref(false)
 const qr = ref('')
+const { met } = useRatings()
 const caption = ref<Caption>({ title: '', line: '', team: -1 }), chapter = ref('')
 const told = ref<(Told & { id: number })[]>([])
 const film = shallowRef<{ pictures: string[]; every: number; log: Told[] }>()
@@ -103,6 +104,7 @@ const link = useGameRoom<FromServer>('/war', (message) => {
   if (message.log) lines.value = message.log.map(e => ({ ...e, id: serial++ }))
   if (message.ticket) keep({ code: message.room.code, ticket: message.ticket })
   if (made && (message.room.mode !== 'solo' || evening.active.value)) evening.opened('promptwars', message.room.code, tv)
+  met(message.room.seats.filter(s => !s.computer).length)
   place.value = { slug: 'promptwars', code: message.room.code, screens: message.room.screens, tv }
   if (!view.value || before?.code !== message.room.code) raise()
   if (agent === 'none' && me.value?.agent === 'here') playSfx('promptwars.staff')
@@ -661,6 +663,7 @@ onBeforeUnmount(() => {
         <h2>{{ won === undefined ? `${SIDES[room.won] ?? 'Nobody'} holds everything` : won ? 'Everything is yours' : 'Everything is lost' }}</h2>
         <p>{{ clock }} of war. {{ sides.map(s => s.seats.map(p => `${p.army}: ${chief(p)}`).join(', ')).join('. ') }}.<template v-if="desk"> You lost {{ desk.lost.toLocaleString('en') }} men, they lost {{ desk.killed.toLocaleString('en') }}.</template></p>
         <div class="row"><Button icon="mdi:movie-open-play" @click="link.send({ film: true })">Watch the film of the war</Button><Button variant="line" icon="mdi:refresh" @click="again">New war</Button><NightNext big /></div>
+        <RateGame v-if="won !== undefined" />
       </div>
     </template>
 
@@ -1256,6 +1259,8 @@ dd .low {
   font: 400 24px var(--font-display);
 }
 .over {
+  --star: var(--color-sulphur);
+
   display: block;
   padding: 22px 26px;
 }
