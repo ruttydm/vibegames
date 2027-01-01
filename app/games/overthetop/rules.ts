@@ -36,7 +36,7 @@ export interface Kind {
   idea?: number
 }
 
-export const WIRE = 0, MACHINE_GUN = 1, MINING = 2, GAS = 3, MASKS = 4, DUGOUTS = 5, HELMETS = 6, HEAVY = 7, TUNNELS = 8, TANKS = 9, CREEPING = 10, STORMING = 11, ANTITANK = 12, PLANES = 13, FAST = 14
+export const WIRE = 0, MACHINE_GUN = 1, MINING = 2, GAS = 3, MASKS = 4, DUGOUTS = 5, HELMETS = 6, HEAVY = 7, TUNNELS = 8, TANKS = 9, CREEPING = 10, STORMING = 11, ANTITANK = 12, PLANES = 13, FAST = 14, LORRIES = 15
 export interface Idea {
   name: string
   about: string
@@ -61,7 +61,8 @@ export const IDEAS: Idea[] = [
   { name: 'Storm troops', about: 'Small groups that run from hole to hole. Hard to hit, deadly in a trench.', from: 32, cost: 200, time: 120 },
   { name: 'Anti-tank guns', about: 'A field gun in the front trench. Knocks out tanks.', from: 31, cost: 150, time: 100 },
   { name: 'Ground attack', about: 'A plane comes over low. Whoever is not in a trench regrets it.', from: 36, cost: 180, time: 120 },
-  { name: 'Fast tanks', about: 'Twice as quick, seldom stuck, and cheaper.', from: 42, cost: 260, time: 150, after: TANKS }
+  { name: 'Fast tanks', about: 'Twice as quick, seldom stuck, and cheaper.', from: 42, cost: 260, time: 150, after: TANKS },
+  { name: 'Lorries', about: 'New men ride to the front, and a trench you take gets help at once.', from: 48, cost: 200, time: 120 }
 ]
 
 export const KINDS: Kind[] = [
@@ -102,13 +103,11 @@ export const PURSE = 200
 /** What a side earns in a second: to start with, more every month, and for every place it holds. */
 export const PAY = 7.5, PAY_MONTH = 0.17, PAY_PLACE = 0.03
 
-/** A side with fewer squads than this gets a squad of riflemen for free, this many ticks apart. It takes longer as people at home lose heart. */
+/** A side with fewer squads than this gets a squad of riflemen for free, this many ticks apart. It takes longer as the army loses heart. */
 export const THIN = 9, CALL_UP = 45
 
-/** What the people at home think of it. */
-export const WILL = 100, WILL_MAN = 0.045, WILL_LOST = 2.5, WILL_TOOK = 2, WILL_TRUCE = 5
-/** From January 1918 everyone has had enough, and more every month. */
-export const TIRED = 41, TIRED_RATE = 0.0013
+/** Heart: only men and trenches lost take it away, never time. An army without it fights badly, but it fights on. */
+export const WILL = 100, WILL_MAN = 0.045, WILL_LOST = 4, WILL_TOOK = 3, WILL_TRUCE = 5
 
 export const FIELD = 0, MUD = 1, WOOD = 2, VILLAGE = 3, WATER = 4
 export interface Ground {

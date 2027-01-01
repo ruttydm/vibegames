@@ -240,7 +240,7 @@ export class TrenchView {
       if (x < from - 60 || x > to + 60) continue
       c.save()
       c.translate(x - this.way(side) * 6, y + 2)
-      house(c, side, this.calm ? 0 : Math.sin(now / 420) * 2)
+      house(c, war.trenches[war.home(side)]!.side, this.calm ? 0 : Math.sin(now / 420) * 2)
       c.restore()
     }
     for (let slot = 1; slot < SLOTS - 1; slot++) {
