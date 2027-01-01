@@ -16,7 +16,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="tv-lobby" :data-on="game.on" :style="{ '--ground': game.ground }">
+  <div class="tv-lobby" :class="{ crowd: (people?.length ?? 0) > 8 }" :data-on="game.on" :style="{ '--ground': game.ground }">
     <div class="pair">
       <div class="ticket">
         <h2>Scan to play</h2>
@@ -57,6 +57,9 @@ h3 { margin:4vh 0 2vh }
 ul {max-height:24vh;overflow:auto;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:2vh}
 li {display:flex;align-items:center;gap:8px;background:var(--color-ink);color:var(--color-paper);border-radius:24px;padding:6px 14px;font-size:clamp(16px,1.5vw,26px);overflow-wrap:anywhere}
 i {width:15px;height:15px;border-radius:50%;border:1px solid white}
+.crowd section h2 {font-size:clamp(40px,4.8vw,92px);margin-bottom:2vh}
+.crowd h3 {margin-top:2.5vh}
+.crowd li {padding-block:4px}
 @media (max-aspect-ratio: 1/1) {
  .pair {grid-template-columns:1fr;gap:4vh}
  .ticket {width:min(90%,420px);margin:auto}

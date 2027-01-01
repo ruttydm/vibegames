@@ -261,3 +261,34 @@ ${card(180, 78, 54, 72, 4, spade(0, -1, 1.45, INK))}
 <path d="M269 158q7 6 14 0M271 146q6 5 11 0" fill="none" stroke="${INK}" stroke-width="2.500" stroke-linecap="round"/>
 ${wave(158, 36, D)}`, 460)
 }
+
+// Bright Spark: a puzzle from an IQ test. The last tile is a match that catches fire.
+{
+  const G = '#7fd8be', B = '#14508c', S = 46, P = 52
+  const signs = {
+    circle: c => `<circle r="13" fill="${c}"/>`,
+    square: c => `<path d="M-12-12h24v24h-24z" fill="${c}"/>`,
+    triangle: c => `<path d="M0-14L15 12H-15Z" fill="${c}"/>`
+  }
+  const tile = (i, inside, fill = PAPER) => {
+    const x = 108 + i % 3 * P, y = 38 + Math.floor(i / 3) * P
+    return `<rect x="${x - S / 2}" y="${y - S / 2 + 4}" width="${S}" height="${S}" rx="4" fill="${INK}"/><rect x="${x - S / 2}" y="${y - S / 2}" width="${S}" height="${S}" rx="4" fill="${fill}" stroke="${INK}" stroke-width="2.500"/><g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.500" stroke-linejoin="round">${inside}</g>`
+  }
+  const inks = [RED, B, SUN], names = Object.keys(signs)
+  const tiles = Array.from({ length: 8 }, (_, i) => tile(i, signs[names[(Math.floor(i / 3) + i) % 3]](inks[Math.floor(i / 3)]))).join('\n')
+  const ray = (a, from, to) => `M${f(224 + Math.cos(a) * from)} ${f(112 + Math.sin(a) * from)}L${f(224 + Math.cos(a) * to)} ${f(112 + Math.sin(a) * to)}`
+  const rays = Array.from({ length: 9 }, (_, i) => ray(-2.5 + i * .44, 40, i % 2 ? 50 : 58)).join('')
+  save('brightspark', 'A puzzle of nine tiles with circles, squares and triangles. The last tile is a burning match', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g data-label fill="none" stroke="${INK}" stroke-width="2.500" stroke-linecap="round"><path d="M30 44h22M41 33v22M26 122l16 16M42 122l-16 16M292 34h-20M292 42h-20"/></g>
+${tiles}
+${tile(8, '', SUN)}
+<path d="${rays}" stroke="${RED}" stroke-width="5" stroke-linecap="round"/>
+<g transform="translate(212 142) rotate(24)">
+<path d="M-5 0h10v62h-10z" fill="#eec88c" stroke="${INK}" stroke-width="2.500"/>
+<path d="M0-62C16-42 24-28 18-10Q10 6 0 6Q-10 6-18-10C-24-28-8-36 0-62Z" fill="${RED}" stroke="${INK}" stroke-width="2.500" stroke-linejoin="round"/>
+<path d="M0-40C9-28 13-18 10-8Q6 2 0 2Q-6 2-10-8C-13-18-5-24 0-40Z" fill="${SUN}"/>
+<path d="M0-20C4-13 6-8 4-3Q0 3-4-3C-6-8-3-12 0-20Z" fill="${PAPER}"/>
+<ellipse cy="1" rx="7" ry="9" fill="${INK}"/>
+</g>`, 460)
+}

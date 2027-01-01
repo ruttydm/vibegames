@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -344,32 +344,32 @@ const screen = await simulationPeer('/sea'), captain = await simulationPeer('/se
 const reboarded = await simulationPeer('/sea')
 try {
   screen.send({ create: true, tv: true })
-  const { sea: { code }, mine } = await screen.read()
+  const { view: { code }, mine } = await screen.read()
   assert.match(code, /^SEA-[A-Z0-9]{4}$/)
   assert.equal(mine, undefined)
   captain.send({ join: code, name: 'Ann' })
   const { ticket, you } = await captain.read()
   mate.send({ join: code, name: 'Bo' })
   let news = await mate.read()
-  assert.equal(news.sea.captains.length, 2)
-  mate.send({ start: true, serial: news.sea.serial })
-  captain.send({ start: true, serial: news.sea.serial })
+  assert.equal(news.view.captains.length, 2)
+  mate.send({ start: true, serial: news.view.serial })
+  captain.send({ start: true, serial: news.view.serial })
   news = await mate.read()
-  assert.equal(news.sea.phase, 'orders')
+  assert.equal(news.view.phase, 'orders')
   assert.equal(news.mine.hand.length, 2)
   // Secret cards go to their own captain only: not to the TV, not to the others.
   for (;;) {
     const seen = await screen.read()
     assert.equal(seen.mine, undefined)
     assert.ok(!JSON.stringify(seen).includes('"hand"'))
-    if (seen.sea.phase === 'orders') break
+    if (seen.view.phase === 'orders') break
   }
   let theirs
   do theirs = await captain.read()
-  while (theirs.sea.phase !== 'orders')
+  while (theirs.view.phase !== 'orders')
   assert.notDeepEqual(theirs.mine.hand, news.mine.hand)
   captain.close()
-  while ((await mate.read()).sea.captains[0].online);
+  while ((await mate.read()).view.captains[0].online);
   reboarded.send({ join: code, back: ticket })
   const again = await reboarded.read()
   assert.equal(again.you, you)
@@ -378,9 +378,9 @@ try {
   const alone = await simulationPeer('/sea'), late = await simulationPeer('/sea')
   try {
     alone.send({ create: true, solo: true, name: 'Ann' })
-    let { sea } = await alone.read()
+    let { view: sea } = await alone.read()
     alone.send({ start: true, serial: sea.serial })
-    sea = (await alone.read()).sea
+    sea = (await alone.read()).view
     assert.equal(sea.phase, 'orders')
     alone.send({ leave: true, serial: sea.serial })
     await new Promise(resolve => setTimeout(resolve, 300))
@@ -393,4 +393,51 @@ try {
   console.log('Auld Lang Sea deals secret cards and takes a dropped captain back.')
 } finally {
   for (const peer of [screen, captain, mate, reboarded]) peer.close()
+}
+
+const wall = await simulationPeer('/spark'), pupil = await simulationPeer('/spark'), classmate = await simulationPeer('/spark')
+const returned = await simulationPeer('/spark')
+try {
+  wall.send({ create: true, tv: true })
+  const { view: { code } } = await wall.read()
+  assert.match(code, /^IQ-[A-Z0-9]{4}$/)
+  pupil.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await pupil.read()
+  classmate.send({ join: code, name: 'Bo' })
+  let news = await classmate.read()
+  assert.equal(news.view.people.length, 2)
+  wall.send({ length: 12, serial: news.view.serial })
+  wall.send({ start: true, serial: news.view.serial })
+  const until = async (peer, phase) => {
+    for (;;) {
+      const message = await peer.read()
+      // The answer stays on the server until the time is up.
+      assert.equal(!!message.view.result, message.view.phase === 'reveal')
+      if (message.view.phase === phase) return message
+    }
+  }
+  news = await until(pupil, 'intro')
+  assert.equal(news.view.length, 12)
+  wall.send({ skip: true, serial: news.view.serial })
+  const { view: { serial, question } } = await until(pupil, 'ask')
+  assert.ok(question.options.length >= 3 && !('answer' in question) && !('why' in question))
+  pupil.send({ answer: 0, strike: true, serial })
+  while (!(news = await until(classmate, 'ask')).view.people[0].ready);
+  // Nobody hears what somebody else chose.
+  assert.equal(news.mine.pick, undefined)
+  assert.ok(!JSON.stringify(news.view).includes('"picks"'))
+  pupil.close()
+  while ((await until(classmate, 'ask')).view.people[0].online);
+  returned.send({ join: code, back: ticket })
+  const again = await returned.read()
+  assert.equal(again.you, you)
+  assert.deepEqual(again.mine, { matches: 2, pick: 0, struck: true })
+  classmate.send({ answer: 1, serial })
+  const { view: { result } } = await until(classmate, 'reveal')
+  assert.deepEqual(result.picks, { 0: 0, 1: 1 })
+  assert.deepEqual(result.struck, [0])
+  assert.ok(Number.isInteger(result.answer))
+  console.log('Bright Spark keeps the answers until the reveal and takes a dropped player back.')
+} finally {
+  for (const peer of [wall, pupil, classmate, returned]) peer.close()
 }

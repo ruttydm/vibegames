@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const n = useGames().getAllGames().length
-const count = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n] ?? n
+const count = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? n
 
 usePageTheme('drawer')
 useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we don’t ask you for.')
