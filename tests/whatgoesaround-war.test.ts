@@ -212,7 +212,9 @@ describe('a war', () => {
 
   test('who leaves is played by the computer, and a team never shoots itself', () => {
     const { game, run } = war(['A', 'B', 'C'])
+    expect(game.has(2)).toBe(true)
     game.leave(2)
+    expect(game.has(2)).toBe(false)
     run(60)
     expect(game.person(2)).toMatchObject({ bot: true, online: true })
     const team = new Orrery('T', false, false, dice(2))
