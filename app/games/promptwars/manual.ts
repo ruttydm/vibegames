@@ -25,7 +25,7 @@ You only see what your troops see. Hills and woods hide. Enemies have codes like
 
 Resolve is a unit's will to fight, 0 to 100. At 0 it runs. Fire, flank attacks, friends who run and charges take it away; quiet, rest and distance from the enemy give it back. Battles are won by breaking resolve, not by killing everybody.
 
-"estimate" tells who is stronger: "estimate Ligny" (or "K7", 600 m) for everybody around a place, "estimate Cav" against "Br12, Br14" for some units against others. "report" also takes units: "report Cav", "report guns of I", "report 3/I". "wait" comes back at anything important; "wait" with a condition, like "after 30 s" or "Br12 breaks", only for that and for the biggest news.
+"estimate" tells who is stronger: "estimate Ligny" (or "K7", 600 m) for everybody around a place, "estimate Cav" against "Br12, Br14" for some units against others. "report" also takes units: "report Cav", "report guns of I", "report 3/I", and who needs you: "report idle", "report weak", "report running". "wait" comes back at anything important; "wait" with a condition, like "after 30 s" or "Br12 breaks", only for that and for the biggest news.
 
 Your loop: report → (map, estimate) → orders → wait → report. More pages: ${TOPICS.slice(1).join(', ')}.`,
 
@@ -33,7 +33,7 @@ Your loop: report → (map, estimate) → orders → wait → report. More pages
 Send a list of JSON objects, 1 to 80. Each is checked; mistakes are explained and don't stop the others. Try first without doing anything: dry run.
 
 {"to": WHO, "do": WHAT, "at": PLACE, …}
-"to": "3/I" · "corps II" · "guns of I" · "hussars" · "all horse" · "all" · ["1/I", "2/I"]
+"to": "3/I" · "corps II" · "guns of I" · "hussars" · "all horse" · "all" · "idle" · "weak" · "running" · ["1/I", "2/I"]
 "do":
 ${Object.entries(VERBS).map(([k, v]) => `  ${k.padEnd(10)} ${v}`).join('\n')}
 Also, all optional:

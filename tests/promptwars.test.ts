@@ -458,4 +458,61 @@ describe('money, towns and the chase', () => {
     expect(ok({ to: 'I', do: 'corps', name: 'I' })).toBe(true)
     for (const o of [{ to: 'II', do: 'rest' }, { to: '1/II', do: 'rest' }, { town, train: 'line' }, { hq: 'bridge 1' }, { doctrine: 'default' }, { to: 'I', do: 'corps', name: 'II' }]) expect([o, ok(o)]).toEqual([o, false])
   })
+
+  test('a wait that is longer than one call goes on where it was', async () => {
+    const ann = screen()
+    await ann.say({ create: 'duel', level: 1, name: 'Ann' })
+    const bo = screen()
+    await bo.say({ join: ann.room.room.code, name: 'Bo' })
+    await ask(ann.token, 'join', { model: 'Test 1' })
+    await ask(bo.token, 'join', { model: 'Test 2' })
+    await ann.say({ start: true })
+    await ask(ann.token, 'wait', { seconds: 1 })
+    const first = await ask(ann.token, 'wait', { until: 'after 3 s', seconds: 2 }), second = await ask(ann.token, 'wait', { until: 'after 3 s', seconds: 2 })
+    expect(first.text).toContain('NOTHING NEW')
+    expect(second.text).toContain('IT HAPPENED')
+    for (const s of [ann, bo]) s.leave()
+  }, 15000)
+
+  test('a new corps can be spoken to in the same batch, and a check changes nothing', () => {
+    const war = duel(7), desk = new Desk(war, { team: 0 }), batch = [{ to: 'guns of I', do: 'corps', name: 'IX' }, { to: 'IX', do: 'rest' }], before = war.units.map(u => u.corps)
+    expect(desk.orders(batch, true).ok).toBe(true)
+    expect(war.units.map(u => u.corps)).toEqual(before)
+    expect(desk.orders(batch).ok).toBe(true)
+    expect(war.of(0).filter(u => u.corps === 'IX').length).toBeGreaterThan(0)
+  })
+
+  test('units by what they need, signals with an underscore, and a word about squares', () => {
+    const war = duel(7), desk = new Desk(war, { team: 0 }), say = (o: object) => desk.orders([o], true).answers[0]!
+    const [a, b] = war.of(0).filter(u => u.kind === 0) as [typeof war.units[0], typeof war.units[0]]
+    a.men = 100
+    b.routing = true
+    expect(desk.who('weak').map(u => u.name)).toEqual([a.name])
+    expect(desk.who('running').map(u => u.name)).toEqual([b.name])
+    expect(desk.who('idle').length).toBe(war.of(0).length - 1)
+    expect(new Desk(war, { team: 0, corps: ['Cav'] }).who('idle').every(u => u.corps === 'Cav')).toBe(true)
+    expect(say({ to: 'all', do: 'signal', name: 'wavre_taken', when: 'after 5 s' }).ok).toBe(true)
+    expect(desk.when('signal wavre_taken')).toEqual(desk.when('signal wavre taken'))
+    const horse = war.of(0).find(u => u.kind === 3)!, foe = war.of(1).find(u => u.kind === 0)!
+    put(war, horse.id, 1000, 900)
+    put(war, foe.id, 1400, 900, { square: true, seen: 3 })
+    expect(say({ to: horse.name, do: 'charge', target: war.code(foe) }).text).toContain('in square')
+  })
+
+  test('engineers without money wait beside the work and begin when it comes', () => {
+    const war = duel(7), eng = war.of(0).find(u => KINDS[u.kind]!.key === 'engineers')!, { store } = war.teams[0]!
+    for (const t of war.towns) t.trade = 'horses'
+    put(war, eng.id, war.teams[0]!.hq.x + 50, war.teams[0]!.hq.y)
+    store.gold = 0
+    expect(new Desk(war, { team: 0 }).orders([{ to: eng.name, do: 'build', what: 'redoubt', at: [Math.round(eng.x + 60), Math.round(eng.y)] }]).answers[0]!.text).toContain('wait there')
+    for (let i = 0; i < 40 * RATE; i++) {
+      store.gold = 0
+      war.step()
+    }
+    expect(war.works[0]!.built).toBe(0)
+    expect(report(war, 0, 'units', 0)).toContain('waits for 120 gold')
+    store.gold = 130
+    run(war, 60)
+    expect(war.works[0]!.built).toBe(1)
+  })
 })

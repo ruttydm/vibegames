@@ -99,7 +99,7 @@ export class Desk {
       }
       if (!units.length) {
         const names = [...new Set(own.map(u => u.corps)), ...own.map(u => u.name)]
-        wrong(`You have no unit or corps "${word}".${like(s, names)} Your corps: ${[...new Set(own.map(u => u.corps))].join(', ') || 'none'}`)
+        wrong(`You have no unit or corps "${word}"${['running', 'idle', 'weak'].includes(s) ? ' right now' : ''}.${like(s, names)} Your corps: ${[...new Set(own.map(u => u.corps))].join(', ') || 'none'}`)
       }
       for (const u of units) found.set(u.id, u)
     }
@@ -114,6 +114,8 @@ export class Desk {
     if (exact.length) return exact
     const corps = own.filter(u => u.corps.toLowerCase() === s.replace(/^corps /, ''))
     if (corps.length) return corps
+    const state = new Map<string, (u: Unit) => boolean>([['running', u => u.routing], ['idle', u => !u.task && !u.routing], ['weak', u => !u.routing && (u.men < u.most * 0.5 || this.war.resolve(u) < 40)]]).get(s)
+    if (state) return own.filter(u => state(u) && (!this.by.corps || this.by.corps.includes(u.corps)))
     const kind = (k: string) => {
       const arm = ({ foot: 'foot', infantry: 'foot', horse: 'horse', cavalry: 'horse', guns: 'guns', artillery: 'guns', batteries: 'guns' } as Record<string, string>)[k]
       return own.filter(u => arm ? KINDS[u.kind]!.arm === arm : [KINDS[u.kind]!.key, KINDS[u.kind]!.name.toLowerCase(), KINDS[u.kind]!.key + 's', KINDS[u.kind]!.key.replace('battery', 'batteries')].includes(k))
@@ -380,8 +382,8 @@ export class Desk {
       if (!units.some(u => KINDS[u.kind]!.arm === 'work')) wrong('Only engineers can build')
     }
     if (verb === 'corps' || verb === 'signal') {
-      const name = typeof s.name === 'string' ? s.name.trim() : ''
-      if (!/^[A-Za-z0-9 -]{1,12}$/.test(name)) wrong('"name": 1 to 12 letters, digits or spaces')
+      const name = typeof s.name === 'string' ? s.name.trim().replace(/_/g, ' ') : '', most = verb === 'signal' ? 20 : 12
+      if (!/^[A-Za-z0-9 -]+$/.test(name) || name.length > most) wrong(`"name": 1 to ${most} letters, digits or spaces`)
       if (verb === 'corps' && this.by.corps && !this.by.corps.includes(name)) wrong('Only the chief of staff gives units to another corps')
       order.name = verb === 'signal' ? name.toLowerCase() : name
     }
@@ -416,16 +418,19 @@ export class Desk {
   orders(batch: unknown, dry = false): { ok: boolean; answers: Answer[]; riders: number } {
     const items = list(batch as Said | Said[]), answers: Answer[] = [], loads: (Load & { x: number; y: number; n: number; now: boolean })[] = []
     if (!items.length || items.length > 80) return { ok: false, answers: [{ ok: false, text: 'Send 1 to 80 orders at a time, as a list' }], riders: 0 }
+    const moved: [Unit, string][] = []
     items.forEach((item, n) => {
       try {
         if (!item || typeof item !== 'object') wrong('An order is an object, like {"to": "I", "do": "move", "at": "Ligny"}')
-        answers.push({ ok: true, text: this.one(item, n, loads, dry) })
+        answers.push({ ok: true, text: this.one(item, n, loads, dry, moved) })
       } catch (e) {
         // Something nobody thought of: say so, and carry on with the other orders.
         if (!(e instanceof Wrong)) console.warn('Prompt Wars could not read an order:', (e as Error).message)
         answers.push({ ok: false, text: e instanceof Wrong ? e.message : UNREADABLE })
       }
     })
+    // A check changes nothing, so everybody goes back to the corps they came from.
+    if (dry) for (const [u, corps] of moved.reverse()) u.corps = corps
     // One rider for everybody within 600 m of each other
     const trips: (typeof loads)[] = []
     for (const load of loads) {
@@ -448,7 +453,7 @@ export class Desk {
     return { ok: answers.every(a => a.ok), answers, riders }
   }
 
-  private one(s: Said, n: number, loads: (Load & { x: number; y: number; n: number; now: boolean })[], dry: boolean): string {
+  private one(s: Said, n: number, loads: (Load & { x: number; y: number; n: number; now: boolean })[], dry: boolean, moved: [Unit, string][]): string {
     const { war, team } = this
     if (s.town !== undefined) return this.townwork(s, dry)
     if (s.hq !== undefined) {
@@ -492,7 +497,17 @@ export class Desk {
       add({ kind: 'plan', order, when: this.when(when), each: !!each, text: this.words(order, String(when)) }, order.do === 'signal')
       return `${names}: when ${String(when).slice(0, 120)} → ${this.words(order)}`
     }
-    add({ kind: 'order', order, text: this.words(order) }, order.do === 'signal' || order.do === 'corps')
+    if (order.do === 'corps') {
+      // Paperwork is done at once, so the next order in the same batch can already speak to the new corps.
+      if (dry) {
+        for (const u of units) {
+          moved.push([u, u.corps])
+          u.corps = order.name!
+        }
+      } else war.apply(ids, order)
+      return `${names}: now in corps ${order.name}`
+    }
+    add({ kind: 'order', order, text: this.words(order) }, order.do === 'signal')
     return `${names}: ${this.words(order)}${this.forecast(units, order)}`
   }
 
@@ -546,6 +561,12 @@ export class Desk {
     const town = war.towns.find(t => Math.hypot(t.x - goal[0], t.y - goal[1]) < 200)
     if (town && town.walls > 0 && war.side(town) !== this.side && order.do !== 'breach') notes.push(`${town.name} has walls: nobody gets in before they are breached ("do": "breach" with guns)`)
     notes.push(...[...risks].slice(0, 3))
+    if (order.do === 'build') {
+      const { gold } = WORKS[order.what!], { store } = this.team
+      notes.push(`costs ${gold} gold when they begin${store.gold < gold ? `; you have ${Math.floor(store.gold)}, so they may have to wait there for the money` : ''}`)
+    }
+    const square = order.do === 'charge' || order.do === 'attack' ? (foe?.square && war.visible(foe, this.side) ? foe : there.find(e => e.square)) : undefined
+    if (square && units.some(u => KINDS[u.kind]!.arm === 'horse')) notes.push(`${war.code(square)} stands in square: horse breaks itself on it. Shoot at it first, or "threaten" it`)
     const weak = units.filter(u => war.resolve(u) < 40 && !u.routing)
     if (weak.length && ['attack', 'assault', 'charge', 'occupy'].includes(order.do)) notes.push(`low resolve: ${weak.slice(0, 4).map(u => `${u.name} ${war.resolve(u)}`).join(', ')}`)
     return ` | ${notes.join('; ')}`
@@ -602,7 +623,7 @@ export class Desk {
     let done = 0
     for (const job of jobs) {
       const no = war.work(this.by.team, town, job, corps, rally, true, !!s.repeat && job.kind !== undefined)
-      if (no) return done ? `${town.name}: ${done} taken on, then: ${no}` : wrong(no)
+      if (no) return done ? `${town.name}: ONLY ${done} of ${jobs.length} taken on. Not the rest: ${no}` : wrong(no)
       done++
     }
     return `${town.name}: ${town.jobs.slice(-done).map(j => jobLine(war, town, j)).join(', ')}${s.repeat ? '. Repeats until you cancel it' : ''}`

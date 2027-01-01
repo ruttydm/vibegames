@@ -501,7 +501,7 @@ export async function agentCall(token: string, what: Command, args: Record<strin
       const until = text('until'), cond = until ? desk.try(() => desk.when(until)) : undefined
       if (typeof cond === 'string') return no(cond)
       if ([...room.waiters].length > 40) return no('Too many are waiting already', 429)
-      const seconds = Math.min(LIMITS.wait, Math.max(1, Number(text('seconds')) || LIMITS.wait)), born = war.tick, quiet = !!cond || args.quiet === true || args.quiet === 'true', start = war.news.at(-1)?.n ?? 0, phase = room.phase, was = room.paused
+      const seconds = Math.min(LIMITS.wait, Math.max(1, Number(text('seconds')) || LIMITS.wait)), born = begun(mine, reader, until, war.tick), quiet = !!cond || args.quiet === true || args.quiet === 'true', start = war.news.at(-1)?.n ?? 0, phase = room.phase, was = room.paused
       const side = war.teams[team]!.side, known = new Set(dangers(war, team, corps).map(kind)), told = (warned.get(mine) ?? warned.set(mine, new Map()).get(mine)!)
       // News that came between the last call and this one counts too.
       const from2 = Math.max(since, start - 60)
@@ -553,10 +553,15 @@ export async function agentCall(token: string, what: Command, args: Record<strin
           else setTimeout(tick, 1000)
         }
       })
+      const open = waits.get(mine)?.get(reader)
+      if (open) Object.assign(open, found ? { until: '' } : { asked: Date.now() })
       if (!found) return fine(`NOTHING NEW in ${seconds} s. War time ${clockOf(war.tick)}. ${standing()}`.trim())
-      const news = war.news.filter(n => n.n > from2 && (n.sides & 1 << side || ((n.type === 'mark' || n.type === 'say') && n.team === team))), bad = dangers(war, team, corps).slice(0, 6)
+      const news = war.news.filter(n => n.n > from2 && (n.sides & 1 << side || ((n.type === 'mark' || n.type === 'say') && n.team === team))), all = dangers(war, team, corps), now = Date.now()
+      // The same trouble every time is noise: what this agent heard in the last two minutes is only counted.
+      const heard = (said.get(mine) ?? said.set(mine, new Map()).get(mine)!), fresh = all.filter(d => now - (heard.get(reader + kind(d)) ?? 0) > 120_000), bad = fresh.slice(0, 6), old = all.length - bad.length
+      for (const d of bad) heard.set(reader + kind(d), now)
       read()
-      return fine([found, `War time ${clockOf(war.tick)}. ${standing()}`.trim(), ...news.slice(-14).map(n => `${clockOf(n.tick)} ${n.text}`), ...bad.map(d => `! ${d}`)].join('\n'))
+      return fine([found, `War time ${clockOf(war.tick)}. ${standing()}`.trim(), ...news.slice(-14).map(n => `${clockOf(n.tick)} ${n.text}`), ...bad.map(d => `! ${d}`), ...(old > 0 ? [`(${old} ${bad.length ? 'more ' : ''}danger${old > 1 ? 's' : ''} ${bad.length ? '' : 'you know '}in the report)`] : [])].join('\n'))
     }
     case 'manual': return fine(manual(text('topic') || undefined))
     case 'notes': {
@@ -591,6 +596,16 @@ const QUIET = ['town', 'hq', 'won', 'out', 'surrender']
 const CALM = 6000
 /** When a danger was last told */
 const warned = new WeakMap<Seat, Map<string, number>>()
+/** Which dangers stood under an answer to `wait`, and when */
+const said = new WeakMap<Seat, Map<string, number>>()
+/** One call lasts 45 seconds at most, so "after 90 s" takes two. Whoever asks for the same thing again goes on waiting. */
+const waits = new WeakMap<Seat, Map<string, { until: string; born: number; asked: number }>>()
+function begun(seat: Seat, reader: string, until: string, tick: number) {
+  const mine = waits.get(seat) ?? waits.set(seat, new Map()).get(seat)!, last = mine.get(reader)
+  if (until && last?.until === until && Date.now() - last.asked < 90_000) return last.born
+  mine.set(reader, { until, born: tick, asked: Date.now() })
+  return tick
+}
 const WAKES = ['town', 'threat', 'breach', 'hq', 'rider', 'caught', 'fail', 'plan', 'tech', 'won', 'out', 'surrender', 'start']
 /** The same danger with other numbers is not a new danger. */
 const kind = (d: string) => d.replace(/\d+/g, '').slice(0, 46)

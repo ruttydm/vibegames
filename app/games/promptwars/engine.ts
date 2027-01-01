@@ -112,7 +112,7 @@ export interface Town {
   /** Men who can still be called up here; they grow back slowly */
   people: number
 }
-export interface Work { id: number; team: number; kind: WorkKey; x: number; y: number; fx: number; fy: number; built: number; hp: number }
+export interface Work { id: number; team: number; kind: WorkKey; x: number; y: number; fx: number; fy: number; built: number; hp: number; /** Gold to pay before the first spade goes in */ owed?: number }
 /** A pencil mark on the map: a pin, a line or an area */
 export interface Mark { name: string; kind: 'pin' | 'line' | 'area' | 'route'; x: number; y: number; /** The other end of a line, or a point on the edge of an area */ x2: number; y2: number; /** Every point of a route, first to last */ points?: Point[] }
 export interface Mind { next: number; /** The town that all corps go for together */ main?: { goal: number; strike: boolean; since: number }; corps: Record<string, { goal: number; state: 'gather' | 'march' | 'fight' | 'rest'; since: number }> }
@@ -557,7 +557,7 @@ export class War {
     }
   }
   private dig(u: Unit, kind: WorkKey, x: number, y: number, fx: number, fy: number) {
-    const t = this.teams[u.team]!, { gold } = WORKS[kind]
+    const { gold } = WORKS[kind]
     if (kind === 'bridge') {
       const near = this.land.river(y)
       if (Math.abs(near - x) > 260) return this.fail(u, 'a bridge must be at the river')
@@ -565,9 +565,7 @@ export class War {
     }
     if (kind === 'balloon' && !this.has(u.team, 'balloons')) return this.fail(u, 'balloons must be researched first')
     if (this.works.filter(w => w.team === u.team).length >= 40) return this.fail(u, 'there are 40 works already')
-    if (t.store.gold < gold) return this.fail(u, `a ${kind} costs ${gold} gold`)
-    t.store.gold -= gold
-    const work: Work = { id: this.next++, team: u.team, kind, x, y, fx, fy, built: 0, hp: WORKS[kind].hp }
+    const work: Work = { id: this.next++, team: u.team, kind, x, y, fx, fy, built: 0, hp: WORKS[kind].hp, owed: gold }
     this.works.push(work)
     u.task!.work = work.id
     const stand: Point = kind === 'bridge' ? [x + this.land.bank(u.x, u.y) * 60, y] : [x - fx * 20, y - fy * 20]
@@ -1260,6 +1258,13 @@ export class War {
           this.along(u, task)
           break
         }
+        if (work.owed) {
+          // It is paid when the work begins. Without money the engineers wait beside it.
+          const { store } = this.teams[u.team]!
+          if (store.gold < work.owed) break
+          store.gold -= work.owed
+          work.owed = 0
+        }
         work.built = Math.min(1, work.built + 1 / (WORKS[work.kind].time * RATE) * u.men / u.most)
         if (work.built >= 1) {
           this.tell('work', `${WORKS[work.kind].name} finished at ${squareOf(work.x, work.y)}`, work.x, work.y, 1 << this.side(u), u.team, 2, true)
@@ -1341,7 +1346,7 @@ export class War {
     for (const o of this.units) {
       if (o.gone || o.routing || this.side(o) === side || !(o.seen & 1 << side)) continue
       const d = Math.hypot(o.x - u.x, o.y - u.y), place = Math.hypot(o.x - task.x, o.y - task.y)
-      if (place > 600 && d > 260) continue
+      if (place > (task.do === 'occupy' ? 400 : 600) && d > (task.do === 'occupy' ? 200 : 260)) continue
       const worth = d + place * 0.3 + (mine === 'horse' ? (o.square ? 900 : armOf(o) === 'guns' ? -150 : 0) : 0) + (mine === 'guns' && (o.square || ranksOf(o) > 6) ? -150 : 0)
       if (worth < least) [best, least] = [o, worth]
     }
@@ -1524,6 +1529,9 @@ export class War {
     let goal: Point = way
     if (other && gap < 260) goal = [clamp(u.x + (u.x - other.x), 15, W - 15), clamp(u.y + (u.y - other.y), 15, H - 15)]
     if (this.land.bank(...goal) !== this.land.bank(u.x, u.y) && !this.bridged(u.x, u.y)) goal = way
+    // With the river behind them the only way out is the bridge.
+    const d = Math.hypot(goal[0] - u.x, goal[1] - u.y) || 1, px = u.x + (goal[0] - u.x) / d * 30, py = u.y + (goal[1] - u.y) / d * 30
+    if (goal !== way && this.land.ground(px, py) === WATER && !this.bridged(px, py)) goal = way
     u.tired = Math.min(70, u.tired)
     this.walk(u, goal, this.pace(u, false) * 1.5)
     if (gap > 320) u.nerve += 0.34

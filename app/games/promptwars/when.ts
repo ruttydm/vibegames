@@ -45,7 +45,7 @@ export function readCond(text: string, known: { town: (name: string) => string |
     return { k: 'stat', what: what as 'resolve', below: /below|under/.test(m[3]!), n: Number(m[4]), of: m[5] ?? m[1] }
   }
   if ((m = s.match(/^after (\d+) ?(s|sec|seconds?|m|min|minutes?)$/))) return { k: 'after', seconds: Number(m[1]) * (m[2]!.startsWith('m') ? 60 : 1) }
-  if ((m = s.match(/^signal ([a-z0-9 -]{1,20})$/))) return { k: 'signal', name: m[1]! }
+  if ((m = s.match(/^signal ([a-z0-9 _-]{1,20})$/))) return { k: 'signal', name: m[1]!.replace(/_/g, ' ') }
   if ((m = s.match(/^(?:(.+?) )?(?:reaches|is at|reached|at) (.+)$/))) return { k: 'reaches', of: m[1], place: m[2]! }
   if ((m = s.match(/^(.+) (?:is )?(taken|captured|lost|attacked|threatened)$/))) {
     const town = known.town(m[1]!)
