@@ -139,7 +139,7 @@ function die(g: Dig, z: Body, by: number, how: number, gun: number, broken: bool
 
   if (!weapon) return
   // What hangs on the gun, and what the gun itself became
-  if (weapon.gift === 0 && ++weapon.count % 8 === 0 && !deep && !g.kind[i] && !g.plan[i] && g.ground[i] !== CONCRETE && !g.crew.some(o => far(o.x - z.x, o.y - z.y) < 1.5)) g.dig(i)
+  if (weapon.gift === 0 && c!.kills % 8 === 0 && !deep && !g.kind[i] && !g.plan[i] && g.ground[i] !== CONCRETE && !g.crew.some(o => far(o.x - z.x, o.y - z.y) < 1.1)) g.dig(i)
   if (weapon.gold && gun === G.spark) {
     let best = -1, close = 14
     for (const t of g.things) {
@@ -444,6 +444,8 @@ function chew(g: Dig, z: Body, i: number) {
 function bite(g: Dig, z: Body, reach: number) {
   const kind = DEAD[z.k]!, c = g.near(z.x, z.y, reach + 0.1)
   if (!c || !kind.bite || z.k === Z.taxman) return false
+  // He only has eyes for the light, as long as there is any.
+  if (z.k === Z.lamplighter && g.things.some(t => g.kind[t] === P.lamp && g.load[t]! >= 0)) return false
   // One of them: villagers leave him alone until he bites.
   if (g.is(c, 'gerald') && z.k === Z.villager && c.grudge < 0 && !c.kills) return false
   if (z.cool > 0) return true

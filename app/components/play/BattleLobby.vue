@@ -43,7 +43,7 @@ const share = () => invite(`Play ${props.title} with me`, location.origin + pass
   max-width: 44ch;
 }
 .code {
-  font: 400 46px/1.1 var(--font-display);
+  font: 400 46px/1.1 var(--font-code, var(--font-display));
   white-space: nowrap;
   user-select: all;
 }

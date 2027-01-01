@@ -6,7 +6,7 @@ import { crowd, fell, rise } from './horde'
 import { EBB, FLOOD, grow, MIDDLE, type Grave } from './land'
 import { clamp, COS, facing, far, floor, pack, SIN, TURNS, unpack } from './math'
 import {
-  BIG, BOARDS, BOSS_EVERY, BOSSES, C, CARDS, CARDS_FROM, CLIMB, CONCRETE, CREW, DAWN, DEAD, DRY, EARTH, EARTHEN, EAT, FIELDS, FOUND, FUEL, FULL, G, GIFTS, GUNS, H, HABIT_SLOTS, HABITS, HANDS, HB, HEDGE, isBoss,
+  BIG, BOARDS, BOSS_EVERY, BOSSES, C, CARDS, CARDS_FROM, CLIMB, CONCRETE, CREW, DAWN, DEAD, DRY, EARTH, EARTHEN, EAT, FIELDS, FOUND, FUEL, FULL, G, GIFTS, GUNS, H, HABIT_SLOTS, HABITS, HANDS, HB, HEDGE, isBoss, LAMPS,
   M, MUD, N, need, OIL, OPEN, P, PARTS, PLANK, points, PURSE, RANKS, RATE, REACH, ROCK, SCRAP, SEA, spread, STAKES, STONE, THROWS, tough, TRAPDOOR, TREE, VERSION, W, WALK, WATER, WHO, WOOD, YARD, Z, type Cost
 } from './rules'
 
@@ -790,7 +790,8 @@ export class Dig {
       }
     }
     for (const c of this.crew) if (this.habit(c, 'plumber') && !c.down) {
-      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) pour(this.at(c.x + x, c.y + y))
+      const r = this.habit(c, 'plumber') > 1 ? 4 : 2
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) pour(this.at(c.x + x, c.y + y))
     }
     if (this.card === C.rain && this.phase === 'night') for (let n = 0; n < 60; n++) pour(this.any(N))
     this.power = running > 0 || this.setup.map === M.fair
@@ -820,7 +821,7 @@ export class Dig {
       if (thing) v += way === BIG ? 20 : way === CLIMB ? 15 : way === OPEN ? 800 : 70
       if (k) {
         if (k === P.bank) v += way === CLIMB ? 8 : 34
-        else if (PARTS[k]!.solid) v += way === CLIMB ? 22 : way === BIG ? 12 : way === OPEN ? 860 : way === EAT || way === YARD ? 8 + Math.min(300, hp >> 2) : 60 + Math.min(620, hp)
+        else if (PARTS[k]!.solid) v += way === CLIMB ? 22 : way === BIG ? 12 : way === OPEN ? 860 : way === EAT || way === YARD || way === LAMPS ? 8 + Math.min(300, hp >> 2) : 60 + Math.min(620, hp)
         else if (k === P.wire || k === P.hot) v += way === BIG ? 0 : 36
       }
       if (hole && hole !== TRAPDOOR && !this.ice[i] && !this.bridge[i] && this.bodies[i]! < FULL) {
@@ -861,8 +862,8 @@ export class Dig {
   chart(way: number) {
     this.prices(way)
     const goals: [number, number][] = []
-    if (way === YARD) {
-      for (const t of this.things) if (this.kind[t] === P.store || (this.kind[t] === P.lamp && this.load[t]! >= 0)) goals.push([t, 0])
+    if (way === YARD || way === LAMPS) {
+      for (const t of this.things) if (this.kind[t] === (way === YARD ? P.store : P.lamp) && this.load[t]! >= 0) goals.push([t, 0])
     } else if (way === EAT) {
       for (const t of this.things) if (PARTS[this.kind[t]!]!.solid) goals.push([t, 0])
     }

@@ -18,7 +18,7 @@ test('each listed game has a thumbnail and a playable category', async () => {
   for (const category of catalog.getAllCategories()) {
     expect(catalog.getGamesByCategory(category.slug).length).toBeGreaterThan(0)
   }
-  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'whatgoesaround', 'promptwars', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
+  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'whatgoesaround', 'promptwars', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
   expect(catalog.getNightGames().map(game => game.slug)).toEqual(catalog.getMultiplayerGames().map(game => game.slug))
 })
 
@@ -53,6 +53,7 @@ test('every kind of room code opens its own game', () => {
   expect(roomPath('wat-7q2b')).toBe('/games/waterloo?join=WAT-7Q2B')
   expect(roomPath('mud-7q2b')).toBe('/games/mudcrowns?join=MUD-7Q2B')
   expect(roomPath('furr-7q2b')).toBe('/games/deepfurrow?join=FURR-7Q2B')
+  expect(roomPath('dig-7q2b')).toBe('/games/digin?join=DIG-7Q2B')
   expect(roomPath('sand-7q2b')).toBe('/games/treadlightly?join=SAND-7Q2B')
   expect(roomPath('top-7q2b')).toBe('/games/overthetop?join=TOP-7Q2B')
   expect(roomPath('war-7q2b')).toBe('/games/promptwars?join=WAR-7Q2B')
@@ -72,6 +73,7 @@ test('the player picker finds games that seat the group', () => {
   expect(fits(2)).toContain('pivot')
   expect(fits(2)).toContain('deepfurrow')
   expect(fits(2)).toContain('heavystarch')
+  expect(fits(4)).toContain('digin')
   expect(fits(5)).toEqual(['snake', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'overthetop', 'whatgoesaround', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'poker', 'notmymess', 'party'])
   expect(fits(9)).toEqual(['snake', 'liquidwar', 'brightspark', 'gutfeeling', 'party'])
 })

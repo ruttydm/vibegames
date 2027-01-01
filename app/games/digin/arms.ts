@@ -1,7 +1,7 @@
 import type { Body, Crew, Dig, Shot, Weapon } from './engine'
 import { inside } from './flow'
 import { clear, deep } from './horde'
-import { apart, COS, facing, far, floor, SIN, TURNS } from './math'
+import { apart, clamp, COS, facing, far, floor, SIN, TURNS } from './math'
 import {
   BANG, BLADE, BOARDS, BULLET, C, COLD, CONCRETE, DEAD, DRY, flies, FUEL, G, GUNS, HEAT, isBoss, OIL, P, PARTS, ranked, RATE, ROCK, SEA, SHOCK, STING, STONE, TRAPDOOR, W, WATER, Z
 } from './rules'
@@ -78,11 +78,12 @@ function spend(g: Dig, c: Crew, gun: Weapon) {
 
 /** What sticks to somebody who is hit, whatever the gun */
 function touched(g: Dig, c: Crew, me: number, gun: Weapon, z: Body, harm: number) {
-  const n = gun.count
-  if (gun.gift === 1 && n % 6 === 0) {
+  // The slow guns need fewer shots for it.
+  const n = gun.count, { every } = GUNS[gun.k]!, now = (ticks: number, most: number) => n % clamp(floor(ticks / every), 1, most) === 0
+  if (gun.gift === 1 && now(60, 6)) {
     g.say('organ', z.x, z.y)
     for (const o of g.dead) if (far(o.x - z.x, o.y - z.y) < 1.9) o.stun = Math.max(o.stun, 18)
-  } else if (gun.gift === 2 && n % 3 === 0) {
+  } else if (gun.gift === 2 && now(40, 3)) {
     g.say('steam', z.x, z.y)
     for (const o of g.dead) if (far(o.x - z.x, o.y - z.y) < 1.6) {
       o.wet = Math.max(o.wet, RATE * 4)
@@ -517,7 +518,10 @@ function land(g: Dig, s: Shot, c: Crew | undefined, gun: Weapon | undefined) {
       zone(noon ? 'noon' : 'flare', noon ? 4.2 : 3.6, RATE * (s.a === 0 ? 9 : 6), s.a)
       if (s.a === 1) burn(0.9, 60)
       g.say('light', x, y)
-      for (const z of g.dead) if (far(z.x - x, z.y - y) < 1) g.hurt(z, s.harm, s.by, HEAT, s.gun)
+      for (const z of g.dead) if (!z.under && far(z.x - x, z.y - y) < 1) {
+        if (c && gun) touched(g, c, s.by, gun, z, s.harm)
+        g.hurt(z, s.harm, s.by, HEAT, s.gun)
+      }
       break
     }
     case 'milk': {

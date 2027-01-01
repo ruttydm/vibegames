@@ -14,7 +14,7 @@ export const PURSE: Cost = [8, 18, 12, 4], DAWN: Cost = [0, 8, 6, 3]
 // ---- The dead
 
 /** How they find their way */
-export const WALK = 0, EAT = 1, BIG = 2, CLIMB = 3, OPEN = 4, YARD = 5, FIELDS = 6
+export const WALK = 0, EAT = 1, BIG = 2, CLIMB = 3, OPEN = 4, YARD = 5, LAMPS = 6, FIELDS = 7
 export interface Kind {
   id: string; name: string; what: string; answer: string
   /** They come from this night on, and count for so many points. */
@@ -38,7 +38,7 @@ export const DEAD: readonly Kind[] = [
   z('milkman', 'Milkman', 9, 3, 40, 1.2, 5, 1, WALK, 'Throws sour milk over walls at anyone who stands still.', 'A trench or a roof. Or keep moving.'),
   z('sweep', 'Chimney sweep', 10, 3, 34, 1.9, 8, 1, CLIMB, 'Climbs any wall.', 'Wire on top, oil in front.'),
   z('huntsman', 'Huntsman', 11, 4, 75, 1.25, 9, 1, WALK, 'Five dogs, which jump ditches one wide and low bags.', 'Make the ditch two wide.'),
-  z('lamplighter', 'Lamplighter', 12, 3, 45, 1.8, 6, 2, YARD, 'Puts out your lamps, one by one.', 'More than one lamp, and a flare.'),
+  z('lamplighter', 'Lamplighter', 12, 3, 45, 1.8, 6, 2, LAMPS, 'Puts out your lamps, one by one.', 'More than one lamp, and a flare.'),
   z('pigeons', 'Pigeon man', 12, 4, 50, 1.1, 6, 1, WALK, 'His birds fly over everything and peck whoever aims.', 'A net, a shotgun, or bees.'),
   z('carpenter', 'Carpenter', 13, 4, 60, 1.35, 7, 1, WALK, 'Lays planks over your ditch.', 'Shoot him first, or burn the bridge.'),
   z('nurse', 'Nurse', 14, 5, 55, 1.15, 6, 1, WALK, 'Gets the bodies around her back on their feet.', 'Burn or bury them. No bodies, no work.'),
@@ -295,7 +295,7 @@ export const HABITS: readonly Habit[] = [
   h('grudge', 'Grudge', 'Half more to whatever kind bit you last.', 'Twice as much.', 'And it heals you.'),
   h('last', 'Last orders', 'Below a third of your health you hit half harder.', 'Twice as hard.', 'And you run faster.'),
   h('warm', 'Warm hands', 'Lift people twice as fast.', 'They get up healthy.', 'And whoever is near you heals slowly.'),
-  h('plumber', 'Bad plumber', 'Ditches near you fill with water.', 'And nobody drowns your stakes: they stay.', 'And water slows them more.'),
+  h('plumber', 'Bad plumber', 'Ditches near you fill with water.', 'From twice as far.', 'And water slows them more.'),
   h('static', 'Static', 'Walk past wet ones and they get a shock.', 'A bigger one.', 'And it jumps.')
 ]
 export const HB = named(HABITS)

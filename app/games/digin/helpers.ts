@@ -2,7 +2,7 @@ import { seen } from './arms'
 import type { Crew, Dig } from './engine'
 import { flow, inside, NOWHERE } from './flow'
 import { MIDDLE } from './land'
-import { COS, facing, far, floor, SIN, TURNS } from './math'
+import { apart, COS, facing, far, floor, SIN, TURNS } from './math'
 import { BOARDS, CONCRETE, FULL, G, N, P, PARTS, PLANK, RATE, ROCK, SCRAP, SEA, STONE, THING_WANT, TRAPDOOR, W, WATER, WOOD } from './rules'
 
 /**
@@ -169,8 +169,14 @@ function best(g: Dig, c: Crew) {
 type Want = [part: string, x: number, y: number, dir?: number]
 /** A good plain base around the first lamp: a ditch with one way in, a fence behind it, and guns that cover both. */
 export function blueprint(g: Dig): Want[] {
-  const list: Want[] = [], soft = g.ground[MIDDLE * W + MIDDLE] !== STONE && g.ground[MIDDLE * W + MIDDLE] !== CONCRETE, ring = (r: number, part: string, skip: (x: number, y: number) => boolean) => {
-    for (let n = -r; n <= r; n++) for (const [x, y] of [[n, r], [r, -n], [-n, -r], [-r, n]] as const) if (!skip(x, y) && !list.some(([p, a, b]) => p === part && a === x && b === y)) list.push([part, x, y])
+  const soft = g.ground[MIDDLE * W + MIDDLE] !== STONE && g.ground[MIDDLE * W + MIDDLE] !== CONCRETE, list: Want[] = []
+  // From the side where most of them come from, and then both ways around: half a ring there is worth more than holes everywhere.
+  const grave = g.graves[g.route.indexOf(Math.max(...g.route))], front = grave ? facing(grave.x - MIDDLE, grave.y - MIDDLE) : 0
+  const ring = (r: number, part: string, skip: (x: number, y: number) => boolean) => {
+    const cells: [number, number][] = []
+    for (let n = -r; n < r; n++) cells.push([n, r], [r, -n], [-n, -r], [-r, n])
+    const turn = cells.map(([x, y]) => apart(facing(x, y), front))
+    for (const i of cells.map((_, i) => i).sort((a, b) => turn[a]! - turn[b]! || a - b)) if (!skip(...cells[i]!)) list.push([part, ...cells[i]!])
   }
   const south = (x: number, y: number) => y > 0 && x >= -1 && x <= 1, corner = (x: number, y: number) => Math.abs(x) === Math.abs(y)
   list.push(['rake', 0, 6], ['rake', -1, 6], ['rake', 1, 6], ['nest', -2, 3, 16], ['nest', 2, 3, 16])
