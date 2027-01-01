@@ -14,6 +14,7 @@ const how: Record<string, [string, string, string]> = {
   poker: ['Open a table', '/games/poker?create=1', 'Up to eight people, twenty-one kinds of poker and a box of matches each. Computer players fill the empty chairs.'],
   brightspark: ['Open a room', '/games/brightspark?create=1', 'Up to twelve people take the same IQ test. Everyone answers on their own screen, and the fastest right answer earns the most.'],
   onemorerule: ['Open a room', '/games/onemorerule?create=1', 'Chess that keeps adding rules. One against one, or two teams of up to four who take turns. The first side to lose track loses.'],
+  peelout: ['Open a room', '/games/peelout?create=1', 'Two potatoes escape a giant kitchen together, and only one carries the sticker out. Two laptops, and a TV for the cook.'],
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],
   pivot: ['Play on TV', '/games/pivot?play=1', 'Two rival startups on one shared screen with one mic. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch — no phones needed.'],
   party: ['Play on TV', '/party', 'Best in one room, with a TV or laptop as the screen and a phone each.']

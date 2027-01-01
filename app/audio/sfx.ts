@@ -2,6 +2,7 @@ import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
+import { peelSfx } from '~/games/peelout/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { ruleSfx } from '~/games/onemorerule/audio'
 import { pokerSfx } from '~/games/poker/audio'
@@ -222,11 +223,12 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Mud & Crowns, One More Rule, Matchstick Poker, Liquid War and Lunar
+  // Auld Lang Sea, Bright Spark, Mud & Crowns, One More Rule, Matchstick Poker, Peel Out, Liquid War and Lunar
   ...seaSfx,
   ...sparkSfx,
   ...pokerSfx,
   ...mudSfx,
+  ...peelSfx,
   ...ruleSfx,
   ...liquidWarSfx,
   'lunar.touchdown': playTouchdown,
