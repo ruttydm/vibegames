@@ -41,8 +41,8 @@ export interface Achievement {
   have?: (past: Past) => number
   /** Words that the game says with `usePlays().mark()` when they happen. They count once each, over all plays. */
   marks?: string[]
-  /** Nobody can get it yet, so nobody sees it. */
-  soon?: boolean
+  /** It doesn't come from a play: whoever brings it calls `award()` on the server. */
+  given?: boolean
 }
 
 const sum = (past: Past, of: (record: Tally) => number) => Object.values(past.games).reduce((all, record) => all + of(record), 0)
@@ -77,9 +77,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'brightspark.people', game: 'brightspark', name: 'Brightest here', how: 'Bright Spark: win against real people.', have: ({ games }) => one((games.brightspark?.beaten ?? 0) > 1) },
   { id: 'treadlightly.people', game: 'treadlightly', name: 'Not a creak', how: 'Tread Lightly: win against a real person.', have: ({ games }) => one((games.treadlightly?.beaten ?? 0) > 1) },
 
-  { id: 'find.first', name: 'Finders keepers', how: 'Find something in a box.', soon: true },
-  { id: 'picture.first', name: 'Full picture', how: 'Finish a picture.', soon: true },
-  { id: 'picture.all', name: 'Curator', how: 'Finish every picture.', soon: true }
+  { id: 'find.first', name: 'Finders keepers', how: 'Find something in a box.', given: true },
+  { id: 'picture.first', name: 'Full picture', how: 'Finish a picture.', given: true },
+  { id: 'picture.all', name: 'Curator', how: 'Finish every picture.', given: true }
 ]
 const byId = new Map(ACHIEVEMENTS.map(one => [one.id, one]))
 export const achievement = (id: string) => byId.get(id)

@@ -25,7 +25,7 @@ test('every achievement has a picture, a name that fits and a game that exists',
     expect(one.how).toEndWith('.')
     if (one.game) expect(slugs).toContain(one.game)
     // Something has to decide about it.
-    expect(!!one.have || !!one.marks || !!one.soon).toBe(true)
+    expect(!!one.have || !!one.marks || !!one.given).toBe(true)
   }
   expect(marksOf('lunar')).toEqual(BODIES.map(({ id }) => id))
 })
