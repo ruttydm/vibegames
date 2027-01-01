@@ -91,7 +91,7 @@ export class Orrery {
   private fought = new Map<string, number>()
 
   constructor(code: string, tv: boolean, solo: boolean, readonly random: () => number = Math.random) {
-    this.view = { code, tv, solo, phase: 'lobby', serial: 0, end: 0, paused: null, clock: { at: 0, t: 0, rate: 1 }, pace: 'normal', level: 'normal', bots: solo ? 1 : 0, together: false, people: [], worlds: [], fleets: [], rocks: [], news: [] }
+    this.view = { code, tv, solo, phase: 'lobby', serial: 0, end: 0, paused: null, clock: { at: 0, t: 0, rate: 1 }, pace: 'normal', level: solo ? 'easy' : 'normal', bots: solo ? 1 : 0, together: false, people: [], worlds: [], fleets: [], rocks: [], news: [] }
   }
 
   // ---- The table

@@ -197,7 +197,7 @@ export class Chart {
     return this.from.get(id)
   }
   /** A flying thing close to a world, against that world: first round it, then away. In pixels. */
-  private by(key: string, arc: Arc, t: number, when: number, rock: boolean): Point | undefined {
+  private by(key: string, arc: Arc, t: number, when: number, out: boolean, rock = false): Point | undefined {
     const body = BODIES[key]!, p = along(arc, t), w = worldAt(this.spots[key]!, t), dx = p.x - w.x, dy = p.y - w.y, far = size(dx, dy), edge = reach(body) * 2.2
     if (far > edge) return undefined
     const { k } = this.cam
@@ -205,7 +205,7 @@ export class Chart {
       const r = far + (this.disc(body) / k - grab(body)) * (1 - smooth(far / edge))
       return { x: dx / far * r * k, y: -dy / far * r * k }
     }
-    const e = along(arc, when), v = worldAt(this.spots[key]!, when), low = pass(body.mu, body.park, e.vx - v.vx, e.vy - v.vy, t >= when)
+    const e = along(arc, when), v = worldAt(this.spots[key]!, when), low = pass(body.mu, body.park, e.vx - v.vx, e.vy - v.vy, out)
     const h = coast(low, (t - when) * CLOCK, body.mu), up = size(h.x, h.y), w1 = smooth(far / edge)
     const orbit = this.orbit(body), real = body.park * k > orbit * 0.99, m = (real ? up * k : Math.sqrt(orbit * orbit + far * far * k * k)) * (1 - w1) + far * k * w1
     const x = h.x / up * (1 - w1) + dx / (far || 1) * w1, y = h.y / up * (1 - w1) + dy / (far || 1) * w1, n = size(x, y) || 1
@@ -213,9 +213,9 @@ export class Chart {
   }
   /** Where something that flies is on the glass */
   private flying(arc: Arc, t: number, end: { t: number; key?: string } | undefined, rock = false): Point {
-    for (const [key, when] of [[this.home(arc), arc.t], [end?.key, end?.t ?? 0]] as const) {
-      if (!key || (rock && when === arc.t)) continue
-      const off = this.by(key, arc, t, when, rock)
+    for (const [key, when, out] of [[this.home(arc), arc.t, true], [end?.key, end?.t ?? 0, false]] as const) {
+      if (!key || (rock && out)) continue
+      const off = this.by(key, arc, t, when, out, rock)
       if (!off) continue
       const w = this.px(this.where(key))
       return { x: w.x + off.x, y: w.y + off.y }
@@ -315,10 +315,11 @@ export class Chart {
     return Array.from({ length: n + 1 }, (_, i) => this.px(along(arc, from + (to - from) * i / n)))
   }
   /** Close to a world you watch from that world, so a path has to be drawn against it. */
-  private local(ctx: CanvasRenderingContext2D, key: string, arc: Arc, when: number, from: number, to: number) {
+  private local(ctx: CanvasRenderingContext2D, key: string, arc: Arc, out: boolean, when: number, from: number, to: number) {
     const w = this.px(this.where(key)), points: Point[] = []
-    for (let i = 0; i <= 40; i++) {
-      const off = this.by(key, arc, from + (to - from) * i / 40, when, false)
+    for (let i = 0; i <= 60; i++) {
+      // The closer, the faster it turns.
+      const part = out ? (i / 60) ** 2 : 1 - (1 - i / 60) ** 2, off = this.by(key, arc, from + (to - from) * part, when, out)
       if (off) points.push({ x: w.x + off.x, y: w.y + off.y })
     }
     if (points.length > 1) this.trace(ctx, points)
@@ -327,12 +328,12 @@ export class Chart {
     const arc = fleet.arc!, { t, u } = this, ink = this.ink(fleet.who, view), course = mine?.fleets[fleet.id]?.course, picked = chosen?.fleet === fleet.id, end = fleet.near
     ctx.strokeStyle = ink
     ctx.lineWidth = 2.2 * u
-    if (this.on && this.home(arc) === this.on && t - arc.t < 16) return this.local(ctx, this.on, arc, arc.t, arc.t, t)
+    if (this.on && this.home(arc) === this.on && t - arc.t < 16) return this.local(ctx, this.on, arc, true, arc.t, arc.t, t)
     if (this.on && end?.world === this.on && end.t - t < 16) {
       ctx.setLineDash([2 * u, 6 * u])
-      this.local(ctx, this.on, arc, end.t, t, end.t)
+      this.local(ctx, this.on, arc, false, end.t, t, end.t)
       ctx.setLineDash([])
-      return this.local(ctx, this.on, arc, end.t, t - 6, t)
+      return this.local(ctx, this.on, arc, false, end.t, Math.max(arc.t, t - 6), t)
     }
     // From close by, a path round the sun says nothing.
     if (this.on) return

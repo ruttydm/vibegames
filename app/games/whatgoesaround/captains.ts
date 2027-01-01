@@ -5,6 +5,8 @@ import { BODIES } from './worlds'
 
 /** Routes one thought may look at. The server has more to do than this war. */
 const WORK = 360
+/** A gentle captain lets everybody settle in first, and its navy stays small for a long time. */
+const PEACE = 900, FEW = 16
 const PAUSE = { easy: 8, normal: 3.5, hard: 1.8 }
 /** How much stronger it wants to be before it attacks */
 const NERVE = { easy: 1.7, normal: 1.3, hard: 1.1 }
@@ -34,6 +36,9 @@ export class Captain {
     this.sling(mine, t)
   }
 
+  private most() {
+    return this.war.view.level === 'easy' ? Math.min(MOST, FEW + Math.floor(this.war.at / 90)) : MOST
+  }
   private purse() {
     return this.war.purses.get(this.id)!
   }
@@ -87,7 +92,7 @@ export class Captain {
       const ship: Ship = rocks && !this.total('tug') ? 'tug' : landers < Math.max(this.need(), wild ? 2 : 4, raiders * 0.55) && raiders >= landers * 0.5 ? 'lander' : 'raider'
       // Save a little for the first mines.
       const open = mine.some(({ places }) => places.includes(null)), spare = open && mine.length < 3 ? 40 : 0
-      if (purse.metal >= SHIP[ship].metal + spare && raiders + landers < MOST - 2) war.make(this.id, world.key, ship)
+      if (purse.metal >= SHIP[ship].metal + spare && raiders + landers < this.most() - 2) war.make(this.id, world.key, ship)
     }
   }
   private learn() {
@@ -154,7 +159,7 @@ export class Captain {
   }
   private attack(mine: World[], t: number) {
     if (t < this.moving) return false
-    const { war, id } = this, aims = this.aims(), full = war.ships(id) >= MOST - 6
+    const { war, id } = this, aims = this.aims(), full = war.ships(id) >= this.most() - 6, calm = war.view.level === 'easy' && t < PEACE
     // With all the ships it can have, waiting brings nothing.
     const nerve = NERVE[war.view.level] * (full ? 0.7 : 1)
     for (const world of mine) {
@@ -168,7 +173,7 @@ export class Captain {
         // Ships that leave the yard before you get there count as well.
         const power = there + war.count(mark, 'battery') * 2.5 + war.count(mark, 'yard') * 1.5 - help.raider * 0.8
         return { mark, power, landers: Math.max(1, mark.guards + 2 - help.lander) }
-      }).filter(({ power, landers }) => guns > power * nerve && pool.crew.lander >= landers)
+      }).filter(({ mark, power, landers }) => !(calm && mark.home !== undefined) && guns > power * nerve && pool.crew.lander >= landers)
       marks.sort((a, b) => a.power - b.power + (war.random() - 0.5) * 3 + (a.mark.home === undefined ? -1 : 0) - (b.mark.home === undefined ? -1 : 0))
       for (const { mark, landers } of marks.slice(0, 2)) {
         if (this.go(world, { raider: guns, lander: Math.min(pool.crew.lander, landers + 2), tug: 0 }, { world: mark.key }, t, true)) {

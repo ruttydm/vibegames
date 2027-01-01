@@ -49,8 +49,7 @@ function slide(event: PointerEvent) {
   const box = strip.value!.getBoundingClientRect(), leave = (props.deal?.bars[0]?.leave ?? 0) + Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * AHEAD * STEP
   moved(Math.max(props.t + 1.2, leave))
 }
-/** Another moment keeps the length of the flight, so the price moves the way the strip says. */
-const moved = (leave: number) => emit('change', { how: 'hand', leave, arrive: leave + props.draft.arrive - props.draft.leave, via: undefined })
+const moved = (leave: number) => emit('change', { how: 'hand', leave, via: undefined })
 function nudge(event: KeyboardEvent) {
   const by = { ArrowLeft: -STEP, ArrowRight: STEP }[event.key]
   if (by === undefined) return

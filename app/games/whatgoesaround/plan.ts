@@ -162,6 +162,12 @@ export class Pilot {
     Object.assign(draft, { how: 'hand', leave: way.leave, arrive: way.leave + way.fly, via: way.leave + way.via.fly })
     return true
   }
+  /** The cheapest arrival for somebody who leaves at this moment */
+  meets(draft: Draft, view: OrbitView, mine: OrbitMine, leave: number) {
+    const from = typeof draft.from === 'string' ? this.place(view, { world: draft.from }) : this.place(view, { fleet: draft.from }), to = this.place(view, draft.to)
+    const pick = from && to && best(column({ from, to, end: this.end(draft), shield: mine.tech.shields > 0 }, leave, 60), Infinity)
+    return pick ? leave + pick.fly : leave + draft.arrive - draft.leave
+  }
   /** What the server wants to hear */
   order(draft: Draft) {
     const { from, crew, to, leave, arrive, boost, aside, via } = draft

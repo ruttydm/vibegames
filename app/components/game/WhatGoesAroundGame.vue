@@ -227,6 +227,7 @@ function bring(to: Goal) {
 }
 function change(part: Partial<Draft>) {
   if (!draft.value) return
+  if (part.leave !== undefined && view.value && mine.value) part.arrive = pilot.meets(draft.value, view.value, mine.value, part.leave)
   Object.assign(draft.value, part)
   think()
 }
@@ -580,7 +581,7 @@ onBeforeUnmount(() => {
       </aside>
 
       <!-- In your hands -->
-      <aside v-else ref="panel" class="panel" :class="{ low: !wide }">
+      <aside v-else-if="phase === 'play'" ref="panel" class="panel" :class="{ low: !wide }">
         <template v-if="throwing">
           <header><h2>Rock for {{ worldName(throwing.to) }}</h2></header>
           <p v-if="throwing.trip">It gets there in {{ clock(throwing.trip.arrive - t) }}, and hits with {{ throwing.trip.closing.toFixed(1) }} km/s. Everybody can see it coming.</p>
@@ -636,7 +637,7 @@ onBeforeUnmount(() => {
                 <p class="dim">Your {{ strike.guns }} {{ strike.guns === 1 ? 'raider' : 'raiders' }} can dive and cut through them with {{ strike.closing.toFixed(1) }} km/s, just before they arrive. They shoot back, but less.</p>
                 <Button icon="mdi:sword-cross" @click="order({ strike: fleet.id, world: fleet.near!.world })">Cross them</Button>
               </template>
-              <p v-else-if="threats.some(({ mark }) => mark.fleet === fleet!.id)" class="dim">{{ poolOf(view, mine!, you, fleet.near!.world!)?.crew.raider ? `Your raiders over ${worldName(fleet.near!.world!)} have no way to cross them now.` : `Raiders over ${worldName(fleet.near!.world!)} could cross them, but you have none there.` }}</p>
+              <p v-else-if="threats.some(({ mark }) => mark.fleet === fleet!.id)" class="dim">{{ poolOf(view, mine!, you, fleet.near!.world!)?.crew.raider ? `Your raiders over ${worldName(fleet.near!.world!)} have no way to cross them. The sooner you order it, the more often it works.` : `Raiders over ${worldName(fleet.near!.world!)} could cross them, but you have none there.` }}</p>
               <Button v-if="fleet.arc" variant="line" icon="mdi:rocket-launch" @click="bring({ fleet: fleet.id })">Meet them on the way</Button>
             </template>
           </template>

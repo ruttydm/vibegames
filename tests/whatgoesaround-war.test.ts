@@ -59,6 +59,21 @@ describe('a war', () => {
     }, 60000)
   }
 
+  test('a gentle captain lets a beginner settle in first', () => {
+    const game = new Orrery('T', false, true, dice(3))
+    game.add('Ann')
+    expect(game.view.level).toBe('easy')
+    game.start(1)
+    const home = game.view.worlds.find(({ home }) => home === 0)!
+    let now = 1
+    while (game.at < 14 * 60) {
+      now = Math.max(now + 20, Math.ceil(game.wake()) + 1)
+      game.tick(now)
+      expect(game.view.fleets.some(({ who, near }) => who !== 0 && near?.world === home.key)).toBe(false)
+    }
+    expect(home.who).toBe(0)
+  })
+
   test('everybody gets a home of their own, and nobody has more than another', () => {
     const { game } = war(['A', 'B', 'C', 'D', 'E', 'F'])
     const homes = game.view.worlds.filter(({ who }) => who !== null)
