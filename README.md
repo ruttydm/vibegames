@@ -16,6 +16,7 @@ To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay
 | Lunar | Land on a deck, lift off, reach orbit and land again, on nine worlds. Up to eight pilots in a room. |
 | Waterloo Mini | Play solo or share command with up to eight generals online. |
 | Mud & Crowns | Grow a medieval town and take the other halls, alone or with up to eight on their own phones. Tap to give orders, hold and drag to pick a group, pinch to zoom. |
+| Over the Top | A trench war from 1914 on, alone or with up to six on two sides. The front hardly moves for years, until tanks break it. |
 | Auld Lang Sea | One to eight pirate captains. Open it on a shared display and join with phones, or open a room without a TV. Computer captains fill the table. |
 | Matchstick Poker | Twenty-one kinds of poker and four mixes for up to eight players, for matches and never for money. Open it on a shared display and hold your cards on your phone, open a table without a TV, or play against the computer. |
 | Bright Spark | An IQ test for one to twelve people: patterns, numbers, space, memory, words and knowledge. Open it on a shared display and join with phones, open a room without a TV, or take the test alone. |
@@ -42,7 +43,7 @@ With a built instance running, use `node tests/smoke.mjs <base-url>` to check th
 ## Architecture
 
 - The catalog lives in `app/composables/useGames.ts`. Game components live in `app/components/game`, with simulation and rendering code in `app/games`. Each catalog entry needs label art in `public/games/<slug>` (drawn by `scripts/labels.mjs`) and a working game on the play stage in `app/pages/games/[slug].vue`.
-- Snake, Asteroids fleets, Liquid War, Mud & Crowns and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
+- Snake, Asteroids fleets, Liquid War, Mud & Crowns, Over the Top and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
 - Party players use the controller route under `/party/[room]/play`. The host display coordinates prompts and timers. The server tracks players, rounds and scores. If the host leaves, another device takes over in the lobby.
 - Room state lives in one server process. Restarting it clears active rooms. Use one instance and a proxy that forwards WebSocket upgrades. All devices need access to the same origin.
 

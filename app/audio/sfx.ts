@@ -5,6 +5,7 @@ import { mudSfx } from '~/games/mudcrowns/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { messSfx } from '~/games/notmymess/audio'
 import { ruleSfx } from '~/games/onemorerule/audio'
+import { topSfx } from '~/games/overthetop/audio'
 import { pokerSfx } from '~/games/poker/audio'
 import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
 import {
@@ -223,12 +224,13 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Mud & Crowns, Not My Mess, One More Rule, Matchstick Poker, Liquid War and Lunar
+  // Auld Lang Sea, Bright Spark, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Matchstick Poker, Liquid War and Lunar
   ...seaSfx,
   ...sparkSfx,
   ...pokerSfx,
   ...mudSfx,
   ...messSfx,
+  ...topSfx,
   ...ruleSfx,
   ...liquidWarSfx,
   'lunar.touchdown': playTouchdown,

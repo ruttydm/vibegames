@@ -180,6 +180,31 @@ const games: Game[] = [
     company: 'Solo or online'
   },
   {
+    slug: 'overthetop',
+    title: 'Over the Top',
+    label: 'Over the Top',
+    tagline: 'Over by Christmas, they said',
+    description: 'A war along one muddy line, from 1914 on. Dig in, string wire, shell their trench and blow the whistle. For years the front will hardly move, whatever you throw at it. Then somebody invents the tank.',
+    thumbnail: '/games/overthetop/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Pick a trench or a place to dig' },
+      { key: 'Drag / Wheel', action: 'Look along the front, and zoom' },
+      { key: '1 – 8', action: 'Train a squad' },
+      { key: 'D / W / B', action: 'Dig, wire, barrage' },
+      { key: 'Space', action: 'Blow the whistle: everyone in the front trench goes' },
+      { key: 'I', action: 'Ideas: what to invent next' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 6,
+    ground: '#cdb36a',
+    on: 'ink',
+    plays: ['tv', 'touch', 'mouse', 'keyboard'],
+    company: 'Solo or online'
+  },
+  {
     slug: 'auldlangsea',
     title: 'Auld Lang Sea',
     label: 'Auld Lang Sea',

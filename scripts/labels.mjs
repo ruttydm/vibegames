@@ -437,3 +437,28 @@ ${put('bag', 144, 158, 25, -8)}${put('bear', 197, 156, 25, 10)}${put('cat', 171,
 ${put('sneaker', 92, 54, 29, -28)}${put('duck', 256, 48, 27, 16)}${put('pizza', 62, 122, 21, -40)}${put('banana', 300, 110, 22, 30)}${put('sock', 168, 24, 19, 24)}
 <g fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M232 76q-5-8-9-10M273 100q-9-3-16-1M170 50v8"/></g>`, 460)
 }
+
+// Over the Top: a helmet and two worried eyes over the sandbags, and one poppy that doesn't care.
+{
+  const G = '#cdb36a', H = '#5f6f52', HL = '#7d8f6b', B = '#e9d6a6', BD = '#b8975a', M = '#6b4a31', S = '#f2c196'
+  // The top row and the wire start at the post: left of it are the buttons of the page.
+  const bag = (x, y, c) => `<rect x="${f(x)}" y="${y}" width="50" height="21" rx="10" fill="${c}"/><path d="M${f(x + 9)} ${y + 6}q8 5 18 4" fill="none" stroke="${INK}" stroke-width="1.800" stroke-linecap="round" opacity=".55"/>`
+  const wall = Array.from({ length: 24 }, (_, i) => bag(-820 + i * 52 - 6, 142, i % 2 ? B : BD)).join('') + Array.from({ length: 7 }, (_, i) => bag(8 + i * 52, 122, i % 2 ? BD : B)).join('')
+  const post = (x, y) => `<path d="M${x - 11} ${y + 20}L${x + 11} ${y - 18}M${x + 11} ${y + 20}L${x - 11} ${y - 18}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`
+  const wire = (from, to, y) => 'M' + Array.from({ length: Math.round((to - from) / 9) }, (_, i) => `${f(from + i * 9)} ${f(y + Math.sin(i * 1.9) * 9)}`).join('L')
+  const helmet = 'M104 88Q108 24 176 24Q244 24 248 88Z', brim = 'M78 96Q84 80 108 80H244Q268 80 274 96Q268 104 244 101Q176 92 108 101Q84 104 78 96Z'
+  save('overthetop', 'Two worried eyes under a steel helmet, looking over sandbags', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${INK}" opacity=".16"><path d="M-900 130L-620 96L-420 118L-180 88L20 112L120 96L340 116V180H-900Z"/></g>
+<path d="M116 92Q114 140 132 150H220Q238 140 236 92Z" fill="${S}"/>
+<path d="${helmet}" fill="${INK}" transform="translate(0 6)"/><path d="${helmet}" fill="${H}"/><path d="M122 76Q126 40 168 36" fill="none" stroke="${HL}" stroke-width="9" stroke-linecap="round"/>
+<ellipse cx="151" cy="108" rx="19" ry="18" fill="${PAPER}"/><ellipse cx="201" cy="108" rx="19" ry="18" fill="${PAPER}"/>
+<circle cx="159" cy="107" r="7.500" fill="${INK}"/><circle cx="209" cy="107" r="7.500" fill="${INK}"/><circle cx="161.500" cy="104" r="2.400" fill="${PAPER}"/><circle cx="211.500" cy="104" r="2.400" fill="${PAPER}"/>
+<path d="${brim}" fill="${INK}" transform="translate(0 5)"/><path d="${brim}" fill="${HL}"/>
+<path d="M-900 180V152H12V132H340V180Z" fill="${INK}"/>${wall}
+<path d="M-900 180V164Q-600 158 -300 165T340 162V180Z" fill="${M}"/>
+<g>${post(36, 112)}${post(292, 110)}<path d="${wire(14, 340, 112)}" fill="none" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"/></g>
+<path d="M72 126Q66 98 70 74" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M69 108q-14-2-17-12q12-1 17 7z" fill="${INK}"/>
+<g transform="translate(70 62)"><path d="M-22-2Q-24-20-6-18Q0-26 10-19Q26-18 22 0Q20 16 2 14Q-18 16-22-2Z" fill="${INK}" transform="translate(0 4)"/><path d="M-22-2Q-24-20-6-18Q0-26 10-19Q26-18 22 0Q20 16 2 14Q-18 16-22-2Z" fill="${RED}"/><path d="M-12-6Q0 4 13-6" fill="none" stroke="#9c2519" stroke-width="3" stroke-linecap="round"/><circle cy="-2" r="6" fill="${INK}"/></g>
+<g data-label fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M262 34l14-10M272 52l17-3M258 16l6-13"/></g>`, 460)
+}
