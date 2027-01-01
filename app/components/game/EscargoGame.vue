@@ -15,7 +15,7 @@ const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, you, tv, leading, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<SnailView, undefined>('/snail', 'escargo')
+const { view, you, tv, leading, left, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<SnailView, undefined>('/snail', 'escargo')
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
@@ -45,6 +45,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', keys)
   for (const timer of timers) clearTimeout(timer)
+  clearTimeout(finish)
   stopSong()
   emit('score', undefined)
 })
@@ -61,6 +62,7 @@ const phase = computed(() => view.value?.phase)
 const racer = (id: number) => view.value!.racers.find(racer => racer.id === id)!
 const me = computed(() => view.value?.racers.find(({ id }) => id === you.value))
 watch(() => me.value?.points, points => emit('score', points))
+const pausable = computed(() => ['grid', 'turn', 'line'].includes(phase.value ?? ''))
 const paused = computed(() => view.value?.paused != null)
 const driver = computed(() => phase.value === 'turn' ? racer(current(view.value!.race!).id) : undefined)
 const snail = computed(() => view.value?.race?.snails.find(({ id }) => id === you.value))
@@ -87,7 +89,7 @@ const aim = ref<ItemId>()
 const item = computed(() => snail.value?.item)
 const ready = computed(() => playing.value && !!item.value && useful(view.value!.race!, item.value))
 const stuck = computed(() => playing.value && !crawls(view.value!.race!, snail.value!).length)
-watch(() => [view.value?.serial, playing.value], () => {
+watch([() => view.value?.serial, playing], () => {
   aim.value = undefined
 })
 function take() {
@@ -119,39 +121,33 @@ function keys(event: KeyboardEvent) {
   if (!board.value?.key(event)) {
     if (event.repeat) return
     if (key === 'e' && ready.value) take()
-    else if ((key === 'p' || key === 'escape') && leading.value && view.value?.end) send({ pause: !paused.value })
+    else if ((key === 'p' || key === 'escape') && leading.value && pausable.value) send({ pause: !paused.value })
     else return
   }
   event.preventDefault()
 }
 
 // ---- Start, finish and the time in between
-const lit = ref(0)
+/** The three matches, by the server's clock, so a pause holds them too */
+const lit = computed(() => phase.value === 'grid' ? [2400, 1600, 800].filter(at => (left.value ?? LIGHTS) <= at).length : 0)
+watch(lit, now => now && loud.value && playSfx('countdown.beep'))
 const card = ref(false)
-watch(() => [phase.value, view.value?.heat] as const, ([now]) => {
+let finish: ReturnType<typeof setTimeout> | undefined
+watch([phase, () => view.value?.heat], ([now]) => {
+  clearTimeout(finish)
   card.value = false
-  lit.value = 0
-  if (now === 'grid') {
-    for (const i of [1, 2, 3]) {
-      later(LIGHTS - 3200 + i * 800, () => {
-        if (phase.value !== 'grid') return
-        lit.value = i
-        if (loud.value) playSfx('countdown.beep')
-      })
-    }
-  }
   if (now === 'turn' && view.value?.beat === beats && loud.value) playSfx('countdown.go')
   // First see who crawls over the line.
   if (now === 'line') {
-    later(1900, () => {
-      card.value = phase.value === 'line'
-    })
+    finish = setTimeout(() => {
+      card.value = true
+    }, 1900)
   }
 }, { immediate: true })
 
 // ---- Sound
 const sprint = computed(() => order.value.some(({ togo }) => togo <= 2))
-watch(() => [loud.value && !paused.value && phase.value === 'turn', sprint.value] as const, ([on, fast]) => {
+watch([() => loud.value && !paused.value && phase.value === 'turn', sprint], ([on, fast]) => {
   if (on) void startSong(fast ? 'escargosprint' : 'escargo')
   else stopSong()
 })
@@ -286,7 +282,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
       <ul class="field" :class="{ many: field.length > 2 }">
         <li v-for="one in field" :key="one.id" :class="{ turn: driver?.id === one.id, away: !one.online && !one.bot }">
           <svg viewBox="-50 -56 100 108" aria-hidden="true"><SnailArt :ink="one.ink" /></svg>
-          <span class="who"><b>{{ called(one) }}</b><span>{{ nth(one.place) }}, {{ one.togo }} to go</span></span>
+          <span class="who"><b>{{ called(one) }}</b><span><span class="nth">{{ nth(one.place) }}, </span>{{ one.togo }} to go</span></span>
           <Icon v-if="one.item" :name="ICONS[one.item]" class="held" :aria-label="ITEMS[one.item].name" />
           <span class="left" role="img" :aria-label="`${one.fences} fences left`"><MatchStick :color="SHELLS[one.ink]" />{{ one.fences }}</span>
         </li>
@@ -306,7 +302,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
         <div class="now">
           <p class="status" role="status">{{ hint }}</p>
           <b v-if="driver && !driver.bot && view.end && seconds !== undefined" class="clock" :class="{ late: seconds <= 5 }" role="timer">{{ seconds }}</b>
-          <button v-if="leading && view.end" class="stop" aria-label="Pause" @click="send({ pause: true })"><Icon name="mdi:pause" /></button>
+          <button v-if="leading && pausable" class="stop" aria-label="Pause" @click="send({ pause: true })"><Icon name="mdi:pause" /></button>
         </div>
         <div v-if="playing && (ghost?.sure || aim)" class="row">
           <template v-if="ghost?.sure">
@@ -846,7 +842,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
   text-align: center;
 }
 
-@container (min-width: 700px) and (min-aspect-ratio: 11/10) {
+@container (min-width: 480px) and (min-aspect-ratio: 11/10) {
   .table {
     --board: min(100cqh - 24px, 62cqw);
     grid-template: 'garden field' auto 'garden side' minmax(0, 1fr) / var(--board) minmax(0, 480px);
@@ -885,13 +881,25 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
     font-size: clamp(16px, 2.2cqmin, 26px);
   }
 }
-@container (min-width: 700px) and (min-aspect-ratio: 11/10) and (max-height: 480px) {
+@container (min-width: 480px) and (min-aspect-ratio: 11/10) and (max-height: 480px) {
   .table {
     gap: 6px 14px;
     padding: 6px;
   }
   .field.many {
     grid-template-columns: 1fr 1fr;
+  }
+}
+@container (min-width: 480px) and (max-width: 760px) and (min-aspect-ratio: 11/10) {
+  .field li {
+    gap: 5px;
+    padding-inline: 4px;
+  }
+  .field svg:not(.match) {
+    width: 24px;
+  }
+  .many .nth {
+    display: none;
   }
 }
 </style>

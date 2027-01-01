@@ -53,6 +53,10 @@ export interface SnailView {
 /** A cup of one, three or five races. The server runs it and opens the matchboxes. */
 export class Cup {
   view: SnailView
+  /** What a person has left of this turn. It waits while the computer drives. */
+  private left = 0
+  /** A person is driving, not the computer */
+  private manned = false
 
   constructor(code: string, tv: boolean, solo: boolean, private random: () => number = Math.random) {
     this.view = {
@@ -64,6 +68,9 @@ export class Cup {
   // ---- The room
   racer(id: number) {
     return this.view.racers.find(racer => racer.id === id)
+  }
+  has(id: number) {
+    return this.view.people.some(person => person.id === id)
   }
   mine() {
     return undefined
@@ -100,7 +107,15 @@ export class Cup {
   /** This snail's driver came or went, so the clock changes. */
   private nudge(id: number, now: number) {
     const { view } = this
-    if (view.phase === 'turn' && view.paused === null && current(view.race!).id === id) this.turn(now)
+    if (view.phase !== 'turn' || current(view.race!).id !== id || this.manned === this.mans(id)) return
+    if (this.manned && view.end) this.left = view.paused ?? Math.max(0, view.end - now)
+    const { paused } = view
+    this.drive(now)
+    if (paused !== null) view.paused = view.duration
+  }
+  private mans(id: number) {
+    const { bot, online } = this.racer(id)!
+    return !bot && online
   }
 
   // ---- The cup
@@ -153,9 +168,14 @@ export class Cup {
     return racers.slice().sort((a, b) => b.points - a.points || b.wins - a.wins || last(a.id) - last(b.id))
   }
   private turn(now: number, show = 0) {
-    const { view } = this, racer = this.racer(current(view.race!).id)!
-    const wait = racer.bot || !racer.online ? 800 + this.random() * 700 + show : view.solo ? 0 : SECONDS * 1000 + show
-    this.phase('turn', wait, now)
+    this.left = this.view.solo ? 0 : SECONDS * 1000 + show
+    this.drive(now, show)
+  }
+  /** Set the clock for whoever drives now. Alone you have no clock. */
+  private drive(now: number, show = 0) {
+    const { view } = this
+    this.manned = this.mans(current(view.race!).id)
+    this.phase('turn', !this.manned ? 800 + this.random() * 700 + show : view.solo ? 0 : Math.max(1, this.left), now)
   }
   /** Tell everyone, and go on. */
   private after(news: Happened[], now: number) {
@@ -184,10 +204,11 @@ export class Cup {
 
   pause(now: number, on: boolean) {
     const { view } = this
-    if (!view.end || on === (view.paused !== null)) return
-    if (on) view.paused = Math.max(0, view.end - now)
+    if (on === (view.paused !== null)) return
+    // Without a clock a pause is only a pause.
+    if (on) view.paused = view.end ? Math.max(0, view.end - now) : 0
     else {
-      view.end = now + view.paused!
+      if (view.end) view.end = now + view.paused!
       view.paused = null
     }
   }
@@ -198,9 +219,9 @@ export class Cup {
     if (view.phase === 'grid') this.turn(now)
     else if (view.phase === 'line') this.next(now)
     else {
-      const race = view.race!, racer = this.racer(current(race).id)!
+      const race = view.race!
       // Too slow, even for a snail: it crawls on by itself.
-      if (!this.act(racer.bot || !racer.online ? think(race, view.level, this.random) : wander(race), now)) this.act(wander(race), now)
+      if (!this.act(this.manned ? wander(race) : think(race, view.level, this.random), now)) this.act(wander(race), now)
     }
     return true
   }
@@ -216,7 +237,7 @@ export class Cup {
       return false
     }
     if (leads && data.again === true && view.phase === 'podium') return this.lobby(now), true
-    if (leads && typeof data.pause === 'boolean') return this.pause(now, data.pause), true
+    if (leads && typeof data.pause === 'boolean' && view.phase !== 'podium') return this.pause(now, data.pause), true
     if (view.paused !== null) return false
     if (view.phase === 'line' && data.ready === true) {
       const racer = this.racer(id)

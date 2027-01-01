@@ -1,5 +1,5 @@
-import { beside, CELLS, home, WAYS, type Way } from './gardens'
-import { build, closing, copy, crawl, crawls, current, distances, ITEMS, refusal, use, useful, wallsOf, type Race, type Snail } from './race'
+import { beside, WAYS, type Way } from './gardens'
+import { build, closing, copy, crawl, crawls, current, distances, goesToGo, ITEMS, refusal, use, useful, wallsOf, type Race, type Snail } from './race'
 
 /** noise: how wrong it judges. looks: how many plans it checks against your answer. builds: how often it thinks of a fence at all. */
 export const LEVELS = [
@@ -12,29 +12,11 @@ export type Plan = { to: number } | { slot: number } | { use: true; target?: num
 /** A box is opened with closed eyes: the bots only know that there is something in it. */
 const blind = () => 0.5
 
-/** How many goes this snail needs when it uses all the slime on its way. Nobody else is in the way. */
-function goes(race: Race, snail: Snail, walls: Uint8Array) {
-  if (home(snail.side, snail.cell)) return 0
-  const alone = { ...race, snails: [{ ...snail, cell: -1, trail: race.snails.flatMap(({ trail }) => trail) }], dig: false }
-  const count = new Int16Array(CELLS).fill(-1), line = [snail.cell]
-  count[snail.cell] = 0
-  for (let i = 0; i < line.length; i++) {
-    const cell = line[i]!
-    for (const { to } of crawls(alone, { ...snail, cell }, walls)) {
-      if (count[to]! >= 0) continue
-      count[to] = count[cell]! + 1
-      if (home(snail.side, to)) return count[to]!
-      line.push(to)
-    }
-  }
-  return 40
-}
-
 /** How good this is for the snail with this id. Higher is better. */
 function judge(race: Race, id: number) {
   if (race.winner !== undefined) return race.winner === id ? 1000 : -1000
   const walls = wallsOf(race.fences), me = race.snails.find(snail => snail.id === id)!, mover = current(race)
-  const need = (snail: Snail) => goes(race, snail, walls) - (snail === mover ? race.goes : 0)
+  const need = (snail: Snail) => goesToGo(race, snail, walls) - (snail === mover ? race.goes : 0)
   const mine = need(me), others = race.snails.filter(snail => snail !== me).map(need)
   return Math.min(...others) * 1.1 + others.reduce((a, b) => a + b) / others.length * 0.3 - mine * 1.3 + me.fences * 0.12 + (me.item ? 1.3 : 0)
 }

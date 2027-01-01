@@ -91,46 +91,90 @@ export function wallsOf(fences: Fence[]) {
   }
   return walls
 }
-const solid = (race: Race, cell: number) => {
-  const { cabbages, water } = GARDENS[race.garden]!
-  return cabbages.includes(cell) || water.includes(cell)
-}
+/** The gardens once more, as plain tables: the computer snails look at thousands of squares per turn. */
+const GROUNDS = GARDENS.map(({ cabbages, water, ants, pipes }) => {
+  const solid = new Uint8Array(CELLS), next = new Int8Array(CELLS * 4).fill(-1), ant = new Int8Array(CELLS).fill(-1), pipe = new Int8Array(CELLS).fill(-1)
+  for (const cell of [...cabbages, ...water]) solid[cell] = 1
+  for (let cell = 0; cell < CELLS; cell++) {
+    ant[cell] = ants[cell] ?? -1
+    pipe[cell] = pipes[cell] ?? -1
+    for (const way of WAYS) {
+      const to = beside(cell, way)
+      if (to >= 0 && !solid[to]) next[cell * 4 + way] = to
+    }
+  }
+  return { solid, next, ant, pipe }
+})
+const FINISH = ([0, 1, 2, 3] as const).map(side => Uint8Array.from({ length: CELLS }, (_, cell) => Number(home(side, cell))))
+const solid = (race: Race, cell: number) => GROUNDS[race.garden]!.solid[cell] === 1
 /** The square you get to, or -1 */
 function step(race: Race, walls: Uint8Array, cell: number, way: Way, under = false) {
   if (!under && walls[cell]! & 1 << way) return -1
-  const next = beside(cell, way)
-  return next < 0 || solid(race, next) ? -1 : next
+  return GROUNDS[race.garden]!.next[cell * 4 + way]!
 }
 /** Where the ants or a pipe bring you from here, or -1 */
 function carried(race: Race, walls: Uint8Array, cell: number) {
-  const { ants, pipes } = GARDENS[race.garden]!, way = ants[cell]
-  return way === undefined ? pipes[cell] ?? -1 : step(race, walls, cell, way)
+  const { ant, pipe } = GROUNDS[race.garden]!, way = ant[cell]!
+  return way < 0 ? pipe[cell]! : step(race, walls, cell, way as Way)
 }
 
+const first = new Int16Array(CELLS), after = new Int16Array(CELLS * 4), line = new Uint8Array(CELLS)
 /** From every square, how many squares it is to the finish. Slime and other snails don't count. */
 export function distances(race: Race, side: Side, walls: Uint8Array = wallsOf(race.fences)) {
-  const away = new Int16Array(CELLS).fill(-1), from: number[][] = Array.from({ length: CELLS }, () => []), line: number[] = []
+  const away = new Int16Array(CELLS).fill(-1), finish = FINISH[side]!
+  // Who can get to a square, as a chain of ways out: `first` by square, `after` by way
+  first.fill(-1)
+  let length = 0
   for (let cell = 0; cell < CELLS; cell++) {
     if (solid(race, cell)) continue
     for (const way of WAYS) {
       const next = step(race, walls, cell, way)
       if (next < 0) continue
-      const on = home(side, next) ? -1 : carried(race, walls, next)
-      from[on < 0 ? next : on]!.push(cell)
+      const on = finish[next] ? -1 : carried(race, walls, next), to = on < 0 ? next : on
+      after[cell * 4 + way] = first[to]!
+      first[to] = cell * 4 + way
     }
-    if (home(side, cell)) {
+    if (finish[cell]) {
       away[cell] = 0
-      line.push(cell)
+      line[length++] = cell
     }
   }
-  for (let i = 0; i < line.length; i++) {
-    for (const cell of from[line[i]!]!) {
+  for (let i = 0; i < length; i++) {
+    for (let link = first[line[i]!]!; link >= 0; link = after[link]!) {
+      const cell = link >> 2
       if (away[cell]! >= 0) continue
       away[cell] = away[line[i]!]! + 1
-      line.push(cell)
+      line[length++] = cell
     }
   }
   return away
+}
+/** How many goes this snail needs when it uses all the slime on its way and nobody gets in between */
+export function goesToGo(race: Race, { side, cell: start }: Snail, walls: Uint8Array) {
+  const finish = FINISH[side]!, wet = new Uint8Array(CELLS).fill(race.rain ? 1 : 0), count = new Int16Array(CELLS).fill(-1)
+  if (finish[start]) return 0
+  for (const { trail } of race.snails) for (const cell of trail) wet[cell] = 1
+  let length = 1
+  line[0] = start
+  count[start] = 0
+  for (let i = 0; i < length; i++) {
+    const cell = line[i]!
+    for (const way of WAYS) {
+      let to = cell
+      for (let slide = 0; slide < 2; slide++) {
+        to = step(race, walls, to, way)
+        if (to < 0) break
+        const on = finish[to] ? -1 : carried(race, walls, to), end = on < 0 ? to : on
+        if (count[end]! < 0) {
+          count[end] = count[cell]! + 1
+          if (finish[end]) return count[end]!
+          line[length++] = end
+        }
+        if (on >= 0 || !wet[to]) break
+      }
+    }
+  }
+  return 40
 }
 export const toGo = (race: Race, snail: Snail, walls?: Uint8Array) => home(snail.side, snail.cell) ? 0 : distances(race, snail.side, walls)[snail.cell]!
 
@@ -234,13 +278,13 @@ export function crawl(race: Race, to: number, random: () => number): Happened[] 
   const snail = current(race), way = crawls(race, snail).find(crawl => crawl.to === to)
   if (!way) return
   const news: Happened[] = [{ kind: 'crawl', id: snail.id, path: [snail.cell, ...way.path], hop: way.hop, slid: way.slid }]
-  // A hop goes over the other snail, not through the slime.
-  const wet = way.hop ? [snail.cell, ...way.path.slice(1, -1)] : [snail.cell, ...way.path.slice(0, -1)]
-  snail.trail = [...snail.trail, ...wet].slice(-TRAIL)
+  // A hop goes over the other snail: no slime there, and no matchbox from under it.
+  const ground = way.hop ? way.path.slice(1) : way.path
+  snail.trail = [...snail.trail, snail.cell, ...ground.slice(0, -1)].slice(-TRAIL)
   snail.cell = to
   race.dig = false
   GARDENS[race.garden]!.boxes.forEach((cell, i) => {
-    if (race.boxes[i] || !way.path.includes(cell) || snail.item) return
+    if (race.boxes[i] || !ground.includes(cell) || snail.item) return
     snail.item = unpack(race, snail, random)
     race.boxes[i] = REFILL * race.snails.length
     news.push({ kind: 'box', id: snail.id, cell, item: snail.item })
@@ -307,6 +351,9 @@ export function roll(race: Race, way: Way) {
       knocked.push(spot)
       if (home(hit.side, spot)) break
     }
+    // Ants and pipes don't ask how you got there.
+    const last = knocked.at(-1), on = last === undefined || home(hit.side, last) ? -1 : carried(race, walls, last)
+    if (on >= 0 && !race.snails.some(other => other !== hit && other.cell === on)) knocked.push(on)
   }
   return { path, hit, knocked, sunk }
 }
@@ -314,7 +361,8 @@ export function roll(race: Race, way: Way) {
 export function prey(race: Race) {
   const me = current(race), victim = standings(race).map(({ id }) => race.snails.find(snail => snail.id === id)!).find(snail => snail !== me)!
   const { trail } = victim, free = (cell: number) => !race.snails.some(snail => snail.cell === cell)
-  for (let i = Math.max(0, trail.length - BACK); i >= 0; i--) if (trail[i] !== undefined && free(trail[i]!)) return { victim, to: trail[i]!, i }
+  // Somebody in the way? Then not quite as far back, never further.
+  for (let i = Math.max(0, trail.length - BACK); i < trail.length; i++) if (free(trail[i]!)) return { victim, to: trail[i]!, i }
 }
 /** Can this item do anything right now? With a target: can it do it there? */
 export function useful(race: Race, item: ItemId, target?: number): boolean {

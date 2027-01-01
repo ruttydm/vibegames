@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { carryOut, think, wander } from '../app/games/escargo/bot'
 import { Cup, LIGHTS, lasts } from '../app/games/escargo/engine'
 import { at, CELLS, column, GARDENS, row, SIZE, STARTS } from '../app/games/escargo/gardens'
-import { build, closing, crawl, crawls, current, distances, fire, pass, refusal, roll, slotAt, standings, start, use, type ItemId, type Race } from '../app/games/escargo/race'
+import { build, closing, crawl, crawls, current, distances, fire, pass, refusal, roll, slotAt, standings, start, toGo, use, type ItemId, type Race } from '../app/games/escargo/race'
 import { show } from '../app/games/escargo/show'
 
 const half = () => 0.5
@@ -178,6 +178,38 @@ test('the other items', () => {
   expect(wind.fences[0]!.slot).toBe(slotAt(4, 4, true))
 })
 
+test('a knock ends on the ants or in the pipe, like a crawl', () => {
+  for (const [garden, lands] of [[4, at(3, 2)], [3, at(6, 6)]] as const) {
+    const race = start(garden, [1, 2])
+    race.snails[0]!.cell = at(2, 6)
+    race.snails[1]!.cell = at(2, 4)
+    // In the pipes the lower end is in the way, so shoot from the side of it.
+    if (garden === 3) race.snails[0]!.cell = at(2, 5)
+    give(race, 'shell')
+    expect(use(race, 0)!.at(-1)).toMatchObject({ hit: 2, knocked: [at(2, 4), at(2, 3), at(2, 2), lands] })
+    expect(race.snails[1]!.cell).toBe(lands)
+    expect(toGo(race, race.snails[1]!)).toBeGreaterThan(0)
+  }
+})
+
+test('the thrush never flies further than four squares', () => {
+  const race = start(0, [1, 2])
+  race.snails[1]!.cell = at(4, 7)
+  race.snails[1]!.trail = [0, 1, 2, 3, 4, 5, 6].map(y => at(4, y))
+  race.snails[0]!.cell = at(4, 3)
+  give(race, 'thrush')
+  expect(use(race)!.at(-1)).toMatchObject({ kind: 'thrush', from: at(4, 7), to: at(4, 4) })
+})
+
+test('a hop leaves the matchbox under the other snail alone', () => {
+  const race = start(0, [1, 2])
+  race.snails[0]!.cell = at(4, 5)
+  race.snails[1]!.cell = at(4, 4)
+  expect(crawl(race, at(4, 3), half)).toHaveLength(1)
+  expect(race.snails[0]!.item).toBeUndefined()
+  expect(race.snails[0]!.trail).toEqual([at(4, 5)])
+})
+
 test('a matchbox fills your pocket once, and comes back later', () => {
   const race = start(0, [1, 2])
   race.snails[0]!.cell = at(4, 5)
@@ -264,15 +296,18 @@ test('only the snail whose turn it is gets to use its matchbox, and then still m
 
 test('whoever leaves is replaced, and alone there is no clock', () => {
   const cup = new Cup('SLOW-TEST', false, false, seeded(8)), ann = cup.add('Ann') as number, bo = cup.add('Bo') as number
-  cup.command(ann, true, { bots: 0 }, 0)
-  cup.command(ann, true, { start: true }, 0)
-  cup.tick(LIGHTS)
+  const now = Date.now()
+  cup.command(ann, true, { bots: 0 }, now)
+  cup.command(ann, true, { start: true }, now)
+  cup.tick(now + LIGHTS)
   const mover = current(cup.view.race!).id
   expect(cup.view.duration).toBeGreaterThan(40000)
+  const { end } = cup.view
   cup.online(mover, false)
   expect(cup.view.duration).toBeLessThan(5000)
   cup.online(mover, true)
-  expect(cup.view.duration).toBeGreaterThan(40000)
+  // Coming back gives you your own clock again, not a new one.
+  expect(Math.abs(cup.view.end - end)).toBeLessThan(100)
   cup.leave(mover)
   expect(cup.racer(mover)!.bot).toBe(true)
   expect(cup.view.people.map(({ id }) => id)).toEqual([ann, bo].filter(id => id !== mover))
@@ -282,5 +317,11 @@ test('whoever leaves is replaced, and alone there is no clock', () => {
   for (let i = 0; i < 3 && current(solo.view.race!).id !== me; i++) solo.tick(solo.view.end)
   expect(current(solo.view.race!).id).toBe(me)
   expect(solo.view.end).toBe(0)
+  // No clock, but you can still pause.
+  solo.command(me, true, { pause: true }, 0)
+  expect(solo.view.paused).toBe(0)
+  expect(solo.command(me, true, { to: 67 }, 0)).toBe(false)
+  solo.command(me, true, { pause: false }, 0)
+  expect(solo.view.paused).toBeNull()
   expect(CELLS).toBe(81)
 })

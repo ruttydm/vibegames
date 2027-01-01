@@ -55,7 +55,11 @@ export function show(race: Race, news: Happened[], was: Record<number, Pose>): S
       play.shell = track
       if (item.hit !== undefined) {
         const start = was[item.hit]!, knocked: Track = [{ ...start, at: now }]
-        item.knocked.slice(1).forEach((cell, i) => knocked.push({ ...middle(cell), turn: start.turn + (i + 1) * 180, size: 1.15, at: now + (i + 1) * 170 }))
+        item.knocked.slice(1).forEach((cell, i) => {
+          const last = knocked.at(-1)!, at = now + (i + 1) * 170, turn = start.turn + (i + 1) * 180
+          if (pipes[item.knocked[i]!] === cell) knocked.push({ ...last, size: 0, at: at - 90 }, { ...middle(cell), turn, size: 0, at: at - 60 })
+          knocked.push({ ...middle(cell), turn, size: 1.15, at })
+        })
         knocked.push({ ...middle(item.knocked.at(-1)!), turn: start.turn + 360, size: 1, at: now + item.knocked.length * 170 })
         play.snails[item.hit] = knocked
         now += item.knocked.length * 170

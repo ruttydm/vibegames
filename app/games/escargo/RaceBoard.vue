@@ -76,8 +76,9 @@ function draw() {
 }
 onMounted(settle)
 onBeforeUnmount(() => cancelAnimationFrame(frame))
-watch(() => [props.view.beat, props.view.heat, props.view.phase === 'grid'] as const, ([beat, heat], [lastBeat, lastHeat]) => {
-  const was = poses.value
+watch([() => props.view.beat, () => props.view.heat, () => props.view.phase === 'grid'], ([beat, heat], [lastBeat, lastHeat]) => {
+  // Still busy with the last news? Go on from where that would have ended.
+  const was = { ...poses.value, ...Object.fromEntries(Object.entries(reel?.snails ?? {}).map(([id, track]) => [id, track.at(-1)!])) }
   settle()
   if (beat !== lastBeat + 1 || heat !== lastHeat || calm()) return
   const { news } = props.view
@@ -102,12 +103,16 @@ const picked = ref<Crawl>()
 const clear = () => {
   ghost.value = undefined
   picked.value = undefined
+  pressed = undefined
 }
-watch(() => [props.view.serial, props.playing, props.aim], clear)
+/** Yours to play, and everything on the board stands where it seems to stand */
+const ready = computed(() => props.playing && !moving.value)
+let pressed: { x: number; y: number; slot?: number; dragged: boolean } | undefined
+watch([() => props.view.serial, ready, () => props.aim], clear)
 watch(ghost, value => emit('ghost', value))
-const options = computed(() => props.playing && !props.aim ? crawls(race.value, current(race.value)) : [])
-const canBuild = computed(() => props.playing && !props.aim && !!me.value?.fences)
-const shots = computed(() => props.playing && props.aim === 'shell'
+const options = computed(() => ready.value && !props.aim ? crawls(race.value, current(race.value)) : [])
+const canBuild = computed(() => ready.value && !props.aim && !!me.value?.fences)
+const shots = computed(() => ready.value && props.aim === 'shell'
   ? WAYS.map((way) => {
       const { path, hit, knocked } = roll(race.value, way), from = middle(path[0]!), next = beside(path[0]!, way)
       return { way, hit: hit?.id, knocked, line: 'M' + path.map(cell => Object.values(middle(cell)).join(' ')).join('L'), x: from.x + [0, 78, 0, -78][way]!, y: from.y + [-78, 0, 78, 0][way]!, open: next >= 0 }
@@ -143,10 +148,9 @@ const put = (slot: number | undefined, sure: boolean) => {
   if (ghost.value?.slot === slot && ghost.value?.sure === sure) return
   ghost.value = slot === undefined ? undefined : { slot, sure, why: props.aim ? undefined : refusal(race.value, slot) }
 }
-let pressed: { x: number; y: number; slot?: number; dragged: boolean } | undefined
 function aimAt(event: PointerEvent, sure: boolean) {
   const spot = point(event)
-  if (!spot || !props.playing || props.aim === 'shell') return
+  if (!spot || !ready.value || props.aim === 'shell') return
   if (props.aim) return put(standing(spot.x, spot.y), sure)
   const { slot, off } = nearest(spot.x, spot.y), { go } = reach(spot.x, spot.y)
   const mouse = event.pointerType === 'mouse', far = mouse ? 24 : pressed?.dragged ? 99 : go ? 16 : 99
@@ -154,7 +158,7 @@ function aimAt(event: PointerEvent, sure: boolean) {
   put(canBuild.value && !picked.value && (!mouse || off < 30) ? slot : undefined, sure)
 }
 function down(event: PointerEvent) {
-  if (!props.playing || event.button) return
+  if (!ready.value || event.button) return
   pressed = { x: event.clientX, y: event.clientY, slot: ghost.value?.sure ? ghost.value.slot : undefined, dragged: false }
   if (event.pointerType !== 'mouse') {
     svg.value?.setPointerCapture(event.pointerId)
@@ -166,7 +170,7 @@ function move(event: PointerEvent) {
   if (event.pointerType === 'mouse' || pressed) aimAt(event, false)
 }
 function up(event: PointerEvent) {
-  if (!pressed || !props.playing) return
+  if (!pressed || !ready.value) return
   const { slot, dragged } = pressed, mouse = event.pointerType === 'mouse'
   pressed = undefined
   aimAt(event, !mouse)
@@ -190,7 +194,7 @@ function spin() {
 }
 /** Arrow keys choose, Enter does it. True when the key was for the board. */
 function key(event: KeyboardEvent) {
-  if (!props.playing) return false
+  if (!ready.value) return false
   const name = event.key.toLowerCase(), arrow = ['arrowup', 'arrowright', 'arrowdown', 'arrowleft'].indexOf(name)
   const way = arrow < 0 ? undefined : (arrow - quarters.value + 4) % 4 as Way
   if (name === 'escape' && (ghost.value || picked.value || props.aim)) {
@@ -228,14 +232,15 @@ function key(event: KeyboardEvent) {
 }
 defineExpose({ key, confirm, spin, clear, moving })
 
-const about = computed(() => `${garden.value.name}. ` + race.value.snails.map(({ id, cell }) => `${props.view.racers.find(racer => racer.id === id)?.name} in column ${column(cell) + 1}, row ${row(cell) + 1}`).join('. '))
+const about = computed(() => `${garden.value.name}. ` + race.value.snails.map(({ id, cell }) => `${props.view.racers.find(racer => racer.id === id)?.name} in column ${column(cell) + 1}, row ${row(cell) + 1}`).join('. ') + `. ${race.value.fences.length} fences.`
+  + (options.value.length ? ` You can crawl to ${options.value.map(({ to }) => `column ${column(to) + 1}, row ${row(to) + 1}`).join('; ')}.` : ''))
 const wanted = computed(() => props.aim && ITEMS[props.aim].aim === 'fence')
 </script>
 
 <template>
   <svg
-    ref="svg" class="board" :class="{ playing }" viewBox="-38 -38 976 976" role="img" :aria-label="about"
-    @pointerdown="down" @pointermove="move" @pointerup="up" @pointerleave="leave" @pointercancel="pressed = undefined; clear()"
+    ref="svg" class="board" :class="{ playing: ready }" viewBox="-38 -38 976 976" role="img" :aria-label="about"
+    @pointerdown="down" @pointermove="move" @pointerup="up" @pointerleave="leave" @pointercancel="clear"
   >
     <rect x="-38" y="-38" width="976" height="976" rx="8" fill="#151a2e" />
     <g :transform="`rotate(${quarters * 90} 450 450)`">
