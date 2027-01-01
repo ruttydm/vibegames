@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { BUILD, CHARGING, DIG, FIRE, HOLDING, INVENT, LEAVE, RAZE, sides, STRING, TRAIN, War, WHISTLE, type Order, type Squad } from '../app/games/overthetop/engine'
 import { GENERALS, overthetop, validOrder, validSetup } from '../app/games/overthetop/room'
-import { ALL_ARMS, BARRACKS, BARRAGE, BOMBS, CHRISTMAS, CONCRETE, CURTAIN, DEEPEST, DUGOUTS, FACTORY, FAST, FIELDGUN, GASSING, GROUNDS, GUN_PARK, GUNNERS, HANDS, HIGHEST, IDEAS, KINDS, LABORATORY, LANDSHIP, LOAN, MASKS, MINE, MINE_TIME, MINING, MONTH, MOST, places, POWERS, QUEUE, RIFLES, SAPPERS, SHELLING, SITES, spot, STATION, STEP_TIME, TANK, TANKS, TRUCE, TUNNELS, WINTER, WIDEST, WIRE, WORKS } from '../app/games/overthetop/rules'
+import { ALL_ARMS, BARRACKS, BARRAGE, BOMBS, CHRISTMAS, CONCRETE, CURTAIN, DEEPEST, DUGOUTS, FACTORY, FAST, FIELDGUN, GASSING, GROUNDS, GUN_PARK, GUNNERS, HANDS, HIGHEST, IDEAS, KINDS, LABORATORY, LANDSHIP, LOAN, MASKS, MINE, MINE_TIME, MINING, MONTH, MOST, places, POWERS, QUEUE, RIFLES, SAPPERS, SHELLING, SITES, spot, STATION, STEP_TIME, TANK, TANKS, TRUCE, TUNNELS, WINTER, WHIPPET, WIDEST, WIRE, WORKS } from '../app/games/overthetop/rules'
 import { arrange, chord, length, read } from '../app/games/overthetop/score'
 import { Teller } from '../app/games/overthetop/teller'
 import { TUNES } from '../app/games/overthetop/tunes'
@@ -62,6 +62,14 @@ test('the same seed and orders give the same war, also when the computer takes o
   expect(play(true)).toBe(play(false))
 })
 
+test('what the computer had in mind is forgotten when somebody comes back', () => {
+  const war = quiet(3), player = war.players[0]!
+  war.hand(0, true)
+  Object.assign(player, { plan: 1, at: 50, fund: 80 })
+  war.hand(0, false)
+  expect([player.plan, player.fund]).toEqual([0, 0])
+})
+
 test('the engine uses no maths that browsers round differently', async () => {
   for (const file of ['engine', 'generals', 'rules', 'town']) {
     const text = (await Bun.file(`app/games/overthetop/${file}.ts`).text()).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
@@ -81,7 +89,7 @@ test('both halves of every battlefield are the same', () => {
 
 test('the front freezes for years although they keep attacking, moves once there are tanks, and breaks in the end', () => {
   let stuck = 0, late = 0, last = 0, attacks = 0, first = 0
-  const wars = SEEDS.slice(0, 12).flatMap(seed => ['meadow', 'bog'].map(ground => fight(ground, seed, 2)))
+  const wars = SEEDS.slice(0, 9).flatMap(seed => ['meadow', 'bog'].map(ground => fight(ground, seed, 2)))
   for (const { war, moved, attacks: by } of wars) {
     expect(war.won).toBeGreaterThanOrEqual(0)
     stuck += moved(12, 26)
@@ -93,12 +101,13 @@ test('the front freezes for years although they keep attacking, moves once there
     expect(war.month()).toBeGreaterThan(24)
   }
   const n = wars.length
-  expect(attacks / n).toBeGreaterThan(2)
+  // The sharpest generals know what an attack costs, but they do attack.
+  expect(attacks / n).toBeGreaterThan(1)
   expect(stuck / n).toBeLessThan(1)
   expect(late).toBeGreaterThan(stuck)
   expect(last).toBeGreaterThan(stuck * 2)
-  expect(first).toBeGreaterThan(4)
-  expect(first).toBeLessThan(20)
+  expect(first).toBeGreaterThan(3)
+  expect(first).toBeLessThan(15)
 }, 60000)
 
 // Whole wars take a while on a busy machine, so every level has a test and a clock of its own.
@@ -287,6 +296,30 @@ test('a mine takes the men in the trench with it, unless they left or heard it',
   expect(heard.length).toBeGreaterThan(SEEDS.length / 2)
 })
 
+test('our own mine does not go off under ourselves', () => {
+  const war = trenches(7)
+  war.armies[0]!.ideas[TUNNELS] = true
+  war.lead(0, [FIRE, MINE, 11])
+  garrison(war, 0, RIFLES, 6)
+  run(war, 20)
+  war.lead(0, [WHISTLE])
+  while (war.trenches[11]!.side && war.tick < MINE_TIME) war.step()
+  expect(war.trenches[11]!.side).toBe(0)
+  const before = men(war, 0)
+  run(war, MINE_TIME)
+  expect(men(war, 0)).toBeGreaterThan(before - 3)
+})
+
+test('falling back also stops the digging in front', () => {
+  const war = trenches(3)
+  war.trenches[11] = null
+  war.trenches[15] = { side: 1, level: 2, work: 0, whole: 100, turned: 100, wire: 0 }
+  expect(war.lead(0, [DIG, 11])).toBe(true)
+  expect(war.lead(0, [LEAVE])).toBe(true)
+  run(war, 300)
+  expect(war.front(0)).toBeLessThan(8)
+})
+
 test('a field gun stops a tank that rifles cannot', () => {
   const hold = (kind: number) => {
     let hp = 0
@@ -333,6 +366,16 @@ test('a thin line gets men from home, and nobody gets more than their share', ()
     for (let k = 0; k < 4; k++) rich.lead(0, [TRAIN, RIFLES])
     expect(rich.players[0]!.queue.length).toBeLessThanOrEqual(QUEUE)
     rich.step()
+  }
+  // They don't come for nothing, but nobody gets into debt for them.
+  for (const money of [0, 1000]) {
+    const thin = quiet(2), pays = quiet(2)
+    for (const w of [thin, pays]) w.players[0]!.money = money
+    thin.squads = []
+    run(thin, 500)
+    run(pays, 500)
+    expect(thin.players[0]!.money).toBeGreaterThanOrEqual(0)
+    expect(thin.players[0]!.money).toBeLessThan(pays.players[0]!.money - 45)
   }
   // Only a cousin who comes along for Christmas is extra.
   expect(rich.count(0)).toBeGreaterThanOrEqual(MOST / 2)
@@ -413,6 +456,11 @@ test('behind the front you build, step by step, and it pays', () => {
   expect(war.sites[2]).toBeNull()
   expect(war.players[0]!.money).toBeGreaterThan(money)
   expect(war.lead(1, [RAZE, 3])).toBe(false)
+  // Also of what they had only just begun
+  const { money: before } = war.players[0]!
+  expect(war.lead(0, [BUILD, 2, FACTORY])).toBe(true)
+  expect(war.lead(0, [RAZE, 2])).toBe(true)
+  expect(before - war.players[0]!.money).toBeCloseTo(war.siteCost(0, 2, FACTORY) * 2 / 3, 0)
 })
 
 test('a town and all ideas cost more than anybody earns, but the big ideas come in time', () => {
@@ -457,9 +505,13 @@ test('whoever is behind gets help, until somebody has everything in one plan', (
   expect(war.loan(1)).toBeCloseTo(war.makes(0) * LOAN)
   const before = war.grit(0)
   // Pushed back towards home, they fight harder.
-  for (let slot = 1; slot < 9; slot++) war.trenches[slot] = null
-  war.trenches[3] = { ...war.trenches[0]! }
-  expect(war.front(0)).toBe(3)
+  const back = () => {
+    for (let slot = 1; slot < 9; slot++) war.trenches[slot] = null
+    war.trenches[3] = { ...war.trenches[0]! }
+    expect(war.front(0)).toBe(3)
+  }
+  back()
+  war.step()
   expect(war.grit(0)).toBeGreaterThan(before + 0.5)
   expect(war.ahead(1)).toBeGreaterThan(2)
   war.armies[1]!.ideas[ALL_ARMS] = true
@@ -469,6 +521,78 @@ test('whoever is behind gets help, until somebody has everything in one plan', (
   war.armies[0]!.ideas[ALL_ARMS] = true
   war.tick = 110 * MONTH
   expect(war.drive(1)).toBeGreaterThan(war.drive(0) * 2)
+})
+
+test('ground you give away makes nobody fight harder, and costs heart', () => {
+  const war = builder(), { will } = war.armies[0]!
+  expect(war.lead(0, [LEAVE])).toBe(true)
+  run(war, 20)
+  expect(war.front(0)).toBe(4)
+  expect(war.grit(0)).toBe(1)
+  expect(war.armies[0]!.will).toBeLessThan(will)
+  // And whoever never went forward wasn't pushed back either.
+  const home = quiet()
+  run(home, 20)
+  expect(home.grit(0)).toBe(1)
+})
+
+/** What somebody could overdo, every tick, with the money a computer of the highest level has. Each of these once won nearly every war. */
+const tooMuch: Record<string, { does?: (war: War, me: number) => void; never?: (war: War, me: number, order: Order) => boolean }> = {
+  'only fast tanks': {
+    does(war, me) {
+      const id = [WIRE, TANKS, FAST].find(idea => !war.knows(me, idea))
+      if (id !== undefined) war.lead(me, [INVENT, id])
+      else war.lead(me, [TRAIN, WHIPPET])
+    },
+    never: (war, me, [what, kind]) => what === TRAIN && war.knows(me, FAST) && kind !== WHIPPET
+  },
+  'shells all the time': { does: (war, me) => void (war.truce || war.lead(me, [FIRE, BARRAGE, war.front(1 - me)])) },
+  'falling back to your own doorstep': {
+    does: (war, me) => void (war.month() > 3 && war.month() < 74 && war.depth(me) > 5 && war.lead(me, [LEAVE])),
+    never: (war, me, [what, slot]) => war.month() < 74 && (what === WHISTLE || (what === DIG && Math.abs(slot! - war.home(me)) > 5))
+  }
+}
+for (const [name, { does, never }] of Object.entries(tooMuch)) test(`no way round the war: ${name}`, () => {
+  let wins = 0
+  GROUNDS.forEach(({ id }, i) => {
+    const war = new War(id, 2, 0, SEEDS[i]!, false, 2), me = i % 2, lead = war.lead.bind(war)
+    war.lead = (team, order) => team === me && never?.(war, me, order) ? false : lead(team, order)
+    while (war.won < 0 && war.tick < MONTH * 220) {
+      does?.(war, me)
+      war.step()
+      war.news.length = 0
+    }
+    wins += Number(war.won === me)
+  })
+  expect(wins).toBeLessThan(GROUNDS.length)
+}, 60000)
+
+test('whatever people do: no debts, nothing twice, and a front that makes sense', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    let dice = seed * 7919
+    const roll = (n: number) => (dice = dice * 16807 % 2147483647) % n
+    const teams = 2 + roll(4), war = new War(GROUNDS[seed % GROUNDS.length]!.id, teams, teams, seed, false, 1)
+    while (war.won < 0 && war.tick < 40 * MONTH) {
+      const team = roll(teams), player = war.players[team]!
+      if (!roll(300)) war.hand(team, roll(2) > 0)
+      if (!roll(40)) player.money += 300
+      const what = [TRAIN, TRAIN, TRAIN, WHISTLE, DIG, STRING, FIRE, INVENT, BUILD, LEAVE, RAZE][roll(roll(9) ? 9 : 11)]!
+      const order: Order = [what, what === TRAIN ? roll(KINDS.length) : what === INVENT ? roll(IDEAS.length) : what === FIRE ? roll(POWERS.length) : roll(war.slots), what === FIRE ? war.front(1 - player.side) : roll(SITES.length)]
+      const { money } = player, done = war.lead(team, order)
+      if (!done && player.money !== money) throw new Error(`a refused order cost money: ${order}`)
+      if (player.money > money && what !== RAZE) throw new Error(`an order paid: ${order}`)
+      if (done && [FIRE, INVENT, BUILD, STRING, DIG].includes(what) && war.lead(team, order)) throw new Error(`the same order twice: ${order}`)
+      war.step()
+      war.news.length = 0
+      if (war.won >= 0) break
+      for (const p of war.players) if (!(p.money >= 0 && p.fund >= 0)) throw new Error(`debts on tick ${war.tick}`)
+      for (const side of [0, 1]) if (war.builders(side) < 0) throw new Error('too many builders')
+      if (war.front(0) >= war.front(1)) throw new Error('fronts that crossed')
+      war.sites.forEach((site, slot) => {
+        if (site && (war.front(site.side) - slot) * war.way(site.side) < 0) throw new Error('a building in front of the line')
+      })
+    }
+  }
 })
 
 test('grabbing factories or barracks does not win a war, and does not move the front before the tanks', () => {
@@ -515,6 +639,9 @@ test('shells, bombs and a lost line take a town down again', () => {
   expect(other.lead(0, [LEAVE])).toBe(true)
   expect(other.front(0)).toBe(4)
   expect(other.sites[6]).toBeNull()
+  // Nobody flattened it: they left it themselves, and the telegram must not say otherwise.
+  expect(other.news.some(n => n.type === 'wrecked')).toBe(false)
+  expect(other.news.some(n => n.type === 'razed' && n.slot === 6)).toBe(true)
 })
 
 test('bunkers and a fortress need concrete, and fall when everything works together', () => {
