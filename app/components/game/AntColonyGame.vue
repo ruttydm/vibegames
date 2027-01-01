@@ -150,6 +150,7 @@ function loop(t: number) {
   frame = requestAnimationFrame(loop)
 }
 const { opened, ticket } = useNight()
+const { met } = useRatings()
 function connect(create: boolean) {
   if (socket) return
   error.value = ''
@@ -172,6 +173,7 @@ function connect(create: boolean) {
     }
     if (typeof msg.count === 'number') {
       count.value = msg.count
+      met(msg.count)
       if (tv && !count.value) online.value = false
     }
     if (msg.seed) {

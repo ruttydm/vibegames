@@ -291,7 +291,7 @@ onUnmounted(() => {
     <div class="board">
       <canvas ref="canvasRef" :width="config.width" :height="config.height" role="img" aria-label="Your Game board" />
 
-      <PlayCard v-if="gameState?.gameOver" title="Game over">
+      <PlayCard v-if="gameState?.gameOver" over title="Game over">
         <p>You scored {{ gameState.score }}.</p>
         <template #actions>
           <Button icon="mdi:replay" @click="restartGame">Play again</Button>
@@ -372,6 +372,7 @@ teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
 - [ ] Score emits correctly
 - [ ] Pause/resume works
 - [ ] Restart works
+- [ ] The stars show on the result: `over` on the last `PlayCard`, or `<RateGame />` on a last screen of your own
 - [ ] Playable by touch on a phone, upright and sideways
 - [ ] Audio: useAudio composable integrated
 - [ ] Audio: Countdown sounds play (countdown.beep, countdown.go)

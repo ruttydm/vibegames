@@ -11,6 +11,8 @@ const emit = defineEmits<{ next: [] }>()
     <p role="status">{{ gone }} {{ open ? 'Watch how it ends, or go on to the next match.' : 'The battle goes on until one is left.' }}</p>
     <NextUp v-if="open" small />
     <Button v-else-if="alone" icon="mdi:replay" @click="emit('next')">New round</Button>
+    <!-- Many go on from here and never see the result. -->
+    <RateGame v-if="open" class="rate" />
   </div>
   <p v-else-if="relieved" class="note" role="status">{{ yours }}</p>
 </template>
@@ -31,7 +33,11 @@ const emit = defineEmits<{ next: [] }>()
   padding: 8px 14px;
   background: var(--color-stage);
   color: var(--color-stage-text);
+  --star: var(--color-sulphur);
   border-radius: 4px;
   cursor: default;
+}
+.note .rate {
+  margin-top: 0;
 }
 </style>

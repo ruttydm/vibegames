@@ -278,6 +278,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
               <NightNext big /><NextUp v-if="stage" />
               <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
             </div>
+            <RateGame />
           </div>
         </template>
         <template v-else>

@@ -26,6 +26,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   const tv = useTv(true)
   const big = useBigScreen()
   const evening = useNight()
+  const { met } = useRatings()
   const room = shallowRef<RoomState<S> | null>(null)
   /** Set in a public match, where nobody is the host. */
   const open = computed(() => room.value?.open)
@@ -77,6 +78,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       }
       const joined = !!room.value && message.room.people.length > room.value.people.length
       room.value = message.room
+      met(message.room.people.length)
       if (message.room.open) starts.value = Date.now() + message.room.open.starts
       hooks.changed?.(message.room, joined)
       if (adding) {

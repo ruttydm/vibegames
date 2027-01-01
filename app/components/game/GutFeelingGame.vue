@@ -278,6 +278,7 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
         <NightNext big />
         <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
       </div>
+      <RateGame />
     </div>
 
     <!-- A round -->

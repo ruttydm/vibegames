@@ -29,7 +29,7 @@ value REGISTRY_PASSWORD | docker --config "$login" login "$registry" --username 
   fail "could not log in to $registry"
 
 tag="$registry/apps/vibegames:$commit"
-docker build --platform linux/amd64 --tag "$tag" .
+docker build --platform linux/amd64 --build-arg "VERSION=$commit" --tag "$tag" .
 docker --config "$login" push --quiet "$tag" >/dev/null
 image="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | grep -m1 "^$registry/apps/vibegames@sha256:")"
 printf 'Image %s\n' "$image"

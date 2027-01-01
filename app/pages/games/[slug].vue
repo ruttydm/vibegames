@@ -19,6 +19,7 @@ const waiting = computed(() => {
   const who = match.people ? match.people === 1 ? '1 person is' : `${match.people} people are` : 'Nobody is'
   return left === undefined ? `${who} playing in public now, and you can still get in.` : `${who} in the public match, which starts ${left ? `in ${left} s` : 'now'}.`
 })
+const { open: rateable, look, knows, begin, spent } = useRatings()
 /** The same game once more starts from nothing. */
 const round = useState('another-round', () => 0)
 
@@ -62,6 +63,31 @@ function leave() {
   }
   return navigateTo(route.query.tv === '1' ? '/tv' : route.path, { replace: true })
 }
+
+// Not every game has an end, and not everybody stays for it. After a few minutes of play the stars are on this page too.
+let since = 0
+function clock(on: boolean) {
+  if (since) spent(slug, (performance.now() - since) / 1000)
+  since = on ? performance.now() : 0
+}
+const watching = route.query.tv === '1' && route.query.play !== '1'
+const seen = () => clock(solo.value && !document.hidden && !watching)
+watch(solo, (now) => {
+  if (now) begin()
+  seen()
+})
+onMounted(() => {
+  void look()
+  if (solo.value) begin()
+  seen()
+  document.addEventListener('visibilitychange', seen)
+  window.addEventListener('pagehide', seen)
+})
+onBeforeUnmount(() => {
+  clock(false)
+  document.removeEventListener('visibilitychange', seen)
+  window.removeEventListener('pagehide', seen)
+})
 
 onMounted(async () => {
   try {
@@ -143,6 +169,7 @@ useHead({
           </div>
           <p v-if="open" class="note">{{ waiting }} Computer players fill the empty places.</p>
           <p v-if="saved" class="note">Saved in this browser. Your progress is where you left it.</p>
+          <RateGame v-if="rateable && knows(slug)" />
         </div>
       </div>
     </section>

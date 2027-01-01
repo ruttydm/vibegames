@@ -8,6 +8,15 @@ run = "node .output/server/index.mjs"
 install = ["bun install --frozen-lockfile"]
 build = ["bun run build"]
 
+# Star ratings. The server makes its own table, and every game works without the database.
+[db]
+engine = "pgsql"
+name = "vibegames"
+
+[env]
+DATABASE_URL = "$DB_URL"
+
 [run_env]
+DATABASE_URL = "$DB_URL"
 PORT = "$PORT"
 HOST = "127.0.0.1"

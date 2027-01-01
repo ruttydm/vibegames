@@ -164,6 +164,7 @@ function sendAction(action: Action) {
           <Button v-if="leading" variant="line" icon="mdi:account-group" @click="emit('lobby')">Lobby</Button>
           <NightNext big />
         </div>
+        <RateGame center />
       </section>
 
       <!-- Urgent dare / crash -->
@@ -610,6 +611,7 @@ function sendAction(action: Action) {
 .urgent.crash .fuse i {
   background: #e84838;
 }
+.over { --star: var(--color-sulphur); text-align: center; }
 .over.red { border-color: #e84838; }
 .over.blue { border-color: #3b88f5; }
 .actions,

@@ -247,6 +247,7 @@ const realClock = computed(() => {
           <NightNext big /><NextUp v-if="stage" />
           <Button variant="line" @click="emit('exit')">Leave</Button>
         </div>
+        <RateGame center />
       </div>
     </div>
 
@@ -508,6 +509,7 @@ const realClock = computed(() => {
   padding: 2cqh 2cqw;
 }
 .final {
+  --star: var(--color-sulphur);
   gap: 14px;
   justify-items: stretch;
   padding: 22px 16px max(16px, env(safe-area-inset-bottom));

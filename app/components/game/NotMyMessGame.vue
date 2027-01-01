@@ -376,8 +376,9 @@ onBeforeUnmount(() => {
           <NightNext big /><NextUp v-if="stage" />
           <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
         </div>
+        <RateGame />
       </div>
-      <div v-else-if="phase === 'final'" class="foot"><Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button><NightNext big /><NextUp v-if="stage" /></div>
+      <div v-else-if="phase === 'final'" class="foot"><Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button><NightNext big /><NextUp v-if="stage" /><RateGame /></div>
       <button v-if="loud && leading && view.end && !paused" class="stop" :class="{ small: alone }" aria-label="Pause" @click="send({ pause: true })"><Icon name="mdi:pause" /></button>
     </template>
 

@@ -264,6 +264,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
           <NightNext big />
           <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
         </div>
+        <RateGame />
         <p class="small">Just for fun. A real IQ test takes an hour, a quiet room and a psychologist.</p>
       </div>
     </div>
@@ -822,8 +823,9 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
   font-weight: 400;
   color: var(--color-match);
 }
+/* Low enough to see the way on without scrolling. */
 .bell {
-  width: min(100%, 1100px);
+  width: min(100%, 1100px, 100cqh);
 }
 .after {
   display: grid;
@@ -874,6 +876,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
   grid-area: 1 / 2 / 3 / 3;
 }
 .shared .bell {
+  width: 100%;
   display: grid;
   align-items: end;
   min-height: 0;
