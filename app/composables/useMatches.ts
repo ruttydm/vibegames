@@ -58,9 +58,11 @@ export function useMatches(first?: Ref<Matches | undefined>) {
     return Math.max(0, Math.ceil((now.value && start ? start - now.value : wait) / 1000))
   }
   /** Into a match, also from a game that is over. The same game starts afresh. */
-  function go(slug: string, another = false) {
+  async function go(slug: string, another = false) {
     fresh = another
-    if (route.path === `/games/${slug}` && route.query.join === PUBLIC) round.value++
+    if (route.path === `/games/${slug}` && route.query.join === PUBLIC) {
+      if (!await movedOn(publicPath(slug))) round.value++
+    }
     else return navigateTo(publicPath(slug), { replace: isPlaying(route) })
   }
   return { news, matches: computed(() => news.value?.matches ?? []), seconds, look, go }

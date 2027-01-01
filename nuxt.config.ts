@@ -33,6 +33,9 @@ export default defineNuxtConfig({
     '@nuxt/icon'
   ],
 
+  // Which copy of the site this is, and its commit (see DEPLOYMENT.md). Only production sets them: NUXT_PUBLIC_COPY and VERSION.
+  runtimeConfig: { public: { copy: '', version: '' } },
+
   css: ['~/assets/css/main.css'],
 
   components: {

@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
       return {}
     case 'password':
     case 'delete': {
-      const account = await accounts.find(token)
+      const account = await accounts.find(token, { sure: true })
       if (!account) return refuse(accounts.open ? 'out' : 'closed')
       if (!tries.allow('#' + account.id)) return refuse('often')
       if (getRouterParam(event, 'deed') === 'password') {

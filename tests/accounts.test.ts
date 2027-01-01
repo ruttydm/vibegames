@@ -88,6 +88,14 @@ describe.skipIf(!url)('with a database', () => {
     expect([(await accounts.find(here.token))?.name, await accounts.find(there.token), (await again().find(here.token))?.name]).toEqual(['Kestrel', undefined, 'Kestrel'])
     expect([await accounts.login('Kestrel', 'nine lives'), typeof await accounts.login('Kestrel', 'ten lives now')]).toEqual(['wrong', 'object'])
   })
+  test('another copy of the site soon notices a logout, and asks first when it matters', async () => {
+    const other = again(), { token } = made(await accounts.login('Kestrel', 'ten lives now'))
+    expect((await other.find(token))?.name).toBe('Kestrel')
+    await accounts.logout(token)
+    expect((await other.find(token))?.name).toBe('Kestrel')
+    expect(await other.find(token, { sure: true })).toBeUndefined()
+    expect(other.peek(token)).toBeUndefined()
+  })
   test('nothing in the tables can be read as a password, a token or an address', async () => {
     const { token } = made(await accounts.login('Kestrel', 'ten lives now'))
     expect(JSON.stringify([await sql`select * from accounts`, (await sql`select * from sessions`).map(({ token }) => Buffer.from(token).toString('base64url'))])).not.toMatch(new RegExp(`lives|${token}`))

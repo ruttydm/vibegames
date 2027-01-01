@@ -657,3 +657,19 @@ ${match(262, 44, 4, B)}${match(284, 42, -3, RED, true)}${match(305, 46, 5, B)}
 ${snail(92, 101, .8, B, -3)}
 ${snail(178, 146, 1.08, RED, -5)}`, 460)
 }
+
+// The random game of a game night: two dice in the air, with match heads for pips.
+{
+  const G = '#2457c5', D = '#173b8a', W = '#eec88c'
+  const die = (x, y, s, r, pips) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><rect x="-44" y="-44" width="88" height="88" rx="12" fill="${INK}" transform="translate(0 7)"/><rect x="-44" y="-44" width="88" height="88" rx="12" fill="${PAPER}" stroke="${INK}" stroke-width="5"/>
+${pips.map(([px, py]) => `<ellipse cx="${px * 23}" cy="${py * 23}" rx="8.500" ry="10" fill="${RED}" stroke="${INK}" stroke-width="3"/>`).join('')}</g>`
+  const match = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"><path d="M0-4.500H74V4.500H0Z" fill="${W}"/><ellipse rx="12" ry="9" fill="${RED}"/></g>`
+  mkdirSync(`${out}/random`, { recursive: true })
+  save('random', 'Two dice in the air, with match heads for pips', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<path d="M0 138H320V180H0Z" fill="${D}"/>
+${match(34, 158, 6)}${match(222, 162, -9)}
+<g fill="none" stroke="${SUN}" stroke-width="6" stroke-linecap="round"><path d="M44 62Q48 36 70 24M28 74Q28 62 32 52M276 36Q292 50 296 74M262 20Q270 22 276 26"/></g>
+${die(116, 82, .98, -14, [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]])}
+${die(218, 78, .8, 17, [[-1, -1], [0, 0], [1, 1]])}`)
+}

@@ -18,12 +18,17 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 
 - On a Ginger box: `dev up`, `dev run --bg`, `dev url`. In a new worktree run `dev wt up` first. `dev` gives it a database of its own
 - Before a pull request: `bun run lint`, `bun run typecheck`, `bun test` and `bun run build`, and against the built server
-  `node tests/smoke.mjs <url>`. CI runs the same as the check `verify`. Tests that need a database skip themselves without `DATABASE_URL`
+  `node tests/smoke.mjs <url>`. CI runs the same side by side; `verify` is green when all of it is. Tests that need a database skip themselves without `DATABASE_URL`
 - Look at what you changed in a browser, at a laptop's and a phone's size, upright and sideways
 - Add what the next agent must know about a game to its line below, in the same pull request. A new game or a new way to play also goes
   in `README.md`
-- Merging doesn't release. `DEPLOYMENT.md` says how a release works. It stops the games that are being played, so one session, the
-  Game Orchestrator, merges, releases and checks the real site: hand it your green pull request, with what to check live
+- Merge your own pull request once `verify` is green. Move it onto `main` first only when GitHub sees a conflict or something you build on
+  changed: `main` is checked again before it goes live, so waiting for each other brings nothing
+- Merging releases, whoever does it: what is on `main` with a green check goes live by itself within minutes, next to the version that
+  people are playing, so no game stops (`DEPLOYMENT.md`). Merges within a few minutes of each other go live as one release. Merge only what may
+  go live. The commit status `live` shows when yours is there; then look at it on the real site. When `verify` is red on `main`, fix that
+  first: until then nobody's work goes live. The session called Game Orchestrator looks after the releases themselves
+- Versions run next to each other. A migration or a changed answer of `/api/` must leave the version before it working
 
 ## Project Structure
 
@@ -36,6 +41,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/components/party/shared/`, `app/composables/usePartyGame.ts`, `server/utils/partyManager.ts`, `server/routes/_party.ts` - Midnight Fever, the party game: the TV is `/party`, a phone `/party/XXXX/play`
 - `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, usePlayer, useAudio, useMatches, useBigScreen)
 - `app/composables/useGameRoom.ts` - Socket and invite link for a game with its own room route
+- `app/utils/copies.ts`, `app/composables/useCopies.ts`, `server/utils/rooms.ts` - Several copies of the site run at once, and a game stays in its own. Open every socket with `socketUrl()` and make it with `defineRooms()`, take new codes from `roomCode()` or `freeCode()`, and use `ownUrl()` for an address that remembers something about a game
 - `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
 - `server/utils/night.ts`, `server/routes/_night.ts`, `app/composables/useNight.ts` - Game night: the rules, the sockets and this screen's side; `/night/CODE` is the phone's page, `/tv` the TV's
 - `server/utils/ratings.ts`, `app/composables/useRatings.ts`, `app/utils/ratings.ts` - Star ratings in PostgreSQL; `scripts/ratings.mjs` makes the ranking (`bun run ratings`)
@@ -161,6 +167,9 @@ Game components in `app/components/game/` must:
   room that opens starts a night by itself. A new multiplayer game calls `useNight().opened(slug, code, tv)` when it created a
   room and `opened(slug)` when that room is gone (`useBattle()` and `useTable()` do it), shows `ticket(code)` instead of its own
   code, has `<NightNext big />` on its result, and doesn't ask a guest's name again.
+- "Random game" (`RANDOM` in `app/utils/night.ts`) is one choice in the vote, and a pick for the TV's remote. The server draws from `lot()`: what
+  suits the people who are here and starts right away (so never Prompt Wars, see `PREPARED`), never what they just played. Better rated games come up more often (`favourites` in `server/utils/ratings.ts`, asked at
+  most every ten minutes, never waited for), and players never see those weights. `useWinner()` shuffles the labels before it shows the game.
 - Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
   never a public match). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` while it is still
   on the laptop screen, and hides it once the window moves to the TV, goes full screen, or is dismissed. `app/utils/screen.ts`

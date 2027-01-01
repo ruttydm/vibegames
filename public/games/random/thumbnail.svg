@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="Two dice in the air, with match heads for pips">
+<path fill="#2457c5" d="M0 0h320v180H0z"/>
+<path d="M0 138H320V180H0Z" fill="#173b8a"/>
+<g transform="translate(34 158) rotate(6)" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"><path d="M0-4.500H74V4.500H0Z" fill="#eec88c"/><ellipse rx="12" ry="9" fill="#d92b1e"/></g><g transform="translate(222 162) rotate(-9)" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"><path d="M0-4.500H74V4.500H0Z" fill="#eec88c"/><ellipse rx="12" ry="9" fill="#d92b1e"/></g>
+<g fill="none" stroke="#ffcf21" stroke-width="6" stroke-linecap="round"><path d="M44 62Q48 36 70 24M28 74Q28 62 32 52M276 36Q292 50 296 74M262 20Q270 22 276 26"/></g>
+<g transform="translate(116 82) rotate(-14) scale(0.98)"><rect x="-44" y="-44" width="88" height="88" rx="12" fill="#151a2e" transform="translate(0 7)"/><rect x="-44" y="-44" width="88" height="88" rx="12" fill="#fdfaf0" stroke="#151a2e" stroke-width="5"/>
+<ellipse cx="-23" cy="-23" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/><ellipse cx="23" cy="-23" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/><ellipse cx="0" cy="0" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/><ellipse cx="-23" cy="23" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/><ellipse cx="23" cy="23" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/></g>
+<g transform="translate(218 78) rotate(17) scale(0.8)"><rect x="-44" y="-44" width="88" height="88" rx="12" fill="#151a2e" transform="translate(0 7)"/><rect x="-44" y="-44" width="88" height="88" rx="12" fill="#fdfaf0" stroke="#151a2e" stroke-width="5"/>
+<ellipse cx="-23" cy="-23" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/><ellipse cx="0" cy="0" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/><ellipse cx="23" cy="23" rx="8.500" ry="10" fill="#d92b1e" stroke="#151a2e" stroke-width="3"/></g>
+</svg>

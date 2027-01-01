@@ -1,0 +1,10 @@
+[Unit]
+Description=Release what is on main of VibeGames
+
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=%h/.local/share/vibegames-release
+Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env bun infra/release.ts --auto
+TimeoutStartSec=20min
