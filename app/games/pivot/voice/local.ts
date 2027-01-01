@@ -32,16 +32,35 @@ export function loadModel() {
   return { model, ready, dispose }
 }
 
-// Vosk treats these as a vocabulary with phrase probabilities. Include
-// alternatives to valid moves so chatter isn't forced into the active list.
+// Keep words that distinguish a suggestion or a veto from an actual move.
+// [unk] lets the decoder reject speech outside the active vocabulary.
+const chatter = [
+  '[unk]', 'don\'t', 'do not', 'should i', 'should we', 'do you want', 'what do you think',
+  'or', 'and', 'the', 'i', 'it', 'okay', 'hey', 'please', 'no', 'uh', 'we', 'just', 'you',
+  'can', 'now', 'that', 'is', 'here', 'to', 'go', 'for', 'in', 'on', 'so', 'they', 'have',
+  'this', 'yes', 'me', 'take it', 'get it', 'back'
+]
+
 export function vocabulary(grammar: Grammar) {
   if (grammar.mode === 'dictation') return undefined
-  return JSON.stringify([...new Set([
-    '[unk]', 'push', 'ship it', 'prove it', 'pivot', 'undo', 'again', 'more', 'hit me',
-    'bank', 'stop', 'help', 'pause', 'new game', 'yes', 'no', 'start',
-    'uh um okay hey please alright', 'i want to choose pick take', 'go for', 'go with',
-    'lets attack', 'do not', 'don\'t', 'should we', 'what do you think', 'or the and',
-    'volcanoes', 'grandma', 'grandmas', 'ice cream',
-    ...grammar.commands.flatMap(c => [c.say, ...(c.aliases ?? [])]).map(s => s.toLowerCase().replace(/[!?.]/g, ''))
-  ])])
+  const phrases = new Set(chatter)
+  const focus: string[] = []
+  for (const command of grammar.commands) {
+    const key = command.say.toLowerCase().replace(/[!?.]/g, '')
+    phrases.add(key)
+    for (const alias of command.aliases ?? []) phrases.add(alias.toLowerCase())
+    if (command.id.startsWith('market:')) {
+      for (const prefix of ['pick', 'choose', 'take', 'attack', 'go with', 'lets attack', 'i want to']) phrases.add(prefix)
+      if (key.endsWith('s')) phrases.add(key.slice(0, -1))
+      if (key === 'volcanos') phrases.add('volcanoes')
+      focus.push(key)
+    } else if (command.id === 'push') {
+      focus.push(key, 'push it')
+    } else if (command.id === 'ship' || command.id === 'prove' || command.id === 'pivot') {
+      focus.push(key)
+    }
+  }
+  // Vosk counts bigrams. Weight the printed moves over conversational
+  // aliases, including when unrelated speech runs into either side.
+  return JSON.stringify([...phrases, ...focus.flatMap(p => [p, p, p, p, `[unk] ${p}`, `${p} [unk]`])])
 }

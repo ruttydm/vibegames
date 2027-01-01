@@ -1,9 +1,11 @@
 import { createVoice } from '../app/games/pivot/voice/index'
-import { describe, expect, it, mock } from 'bun:test'
+import { describe, expect, it, jest, mock } from 'bun:test'
 import { HOME, NEIGHBOURS } from '../app/games/pivot/engine/board'
 import { RULES, apply, canDo, chain, crashRisk, newGame, targets, type Action, type Card, type State } from '../app/games/pivot/engine/engine'
 import { MARKETS, mashup } from '../app/games/pivot/engine/markets'
 import { PRACTICE, practiceGame } from '../app/games/pivot/engine/practice'
+import { commandExpander } from '../app/games/pivot/voice/level'
+import { vocabulary } from '../app/games/pivot/voice/local'
 import { matcher } from '../app/games/pivot/voice/match'
 import { resultStream } from '../app/games/pivot/voice/results'
 import type { Grammar } from '../app/games/pivot/voice/types'
@@ -214,6 +216,92 @@ describe('PIVOT! voice matching', () => {
     expect(matcher(urgent)('quick pivot now', false)?.id).toBe('pivot')
     expect(matcher(urgent)('piv', false)?.delay).toBe(0)
     expect(matcher(urgent)('please help me', true)).toBeUndefined()
+  })
+
+  it('keeps attack in market selection and out of the card vocabulary', () => {
+    const cards: Grammar = { mode: 'command', commands: play.commands.slice(0, 2) }
+    const phrases = JSON.parse(vocabulary(cards)!) as string[]
+    expect(phrases).toContain('[unk]')
+    expect(phrases).toContain('push it')
+    expect(phrases.some(p => p.includes('attack'))).toBe(false)
+    expect(vocabulary(play)).toContain('attack')
+    expect(vocabulary({ ...cards, mode: 'dictation' })).toBeUndefined()
+    expect(matcher(cards)('attack it', true)).toBeUndefined()
+  })
+
+  it('spots moves in chatter without acting on a question, veto or choice', () => {
+    const match = matcher(play)
+    expect(match('[unk] push it [unk]', false)?.id).toBe('push')
+    expect(match('okay here we go ship it now', false)?.id).toBe('ship')
+    expect(match('[unk] attack pizza [unk]', false)?.id).toBe('market:pizza')
+    expect(match('something [unk] ice cream [unk]', true)?.id).toBe('market:icecream')
+    for (const text of [
+      'do not push it', 'should we [unk] ship it', 'push it or ship it', 'do you think we push it',
+      'pizza or', 'pizza [unk] grandmas', 'do you want pizza', 'more please [unk]',
+      'pushy', 'spaceship it', 'please stop talking'
+    ]) {
+      expect(match(text, false)).toBeUndefined()
+      expect(match(text, true)).toBeUndefined()
+    }
+    expect(matcher(urgent)("don't pivot", false)).toBeUndefined()
+  })
+
+  it('keeps a stable move through revisions, once, and cancels stale guesses', () => {
+    jest.useFakeTimers()
+    try {
+      const emit = mock(() => {})
+      const stream = resultStream(play, emit)
+      stream.update('[unk] push', false)
+      jest.advanceTimersByTime(200)
+      stream.update('[unk] push it now', false)
+      jest.advanceTimersByTime(350)
+      expect(emit.mock.calls.at(-1)).toEqual(['command', { id: 'push', transcript: '[unk] push it now' }])
+      stream.update('push it', true)
+      stream.update('pizza', false)
+      jest.advanceTimersByTime(400)
+      stream.update('pizza or grandmas', false)
+      jest.advanceTimersByTime(800)
+      stream.update('ship it', false)
+      stream.update('', false)
+      jest.advanceTimersByTime(800)
+      stream.update('push', false)
+      stream.close()
+      jest.advanceTimersByTime(800)
+      expect(emit.mock.calls.filter(([key]) => key === 'command')).toHaveLength(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('attenuates continuous chatter and opens for a louder command', () => {
+    const expand = commandExpander()
+    const block = (level: number) => {
+      const samples = new Float32Array(512).fill(level)
+      const foreground = expand(samples, level)
+      return { output: samples[511]!, foreground }
+    }
+    expect(block(0.03).foreground).toBe(true)
+    for (let i = 0; i < 60; i++) block(0.03)
+    const chatter = block(0.03)
+    expect(chatter.output).toBeLessThan(0.015)
+    expect(chatter.foreground).toBe(false)
+    const louder = block(0.15)
+    expect(louder.output).toBeCloseTo(0.15)
+    expect(louder.foreground).toBe(true)
+    expect(block(0).output).toBe(0)
+  })
+
+  it('ignores background guesses and fleeting challenges during a countdown', () => {
+    const emit = mock(() => {})
+    const stream = resultStream({ mode: 'command', urgent: true, commands: [{ id: 'prove', say: 'PROVE IT!' }] }, emit)
+    stream.update('[unk] prove it', false, false)
+    stream.update('[unk] prove it', true, false)
+    stream.update('prove', false)
+    stream.update('[unk]', false)
+    expect(emit.mock.calls.filter(([key]) => key === 'command')).toHaveLength(0)
+    stream.update('prove it', false)
+    expect(emit.mock.calls.at(-1)).toEqual(['command', { id: 'prove', transcript: 'prove it' }])
+    stream.close()
   })
 
   it('dictates finals while keeping command priority', () => {

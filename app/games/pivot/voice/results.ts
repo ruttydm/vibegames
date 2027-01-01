@@ -9,32 +9,45 @@ export function resultStream(grammar: Grammar, emit: Emit) {
   let active = true
   let fired = false
   let last = ''
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let pending: { id: string; timer: ReturnType<typeof setTimeout> } | undefined
+
+  function cancel() {
+    clearTimeout(pending?.timer)
+    pending = undefined
+  }
+
   return {
     close() {
       active = false
-      clearTimeout(timer)
+      cancel()
     },
-    update(transcript: string, final: boolean) {
+    update(transcript: string, final: boolean, foreground = true) {
       if (!active || (!final && transcript === last)) return
-      clearTimeout(timer)
       last = final ? '' : transcript
       if (fired) {
         if (final) fired = false
         return
       }
-      if (!transcript) return
-      emit('hearing', { transcript: transcript.replaceAll('[unk]', '…') })
+      if (!foreground) {
+        cancel()
+        return
+      }
+      if (transcript) emit('hearing', { transcript: transcript.replaceAll('[unk]', '…') })
       if (!active) return
-      const hit = match(transcript, final)
+      const hit = transcript ? match(transcript, final) : undefined
+      // More words around the same move don't restart its stability timer.
+      // A revision that removes or changes it cancels the pending move.
+      if (hit?.delay && pending?.id === hit.id) return
+      cancel()
       if (hit) {
         const fire = () => {
+          pending = undefined
           fired = !final
-          emit('command', { id: hit.id, transcript })
+          emit('command', { id: hit.id, transcript: final ? transcript : last })
         }
-        if (hit.delay) timer = setTimeout(fire, hit.delay)
+        if (hit.delay) pending = { id: hit.id, timer: setTimeout(fire, hit.delay) }
         else fire()
-      } else if (final) {
+      } else if (final && transcript) {
         if (grammar.mode === 'dictation') emit('dictation', { text: transcript })
         else emit('unmatched', { transcript })
       }
