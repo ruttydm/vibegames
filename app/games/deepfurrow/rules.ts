@@ -25,13 +25,15 @@ export const WATER = { most: 10, start: 4, edge: 6, drip: 46, fake: 1, flood: 3,
 /** Ticks that leaves show before the ground breaks. Real and fake take exactly as long. */
 export const SPROUT = 78
 export const HERO = {
-  free: 15, loam: 9, clay: 5, rise: 30, hill: 12, reach: 2.1,
+  free: 15, loam: 9, clay: 5, /** The packed ground under the machine */ packed: 2.9, rise: 30, hill: 12, reach: 2.1,
   /** Ticks in the sun until green */
   sun: 290, shade: 420, slam: 34, slamReach: 4.2, slamHit: 20, hit: 11, dizzy: 84
 }
 export const WALK = 11
 export const PUDDLE = 7.5
-export const ROUND = 75 * RATE
+/** Ticks that a clan has to hold a heap */
+export const HOLD = 105
+export const ROUND = 90 * RATE
 export const TRUCE = 100 * RATE
 export const LANDMARKS = [
   { id: 'stump', x: 9 }, { id: 'pump', x: 19 }, { id: 'scarecrow', x: 27 }, { id: 'sunflower', x: 45 }, { id: 'mailbox', x: 53 }, { id: 'well', x: 63 }
@@ -42,5 +44,5 @@ export const HOMES: [number, number][] = [[12, 27], [60, 27]]
 export const FAR_HOMES: [number, number][] = [[17, 29], [127, 29]]
 /** Where the machine stands, one after the other */
 export const ZONES = [44, 100, 72]
-export const ZONE = { half: 12, top: 2.5, deep: 15, firm: .3 }
+export const ZONE = { half: 13, top: 2.5, deep: 17, /** So little left, and it gives way */ firm: .24 }
 export const SEAM = LONG / 2

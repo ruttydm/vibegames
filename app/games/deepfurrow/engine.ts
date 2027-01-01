@@ -1,7 +1,7 @@
 import { think, type Mind } from './bot'
 import { FULL, gap, Ground, near, OPEN, unit, type Rock } from './ground'
 import { TURN, type Order, type Setup } from './room'
-import { BEETLE, BEETLES, CHOICE, CROWD, GATES, GOLD, HERO, JACKET, KINDS, KNOTS, LANDMARKS, LONG, PUDDLE, RATE, RED, ROTTER, ROUND, SEAM, SPROUT, SPUDLING, TALKER, TRUCE, WALK, WATER, WIDE, ZONE, ZONES, type Team } from './rules'
+import { BEETLE, BEETLES, CHOICE, CROWD, GATES, GOLD, HERO, HOLD, JACKET, KINDS, KNOTS, LANDMARKS, LONG, PUDDLE, RATE, RED, ROTTER, ROUND, SEAM, SPROUT, SPUDLING, TALKER, TRUCE, WALK, WATER, WIDE, ZONE, ZONES, type Team } from './rules'
 import { SCENES, type SceneId } from './script'
 
 // Every browser runs this from the same seed and orders, so there is no Math.random in here and no maths
@@ -65,7 +65,7 @@ export interface Machine {
   /** 0 on the grass, 1 up to its axles */
   sink: number; support: number
   spikes: { x: number; at: number; done: boolean }[]
-  next: number; radiator: number; openAgain: number; stalled: number; until: number
+  next: number; radiator: number; openAgain: number; stalled: number
 }
 export type NewsType = 'sprout' | 'burst' | 'ambush' | 'stomp' | 'fooled' | 'fade' | 'hit' | 'fell' | 'slam' | 'heroUp' | 'heroDown' | 'green' | 'grow' | 'dry' | 'noExit' | 'exit' | 'pocket' | 'drained' | 'flood' | 'geyser' | 'washed' | 'bump' | 'thief'
   | 'compost' | 'grabbed' | 'headlights' | 'sweep' | 'clear' | 'caught' | 'beetles' | 'gate' | 'knot' | 'lead' | 'tenLeft' | 'honk' | 'spike' | 'radiator' | 'stalled' | 'joined' | 'crossing' | 'boulder' | 'smash' | 'push' | 'heave' | 'sinking' | 'refill'
@@ -73,7 +73,7 @@ export type NewsType = 'sprout' | 'burst' | 'ambush' | 'stomp' | 'fooled' | 'fad
 export interface News { type: NewsType; team: number; x: number; y: number; n: number }
 
 export type Mode = 'scene' | 'play' | 'result' | 'end'
-export type Step = 'join' | 'under' | 'boulder'
+export type Step = 'join' | 'under' | 'jam' | 'boulder'
 export interface Stage { mode: Mode; act: number; scene?: SceneId; t: number; /** Ticks until this is over by itself, 0 when it waits */ length: number; round: number }
 
 const sceneTicks = (id: SceneId) => SCENES[id].reduce((sum, { time }) => sum + Math.round(time * RATE), 0)
@@ -182,7 +182,6 @@ export class Furrow {
     this.stage = { mode: 'play', act, t: 0, length: act === 3 ? TRUCE : act === 0 || act === 5 ? 0 : ROUND, round }
     this.ahead = -1
     for (const clan of this.clans) if (this.won === clan.team && round > 1) clan.water = WATER.edge
-    if (act === 5 && this.machine) this.machine.until = 0
     this.tell('stage')
   }
   /** New soil for a new round. */
@@ -199,6 +198,8 @@ export class Furrow {
     this.machine = undefined
     this.gates = act === 3 ? GATES.map(x => ({ x, hp: 140 })) : []
     this.knots = act === 4 ? KNOTS.map(([x, y]) => ({ x, y, owner: -1, tap: 0, by: -1, map: new Int16Array(this.ground.w * this.ground.h), version: 0 })) : []
+    // A hollow around each knot, so you see from the start where they are.
+    for (const { x, y } of this.knots) this.ground.dig(x, y, 2.7, FULL, -1, true)
     this.joined = act === 3
     for (const clan of this.clans) {
       const [x, y] = this.ground.homes[clan.team]!
@@ -207,7 +208,7 @@ export class Furrow {
     if (act === 5) {
       this.zone = 0
       this.step5 = 'join'
-      this.machine = { x: -24, from: -24, to: -24, moved: 0, sink: 0, support: 1, spikes: [], next: 0, radiator: 0, openAgain: 0, stalled: 0, until: 0 }
+      this.machine = { x: -24, from: -24, to: -24, moved: 0, sink: 0, support: 1, spikes: [], next: 0, radiator: 0, openAgain: 0, stalled: 0 }
     }
     if (act === 0) for (const team of [RED, GOLD]) this.sprouts.push({ id: this.ids++, team: BEETLES + 1 + team, x: WIDE / 2 + (team ? 8 : -8), fake: false, exit: -1, born: 0, until: 1e9, lesson: true })
   }
@@ -403,7 +404,7 @@ export class Furrow {
   /** How fast the hero goes this way, in units a second. The screen asks the same, to dig ahead of the server. */
   pace(clan: Pick<Clan, 'x' | 'y' | 'team' | 'lead'>, dx: number, dy: number, soil = this.ground.density(clan.x, clan.y, dx, dy)) {
     const [dense, hard] = soil, helper = this.stage.act === 5 && !clan.lead
-    return (HERO.free * (1 - dense) + (hard > 1 ? HERO.clay : HERO.loam) * dense) * (helper ? 1.25 : 1)
+    return (HERO.free * (1 - dense) + (hard > 2 ? HERO.packed : hard > 1 ? HERO.clay : HERO.loam) * dense) * (helper ? 1.25 : 1)
   }
   /** Stones don't give way: slide around them. Stay in the field and under the grass. */
   push(at: { x: number; y: number; state?: HeroState | number }, size = 1.55) {
@@ -426,6 +427,7 @@ export class Furrow {
     this.tell('green', clan.team, clan.x, clan.y)
   }
   private pop(clan: Clan) {
+    if (this.stage.act === 4) return
     if (clan.state === 'under') {
       clan.state = 'rise'
       this.tell('heroDown', clan.team, clan.x, clan.y, 1)
@@ -915,7 +917,7 @@ export class Furrow {
     }
     this.walk(unit, unitTo(unit, unit.goal), 4.6)
     this.push(unit, 1)
-    ground.dig(unit.x, unit.y, 1.5, 24, unit.team)
+    ground.dig(unit.x, unit.y, 1.5, 6, unit.team)
     unit.fights = this.tick
   }
 
@@ -950,7 +952,7 @@ export class Furrow {
     const middle = this.wide / 2, diff = this.strength(RED, middle, PUDDLE) - this.strength(GOLD, middle, PUDDLE)
     if (diff) {
       const clan = this.clans[diff > 0 ? RED : GOLD]
-      clan.meter = Math.min(100, clan.meter + (2.4 + Math.min(5, Math.abs(diff)) * .5) / RATE)
+      clan.meter = Math.min(100, clan.meter + (1.3 + Math.min(5, Math.abs(diff)) * .3) / RATE)
       if (clan.meter >= 100) this.finish(clan.team)
     }
   }
@@ -958,7 +960,7 @@ export class Furrow {
     if (!this.heap) {
       // Left and right by turns, so nobody has the longer way twice.
       const side = (this.heaps + (this.stage.round + (this.s > 1e9 ? 1 : 0)) % 2) % 2, first = this.heaps < 1 ? 2 : Math.floor(this.rnd() * 3), place = side ? 5 - first : first
-      this.heap = { x: LANDMARKS[place]!.x, place, ripe: this.tick + (this.heaps ? 5 : 9) * RATE, hold: 0 }
+      this.heap = { x: LANDMARKS[place]!.x, place, ripe: this.tick + (this.heaps ? 7 : 10) * RATE, hold: 0 }
       this.heaps++
       this.tell('compost', -1, this.heap.x, 0, place)
       return
@@ -968,7 +970,7 @@ export class Furrow {
     const diff = this.strength(RED, heap.x, 6) - this.strength(GOLD, heap.x, 6)
     if (diff) heap.hold += diff > 0 ? 1 : -1
     else if (heap.hold) heap.hold -= heap.hold > 0 ? .5 : -.5
-    if (Math.abs(heap.hold) < 84) return
+    if (Math.abs(heap.hold) < HOLD) return
     const clan = this.clans[heap.hold > 0 ? RED : GOLD]
     clan.meter += 100 / 3
     clan.water = Math.min(WATER.most, clan.water + 2)
@@ -1044,7 +1046,7 @@ export class Furrow {
           this.tell('knot', by, knot.x, knot.y)
         }
       }
-      if (knot.owner >= 0) this.clans[knot.owner]!.meter += .9 / RATE
+      if (knot.owner >= 0) this.clans[knot.owner]!.meter += .75 / RATE
     }
     const first = this.clans.find(({ meter }) => meter >= 100)
     if (first) this.finish(first.team)
@@ -1076,8 +1078,21 @@ export class Furrow {
   /** It rolls to its next place. */
   private arrive() {
     const machine = this.machine!
-    Object.assign(machine, { from: machine.x, to: ZONES[this.zone]!, moved: this.tick, sink: 0, spikes: [], radiator: 0, stalled: 0, next: this.tick + 9 * RATE, openAgain: this.tick + 17 * RATE, until: this.tick + (this.hurried ? 75 : 90) * RATE, support: 1 })
+    Object.assign(machine, { from: machine.x, to: ZONES[this.zone]!, moved: this.tick, sink: 0, spikes: [], radiator: 0, stalled: 0, next: this.tick + 9 * RATE, openAgain: this.tick + 17 * RATE, support: 1 })
+    // Its weight presses old tunnels shut.
+    this.ground.fill(machine.to, FULL)
     this.step5 = 'under'
+  }
+  private sunk() {
+    const machine = this.machine!
+    this.zone++
+    for (const clan of this.clans) {
+      clan.stun = 0
+      if (clan.state === 'dizzy') clan.state = 'under'
+    }
+    this.tell('sinking', -1, machine.x, 0, this.zone)
+    machine.sink = 1
+    this.scene(this.zone === 1 ? 'sunk1' : 'sunk2', 5)
   }
   private boss() {
     const machine = this.machine!, { ground, stage } = this
@@ -1099,20 +1114,16 @@ export class Furrow {
     if (k < 1) return
     if (stage.t % 5 === 0) machine.support = ground.support(machine.to)
     const boulders = ground.rocks.filter(r => r.hp && !r.last && Math.abs(r.x - machine.to) < ZONE.half).length
-    if (this.step5 === 'under' && machine.support < ZONE.firm + (this.zone === 2 ? .12 : 0) && !boulders) {
+    if (this.step5 === 'under' && machine.support < ZONE.firm + (this.zone === 2 ? .17 : 0) && !boulders) {
       if (this.zone === 2) {
         this.step5 = 'boulder'
         this.tell('boulder', -1, SEAM, 0)
-      } else {
-        this.zone++
-        for (const clan of this.clans) {
-          clan.stun = 0
-          if (clan.state === 'dizzy') clan.state = 'under'
-        }
-        this.tell('sinking', -1, machine.x, 0, this.zone)
-        machine.sink = 1
-        return this.scene(this.zone === 1 ? 'sunk1' : 'sunk2', 5)
-      }
+      } else if (this.zone === 1) {
+        // It hangs on by its engine: somebody has to go up there.
+        this.step5 = 'jam'
+        machine.stalled = 0
+        machine.openAgain = this.tick + 20
+      } else return this.sunk()
     }
     if (this.step5 === 'boulder') {
       const last = ground.rocks.find(r => r.last)!
@@ -1123,10 +1134,11 @@ export class Furrow {
         return this.scene('collapse', 5)
       }
     }
+    if (this.step5 === 'jam' && machine.stalled > this.tick) return this.sunk()
     if (machine.stalled > this.tick) return
     if (this.tick >= machine.openAgain) {
       machine.radiator = this.tick + 8 * RATE
-      machine.openAgain = this.tick + 24 * RATE
+      machine.openAgain = this.tick + (this.step5 === 'jam' ? 11 : 24) * RATE
       this.tell('radiator', -1, machine.x, 0)
     }
     if (this.tick >= machine.next) {
@@ -1155,12 +1167,15 @@ export class Furrow {
         this.tell('bump', clan.team, clan.x, clan.y)
       }
     }
-    machine.spikes = machine.spikes.filter(({ at }) => at + 24 > this.tick)
-    if (this.step5 === 'under' && this.tick >= machine.until) {
-      machine.until = this.tick + 55 * RATE
-      ground.fill(machine.to, 60)
-      this.tell('refill', -1, machine.x, 0)
+    // It stamps some of the soil shut again. It gets tired, so that everybody sinks it in the end.
+    if (this.step5 === 'under' && machine.spikes[0]?.at === this.tick) {
+      const tired = Math.max(0, Math.min(1, ((this.tick - machine.moved) / RATE - 35) / 35)), amount = Math.floor((this.hurried ? 32 : 25) * (1 - tired))
+      if (amount) {
+        ground.fill(machine.to, amount)
+        this.tell('refill', -1, machine.x, 0)
+      }
     }
+    machine.spikes = machine.spikes.filter(({ at }) => at + 24 > this.tick)
   }
 }
 const unitTo = (from: { x: number; y: number }, to: [number, number]) => unit(to[0] - from.x, to[1] - from.y)

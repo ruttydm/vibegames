@@ -12,7 +12,7 @@ export class Ground {
   readonly w: number
   readonly h: number
   readonly soil: Uint8Array
-  /** How slowly it digs: 1 loam, 2 clay */
+  /** How slowly it digs: 1 loam, 2 clay, 3 packed by the machine */
   readonly hard: Uint8Array
   /** Who dug here: 1 red, 2 gold, 3 both */
   readonly by: Uint8Array
@@ -55,6 +55,8 @@ export class Ground {
   /** Stones, clay, water and compost: the same on both sides, so nobody starts ahead. */
   private scatter(rnd: () => number) {
     const { wide, homes } = this, half = wide / 2, taken: [number, number, number][] = [[...homes[0]!, 6.5]]
+    // The very first tunnels go straight up, and along the grass to the first leaves.
+    if (this.act === 0) for (const [x, y] of [[17, 7], [17, 12], [17, 17], [17, 22], [22, 8], [28, 8]] as const) taken.push([x, y, 3])
     if (this.act === 4) for (const [x, y] of KNOTS) taken.push([x, y, 4])
     if (this.act === 5) for (const x of ZONES) taken.push([x, surface(x, wide) + 9, 0])
     const spot = (r: number, low: number, high: number) => {
@@ -73,7 +75,8 @@ export class Ground {
     }
     const water = (r: number, low: number, high: number, compost = false) => {
       const at = spot(r, low, high)
-      if (at) both(...at, (x, y) => this.pockets.push({ x, y, r, left: 0, full: compost ? 3 : 5, compost, owner: -1, tapped: 0 }))
+      // Close to the middle it becomes one pocket that both want.
+      if (at) both(half - at[0] < r + 4 ? half : at[0], at[1], (x, y) => this.pockets.push({ x, y, r, left: 0, full: compost ? 3 : 5, compost, owner: -1, tapped: 0 }))
     }
     water(2.3, 9, 14)
     water(2.6, 18, 30)
@@ -93,9 +96,9 @@ export class Ground {
     }
     if (this.act === 5) {
       for (const [n, z] of ZONES.entries()) {
-        this.zone(z, i => void (this.hard[i] = 2))
-        if (n < 2) this.rocks.push({ x: z - 5, y: this.lid(z - 5) + 8, r: 2.3, hp: 4 }, { x: z + 5, y: this.lid(z + 5) + 10, r: 2.3, hp: 4 })
-        else this.rocks.push({ x: SEAM, y: this.lid(SEAM) + 10, r: 4.2, hp: 3, last: true })
+        this.zone(z, i => void (this.hard[i] = 3))
+        if (n < 2) this.rocks.push({ x: z - 6, y: this.lid(z - 6) + 8, r: 2.4, hp: 7 }, { x: z + 6, y: this.lid(z + 6) + 11, r: 2.4, hp: 7 })
+        else this.rocks.push({ x: SEAM, y: this.lid(SEAM) + 10, r: 4.2, hp: 5, last: true })
       }
     }
   }
@@ -139,7 +142,7 @@ export class Ground {
       }
       const cx = (i % this.w + .5) * CELL, cy = (Math.floor(i / this.w) + .5) * CELL
       if (!sharp && this.inRock(cx, cy)) return
-      const next = Math.max(want, now - Math.floor(power / this.hard[i]!))
+      const next = sharp ? want : Math.max(want, now - Math.floor(power / this.hard[i]!))
       loose += now - next
       this.soil[i] = next
       this.by[i]! |= mark

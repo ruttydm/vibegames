@@ -34,6 +34,12 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/onemorerule/` - One More Rule (chess that keeps adding rules): `rules.ts` holds the cards and the order they come in, `moves.ts` the board under any set of laws, `engine.ts` the match, `bot.ts` the computer, which forgets rules too. A new rule needs a card, a law in `lawsOf()` and a sentence in `why()`. Every rule is shown one round before it starts, so nobody loses a king to a surprise
 - `app/games/pivot/` - PIVOT! (voice-controlled 2-player startup push-your-luck game for one shared screen): `engine/` holds the pure seeded rules and practice turn, `scene/` the 3D Three.js board, `ui/` the scaled HUD and Web Audio SFX, `voice/` local Vosk speech recognition (model & AudioWorklet live in `public/games/pivot/`), `onboarding.ts` the guided first-turn tutorial, and `director.ts` the mount/dispose lifecycle wrapper
 - `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
+- `app/games/deepfurrow/` - Deep Furrow, two potato clans on two laptops and a TV, in 3D on the spud kit: `rules.ts` holds every
+  cost and time, `ground.ts` the soil (a grid that tunnels carve), `engine.ts` the five acts, `bot.ts` the computer clan, `script.ts` the
+  story and every line on screen, `words.ts` what the screens say, `under.ts` a laptop's cut through the soil, `hill.ts` the TV's hill,
+  `harvester.ts` the machine, `theatre.ts` the TV's camera and the story's shots. `field.ts` decides what one screen may know of the
+  soil; draw and play nothing about a tunnel without asking it, and a fake sprout must look and sound like a real one. Both clans share
+  one x axis on every screen, so a place underground is right below the same place on the hill
 - `app/games/spud/` - The 3D kit of the potato games, on Three.js' WebGPU renderer (WebGL 2 where that is missing): `stage.ts` the
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
   the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
@@ -82,7 +88,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Mud & Crowns, Auld Lang Sea, Bright Spark, One More Rule and Matchstick Poker also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Mud & Crowns, Deep Furrow, Auld Lang Sea, Bright Spark, One More Rule and Matchstick Poker also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.

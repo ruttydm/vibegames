@@ -3,7 +3,7 @@ import type { Mood, Pose } from '../spud/potato'
 import { createStage, type Look, type Stage, type Tier } from '../spud/stage'
 import type { Extra } from './crowd'
 import { Furrow, type News } from './engine'
-import { Hill, SKIES } from './hill'
+import { Hill, SKIES, SKY } from './hill'
 import { RATE } from './rules'
 import { SCENES, type SceneId } from './script'
 import { Under } from './under'
@@ -19,6 +19,8 @@ interface Take {
   cast?: [marrow?: Part, bramble?: Part]
   /** People around them */
   crowd?: (k: number, t: number) => Extra[]
+  /** Open places in the soil that the players may not have dug */
+  hollow?: { x: number; y: number; r: number }[]
   /** Anything else, every frame. `k` runs from 0 to 1. */
   also?: (house: Theatre, k: number, dt: number, t: number) => void
 }
@@ -31,6 +33,8 @@ const brawl = (house: () => Hill | undefined, middle: number) => (_: number, t: 
 })
 const talk = (x: number, side: number, far = 11.5, up = 2.9): Pick<Take, 'from' | 'to'> => ({ from: [x + side * 3, TOP + up + .6, far + 2.4, x, TOP + up, 0], to: [x + side * 2, TOP + up + .3, far, x, TOP + up + .1, 0] })
 
+/** Where the one old potato lies */
+const CRADLE = [41, 44, 47, 50, 53, 56, 59].map(x => ({ x, y: 32.4, r: 4 }))
 /** The theatre that is drawing; the shots below ask it how high the grass is. */
 let now: { hill?: Hill } = {}
 const hill = () => now.hill
@@ -39,7 +43,7 @@ const TAKES: Record<SceneId, Take[]> = {
     { on: 'hill', from: [36, 19, 104, 36, 2, 0], to: [36, 5, 66, 36, -1, 0] },
     { on: 'under', from: [36, -6, 84, 36, -14, 0], to: [36, -25, 62, 36, -25, 0], cast: [{ x: 12, y: 29, yaw: .8, mood: 'angry' }, { x: 60, y: 29, yaw: -.8, mood: 'angry' }], crowd: (_, t) => [9.6, 14.6, 57.4, 62.6].map((x, i) => person(i < 2 ? 0 : 1, i, x, -30.2, -2, i < 2 ? .9 : -.9, 1, t, { size: 1.02 })) },
     { on: 'hill', from: [27, 1.5, 25, 34, -3, 0], to: [43, .5, 22, 37, -3, 0], crowd: brawl(hill, 36) },
-    { on: 'under', from: [52, -22, 30, 58, -27, 0], to: [63, -25, 22, 60, -27, 0], cast: [undefined, { x: 60, y: 29, yaw: .25, mood: 'smug', pose: 'hold' }] },
+    { on: 'under', from: [52, -22, 30, 57, -27, 0], to: [61, -25, 20, 58.6, -27, 0], cast: [undefined, { x: 56.8, y: 29, yaw: .25, mood: 'smug', pose: 'hold' }] },
     { on: 'hill', from: [70, 3, 10, 92, 4, -80], to: [80, 2, -14, 94, 6, -80], also(house, k) {
       const { machine: o } = house.hill!
       house.hill!.sky = [SKIES.golden!, SKIES.night!, Math.min(.92, .45 + k * .7)]
@@ -64,6 +68,7 @@ const TAKES: Record<SceneId, Take[]> = {
   act2: [
     { on: 'hill', from: [10, 12, 76, 36, 2, 0], to: [36, 8, 62, 36, 0, 0] },
     { on: 'hill', from: [20, 1, 30, 27, -3, 0], to: [24, -1, 22, 27, -4, 0], also: (house, _, dt) => {
+      house.hill!.steam(27)
       if (Math.random() < dt * 22) house.hill!.puffs.puff({ at: [27 + Math.random() * 4 - 2, house.hill!.high(27, 2) + .6, 2], go: [.3, 3.4, 0], count: 1, spread: .8, size: [.5, 3.6], life: [1.2, 2.6], tone: '#ffe6b8', alpha: .6 })
     } },
     { on: 'hill', ...talk(44, 1), cast: [undefined, { x: 44, yaw: -.3, pose: 'cheer', mood: 'happy' }] },
@@ -72,30 +77,30 @@ const TAKES: Record<SceneId, Take[]> = {
   ],
   act3: [
     { on: 'hill', from: [36, 6, 40, 36, 6, -60], to: [36, 4, 8, 36, 9, -60], also: (house, k) => wake(house, k, 0) },
-    { on: 'hill', from: [20, 2, -24, 34, 12, -60], to: [26, 5, -26, 36, 14, -60], also: (house, k) => wake(house, 1, k) },
+    { on: 'hill', from: [20, 0, -22, 34, 4, -60], to: [26, 1, -24, 36, 6, -60], also: (house, k) => wake(house, 1, k) },
     { on: 'hill', from: [70, -4, 24, 58, -7, 0], to: [60, -4, 20, 50, -6, 0], also: (house, k, _, t) => {
       wake(house, 1, 1)
       house.bugs = Array.from({ length: 11 }, (_, i) => {
-        const x = 74 - k * 16 + i % 6 * 2.6, z = (i % 3) * 2.2 - 1.6
+        const x = 64 - k * 16 + i % 6 * 2.6, z = (i % 3) * 2.2 - 1.6
         return person(0, 0, x, house.hill!.high(x, z), z, -1.2, 1, t, { move: 1.3, size: 1.2 })
       })
     } },
     { on: 'hill', ...talk(43, 1, 12), cast: [{ x: 37.5, yaw: .7, mood: 'shock' }, { x: 43, yaw: -.3, mood: 'scared', pose: 'fall' }], also: house => wake(house, 1, 1) },
     { on: 'hill', from: [33, 0, 17, 36, -1.6, 0], to: [35, -.5, 13, 37, -1.6, 0], cast: [{ x: 35, yaw: .6, mood: 'brave', pose: 'push' }, { x: 39, yaw: -.7, mood: 'brave' }], also: house => wake(house, 1, 1) },
-    { on: 'hill', from: [36, 2, 34, 36, -1, 0], to: [36, 0, 24, 36, 0, -6], cast: [{ x: 32, yaw: -.3, mood: 'scared', pose: 'fall' }, { x: 40, yaw: .3, mood: 'scared', pose: 'fall' }], also: house => wake(house, 1, 1) }
+    { on: 'hill', from: [36, 2, 34, 36, -1, 0], to: [36, 0, 24, 36, 0, -6], cast: [{ x: 32.4, z: 7, yaw: .3, mood: 'scared', pose: 'fall' }, { x: 39.6, z: 7, yaw: -.3, mood: 'scared', pose: 'fall' }], also: house => wake(house, 1, 1) }
   ],
   act4: [
     { on: 'under', from: [36, -4, 60, 36, -6, 0], to: [36, -30, 46, 36, -27, 0] },
-    { on: 'under', from: [66, -25, 24, 60, -27, 0], to: [60, -26, 18, 60, -27.2, 0], cast: [undefined, { x: 60, y: 29, yaw: -.4, mood: 'shock', pose: 'hold' }] },
-    { on: 'under', from: [6, -25, 24, 12, -27, 0], to: [12, -26, 18, 12, -27.2, 0], cast: [{ x: 12, y: 29, yaw: .4, mood: 'brave', pose: 'push' }] },
+    { on: 'under', from: [66, -25, 24, 60, -27, 0], to: [59, -26, 18, 58.6, -27.2, 0], cast: [undefined, { x: 56.8, y: 29, yaw: -.4, mood: 'shock', pose: 'hold' }] },
+    { on: 'under', from: [6, -25, 24, 12, -27, 0], to: [13, -26, 18, 13.4, -27.2, 0], cast: [{ x: 15.2, y: 29, yaw: .4, mood: 'brave', pose: 'push' }] },
     { on: 'under', from: [26, -18, 44, 36, -24, 0], to: [46, -22, 44, 36, -25, 0] },
-    { on: 'under', from: [50, -24, 26, 59, -27, 0], to: [57, -26, 17, 60, -27, 0], cast: [undefined, { x: 60, y: 29, yaw: -.2, mood: 'happy', pose: 'salute' }] }
+    { on: 'under', from: [50, -24, 26, 59, -27, 0], to: [57, -26, 17, 58.6, -27, 0], cast: [undefined, { x: 56.8, y: 29, yaw: -.2, mood: 'happy', pose: 'salute' }] }
   ],
   act5: [
     { on: 'hill', from: [20, 14, 74, 72, 4, -10], to: [60, 6, 60, 72, 4, -10], also: (house, k) => roll5(house, k * 26 - 4) },
     { on: 'hill', from: [44, -3, 24, 34, 1.5, 0], to: [48, 0, 27, 42, 2.5, 0], also: (house, k) => roll5(house, 24 + k * 6) },
     { on: 'under', from: [60, -26, 40, 76, -28, 0], to: [68, -27, 30, 74, -28, 0], cast: [{ x: 66, y: 29, yaw: .9, mood: 'angry', pose: 'push' }, { x: 79, y: 29, yaw: -.9, mood: 'angry', pose: 'push' }] },
-    { on: 'under', from: [10, -27, 30, 17, -28, 0], to: [20, -27, 20, 18, -29, 0], cast: [{ x: 17, y: 31, yaw: .3, mood: 'brave', pose: 'salute' }], crowd: (_, t) => [13, 21, 14.6, 19.6].map((x, i) => person(0, i % 2, x, -31.8, -2.4, .4, 2, t, { size: 1.02 })) },
+    { on: 'under', from: [10, -27, 30, 17, -28, 0], to: [21, -27, 20, 19, -29, 0], cast: [{ x: 20.4, y: 31, yaw: .3, mood: 'brave', pose: 'salute' }], crowd: (_, t) => [13, 23.4, 14.8, 25].map((x, i) => person(0, i % 2, x, -31.8, -2.4, .4, 2, t, { size: 1.02 })) },
     { on: 'hill', from: [72, 1, 40, 72, -3, 0], to: [72, 0, 26, 72, -3, 0], cast: [{ x: 69, yaw: .4, mood: 'angry', pose: 'cheer' }, { x: 75, yaw: -.4, mood: 'angry', pose: 'cheer' }], crowd: (_, t) => Array.from({ length: 22 }, (_, i) => {
       const s = i % 2 ? 1 : -1, x = 72 + s * (6 + Math.floor(i / 6) * 2.3), z = (i % 3 - 1) * 2
       return person(i % 2, i % 4, x, hill()?.high(x, z) ?? -8, z, s * -.5, 2, t)
@@ -137,10 +142,10 @@ const TAKES: Record<SceneId, Take[]> = {
     { on: 'under', from: [72, -10, 62, 72, -14, 0], to: [72, -19, 42, 72, -19, 0], also: warm },
     { on: 'under', from: [60, -20, 34, 66, -22, 0], to: [82, -20, 34, 78, -22, 0], also: warm, crowd: huddle, cast: [{ x: 64, y: 25, yaw: .8, mood: 'sleepy' }, { x: 80, y: 25, yaw: -.8, mood: 'sleepy' }] },
     { on: 'under', from: [84, -22, 24, 79, -23, 0], to: [82, -23, 17, 79, -23.4, 0], also: warm, crowd: huddle, cast: [undefined, { x: 79, y: 25, yaw: .6, mood: 'shock', pose: 'hold' }] },
-    { on: 'under', from: [62, -32, 34, 62, -33, 0], to: [50, -33, 22, 50, -33.6, 0], also: seed },
-    { on: 'under', from: [40, -32, 21, 44, -33, 0], to: [42, -32.6, 16, 45, -33.4, 0], also: seed, cast: [{ x: 44, y: 33.6, z: 2.6, yaw: .7, mood: 'sad' }] },
-    { on: 'under', from: [60, -32, 21, 55, -33, 0], to: [58, -32.6, 16, 54.6, -33.4, 0], also: seed, cast: [{ x: 44, y: 33.6, z: 2.6, yaw: 1, mood: 'sad' }, { x: 56, y: 33.6, z: 2.6, yaw: -.6, mood: 'happy' }] },
-    { on: 'under', from: [50, -32, 30, 50, -33.4, 0], to: [50, -31.6, 21, 50, -33.2, 0], also: seed, cast: [{ x: 45.4, y: 33.6, z: 3, yaw: .6, mood: 'happy', pose: 'push' }, { x: 54.6, y: 33.6, z: 3, yaw: -.6, mood: 'happy' }] }
+    { on: 'under', from: [62, -32, 34, 62, -33, 0], to: [50, -33, 22, 50, -33.6, 0], also: seed, hollow: CRADLE },
+    { on: 'under', from: [40, -32, 21, 44, -33, 0], to: [42, -32.6, 16, 45, -33.4, 0], also: seed, hollow: CRADLE, cast: [{ x: 44, y: 33.6, z: 2.6, yaw: .7, mood: 'sad' }] },
+    { on: 'under', from: [60, -32, 21, 55, -33, 0], to: [58, -32.6, 16, 54.6, -33.4, 0], also: seed, hollow: CRADLE, cast: [{ x: 44, y: 33.6, z: 2.6, yaw: 1, mood: 'sad' }, { x: 56, y: 33.6, z: 2.6, yaw: -.6, mood: 'happy' }] },
+    { on: 'under', from: [50, -32, 30, 50, -33.4, 0], to: [50, -31.6, 21, 50, -33.2, 0], also: seed, hollow: CRADLE, cast: [{ x: 45.4, y: 33.6, z: 3, yaw: .6, mood: 'happy', pose: 'push' }, { x: 54.6, y: 33.6, z: 3, yaw: -.6, mood: 'happy' }] }
   ]
 }
 /** The machine in the dusk, coming over the last field */
@@ -270,6 +275,25 @@ export class Theatre {
     if (this.under && this.key.startsWith('under')) this.under.tell(item)
   }
 
+  /** In the finale nobody has secrets left, so the TV cuts like live sports: down to the digging, and up when the hill needs somebody. */
+  private directs(dt: number) {
+    const { f } = this, { machine, clans, tick } = f
+    if (!this.options.tv || !machine || f.stage.act !== 5 || f.stage.mode !== 'play') {
+      this.low = false
+      this.since = 9
+      return false
+    }
+    const up = f.step5 === 'jam' || machine.radiator > tick || clans.some(({ state }) => state !== 'under' && state !== 'dizzy') || (f.step5 !== 'join' && tick - machine.moved < 3.4 * RATE)
+    this.since += dt
+    if (this.low === up && this.since > 1.8) {
+      this.low = !up
+      this.since = 0
+    }
+    return this.low
+  }
+  private low = false
+  private since = 9
+
   render(ms: number, dt: number, part: number) {
     const { f, stage } = this
     if (!stage || this.busy) return
@@ -280,6 +304,22 @@ export class Theatre {
     const shot = Theatre.shot(f), take = shot && TAKES[shot.scene][shot.n], hill = this.hill!, aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight)
     hill.acting = !!take
     this.bugs = []
+    if (this.directs(dt)) {
+      const view = this.below()
+      if (this.key !== 'under') {
+        this.key = 'under'
+        view.acting = false
+        view.light()
+        view.camera.clearViewOffset()
+        view.extras = []
+        view.camera.fov = 26
+        this.show(view.scene, view.camera, view.sun, view.look)
+      }
+      view.update(dt, part)
+      view.watch(dt, aspect)
+      stage?.render(ms)
+      return
+    }
     if (!shot || !take) {
       if (this.key !== 'hill') {
         this.key = 'hill'
@@ -288,6 +328,7 @@ export class Theatre {
         if (hill.machine && f.stage.act) hill.machine.visible = true
         this.show(hill.scene, hill.camera, hill.air.sun, hill.look)
         hill.camera.fov = 30
+        hill.camera.clearViewOffset()
         hill.frame(0, aspect)
       }
       hill.update(dt, part)
@@ -299,7 +340,10 @@ export class Theatre {
     if (fresh) {
       if (this.key.split('/')[0] !== take.on) this.show(view.scene, camera, 'air' in view ? view.air.sun : view.sun, view.look)
       this.key = key
-      if (take.on === 'hill') hill.sky = undefined
+      if (take.on === 'hill' && hill.sky) {
+        hill.sky = undefined
+        hill.air.turn(SKIES[SKY[this.act]!]!, SKIES[SKY[this.act]!]!, 0)
+      }
     }
     view.acting = true
     const { k, t } = shot, ease = k * k * (3 - 2 * k), line = SCENES[shot.scene][shot.n]!
@@ -330,9 +374,11 @@ export class Theatre {
     this.eye.set(at(3), at(4), at(5))
     camera.position.set(at(0), at(1), at(2)).sub(this.eye).multiplyScalar(back).add(this.eye)
     camera.lookAt(this.eye)
-    camera.updateProjectionMatrix()
+    // Faces stay above the words.
+    camera.setViewOffset(aspect * 1000, 1000, 0, line.who === 'narrator' ? 40 : 105, aspect * 1000, 1000)
     if (view === hill) hill.air.follow(at(3), -8, Math.max(-60, at(5)))
-    view.update(dt, part)
+    if (view instanceof Under) view.update(dt, part, { x: 0, y: 0, ahead: [...(take.cast ?? []).flatMap(one => one ? [{ x: one.x + (one.go ?? 0) * t, y: (one.y ?? 28) - .8, r: 3.3 }] : []), ...(take.hollow ?? [])] })
+    else view.update(dt, part)
     stage?.render(ms)
   }
   dispose() {

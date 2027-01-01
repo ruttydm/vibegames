@@ -1,6 +1,6 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat } from 'three/webgpu'
 import type { Furrow } from './engine'
-import { FULL, OPEN } from './ground'
+import { FULL, near, OPEN } from './ground'
 import { CELL } from './rules'
 
 /** How far the wall is, in units: above 0 in a tunnel, below 0 in the soil. And how high the water stands, 0 to 1. */
@@ -18,6 +18,8 @@ export class Field {
   private half: Uint16Array
   private version = -1
   private stamp = -1
+  /** No water shows around here: the end of the story needs the place. */
+  calm?: { x: number; y: number; r: number }
   readonly w: number
   readonly h: number
 
@@ -55,7 +57,7 @@ export class Field {
     }
     void soil
     // Two sweeps give everybody the distance to the nearest wall.
-    const near = (i: number, j: number, d: number) => {
+    const ease = (i: number, j: number, d: number) => {
       const a = goal[i]!, b = goal[j]!
       if (a > 0 && a > b + d) goal[i] = Math.max(.02, b + d)
       else if (a <= 0 && a < b - d) goal[i] = Math.min(-.02, b - d)
@@ -63,32 +65,35 @@ export class Field {
     const one = CELL, two = CELL * 1.4142
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x
-      if (x) near(i, i - 1, one)
+      if (x) ease(i, i - 1, one)
       if (y) {
-        near(i, i - w, one)
-        if (x) near(i, i - w - 1, two)
-        if (x < w - 1) near(i, i - w + 1, two)
+        ease(i, i - w, one)
+        if (x) ease(i, i - w - 1, two)
+        if (x < w - 1) ease(i, i - w + 1, two)
       }
     }
     for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
       const i = y * w + x
-      if (x < w - 1) near(i, i + 1, one)
+      if (x < w - 1) ease(i, i + 1, one)
       if (y < h - 1) {
-        near(i, i + w, one)
-        if (x < w - 1) near(i, i + w + 1, two)
-        if (x) near(i, i + w - 1, two)
+        ease(i, i + w, one)
+        if (x < w - 1) ease(i, i + w + 1, two)
+        if (x) ease(i, i + w - 1, two)
       }
     }
     // Water that nobody reached yet already shows through the soil.
-    for (const pocket of ground.pockets) if (pocket.left > 0) ground.each(pocket.x, pocket.y, pocket.r + 1, (i, d) => {
+    for (const pocket of ground.pockets) if (pocket.left > 0 && !this.still(pocket)) ground.each(pocket.x, pocket.y, pocket.r + 1, (i, d) => {
       goal[i] = Math.max(goal[i]!, pocket.r - d)
     })
+  }
+  private still(at: { x: number; y: number }) {
+    return !!this.calm && near(at.x, at.y, this.calm.x, this.calm.y, this.calm.r)
   }
   private pour() {
     const { ground, floods } = this.f, { wet, w } = this
     wet.fill(0)
     for (const pocket of ground.pockets) {
-      if (pocket.left <= 0 || pocket.compost) continue
+      if (pocket.left <= 0 || pocket.compost || this.still(pocket)) continue
       const level = pocket.y + pocket.r - pocket.left / pocket.full * pocket.r * 1.75
       ground.each(pocket.x, pocket.y, pocket.r + 2.5, (i) => {
         if ((Math.floor(i / w) + .5) * CELL > level) wet[i] = 1

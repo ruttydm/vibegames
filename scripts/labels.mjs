@@ -337,6 +337,34 @@ ${pig(INK, ' transform="translate(1 -5)" stroke="' + INK + '" stroke-width="7" s
 <g fill="${M}"><circle cx="282" cy="118" r="6"/><circle cx="297" cy="100" r="3.500"/><circle cx="66" cy="140" r="4"/></g>`, 460)
 }
 
+// Deep Furrow: two potato generals in their own tunnels, and one thin wall of soil between them.
+{
+  const D = '#2b1913', B = '#5b3a29', L = '#7d5138', R = '#e0452f', RD = '#a92c1d', Y = '#f2b824', YD = '#c98a14', G = '#5fae3a', P = '#8ed04b'
+  const body = 'M0-52C22-54 37-36 39-10C41 20 30 44 2 46C-28 47-41 24-39-6C-37-34-22-51 0-52Z'
+  const leaf = (x, y, k, tone) => `<path d="M${x} ${y}q${f(-14 * k)}-4 ${f(-17 * k)}${f(-19 * k)}q${f(16 * k)}-1 ${f(17 * k)} ${f(19 * k)}q-2 ${f(-20 * k)} ${f(15 * k)}${f(-22 * k)}q4 ${f(17 * k)} ${f(-15 * k)} ${f(22 * k)}Z" fill="${tone}"/>`
+  // They look to the right; the other one is turned around.
+  const face = (tone, dark, hat, under = '') => `<path d="${body}" fill="${INK}" stroke="${INK}" stroke-width="7" stroke-linejoin="round" transform="translate(0 4)"/>${under}<path d="${body}" fill="${tone}"/><path d="M-38-2C-39 24-28 46 2 46C18 45 28 36 34 24C14 38-22 36-38-2Z" fill="${dark}"/>` +
+    `<path d="M-22 8l6-3M-16 18l7-2M-25-10l5-1" stroke="${dark}" stroke-width="3.500" stroke-linecap="round"/>` +
+    `<circle cx="5" cy="-9" r="10.500" fill="${PAPER}"/><circle cx="27" cy="-9" r="9.500" fill="${PAPER}"/><circle cx="9" cy="-8" r="5" fill="${INK}"/><circle cx="31" cy="-8" r="4.800" fill="${INK}"/>` +
+    `<path d="M-8-24L13-17M38-24L23-17" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M6 17q10-9 21-3" fill="none" stroke="${INK}" stroke-width="4.500" stroke-linecap="round"/>${hat}`
+  const plume = 'M-26-50Q-46-58-45-82Q-31-79-27-68Q-29-92-10-100Q-3-88-7-74Q4-92 22-88Q22-70 10-58Z'
+  const helmet = `<path d="${plume}" fill="${INK}" stroke="${INK}" stroke-width="6" stroke-linejoin="round" transform="translate(0 2)"/><path d="${plume}" fill="${R}"/><path d="M-22-54L-32-71M-10-55L-13-84M2-56L13-77" stroke="${RD}" stroke-width="3" stroke-linecap="round"/>` +
+    `<path d="M-40-20Q-41-56-2-58Q36-57 40-27L24-31L-20-31L-28-28V-4Q-39-6-40-20Z" fill="${INK}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="M-40-20Q-41-56-2-58Q36-57 40-27L24-31L-20-31L-28-28V-4Q-39-6-40-20Z" fill="${SUN}"/><path d="M-37-36Q-8-46 38-36" fill="none" stroke="${YD}" stroke-width="4"/>`
+  const crown = `<g stroke="${INK}" stroke-width="6" stroke-linejoin="round">${leaf(-4, -46, 1.35, INK)}</g>${leaf(-4, -46, 1.35, P)}<path d="M-33-37Q-4-74 31-39Q-2-47-33-37Z" fill="${G}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`
+  const wall = 'M188 24L178 50L184 62L173 76L186 92L172 108L185 126L176 144L190 178H142L156 146L147 128L159 110L148 92L160 76L150 60L156 48L140 24Z'
+  const turf = 'M-700-14V4' + Array.from({ length: 52 }, (_, i) => `q10 ${[9, 5, 12, 7][i % 4]} 20 0`).join('') + 'V-14Z'
+  save('deepfurrow', 'Two angry potatoes in tunnels, with one thin wall of soil between them', `
+<path fill="${B}" d="M0 0h320v180H0z"/>
+<g fill="${L}"><path d="M-170 40l14-7 11 8-6 11-15 1z"/><path d="M-60 148l12-6 12 6-4 11-15 2z"/><path d="M14 22l11-5 9 6-5 9-12 1z"/><path d="M-250 120l9-5 9 5-3 8-12 1z"/><path d="M300 166l9-4 9 4-3 7-12 1z"/></g>
+<g data-hero><path d="M-460 156Q-340 142-240 158T-70 162T40 142" fill="none" stroke="${D}" stroke-width="26" stroke-linecap="round"/></g>
+<path d="M20 112Q16 58 70 48Q120 34 166 44Q216 34 268 50Q310 62 306 112Q304 158 256 166Q206 174 162 166Q110 176 64 166Q22 156 20 112Z" fill="${D}"/>
+<path d="${wall}" fill="${B}"/><path d="M166 60l-6 20 9 18-8 20 8 24" fill="none" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="${turf}" fill="${INK}" transform="translate(0 4)"/><path d="${turf}" fill="${G}"/>
+<g transform="translate(97 118) rotate(4)">${face(R, RD, helmet)}</g>
+<g transform="translate(234 118) scale(-1 1) rotate(4)">${face(Y, YD, crown)}</g>
+<g fill="${L}"><circle cx="146" cy="36" r="4"/><circle cx="186" cy="32" r="3"/><circle cx="192" cy="160" r="4"/><circle cx="142" cy="158" r="3"/></g>`, 540)
+}
+
 // One More Rule: it starts with a pawn. It doesn't stay that way.
 {
   const G = '#c9b1ff', V = '#a98ce6', W = '#f4eeff', C = '#c97f4a'

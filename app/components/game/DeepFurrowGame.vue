@@ -2,7 +2,7 @@
 import { rollCall, type RoundStart } from '~/games/battle'
 import { Furrow, type Clan, type News, type NewsType } from '~/games/deepfurrow/engine'
 import { CLANS, deepfurrow, TURN, type Order, type Setup } from '~/games/deepfurrow/room'
-import { KINDS, RATE, SEAM, WATER, WIDE } from '~/games/deepfurrow/rules'
+import { KINDS, LANDMARKS, RATE, SEAM, WATER, WIDE } from '~/games/deepfurrow/rules'
 import { HINTS, LESSON, LORE, RESULTS, TITLES, UNITS } from '~/games/deepfurrow/script'
 import { rehearse, Theatre } from '~/games/deepfurrow/theatre'
 import { Under } from '~/games/deepfurrow/under'
@@ -27,8 +27,8 @@ let wanted: boolean | undefined
 /** Words and numbers on the screen, renewed ten times a second */
 const words = shallowRef<Show>({ mode: 'scene', act: 0, key: '', paused: false, wipe: false })
 const shout = ref<{ text: string; team: number; loud: boolean; id: number }>()
-interface Status { kind: number; choice: number[]; water: number; space: string; icon: string; can: boolean; fake: boolean; up: boolean; sun: number; hint: string; goal: string; skipped: [boolean, boolean]; stun: boolean }
-const hud = shallowRef<Status>({ kind: 0, choice: [0], water: 4, space: 'Grow', icon: 'mdi:sprout', can: true, fake: false, up: false, sun: 0, hint: '', goal: '', skipped: [false, false], stun: false })
+interface Status { kind: number; choice: number[]; water: number; space: string; icon: string; can: boolean; fake: boolean; up: boolean; sun: number; hint: string; goal: string; abroad: boolean; skipped: [boolean, boolean]; stun: boolean }
+const hud = shallowRef<Status>({ kind: 0, choice: [0], water: 4, space: 'Grow', icon: 'mdi:sprout', can: true, fake: false, up: false, sun: 0, hint: '', goal: '', abroad: false, skipped: [false, false], stun: false })
 /** The next act is still getting ready. */
 const staging = ref(false)
 /** Look up: something happens on the hill */
@@ -311,7 +311,7 @@ const ABOVE: Partial<Record<NewsType, Sfx>> = {
 const BELOW: Partial<Record<NewsType, Sfx>> = {
   grow: 'deepfurrow.grow', dry: 'deepfurrow.no', noExit: 'deepfurrow.no', exit: 'deepfurrow.exit', pocket: 'deepfurrow.pocket', flood: 'deepfurrow.flood', thief: 'deepfurrow.thief', washed: 'deepfurrow.pop', beat: 'deepfurrow.beat', bump: 'deepfurrow.bump'
 }
-const LOOK: Partial<Record<NewsType, string>> = { headlights: 'Headlights! Get under', compost: 'Compost steams on the hill', radiator: 'The radiator is open. Pop up and slam it', beetles: 'Beetles on the hill' }
+const LOOK: Partial<Record<NewsType, string>> = { headlights: 'Headlights! Get under', radiator: 'The radiator is open. Pop up and slam it', beetles: 'Beetles on the hill' }
 function heard(item: News, now: number) {
   if (!f || behind.value) return
   const { type } = item, outside = item.y < f.ground.lid(item.x) + 1.5, own = item.team === team && !tv
@@ -329,7 +329,7 @@ function heard(item: News, now: number) {
     else if (type === 'joined' || type === 'push' || type === 'heave' || type === 'spike') playSfx(ABOVE[type]!)
   }
   if (!tv && f.playing && !hud.value.up) {
-    const text = LOOK[type] ?? (type === 'sprout' && item.team !== team && !f.truce ? 'Leaves on the hill!' : undefined)
+    const text = type === 'compost' ? `Compost steams at the ${LANDMARKS[item.n]!.id}` : LOOK[type] ?? (type === 'sprout' && item.team !== team && !f.truce ? 'Leaves on the hill!' : undefined)
     if (text) lookUp.value = { text, id: ++serial }
   }
   if (type === 'drained' && own && item.n) say(HINTS.compost)
@@ -390,6 +390,7 @@ function refresh(now: number) {
   hud.value = {
     kind, choice, water: clan.water, space, icon, can, fake: !f.truce && f.stage.act !== 4, up, sun: clan.sun, hint, stun: clan.stun > 0,
     goal: teach ? lesson > beat ? `${LESSON[Math.min(3, lesson - 1)]!.done}. Wait for the other clan.` : beat > 3 ? LESSON[3]!.done : late ? LESSON[beat]!.more : LESSON[beat]!.laptop : aim(f)?.[1] ?? '',
+    abroad: f.playing && abroad(),
     skipped: [f.clans[0].skip, f.clans[1].skip]
   }
   large.value = alone.value && (wanted ?? (next.mode === 'scene' || next.mode === 'end' || up || clan.state === 'rise'))
@@ -529,6 +530,7 @@ function decide() {
         </div>
         <p v-if="lookUp" :key="lookUp.id" class="look" role="status" @animationend="lookUp = undefined"><Icon name="mdi:arrow-up-bold" />{{ lookUp.text }}<Icon name="mdi:arrow-up-bold" /></p>
       </template>
+      <p v-if="hud.abroad && words.mode === 'play'" class="over" :class="{ right: team === 0 }" aria-hidden="true"><Icon :name="team ? 'mdi:arrow-left-bold' : 'mdi:arrow-right-bold'" /><FurrowTroop :kind="0" :team="team" /></p>
       <p v-if="hud.hint && words.mode === 'play'" :key="hud.hint" class="hint" role="status">{{ hud.hint }}</p>
       <div v-if="words.mode === 'play'" class="deck" :class="{ stun: hud.stun }">
         <div v-if="hud.choice.length > 1" class="troops">
@@ -539,7 +541,7 @@ function decide() {
         </div>
         <button class="main" :class="{ dry: !hud.can }" @click="press('space')"><kbd>Space</kbd><Icon :name="hud.icon" /><span>{{ hud.space }}</span></button>
         <button v-if="hud.fake" :class="{ dry: !hud.water }" @click="press('fake')"><kbd>Q</kbd><Icon name="mdi:leaf" /><span>Fake leaves</span></button>
-        <button :class="{ hot: hud.up && hud.sun > .55 }" @click="press('pop')"><kbd>W</kbd><Icon :name="hud.up ? 'mdi:arrow-down-bold' : 'mdi:arrow-up-bold'" /><span>{{ hud.up ? 'Dive' : 'Pop up' }}</span><i v-if="hud.sun > .03" class="sun" :style="{ width: hud.sun * 100 + '%' }" /></button>
+        <button v-if="words.act !== 4" :class="{ hot: hud.up && hud.sun > .55 }" @click="press('pop')"><kbd>W</kbd><Icon :name="hud.up ? 'mdi:arrow-down-bold' : 'mdi:arrow-up-bold'" /><span>{{ hud.up ? 'Dive' : 'Pop up' }}</span><i v-if="hud.sun > .03" class="sun" :style="{ width: hud.sun * 100 + '%' }" /></button>
       </div>
       <section v-if="(words.mode === 'scene' || words.mode === 'result') && !alone" class="wait">
         <h2><Icon name="mdi:television-play" /> Look at the TV</h2>
@@ -729,6 +731,30 @@ canvas {
   top: 10px;
   background: #1b1210cc;
   border-color: transparent;
+}
+.over {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  font-size: 76px;
+  color: var(--clan);
+  filter: drop-shadow(0 4px 0 #1b1210);
+  pointer-events: none;
+  animation: nod .7s ease-in-out infinite alternate;
+}
+.over.right {
+  left: auto;
+  right: 12px;
+  flex-direction: row-reverse;
+}
+.over > :last-child {
+  width: 76px;
+  height: 76px;
+}
+@keyframes nod {
+  to { translate: -12px; }
 }
 .hand {
   position: absolute;

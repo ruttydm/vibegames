@@ -344,13 +344,13 @@ const song = (id: keyof typeof THEMES) => () => {
       // After a hiccup the clock hands out a few notes at once; the late ones stay silent.
       let before = 0
       return new Tone.Sequence((time, note: string | null) => {
-        if (!note || time <= before) return
+        if (!note || time <= Math.max(before, Tone.immediate())) return
         before = time
         s.triggerAttackRelease(note, length, time)
       }, notes, '8n')
     }
     parts = [loop(lead, a, '8n'), loop(picked, b, '16n'), loop(bass, c, '8n'), new Tone.Sequence((time, hit: string) => {
-      if (time <= struck) return
+      if (time <= Math.max(struck, Tone.immediate())) return
       struck = time
       if (hit === 'x') kick.triggerAttackRelease('C1', '16n', time)
       else if (hit === 'o') tap.triggerAttackRelease('G5', '64n', time)

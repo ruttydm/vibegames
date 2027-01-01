@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'poker', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'poker', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'an
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.ok(picker.includes('/games/pivot?play=1&amp;tv=1'), 'pivot')
@@ -383,9 +383,10 @@ await Promise.all([
   playOnTv('snake', { bots: 0, field: 'meadow' }, 3),
   playOnTv('waterloo', { bots: 0, field: 'ridge', skill: 1, together: false }),
   playOnTv('mudcrowns', { map: 'meadow', bots: 0, skill: 1, pact: 0 }, [8, 1]),
+  playOnTv('deepfurrow', { bots: 0, skill: 1, act: 0 }, [240, 200, 1, 0, 1, 0, 0, 0]),
   playOnTv('liquidwar', { map: 'world1', bots: 0, rules: { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 } }, [40, 60])
 ])
-console.log('Two phones and a spectator TV synchronized in all five battle games and started a rematch.')
+console.log('Two phones and a spectator TV synchronized in all six battle games and started a rematch.')
 
 // A laptop plays and gets a TV halfway: the TV catches up, comes back after a drop, and can't look into public battles.
 {

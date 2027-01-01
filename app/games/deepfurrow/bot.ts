@@ -169,6 +169,13 @@ export function think(f: Furrow, clan: Clan): Order {
       grow(rnd() < .3 && f.route(clan.team) ? JACKET : SPUDLING)
       if (f.rockNear(clan)) order[4] = clan.done[0]
     }
+    if (f.step5 === 'jam') {
+      // The one who has seen the least sun goes.
+      if (machine.radiator > tick + 30 && clan.sun < .6 && (rival.computer ? clan.sun <= rival.sun && (clan.sun < rival.sun || !clan.team) : rival.state === 'under' && tick % 90 > 60) && Math.abs(clan.x - machine.x) < 16 && idea) tap(6)
+      else if (Math.abs(clan.x - machine.x) > 8) plan(machine.x, lid(machine.x) + 7)
+      dig()
+      return order
+    }
     if (f.step5 === 'boulder') {
       const rock = ground.rocks.find(r => r.last)
       if (!rock) return order

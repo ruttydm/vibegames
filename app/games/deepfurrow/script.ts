@@ -100,6 +100,7 @@ export const OBJECTIVES = {
   act4: ['Tap the most knots', 'Dig to the glowing knots on the deep root. Hold more than they do.'],
   join: ['Dig to each other', 'Dig to the edge of your screen. The other laptop is on the other side.'],
   under: ['Dig out the soil\nunder Thresher #9', 'Dig away all the soil in the marked block, and smash the boulders with Space.'],
+  jam: ['Jam the grille\nto drop it', 'The ground is hollow. One of you: press W, run to the open grille and press Space.'],
   boulder: ['Push the boulder\ntogether', 'Go to the big boulder. Press Space at the same moment.']
 } satisfies Record<string, [string, string]>
 

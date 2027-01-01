@@ -5,11 +5,13 @@ import { dice, lump, type Potato } from '../spud/potato'
 import { grass, Puffs } from '../spud/world'
 import type { Look } from '../spud/stage'
 import { Crowd, type Extra } from './crowd'
+import { SKIES, SKY } from './hill'
 import { BEETLES, CELL, DEEP, LANDMARKS, RATE, SEAM, WIDE, ZONE, ZONES } from './rules'
 import { HILL, type Furrow, type News } from './engine'
 import { Field } from './field'
 import { Harvester } from './harvester'
 import { Bits, greening, hero, landmark, lantern, leaf, mesh, trinket, tube, worm } from './props'
+import { near } from './ground'
 import { CLANS } from './room'
 
 type F = Node<'float'>
@@ -197,7 +199,7 @@ export class Under {
     }
     this.decorate(wide, lid)
     const arrow = new ConeGeometry(.2, .5, 4).rotateZ(-Math.PI / 2)
-    this.trail = new InstancedMesh(arrow, glow(team >= 0 ? CLANS[team]! : '#fff', 2.4), 60)
+    this.trail = new InstancedMesh(arrow, glow(team >= 0 ? CLANS[team]! : '#fff', 2.4), 96)
     this.trail.frustumCulled = false
     scene.add(this.trail)
     if (f.stage.act === 5) {
@@ -215,9 +217,11 @@ export class Under {
 
   private sky(wide: number, lid: (x: number) => number) {
     const { scene } = this, back = new MeshBasicNodeMaterial({ fog: false }), v = uv().y
-    back.colorNode = mix(ink('#ffdf9a'), ink('#5fa6cf'), smoothstep(.1, .75, v)) as never
-    const plane = new Mesh(new PlaneGeometry(wide + 90, 34), back)
-    plane.position.set(wide / 2, 5, -26)
+    // The same time of day as on the hill
+    const { horizon, middle, top: high } = SKIES[SKY[this.f.stage.act]!]!
+    back.colorNode = mix(mix(ink(horizon as string), ink(middle as string), smoothstep(.18, .5, v)), ink(high as string), smoothstep(.45, 1, v)) as never
+    const plane = new Mesh(new PlaneGeometry(wide + 160, 54), back)
+    plane.position.set(wide / 2, 15, -26)
     scene.add(plane)
     // The lip of turf on top, going back into the hill
     const turf = new PlaneGeometry(wide + MARGIN * 2, 14, (wide + MARGIN * 2) * 2, 14).rotateX(-Math.PI / 2), p = turf.attributes.position!
@@ -441,8 +445,9 @@ export class Under {
     this.people(dt, part, met)
     this.belongings(dt, near)
     if (this.seed) {
-      this.lamps[3]!.position.copy(this.seed.position).add(blendTo.set(0, 3, 5))
-      this.lamps[3]!.intensity = 60
+      this.lamps[3]!.position.copy(this.seed.position).add(blendTo.set(0, 5, 7))
+      this.lamps[3]!.intensity = 34
+      this.lamps[2]!.intensity = 0
     }
     this.route(t)
     this.finale(t, part)
@@ -552,7 +557,9 @@ export class Under {
       }
     }
     for (const [i, knot] of this.knots.entries()) {
-      const { owner, tap, by } = f.knots[i]!, goal = owner < 0 ? '#7fd0ff' : CLANS[owner]!
+      const now = f.knots[i]
+      if (!now) continue
+      const { owner, tap, by } = now, goal = owner < 0 ? '#7fd0ff' : CLANS[owner]!
       knot.tone.lerp(blend.set(goal), 1 - Math.exp(-dt * 6))
       const m = knot.bulb.material as MeshPhysicalNodeMaterial, beat = 1 + Math.sin(t * 3 + i) * .05 + tap / 40 * .35
       if (tap && by >= 0) m.emissive.copy(knot.tone).lerp(blend.set(CLANS[by]!), (Math.sin(t * 20) * .5 + .5) * tap / 40)
@@ -587,13 +594,23 @@ export class Under {
         this.path.push([exit.x, exit.y - 1.5], [exit.x, exit.y - 3])
       }
     }
-    const { path, trail } = this, n = Math.min(60, Math.floor(path.length / 3)), m = new Matrix4(), q = new Quaternion(), z = new Vector3(0, 0, 1), size = new Vector3()
+    const { path, trail } = this, n = Math.min(64, Math.floor(path.length / 3)), m = new Matrix4(), q = new Quaternion(), z = new Vector3(0, 0, 1), size = new Vector3()
     for (let i = 0; i < n; i++) {
       const at = (i * 3 + t * 9) % Math.max(1, n * 3), a = path[Math.floor(at)]!, b = path[Math.min(path.length - 1, Math.floor(at) + 1)]!, k = at % 1, angle = Math.atan2(-(b[1] - a[1]), b[0] - a[0])
       m.compose(new Vector3(a[0] + (b[0] - a[0]) * k, -(a[1] + (b[1] - a[1]) * k) - 1.2, -.9), q.setFromAxisAngle(z, angle), size.setScalar(.8 + Math.sin(at * .5) * .15))
       trail.setMatrixAt(i, m)
     }
-    trail.count = n
+    // Every way out is one way: arrows stream up through it. What comes out walks by itself.
+    let count = n
+    for (const exit of f.exits) {
+      if (exit.team !== team || count > 92) continue
+      for (let i = 0; i < 3; i++) {
+        const k = (t * .8 + i / 3) % 1
+        m.compose(new Vector3(exit.x, -exit.y - .6 + k * 4.6, .3), q.setFromAxisAngle(z, Math.PI / 2), size.setScalar(1.9 * Math.sin(k * Math.PI)))
+        trail.setMatrixAt(count++, m)
+      }
+    }
+    trail.count = count
     trail.instanceMatrix.needsUpdate = true
   }
 
@@ -622,9 +639,13 @@ export class Under {
   light(cast?: ({ x: number; y?: number; z?: number } | undefined)[]) {
     for (const i of [0, 1]) {
       const one = cast?.[i], lamp = this.lamps[i]!
-      lamp.intensity = one ? 62 + Math.sin(this.clock * 9 + i) * 3 : 0
-      if (one) lamp.position.set(one.x + (i ? -1.6 : 1.6), -(one.y ?? 28) + 2.2, 4.4)
+      lamp.intensity = one ? 30 + Math.sin(this.clock * 9 + i) * 2 : 0
+      if (one) lamp.position.set(one.x + (i ? -1.6 : 1.6), -(one.y ?? 28) + 2.6, 5)
     }
+    // Nothing stands in front of an actor.
+    const free = (x: number, y: number, r: number) => !cast?.some(one => one && near(x, y, one.x, (one.y ?? 28) - .8, 3.6 + r))
+    for (const o of this.rocks.values()) o.visible = free(o.position.x, -o.position.y, (o.userData.rock as { r: number }).r)
+    for (const { o, x, y } of this.things) o.visible = y < 3 || free(x, y, .8)
   }
   /** Everything comes down. */
   quake(x: number, power: number, dt: number) {
@@ -646,11 +667,16 @@ export class Under {
         mesh(o, tube([[s * from, 1, .3], [s * (from + roll(.5, 2)), roll(-2.4, 3.2), .6], [s * (from + roll(1, 4)), roll(-4, 4.6), .2]], .15, .1, 16), bark)
       }
     }
-    const glowing = halo('#ffd48a', 17, .55)
+    const glowing = halo('#ffd48a', 17, .2)
     glowing.position.z = -.8
     o.add(glowing)
     o.position.set(x, -y, 1.1)
     this.scene.add(o)
+    this.field.calm = { x, y, r: 14 }
+    for (const one of this.lumps) if (Math.hypot(one.x - x, one.y - y) < 14) {
+      one.halo.scale.setScalar(.001)
+      one.o.visible = false
+    }
     return o
   }
 
@@ -675,6 +701,23 @@ export class Under {
     this.sun.position.x = middle - 30
     this.sun.target.position.x = middle
   }
+  /** The finale on the TV: both diggers and the wall between them, and then everything around the machine */
+  watch(dt: number, aspect: number) {
+    const { camera, f, options } = this, { ground: { wide } } = f, [a, b] = f.clans, joining = f.step5 === 'join', x = joining ? (a.x + b.x) / 2 : f.machine!.x
+    const width = joining ? Math.max(64, Math.min((DEEP + 28) * aspect, Math.abs(a.x - b.x) + 26)) : 76, high = width / aspect
+    const middle = Math.max(width / 2 - 8, Math.min(wide + 8 - width / 2, x)), y = Math.max(high / 2 - DEEP - 1.4, joining ? Math.min(-7 - high * .2, high * .2 - Math.max(a.y, b.y)) : 7.5 - high / 2)
+    const k = dt && this.pan ? 1 - Math.exp(-dt * 2.2) : 1, pan = this.pan ??= { x: middle, y, width }
+    pan.x += (middle - pan.x) * k
+    pan.y += (y - pan.y) * k
+    pan.width += (width - pan.width) * k
+    this.shake = Math.max(0, this.shake - dt * 1.8)
+    const s = options.reduced ? 0 : this.shake ** 2, t = this.clock * 37, far = pan.width / 2 / Math.tan(camera.fov * Math.PI / 360) / aspect
+    camera.position.set(pan.x + Math.sin(this.clock * .21) * 2 + Math.sin(t) * s, pan.y + 3 + Math.sin(t * 1.3) * s, far)
+    camera.lookAt(pan.x, pan.y, 0)
+    this.sun.position.x = pan.x - 30
+    this.sun.target.position.x = pan.x
+  }
+  private pan?: { x: number; y: number; width: number }
   /** From a place on the screen (-1 to 1) to a place in the soil */
   where(nx: number, ny: number): [number, number] {
     const v = new Vector3(nx, ny, .5).unproject(this.camera).sub(this.camera.position).normalize(), k = (LANE - this.camera.position.z) / v.z

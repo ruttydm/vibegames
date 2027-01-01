@@ -63,7 +63,7 @@ export function show(f: Furrow): Show {
 }
 
 /** Seconds before the same shout may come back. What decides a round always gets through. */
-const REST: Partial<Record<Shout, number>> = { sprout: 14, burst: 9, heroUp: 12, lead: 9, beetles: 10, knot: 5, crossing: 9, honk: 9, clear: 5, grabbed: 0, fooled: 0, stomp: 3, ambush: 4, headlights: 0, radiator: 0, stalled: 0 }
+const REST: Partial<Record<Shout, number>> = { sprout: 14, burst: 9, heroUp: 12, lead: 9, beetles: 10, knot: 5, crossing: 9, honk: 9, clear: 5, grabbed: 0, fooled: 0, stomp: 3, ambush: 4, headlights: 0, radiator: 0, stalled: 0, refill: 16 }
 const LOUD: Shout[] = ['fooled', 'stomp', 'ambush', 'headlights', 'grabbed', 'green', 'flood', 'stalled', 'radiator', 'joined', 'boulder', 'sinking', 'cracked', 'swayed', 'refill']
 /** Picks what the TV shouts: one thing at a time, at most eight words with what else is on. */
 export class Crier {

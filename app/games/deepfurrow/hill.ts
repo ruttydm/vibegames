@@ -11,7 +11,7 @@ import { surface } from './ground'
 import { Harvester } from './harvester'
 import { Bits, blade, fuse, greening, hero, landmark, leaf, Leaves, mesh, tube } from './props'
 import { CLANS } from './room'
-import { BEETLES, GATES, LANDMARKS, RATE, SPROUT, WIDE, ZONES } from './rules'
+import { BEETLES, GATES, HOLD, LANDMARKS, RATE, SPROUT, WIDE, ZONES } from './rules'
 
 type F = Node<'float'>
 type V3 = Node<'vec3'>
@@ -26,7 +26,7 @@ export const SKIES: Record<string, Weather> = {
   storm: { top: '#232447', middle: '#54507c', horizon: '#f0925a', ground: '#4a3a4a', sun: '#ffc28e', from: [-.7, .42, .6], power: 3.1, clouds: .8, cloudColor: '#d8807a', haze: [80, 360], fill: 1.5 }
 }
 /** What the sky looks like in each act */
-const SKY = ['golden', 'rain', 'autumn', 'dusk', 'night', 'storm'] as const
+export const SKY = ['golden', 'rain', 'autumn', 'dusk', 'night', 'storm'] as const
 /** Where the front of the hill starts to fall away */
 const DEPTH = 300
 
@@ -428,6 +428,7 @@ export class Hill {
   winter() {
     if (this.flakes) return
     this.snow.value = 1
+    this.puffs.update(99, this.camera)
     this.lawns.forEach((o, i) => void (o.visible = i === 3))
     this.sky = [SKIES.winter!, SKIES.winter!, 0]
     const roll = dice(6), count = 900, root = new Float32Array(count * 4), m = new SpriteNodeMaterial({ transparent: true, depthWrite: false })
@@ -705,6 +706,21 @@ export class Hill {
     }
   }
 
+  private pile?: Group
+  /** A compost heap for a story scene */
+  steam(x: number) {
+    this.pile ??= this.mound(x)
+  }
+  private mound(x: number) {
+    const o = new Group(), dung = loam('#4a3320', { scale: 1.1 }), roll = dice(x)
+    mesh(o, lump({ size: [2.9, 1.9, 2.1], detail: 50, eyes: 0, lumps: .6, seed: 3 }), dung, 0, .5, 0)
+    mesh(o, lump({ size: [1.7, 1.3, 1.5], detail: 36, eyes: 0, lumps: .6, seed: 8 }), dung, .9, 1.4, .2)
+    for (let i = 0; i < 16; i++) mesh(o, blade(roll(.5, 1.1), .35, .3), leaf(['#c98a2a', '#9ab03a', '#d8b04a', '#7a8a2a'][i % 4]!), roll(-2.2, 2.2), roll(1, 2.2), roll(.2, 1.7), [roll(-1, 1), roll(0, 6), roll(-1, 1)])
+    fuse(o)
+    o.position.set(x, this.high(x, 1.4) - .2, 1.4)
+    this.scene.add(o)
+    return o
+  }
   private goals(dt: number, t: number) {
     const { f } = this, { act } = f.stage
     if (this.pebbles) {
@@ -716,6 +732,10 @@ export class Hill {
     }
     if (act === 2) {
       const now = f.heap
+      if (this.pile && !this.acting) {
+        this.pile.removeFromParent()
+        this.pile = undefined
+      }
       if (this.heap && this.heap.place !== now?.place) {
         this.heap.grown -= dt * 2
         this.heap.o.scale.setScalar(Math.max(.001, this.heap.grown))
@@ -725,21 +745,14 @@ export class Hill {
           this.heap = undefined
         }
       } else if (now && !this.heap) {
-        const o = new Group(), dung = loam('#4a3320', { scale: 1.1 }), roll = dice(now.x), y = this.high(now.x, 1.4)
-        mesh(o, lump({ size: [2.9, 1.9, 2.1], detail: 50, eyes: 0, lumps: .6, seed: 3 }), dung, 0, .5, 0)
-        mesh(o, lump({ size: [1.7, 1.3, 1.5], detail: 36, eyes: 0, lumps: .6, seed: 8 }), dung, .9, 1.4, .2)
-        for (let i = 0; i < 16; i++) mesh(o, blade(roll(.5, 1.1), .35, .3), leaf(['#c98a2a', '#9ab03a', '#d8b04a', '#7a8a2a'][i % 4]!), roll(-2.2, 2.2), roll(1, 2.2), roll(.2, 1.7), [roll(-1, 1), roll(0, 6), roll(-1, 1)])
-        fuse(o)
-        o.position.set(now.x, y - .2, 1.4)
-        this.scene.add(o)
-        const spots = Array.from({ length: 14 }, (_, i) => [now.x + Math.cos(i / 14 * 6.283 - 1.57) * 4.6, 1.2 + Math.sin(i / 14 * 6.283 + 1.57) * 3.1] as [number, number])
+        const o = this.mound(now.x), spots = Array.from({ length: 14 }, (_, i) => [now.x + Math.cos(i / 14 * 6.283 - 1.57) * 4.6, 1.2 + Math.sin(i / 14 * 6.283 + 1.57) * 3.1] as [number, number])
         this.heap = { o, pebbles: this.stones(spots, .5), place: now.place, grown: 0 }
       }
       if (now && this.heap && this.heap.place === now.place) {
         const ripe = Math.max(0, Math.min(1, 1 - (now.ripe - f.tick) / (4.5 * RATE)))
         this.heap.grown += (.25 + ripe * .85 - this.heap.grown) * (1 - Math.exp(-dt * 4))
         this.heap.o.scale.setScalar(this.heap.grown * (1 + Math.sin(t * 6) * .012 * ripe))
-        for (let i = 0; i < 14; i++) this.heap.pebbles.set(i, CLANS[now.hold > 0 ? 0 : 1]!, Math.max(0, Math.min(1, Math.abs(now.hold) / 84 * 14 - i)))
+        for (let i = 0; i < 14; i++) this.heap.pebbles.set(i, CLANS[now.hold > 0 ? 0 : 1]!, Math.max(0, Math.min(1, Math.abs(now.hold) / HOLD * 14 - i)))
         this.heap.pebbles.flush()
         if (Math.random() < dt * (5 + ripe * 12)) this.puffs.puff({ at: [now.x + (Math.random() - .5) * 3, this.heap.o.position.y + 2.4 * this.heap.grown, 1.4], go: [.4, 3.4, 0], count: 1, spread: .8, size: [.5, 3.4], life: [1.2, 2.6], tone: ripe < 1 ? '#f0e8d8' : '#ffe6a8', alpha: .5 })
       }
@@ -775,15 +788,18 @@ export class Hill {
     if (!o || (this.acting && f.stage.act !== 5)) return
     if (m && f.stage.act === 5) {
       const rolling = f.playing && f.step5 !== 'join' && f.tick - m.moved < 5.5 * RATE, x = m.x, low = Math.min(this.high(x - 6, -3.4), this.high(x + 5, -3.4)), sink = m.sink > 1 ? 7 : 0
-      o.position.set(x, o.position.y + (low - sink - o.position.y) * (1 - Math.exp(-dt * 5)), -4.2)
-      if (!this.acting) o.rotation.y = -.34
-      o.update(dt, { roll: rolling ? 1 : .1, rage: m.radiator > f.tick ? 1 : 0, night: .8, stalled: m.stalled > f.tick })
+      // A story scene puts it where it wants.
+      if (!this.acting) {
+        o.position.set(x, o.position.y + (low - sink - o.position.y) * (1 - Math.exp(-dt * 5)), -4.2)
+        o.rotation.y = -.34
+        o.update(dt, { roll: rolling ? 1 : .1, rage: m.radiator > f.tick ? 1 : 0, night: .8, stalled: m.stalled > f.tick })
+      }
       if (rolling) {
         this.shake = Math.max(this.shake, .28)
         if (Math.random() < dt * 40) this.puffs.puff({ at: [x + (Math.random() - .5) * 20, low + .5, 1], count: 1, spread: 4, size: [1, 5], life: [.8, 2], tone: '#c89a6c', alpha: .6 })
         for (const z of [-7, 1]) this.stamp(x, z, 2.6, 1)
       }
-      for (const [i, [sx, sy, sz]] of o.stacks.entries()) if (Math.random() < dt * (m.stalled > f.tick ? 30 : 13)) this.puffs.puff({ at: [x + sx * .95, o.position.y + sy, sz - 4 + i], go: [-1, 5, 0], count: 1, spread: .8, size: [.6, 4], life: [1, 2.6], tone: m.stalled > f.tick ? '#e8e8e4' : '#4a4048', alpha: .7 })
+      for (const [i, [sx, sy, sz]] of o.stacks.entries()) if (o.visible && Math.random() < dt * (m.stalled > f.tick ? 30 : 13)) this.puffs.puff({ at: [o.position.x + sx * .95, o.position.y + sy, sz - 4 + i], go: [-1, 5, 0], count: 1, spread: .8, size: [.6, 4], life: [1, 2.6], tone: m.stalled > f.tick ? '#e8e8e4' : '#4a4048', alpha: .7 })
       for (const [i, spike] of this.spikes.entries()) {
         const now = m.spikes[i], mark = this.marks[i]!
         spike.visible = !!now && f.tick + part > now.at - 20
@@ -833,7 +849,7 @@ export class Hill {
       this.air.follow(x, -8, -2)
       return
     }
-    let left = wide / 2 - 20, right = wide / 2 + 20
+    let left = wide / 2 - 18, right = wide / 2 + 18
     const see = (x: number, room = 7) => {
       left = Math.min(left, x - room)
       right = Math.max(right, x + room)
@@ -846,21 +862,21 @@ export class Hill {
       left = wide / 2 - 31
       right = wide / 2 + 31
     } else if (act === 3) {
-      left = 4
-      right = wide - 4
+      left = 1
+      right = wide - 1
     }
     for (const sprout of f.sprouts) see(sprout.x, 9)
     for (const clan of f.clans) if (clan.state === 'up') see(clan.x, 8)
     for (const unit of f.units) if (unit.state === 2) see(unit.x, 5)
-    if (f.heap) see(f.heap.x, 9)
-    const width = Math.min(act === 5 ? 96 : wide + 6, right - left), ease = dt ? 1 - Math.exp(-dt * 1.7) : 1
-    pan.width += (width - pan.width) * (width > pan.width ? 1 - Math.exp(-dt * 3.4) || ease : ease)
+    if (f.heap) see(f.heap.x, 11)
+    const width = Math.min(act === 5 ? 96 : wide + 6, right - left), ease = dt ? 1 - Math.exp(-dt * (width > pan.width ? 3.2 : 1.6)) : 1
+    pan.width += (width - pan.width) * ease
     pan.x += ((left + right) / 2 - pan.x) * ease
     this.shake = Math.max(0, this.shake - dt * 1.7)
     const tan = Math.tan(camera.fov * Math.PI / 360), far = pan.width / 2 / tan / aspect, s = this.reduced ? 0 : this.shake ** 2 * .7, t = this.clock * 34, tall = act === 5 ? 2.5 : act === 4 ? 2 : act === 3 ? 1 : 0
     const ground = act === 5 ? -7.5 : -7
     camera.position.set(pan.x + Math.sin(this.clock * .13) * 1.4 + Math.sin(t) * s, ground + far * .13 + 2 + tall + Math.sin(t * 1.3) * s, far * .99)
-    camera.lookAt(pan.x + Math.sin(t) * s * .5, ground + tall + pan.width * .075, 0)
+    camera.lookAt(pan.x + Math.sin(t) * s * .5, ground + tall + pan.width * .1, 0)
     this.air.follow(pan.x, -8, -2)
   }
   /** From a place on the screen, -1 to 1, to a place along the hill */

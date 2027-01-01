@@ -186,7 +186,7 @@ const games: Game[] = [
     tagline: 'Dig in secret, burst out on top',
     description: 'Two potato clans fight for one hill. Dig tunnels on your own laptop, grow troops and push up fake leaves, while the TV shows where the ground breaks open. Then a harvester with headlights comes, and you sink it together.',
     thumbnail: '/games/deepfurrow/thumbnail.svg',
-    categories: ['strategy', 'action'],
+    categories: ['strategy', 'party'],
     mode: 'coop',
     controls: [
       { key: 'Hold the mouse button', action: 'Dig to your pointer' },
@@ -200,7 +200,7 @@ const games: Game[] = [
     maxPlayers: 2,
     ground: '#5b3a29',
     on: 'paper',
-    plays: ['tv', 'mouse', 'keyboard'],
+    plays: ['tv', 'mouse', 'keyboard', 'touch'],
     company: 'Solo or online'
   },
   {
