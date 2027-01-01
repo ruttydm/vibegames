@@ -5,11 +5,9 @@ defineProps<{ title: string; score?: number; /** The bar goes under the game, so
 const emit = defineEmits<{ exit: [] }>()
 
 const { isMuted, toggleMute, ensureAudioReady } = useAudio()
-const { place, hushed, roomy, windowed, open, listen, fill } = useBigScreen()
+const { place, hushed, roomy, guide, open, listen, fill, dismiss } = useBigScreen()
 const { night, tv, active, ticket } = useNight()
 useOneSound()
-/** The TV's window, before it is on the TV */
-const loose = computed(() => windowed.value && !isFullscreen.value)
 /** What the TV shows to people who want in */
 const code = computed(() => place.value?.tv ? ticket(place.value.code).code : tv.value && route.query.tv ? night.value?.code : undefined)
 const isFullscreen = ref(false)
@@ -83,7 +81,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-    <TvGuide v-if="loose" @full="fill" />
+    <TvGuide v-if="guide" @full="fill" @hide="dismiss" />
     <div class="game">
       <ClientOnly>
         <slot :is-fullscreen="isFullscreen" :toggle-fullscreen="toggleFullscreen" />

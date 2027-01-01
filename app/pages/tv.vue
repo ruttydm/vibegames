@@ -5,8 +5,7 @@ import { roomPath } from '~/utils/rooms'
 /** The TV of a game night: one code for the evening, who is in, and the vote. */
 const route = useRoute()
 const { night, tv, active, problem, left, ticket, host, leave } = useNight()
-const { windowed, fill } = useBigScreen()
-const full = ref(false)
+const { guide, fill, dismiss } = useBigScreen()
 const qr = ref(''), address = ref('')
 const game = computed(() => useGames().getGameBySlug(night.value?.game ?? ''))
 const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
@@ -16,9 +15,6 @@ const word = computed(() => {
   if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : 'Opening the room…'
   return left.value ? `Counting the votes in ${left.value}` : here.value.length ? 'Vote on your phone, or pick one here.' : 'Scan the code once. You stay together for every game.'
 })
-const sync = () => {
-  full.value = !!document.fullscreenElement
-}
 usePageTheme('drawer')
 useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones, or play PIVOT! with a shared mic.')
 
@@ -28,10 +24,7 @@ onMounted(() => {
   if (active.value && !tv.value) return navigateTo(`/night/${night.value?.code ?? ''}`, { replace: true })
   if (!active.value || (code && night.value?.code !== code)) host(code)
   address.value = location.host + '/multiplayer'
-  sync()
-  document.addEventListener('fullscreenchange', sync)
 })
-onBeforeUnmount(() => document.removeEventListener('fullscreenchange', sync))
 watch(() => night.value?.code, async (code) => {
   if (code) qr.value = await QRCode.toDataURL(location.origin + ticket(code).path, { width: 480, margin: 3 })
 }, { immediate: import.meta.client })
@@ -53,7 +46,7 @@ function change() {
 
 <template>
   <div class="evening">
-    <TvGuide v-if="windowed && !full" @full="fill" />
+    <TvGuide v-if="guide" @full="fill" @hide="dismiss" />
     <div class="picker">
       <aside>
         <div class="ticket">
