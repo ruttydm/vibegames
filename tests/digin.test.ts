@@ -4,7 +4,7 @@ import { blueprint } from '../app/games/digin/helpers'
 import { Dig, type Body, type Crew, type Order, type Setup } from '../app/games/digin/engine'
 import { MIDDLE } from '../app/games/digin/land'
 import { COS, facing, pack, SIN, TURNS, unpack } from '../app/games/digin/math'
-import { ALL, person, place } from '../app/games/digin/notebook'
+import { ALL, keep, kept, open, person, place } from '../app/games/digin/notebook'
 import { digin, validOrder, validSetup } from '../app/games/digin/room'
 import { BOARDS, BULLET, C, CARDS, CREW, DEAD, DRY, FULL, G, GIFTS, GUNS, HABITS, HB, MAPS, N, OIL, P, PARTS, PLANK, points, RATE, STAKES, T, THROWS, TRAPDOOR, W, WATER, WHO, Z } from '../app/games/digin/rules'
 import { wrong } from '../app/games/digin/tunes'
@@ -317,7 +317,7 @@ describe('guns', () => {
     g.phase = 'night'
     Object.assign(gun, more, { ammo: 999 })
     c.guns = [gun]
-    c.kills = 7
+    gun.felled = 7
     g.crew[1]!.guns = []
     g.crew[1]!.x = MIDDLE - 9
     for (const [x, y] of scene === 'many' ? [[3, 2], [4, 4], [-4, 3]] as const : scene === 'far' ? [[5, 2]] as const : []) {
@@ -692,6 +692,161 @@ describe('from dusk to the Landlord', () => {
       expect([seed, g.lost, g.night < 6]).toEqual([seed, true, true])
     }
   }, LONG)
+})
+
+describe('what once went wrong', () => {
+  const lamps = (g: Dig) => g.things.filter(t => g.kind[t] === P.lamp)
+
+  test('when the last lamp is gone, one of the crew can put a new one down and hand in what they carry', () => {
+    const g = calm(), c = g.crew[0]!
+    for (const t of lamps(g)) g.remove(t)
+    expect([g.darkness(), g.lit.some(Boolean)]).toEqual([true, false])
+    c.load[0] = 5
+    const before = g.stock[0]!
+    g.step({ orders: [] })
+    expect([c.load[0], g.stock[0]! - before]).toEqual([0, 5])
+    expect(g.refusal(cell(20, 20), P.lamp!)).toBeDefined()
+    expect(g.refusal(cell(2, 2), P.fence!)).toBeDefined()
+    g.step({ orders: [[0, { b: [P.lamp!, 0, cell(2, 2)] }]] })
+    run(g, RATE * 20, () => hale(g))
+    expect([lamps(g).length, g.lit[cell(2, 2)]]).toEqual([1, 1])
+  })
+
+  test('strangers’ helpers light a lamp again by themselves', () => {
+    const g = fresh({ bots: 3, open: true }, 5, 1, 4)
+    for (const t of lamps(g)) g.remove(t)
+    g.stock = [20, 20, 20, 20]
+    run(g, RATE * 40, () => {
+      hale(g)
+      g.dead = []
+    })
+    expect(lamps(g).length).toBeGreaterThan(0)
+  })
+
+  test('a lamp that was blown out and bitten gives light again once it is mended', () => {
+    const g = calm(), lamp = lamps(g)[0]!
+    g.load[lamp] = -60
+    g.hp[lamp] = 10
+    g.light()
+    expect(g.lit[lamp]).toBe(0)
+    run(g, RATE * 30)
+    expect([g.load[lamp], g.lit[lamp]]).toEqual([0, 1])
+  })
+
+  test('cards that wait never offer what somebody can’t take any more', () => {
+    for (let seed = 1; seed < 8; seed++) {
+      const g = calm({}, 1, seed), c = g.crew[0]!
+      for (let n = 0; n < 60; n++) g.deal(c)
+      for (let n = 0; c.cards.length; n++) {
+        const [what, which, extra] = c.cards[0]![n % 3]!, was = JSON.stringify([c.guns, c.habits])
+        const gun = c.guns.find(({ k }) => k === which)
+        if (what === 1) expect([gun, c.guns.length < 5]).toEqual([undefined, true])
+        if (what === 2) expect(gun!.rank).toBeLessThan(5)
+        if (what === 3) expect(c.habits[which!]).toBe(extra! - 1)
+        g.choose(c, n % 3)
+        if (what! < 5) expect(JSON.stringify([c.guns, c.habits])).not.toBe(was)
+      }
+      // And a gun you lose takes its cards with it.
+      c.guns = [g.gun(G.handgun!), g.gun(G.rifle!)]
+      c.cards = [[[2, G.rifle!, 0], [2, G.handgun!, 0], [2, G.handgun!, 0]]]
+      c.guns.pop()
+      g.tidy(c)
+      expect(c.cards[0]!.some(([what, which]) => what === 2 && which === G.rifle)).toBe(false)
+    }
+  })
+
+  test('nobody outlives the Landlord, asleep or under the ground', () => {
+    const g = calm(), [a, b] = guests(g, 'villager', 3)
+    g.night = 8
+    g.phase = 'night'
+    a!.under = 50
+    b!.asleep = true
+    const boss = g.spawn(Z.landlord!, MIDDLE + 9, MIDDLE, 0)
+    g.hurt(boss, 1e6, 0, BULLET)
+    g.step({ orders: [] })
+    expect([g.won, g.dead.filter(({ hp }) => hp > 0).length, g.queue.length]).toEqual([true, 0, 0])
+  })
+
+  test('only a whole save comes back, and a broken one never stops the page', () => {
+    const shelf = new Map<string, string>(), before = globalThis.localStorage
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => shelf.get(key) ?? null, setItem: (key: string, value: string) => void shelf.set(key, value), removeItem: (key: string) => void shelf.delete(key) } })
+    try {
+      const g = run(fresh({}, 3), 200), setup = { bots: 0, map: 0, hard: 1 }, state = g.save() as Record<string, unknown>
+      const put = (more: object, inside: object = {}) => keep({ version: state.version as number, setup, state: { ...state, ...inside }, banked: {}, night: 1, map: 0, hard: 1, ...more })
+      put({})
+      expect(kept()?.night).toBe(g.night)
+      for (const inside of [{ crew: undefined }, { crew: [] }, { dead: 7 }, { version: 0 }, { fields: [] }, { stock: 'lots' }, { kind: null }]) {
+        put({}, inside)
+        expect([inside, kept()]).toEqual([inside, undefined])
+      }
+      for (const more of [{ setup: null }, { setup: { bots: 9, map: 0, hard: 1 } }, { state: null }, { state: 'x' }, { version: 0 }]) {
+        put(more)
+        expect([more, kept()]).toEqual([more, undefined])
+      }
+      for (const text of ['{', '7', '[]', '{"counts":4,"best":null,"seen":"a"}']) {
+        shelf.set('digin.notebook', text)
+        expect(open()).toEqual({ counts: {}, best: {}, seen: [] })
+      }
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before })
+    }
+  })
+
+  test('even very late nights only bring who belongs there', () => {
+    for (const night of [98, 99, 120]) {
+      const g = calm()
+      g.night = night
+      g.muster()
+      expect([night, g.queue.length > 0, g.queue.some(k => DEAD[k]!.from >= 99)]).toEqual([night, true, false])
+    }
+  })
+
+  test('a tooth right under your feet is yours', () => {
+    const g = calm(), c = g.crew[0]!, before = g.counts.teeth ?? 0
+    g.tooth(c.x, c.y, 1)
+    run(g, 5)
+    expect([(g.counts.teeth ?? 0) > before, g.teeth.length]).toEqual([true, 0])
+  })
+
+  test('on a night of frost the whole moat is ice until morning', () => {
+    const g = calm()
+    for (let n = -3; n <= 3; n++) {
+      g.dig(cell(n, 8))
+      g.hole[cell(n, 8)] = WATER
+    }
+    g.card = C.frost!
+    ;(g as unknown as { dusk: () => void }).dusk()
+    run(g, RATE * 40, () => {
+      hale(g)
+      g.queue = [Z.villager!]
+    })
+    expect(g.ice[cell(0, 8)]).toBeGreaterThan(0)
+    g.queue = []
+    g.dead = []
+    g.dawn()
+    expect(g.ice[cell(0, 8)]).toBe(0)
+  })
+
+  test('the other Twin repeats every shot, also of a quick gun', () => {
+    const shots = (who: string) => {
+      const g = calm(), c = g.crew[0]!
+      g.become(c, WHO[who]!)
+      c.guns = [g.gun(G.tommy!)]
+      g.phase = 'night'
+      const [z] = guests(g, 'villager', 1, 3, 1e6)
+      run(g, RATE * 4, () => hale(g))
+      return 1e6 - z!.hp
+    }
+    expect(shots('twins') / shots('gardener')).toBeGreaterThan(1.2)
+  })
+
+  test('helpers begin with their own health and gun', () => {
+    const g = fresh({ bots: 3 }, 5, 1, 4)
+    for (const c of g.crew) {
+      const { hp, gun } = CREW[c.who]!
+      expect([c.max, c.hp, c.guns.length]).toEqual([hp, hp, gun ? 3 : 2])
+    }
+  })
 })
 
 test('every bar of the music has sixteen places', () => {

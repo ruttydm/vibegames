@@ -1,4 +1,5 @@
-import type { Dig, Setup } from './engine'
+import { Dig, type Setup } from './engine'
+import { validSetup } from './room'
 import { BOSSES, CARDS, CREW, DEAD, GUNS, MAPS, VERSION, type Kind } from './rules'
 
 /** What one browser remembers about all its nights: counts from the engine, added up, and the best night on every map. */
@@ -22,10 +23,20 @@ const write = (key: string, value: unknown) => {
     // No room, or no storage at all: then this browser forgets.
   }
 }
-export const open = (): Notebook => ({ counts: {}, best: {}, seen: [], ...read<Notebook>(BOOK) })
-export const kept = () => {
-  const run = read<Kept>(RUN)
-  return run?.version === VERSION && run.state ? run : undefined
+export const open = (): Notebook => {
+  const book = read<Partial<Notebook>>(BOOK), whole = (value: unknown) => !!value && typeof value === 'object' && !Array.isArray(value)
+  return { counts: whole(book?.counts) ? book!.counts! : {}, best: whole(book?.best) ? book!.best! : {}, seen: Array.isArray(book?.seen) ? book.seen : [] }
+}
+/** The stay that waits for you, when it is whole. One that isn't could stop you from ever starting again. */
+export const kept = (): Kept | undefined => {
+  const run = read<Kept>(RUN), setup = validSetup(run?.setup)
+  if (run?.version !== VERSION || !setup || !run.state) return undefined
+  try {
+    const { night, crew } = new Dig(setup, 1, 1, 1 + setup.bots, run.state)
+    return crew.length === 1 + setup.bots && !crew[0]!.bot ? { ...run, setup, map: setup.map, hard: setup.hard, night, banked: run.banked ?? {} } : undefined
+  } catch {
+    return undefined
+  }
 }
 export const keep = (run: Kept | undefined) => write(RUN, run)
 

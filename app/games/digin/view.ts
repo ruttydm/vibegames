@@ -74,7 +74,7 @@ const digit = (n: number, ink: string) => picture(`digin${n}${ink}`, [0, 0, 3, 5
 /** What a building looks like. `i` is its cell, and `way` which side it looks. */
 export function look(part: number, i: number, hurt = 0, open = false): Picture {
   const { id, icon } = PARTS[part]!
-  if (TURRETS[part]) return turret(TURRETS[part]!)
+  if (TURRETS[part]) return turret(part === P.nest && open ? 'mount' : TURRETS[part]!)
   switch (id) {
     case 'bank': return bank(i)
     case 'fence': return fence(hurt)
@@ -379,7 +379,7 @@ export class NightView {
         break
       }
       case 'fall':
-        this.say(x, y - 1, a === this.me ? 'You are down' : 'Help!', '#ff8160', true)
+        if (a !== this.me) this.say(x, y - 1, 'Help!', '#ff8160', true)
         this.burst(x, y, 14, [COAT[a & 3]![0], COAT[a & 3]![1], PAPER], 70)
         if (a === this.me) this.jolt(4)
         break
@@ -639,7 +639,7 @@ export class NightView {
       const at = this.between(this.pet, part), moved = far(this.pet.x - this.pet.px, this.pet.y - this.pet.py) > 0.02
       stand(companion(moved ? Math.floor(this.pet.walked * 3) : 0), at.x * CELL, at.y * CELL + 3, this.pet.x < this.pet.px - 0.01 ? -1 : 1)
     }
-    for (const s of this.shows) if (!s.over) stage.push({ y: s.y - 1, draw: () => s.draw(c, Math.min(1, (now - s.born) / s.life)) })
+    for (const s of this.shows) if (!s.over) stage.push({ y: s.y - 1, draw: () => s.draw(c, this.age(s, now)) })
     for (const zone of game.zones) this.zone(c, stage, zone, lights, now)
     stage.sort((a, b) => a.y - b.y)
     for (const { draw } of stage) draw()
@@ -684,7 +684,7 @@ export class NightView {
       }
     }
     this.flying(c, ms, now)
-    for (const s of this.shows) if (s.over) s.draw(c, Math.min(1, (now - s.born) / s.life))
+    for (const s of this.shows) if (s.over) s.draw(c, this.age(s, now))
     this.shows = this.shows.filter(s => now - s.born < s.life)
     for (const n of this.nums) {
       const t = (now - n.born) / 650, text = String(n.value), up = Math.round(12 * Math.sqrt(t))
@@ -711,6 +711,8 @@ export class NightView {
     main.drawImage(this.small.canvas, 0, 0, w, h, Math.round((ox - left) * zoom), Math.round((oy - top) * zoom), w * zoom, h * zoom)
     this.letters(main, left, top, part, sight, now, chief)
   }
+  /** From 0 to 1. What a message told between two pictures can be younger than this one. */
+  private age = (s: { born: number; life: number }, now: number) => Math.max(0, Math.min(1, (now - s.born) / s.life))
   private inside = (x: number, y: number, room: number) => x > this.ox - room && y > this.oy - room && x < this.ox + this.small.canvas.width + room && y < this.oy + this.small.canvas.height + room + 20
   private bar(c: Ctx, x: number, y: number, wide: number, part: number, ink: string) {
     rect(c, x - wide / 2 - 1, y - 1, wide + 2, 4, INK)
@@ -731,17 +733,21 @@ export class NightView {
     if (k === P.log) {
       const used = game.load[i]! > 0
       stage.push({ y: my, draw: () => {
-        if (!used) put(c, own('log'), x - 1, y + 2)
-        else weave(c, x, y + 6, CELL, 6, '#5b3523', 0.4)
+        if (used) return void weave(c, x, y + 6, CELL, 6, '#5b3523', 0.4)
+        put(c, own('log'), x - 1, y + 2)
+        this.arrow(c, mx, y + 10, game.dir[i]!, 9, GOLD)
       } })
       return
     }
     const out = k === P.lamp && game.load[i]! < 0, open = k === P.gate && game.crew.some(o => !o.down && far(o.x - i % W - 0.5, o.y - Math.floor(i / W) - 0.5) < 1.25), turn = this.turned.get(i)
-    const way = k === P.nest ? COS[game.dir[i]!]! < -0.1 ? -1 : 1 : turn?.way ?? 1, made = look(k, k === P.hot ? ticks : i, hp < 0.55 ? 1 : 0, open || (k === P.hot && game.powered(i)))
+    const way = k === P.nest ? COS[game.dir[i]!]! < -0.1 ? -1 : 1 : turn?.way ?? 1, made = look(k, k === P.hot ? ticks : i, hp < 0.55 ? 1 : 0, open || k === P.nest || (k === P.hot && game.powered(i)))
     stage.push({ y: k === P.wire || k === P.hot || k === P.bank ? y + 11 : my, draw: () => {
       if (part.solid && !['fence', 'bags', 'brick', 'gate'].includes(part.id)) weave(c, mx - 9, my - 1, 18, 3, INK, 0.45)
       const kick = turn && now - turn.at < 60 ? -way : 0
+      const aim = game.dir[i]!, behind = k === P.nest && SIN[aim]! < -0.3
+      if (behind) this.barrel(c, mx, my - 16, aim)
       put(c, out ? wash(made, '#1a1326a0') : hit ? flash(made) : made, mx + kick, my, way)
+      if (k === P.nest && !behind) this.barrel(c, mx, my - 16, aim)
       if (hp < 0.92 && part.hp) this.bar(c, mx, y + 15, 12, hp, hp < 0.35 ? RED : hp < 0.65 ? GOLD : '#a6ee86')
       if (k === P.power && game.power && game.phase === 'night' && ticks % 4 === 0) this.puff(i % W + 0.3, y / CELL - 0.5, 1, '#8f99a8', 3)
       if (part.power && !game.powered(i) && Math.floor(now / 500) & 1) {
@@ -778,6 +784,13 @@ export class NightView {
       c.globalAlpha = 1
     } })
     if (done) stage.push({ y: y + 40, draw: () => this.bar(c, x + 8, y + 12, 12, done, PAPER) })
+  }
+  /** The gun in a nest, pointing where it shoots */
+  private barrel(c: Ctx, x: number, y: number, dir: number) {
+    const dx = COS[dir]!, dy = SIN[dir]! * 0.8
+    line(c, x - dx * 3, y - dy * 3, x + dx * 14, y + dy * 14, INK, 4)
+    line(c, x - dx * 2, y - dy * 2, x + dx * 13, y + dy * 13, '#5d6880', 2)
+    rect(c, x + dx * 13 - 1, y + dy * 13 - 1, 3, 3, GOLD)
   }
   private arrow(c: Ctx, x: number, y: number, dir: number, long: number, ink = PAPER) {
     const dx = COS[dir]!, dy = SIN[dir]!
@@ -996,10 +1009,15 @@ export class NightView {
       m.globalAlpha = 1
     }
     this.words = this.words.filter(w => now - w.born < (w.big ? 1900 : 1100))
+    const plates: [number, number][] = []
     if (game.crew.length > 1) game.crew.forEach((c, n) => {
       if (n === this.me || c.under >= 0) return
-      const p = this.between(this.people[n]!, part), [x, y] = at(p.x * CELL, p.y * CELL - 29)
-      write(sight.names[n] ?? '', x, y, COAT[n & 3]![1], this.me < 0 ? 22 : 17)
+      const p = this.between(this.people[n]!, part), high = this.me < 0 ? 22 : 17, [x, low] = at(p.x * CELL, p.y * CELL - 29)
+      let y = low
+      // Two who stand together get their names above each other.
+      while (plates.some(([a, b]) => Math.abs(a - x) < css(high * 6) && Math.abs(b - y) < css(high))) y -= css(high)
+      plates.push([x, y])
+      write(sight.names[n] ?? '', x, y, COAT[n & 3]![1], high)
     })
     if (game.phase === 'day') for (const path of this.paths) {
       const [x, y] = at((path.x + 0.5) * CELL, path.y * CELL - 32)
@@ -1015,7 +1033,7 @@ export class NightView {
       const [sx, sy] = at(x * CELL, y * CELL), cx = this.wide / 2, cy = this.high / 2, low = this.high - bottom * ratio
       if (sx > 0 && sy > css(50) && sx < this.wide && sy < low - css(10)) return
       if (blink && Math.floor(now / 260) & 1) return
-      const dx = sx - cx, dy = sy - cy, k = Math.min((cx - room) / (Math.abs(dx) || 1), (dy < 0 ? cy - css(86) : low - cy - css(96)) / (Math.abs(dy) || 1)), px = cx + dx * k, py = cy + dy * k, d = far(dx, dy) || 1, ux = dx / d, uy = dy / d, s = css(11)
+      const dx = sx - cx, dy = sy - cy, k = Math.min((cx - room) / (Math.abs(dx) || 1), (dy < 0 ? cy - css(this.wide / this.ratio < 760 ? 150 : 86) : low - cy - css(this.wide / this.ratio < 760 ? 168 : 118)) / (Math.abs(dy) || 1)), px = cx + dx * k, py = cy + dy * k, d = far(dx, dy) || 1, ux = dx / d, uy = dy / d, s = css(11)
       m.fillStyle = INK
       m.beginPath()
       m.moveTo(px + ux * s * 1.9, py + uy * s * 1.9)

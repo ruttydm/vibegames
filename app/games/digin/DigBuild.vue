@@ -4,17 +4,19 @@ import { PARTS, STUFF, type Cost, type Tab } from './rules'
 
 export interface Piece { id: number; known: boolean; can: boolean; cost: Cost; needs: string; fresh: boolean }
 /** Everything there is to build. Pick one, and then draw it on the ground. */
-const props = defineProps<{ pieces: Piece[]; tab: Tab; stock: number[]; night: number; waits: boolean }>()
+const props = defineProps<{ pieces: Piece[]; tab: Tab; stock: number[]; waits: boolean }>()
 const emit = defineEmits<{ tab: [tab: Tab]; pick: [part: number]; raze: []; close: [] }>()
 const TABS: { id: Tab; name: string; image: string }[] = [
   { id: 'dig', name: 'Ditch', image: 'weapon:spade' }, { id: 'wall', name: 'Walls', image: 'brick' }, { id: 'trap', name: 'Traps', image: 'own:rake' }, { id: 'yard', name: 'Yard', image: 'built:bench' }, { id: 'turret', name: 'Turrets', image: 'turret:nest' }
 ]
 const list = computed(() => props.pieces.filter(({ id }) => PARTS[id]!.tab === props.tab))
+const el = useTemplateRef('el')
+onMounted(() => el.value?.focus())
 const fresh = (tab: Tab) => props.pieces.some(piece => piece.fresh && PARTS[piece.id]!.tab === tab)
 </script>
 
 <template>
-  <section class="build panel" aria-label="Build">
+  <section ref="el" class="build panel" role="dialog" :aria-modal="waits" aria-label="Build" tabindex="-1">
     <nav>
       <button v-for="{ id, name, image } in TABS" :key="id" class="push" :class="{ gold: id === tab }" :aria-pressed="id === tab" @click="emit('tab', id)">
         <DigPic :of="image" :size="2" :max="34" /><span>{{ name }}</span><i v-if="fresh(id)" title="Something new" />
@@ -22,7 +24,7 @@ const fresh = (tab: Tab) => props.pieces.some(piece => piece.fresh && PARTS[piec
       <button class="push red" title="Take something down: you get half back (X)" @click="emit('raze')"><DigPic of="own:raze" :size="2" :max="34" /><span>Take down</span></button>
       <button class="push close" aria-label="Close" @click="emit('close')">✕</button>
     </nav>
-    <p class="how">{{ waits ? 'The night waits while you choose. ' : '' }}Pick something and draw it in the light. Whoever stands near it does the work.</p>
+    <p class="how">{{ waits ? 'Everything waits while you choose. ' : '' }}Pick something and draw it in the light. Whoever stands near it does the work.</p>
     <ul>
       <li v-for="{ id, known, can, cost, needs, fresh: isNew } in list" :key="id">
         <button class="push" :disabled="!known" :class="{ poor: known && !can }" @click="emit('pick', id)">

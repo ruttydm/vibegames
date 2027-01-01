@@ -6,18 +6,26 @@ import { GUNS, MAPS } from './rules'
 /** The notebook: everybody you met, every golden gun and every deed, for as long as this browser remembers. */
 const emit = defineEmits<{ close: [] }>()
 const book = open()
+const el = useTemplateRef('el')
+onMounted(() => el.value?.focus())
 const chapter = ref<(typeof CHAPTERS)[number]['id']>('deeds')
 const entries = computed(() => CHAPTERS.find(({ id }) => id === chapter.value)!.entries as readonly Entry[])
 const count = (list: readonly Entry[]) => list.filter(entry => done(book, entry)).length
+/** What the picture of a deed shows */
+const DEED: Record<string, string> = {
+  first: 'lamp', tenth: 'built:bell', hundred: 'own:moon', dug: 'own:ditch', dug2: 'weapon:spade', built: 'fence', mended: 'own:spot', buried: 'grave:shut', burned: 'own:fire', felled: 'zed:villager', felled2: 'zed:butcher',
+  spaded: 'weapon:spade', shocked: 'turret:coil', heated: 'weapon:burner', trapped: 'own:jaws', raked: 'own:rake', slung: 'turret:catapult', water: 'own:water', oil: 'own:oil', soup: 'built:kitchen', teethOut: 'own:moon',
+  crates: 'own:card', lifted: 'own:heart', dog: 'dog:', friend: 'zed:friend', habit: 'own:pair', closed: 'own:dynamite', closed2: 'grave:shut', boss: 'zed:ploughman', bosses: 'zed:mayor', won: 'zed:landlord', petrol: 'own:petrol', alarm: 'own:alarm', lie: 'person:0'
+}
 const picture = (entry: Entry) => {
   const [kind, id = ''] = entry.id.split(':') as [string, string?]
-  return kind === 'met' ? `zed:${id}` : kind === 'gold' ? `weapon:${GUNS.find(gun => gun.id === id)!.id}` : kind === 'card' ? 'own:moon' : 'own:tooth'
+  return kind === 'met' ? `zed:${id}` : kind === 'gold' ? `weapon:${GUNS.find(gun => gun.id === id)!.id}` : kind === 'card' ? 'own:moon' : DEED[kind] ?? 'own:tooth'
 }
 const best = MAPS.filter(({ id }) => book.best[id]).map(({ id, name }) => `${name}: night ${book.best[id]}`).join('. ')
 </script>
 
 <template>
-  <section class="shelf panel" aria-label="Notebook">
+  <section ref="el" class="shelf panel" role="dialog" aria-label="Notebook" tabindex="-1">
     <header>
       <h2>Notebook</h2>
       <p>{{ best ? best + '.' : 'Empty, for now.' }}</p>

@@ -5,13 +5,16 @@ import type { Choice } from './words'
 /** Three cards, of which you take one. */
 defineProps<{ hand: Choice[]; more: number; waits: boolean; keys: boolean }>()
 const emit = defineEmits<{ take: [n: number]; close: [] }>()
+/** The panel gets the focus and not the first card, or the space bar would pick it for you. */
+const el = useTemplateRef('el')
+onMounted(() => el.value?.focus())
 </script>
 
 <template>
-  <section class="picks panel" aria-label="Pick a card">
+  <section ref="el" class="picks panel" role="dialog" :aria-modal="waits" aria-label="Pick a card" tabindex="-1">
     <header>
       <h2>Pick one</h2>
-      <p>{{ waits ? 'The night waits for you.' : 'The night goes on. You can also pick later.' }}{{ more ? ` ${more} more after this.` : '' }}</p>
+      <p>{{ waits ? 'Everything waits for you.' : 'The others go on. You can also pick later.' }}{{ more ? ` ${more} more after this.` : '' }}</p>
       <button v-if="!waits" class="push" aria-label="Later" @click="emit('close')">✕</button>
     </header>
     <ol>

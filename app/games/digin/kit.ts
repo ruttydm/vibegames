@@ -33,6 +33,8 @@ export const grave = (open: boolean) => pic(`gr${open}`, [20, 28, 20, 5], (c) =>
 // ---- turrets
 export const TURRET: Record<string, [[number, number, number, number], (c: Ctx) => void]> = {
   nest: [[14, 26, 20, 2], (c) => { put(c, bags(3, 1), 0, 0); rect(c, -3, -19, 7, 5, WOOD); rect(c, -3, -19, 7, 1, PL); rect(c, 4, -18, 12, 2, SD); rect(c, 4, -18, 12, 1, SL); blob(c, 1, -21, 2, 2, RED); rect(c, -5, -14, 10, 2, WD) }],
+  /** The same without its gun, which the picture points itself */
+  mount: [[14, 26, 20, 2], (c) => { put(c, bags(3, 1), 0, 0); rect(c, -3, -19, 7, 5, WOOD); rect(c, -3, -19, 7, 1, PL); blob(c, 0, -21, 2, 2, RED); rect(c, -5, -14, 10, 2, WD) }],
   coil: [[12, 38, 12, 2], (c) => { rect(c, -7, -5, 14, 5, SD); rect(c, -7, -5, 14, 1, STEEL); poly(c, [-4, -5, -2, -26, 2, -26, 4, -5], '#3c3554'); for (let y = -23; y < -5; y += 4) { rect(c, -5, y, 10, 2, '#d98b45'); rect(c, -5, y, 10, 1, '#ffb56a') } blob(c, 0, -29, 7, 5, STEEL); blob(c, 1, -30, 4, 2, PAPER); for (const w of [-1, 1]) { line(c, w * 6, -30, w * 9, -33, LIVE); line(c, w * 9, -33, w * 8, -27, LIVE) } }],
   hose: [[16, 32, 18, 2], (c) => { for (const x of [-9, 7]) rect(c, x, -14, 2, 14, WOOD); line(c, -8, -2, 7, -12, WD); rect(c, -11, -28, 22, 14, '#4a6fa0'); rect(c, -11, -28, 22, 2, '#7ba0cc'); for (const y of [-23, -18]) rect(c, -11, y, 22, 1, '#304a70'); rect(c, 10, -20, 7, 3, SD); rect(c, 16, -21, 2, 5, GOLD) }],
   flame: [[12, 22, 20, 2], (c) => { blob(c, -4, -8, 7, 8, RED); rect(c, -8, -12, 2, 7, '#ff8160'); rect(c, -6, -18, 4, 3, GOLD); line(c, 2, -8, 9, -14, SD, 3); rect(c, 9, -16, 8, 4, STEEL); rect(c, 9, -16, 8, 1, SL); rect(c, 17, -15, 2, 2, FIRE) }],

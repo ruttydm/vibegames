@@ -9,16 +9,19 @@ const SIGNS: Record<string, string> = {
 }
 export const sign = (habit: number) => SIGNS[HABITS[habit]!.id]!
 
+/** What a gun wants to have around before it turns golden. Everybody has a first lamp, so that takes another. */
+export const wants = (gun: typeof GUNS[number]) => gun.built === 'lamp' ? 'a second lamp' : `a ${PARTS[P[gun.built]!]!.name.toLowerCase()}`
+
 export interface Choice { image: string; tag: string; name: string; text: string; more?: string; gold?: boolean }
 /** What a card says. See `deal()` in the engine for the numbers. */
 export function choice(game: Dig, c: Crew, [what = 6, which = 0, extra = 0]: number[]): Choice {
   const gun = GUNS[which], own = c.guns.find(({ k }) => k === which)
-  if (what === 1) return { image: `weapon:${gun!.id}`, tag: 'New gun', name: gun!.name, text: gun!.what, more: `Golden with a ${PARTS[P[gun!.built]!]!.name.toLowerCase()}` }
+  if (what === 1) return { image: `weapon:${gun!.id}`, tag: 'New gun', name: gun!.name, text: gun!.what, more: `Golden with ${wants(gun!)}` }
   if (what === 2) {
     const rank = (own?.rank ?? 1) + 1
     return extra
       ? { image: `weapon:${gun!.id}`, tag: `${gun!.name}, rank 3`, name: gun!.sides[extra - 1]!, text: 'Pick a side. It hits a third harder too.' }
-      : { image: `weapon:${gun!.id}`, tag: 'Better gun', name: `${gun!.name}, rank ${rank}`, text: rank === 4 ? 'Hits harder, and reaches a little farther.' : 'Hits harder, and a little quicker.', more: rank === 5 ? `Then: a boss gift and a ${PARTS[P[gun!.built]!]!.name.toLowerCase()}` : undefined }
+      : { image: `weapon:${gun!.id}`, tag: 'Better gun', name: `${gun!.name}, rank ${rank}`, text: rank === 4 ? 'Hits harder, and reaches a little farther.' : 'Hits harder, and a little quicker.', more: rank === 5 ? `Then: a boss gift and ${wants(gun!)}` : undefined }
   }
   if (what === 3) {
     const habit = HABITS[which]!, pair = PAIRS.find(({ a, b }) => (a === habit.id && game.crew.some(o => game.habit(o, b))) || (b === habit.id && game.crew.some(o => game.habit(o, a))))
@@ -78,6 +81,12 @@ export function aimFor(game: Dig, me: number, what: number) {
   return best
 }
 
+/** Who got you down, and what would have helped: `A Paperboy got you. The spade, or wire.` */
+export function culprit(game: Dig, me: number): string {
+  const c = game.crew[me], kind = c && DEAD[c.felled]
+  if (!kind) return ''
+  return `${/^(The|Old) /.test(kind.name) ? kind.name : `${/^[AEIOU]/.test(kind.name) ? 'An' : 'A'} ${kind.name}`} got you. ${kind.answer}`
+}
 /** How it ended, in a few words */
 export function ending(game: Dig): { title: string; text: string } {
   const nights = game.night - (game.phase === 'over' ? 1 : 0), many = nights === 1 ? 'one night' : `${nights} nights`

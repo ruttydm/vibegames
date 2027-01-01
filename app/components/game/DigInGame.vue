@@ -18,7 +18,7 @@ import { CARDS, DEAD, MAPS, P, PARTS, RATE, STUFF, T, THROWS, VERSION, W, type T
 import { groans, noise } from '~/games/digin/sounds'
 import { aims, complaint, draft, isLine, RAZE, Trowel } from '~/games/digin/trowel'
 import { map, NightView } from '~/games/digin/view'
-import { aimFor, ending, heard as heardTips, tip } from '~/games/digin/words'
+import { aimFor, culprit, ending, heard as heardTips, tip } from '~/games/digin/words'
 
 const emit = defineEmits<{ exit: [] }>()
 const { playerName, initPlayer } = usePlayer()
@@ -53,17 +53,19 @@ const line = ref('')
 const banner = shallowRef<{ id: number; title: string; text: string; bad?: boolean }>()
 const moan = ref('')
 const victory = ref(false)
-const outcome = shallowRef<ReturnType<typeof ending> & ReturnType<typeof sums> & { news: string[] }>()
+const spoils = shallowRef<ReturnType<typeof sums>>()
+const outcome = shallowRef<ReturnType<typeof ending> & ReturnType<typeof sums> & { news: string[]; by: string }>()
 const desk = shallowRef<Desk>()
 const sticks = shallowRef<{ x: number; y: number; dx: number; dy: number }[]>([])
 
 let game: Dig | undefined, view: NightView | undefined, ahead: Ahead | undefined, trowel: Trowel | undefined
 let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0, said = 0, hinted = 0, groaned = 0, moved = 0, moaned = 0, bannered = 0
-let sent = '', walking = 0, late = false, banked: Record<string, number> = {}, news: string[] = []
+let noted = '', sent = '', walking = 0, late = false, banked: Record<string, number> = {}, news: string[] = []
 let pending: [number, Order][] = []
 let hover: { x: number; y: number } | undefined
 let walkPad: number | undefined
 const hands = new Hands()
+let solo = false
 const seen = new Set<number>()
 
 const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone: play, done, order, advance, part, settled, start: startRoom, settle } = useBattle<Setup, Order>('digin', {
@@ -89,9 +91,10 @@ const plays = usePlays()
 const playing = computed(() => phase.value === 'play')
 const dealt = computed(() => JSON.stringify(desk.value?.hand ?? ''))
 /** Alone the cards open by themselves, and so they do by day. At night with friends you open them when you dare. */
-const choosing = computed(() => playing.value && !tv && !!desk.value?.hand && dealt.value !== taken.value && !tool.value && !panel.value && (!online.value || picking.value || desk.value.day))
+const choosing = computed(() => playing.value && !tv && !victory.value && !!desk.value?.hand && dealt.value !== taken.value && !tool.value && !panel.value && (!online.value || picking.value || desk.value.day))
 /** Alone, everything waits while you read. */
-const waits = computed(() => !online.value && (choosing.value || panel.value === 'build' || panel.value === 'book'))
+const waits = computed(() => !online.value && (choosing.value || victory.value || panel.value === 'build' || panel.value === 'book'))
+watch(waits, on => plays.rest('digin', on))
 const inks = computed(() => room.value?.people.map((_, i) => COAT[i % 4]![0]) ?? [])
 
 onMounted(() => {
@@ -122,6 +125,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   store()
   halt()
+  plays.rest('digin', false)
   window.removeEventListener('keydown', keydown)
   window.removeEventListener('keyup', keyup)
   window.removeEventListener('blur', drop)
@@ -147,13 +151,18 @@ function remember() {
 function start() {
   if (room.value) return startRoom()
   keep(undefined)
-  play({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, HELPERS), people: 1, setup: { ...setup }, team: 0, key: '' })
+  byMyself({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], setup.bots, HELPERS), people: 1, setup: { ...setup }, team: 0, key: '' })
+}
+/** Only what begins here is kept in this browser. A night with others never is, not even while you leave it. */
+function byMyself(round: RoundStart<Setup>) {
+  play(round)
+  solo = true
 }
 /** Back to where you left. */
 function carry() {
   const { value: old } = run
   if (!old) return
-  play({ seed: 1, names: rollCall([playerName.value], old.setup.bots, HELPERS), people: 1, setup: old.setup, team: 0, key: '', state: old.state } as RoundStart<Setup>)
+  byMyself({ seed: 1, names: rollCall([playerName.value], old.setup.bots, HELPERS), people: 1, setup: old.setup, team: 0, key: '', state: old.state } as RoundStart<Setup>)
   banked = { ...old.banked }
 }
 function begin(round: RoundStart<Setup>, returning = false) {
@@ -165,6 +174,7 @@ function begin(round: RoundStart<Setup>, returning = false) {
   late = returning || !!round.state
   banked = late ? { ...next.counts } : {}
   news = []
+  noted = ''
   ahead = tv ? undefined : new Ahead(me)
   panel.value = ''
   tool.value = 0
@@ -193,6 +203,7 @@ function begin(round: RoundStart<Setup>, returning = false) {
 function halt() {
   cancelAnimationFrame(frame)
   game = undefined
+  solo = false
   view = ahead = trowel = undefined
   hover = undefined
   pending = []
@@ -308,12 +319,18 @@ function heard(item: News, now: number) {
   const [what, , , a = 0] = item
   if (what === 'dawn') {
     record()
-    if (!online.value) store()
+    store()
   } else if (what === 'lost') return finish()
   else if (what === 'won') {
     record()
-    victory.value = true
-    if (!tv) plays.end({ won: true, score: game.night })
+    if (tv) announce('The ground is yours', 'The Landlord is down, and the last grave is closed.')
+    else {
+      victory.value = true
+      tool.value = 0
+      panel.value = ''
+      spoils.value = sums(game, me)
+      plays.end({ won: true, score: game.night })
+    }
   }
   if (behind.value) return
   view?.tell(item, now)
@@ -328,8 +345,7 @@ function heard(item: News, now: number) {
     }
     case 'dawn':
       announce('Morning', `You made it through night ${item[1]}`)
-      if (wide.value && !tv && !tool.value && !online.value) panel.value = 'night'
-      else if (wide.value && !tv && !tool.value) panel.value ||= 'night'
+      if (wide.value && !tv && !tool.value && !victory.value) panel.value = online.value ? panel.value || 'night' : 'night'
       break
     case 'boss': announce(DEAD[a]!.name, DEAD[a]!.answer, true); break
     case 'bossdown': announce(`${DEAD[a]!.name} is down`, 'What was left behind hangs on your guns'); break
@@ -347,10 +363,15 @@ function heard(item: News, now: number) {
 }
 /** A hint when it helps, and each only once in this browser. */
 function coach(now: number) {
-  if (!game || tv || now < hinted || line.value || choosing.value) return
+  if (!game || tv || now < hinted || line.value || banner.value || choosing.value || desk.value?.down) return
   hinted = now + 900
   const hint = tip(game, me, touch.value)
-  if (!hint) return
+  if (!hint) {
+    // What is new in the notebook can wait until there is nothing to learn.
+    if (noted) tell(noted)
+    noted = ''
+    return
+  }
   heardTips.add(hint[0])
   if (told(hint[0])) return
   tell(hint[1])
@@ -361,11 +382,11 @@ function record() {
   if (!game || tv) return
   const fresh = bank(game, banked)
   news.push(...fresh)
-  if (fresh.length) tell(`In your notebook: ${fresh[0]}${fresh.length > 1 ? `, and ${fresh.length - 1} more` : ''}.`)
+  if (fresh.length) noted = `In your notebook: ${fresh[0]}${fresh.length > 1 ? `, and ${fresh.length - 1} more` : ''}.`
 }
 /** Alone, a stay can go on another day. */
 function store() {
-  if (!game || online.value || tv || phase.value === 'setup' || game.phase === 'over') return
+  if (!game || !solo || phase.value === 'setup' || game.phase === 'over') return
   record()
   keep({ version: VERSION, setup: game.setup, state: game.save(), banked, night: game.night, map: game.setup.map, hard: game.setup.hard })
 }
@@ -381,14 +402,15 @@ function finish() {
   stopSong()
   // Whoever stayed after the Landlord has won already.
   done({ ...!game.won && { won: false }, score: game.night })
-  if (!online.value) keep(undefined)
+  if (solo) keep(undefined)
   playSfx('digin.lost')
-  outcome.value = { ...ending(game), ...sums(game, me), news: [...new Set(news)] }
+  outcome.value = { ...ending(game), ...sums(game, me), news: [...new Set(news)], by: culprit(game, me) }
 }
 
 /** After the Landlord it goes on for as long as you like. */
 function stay() {
   victory.value = false
+  if (wide.value && desk.value?.day) panel.value = 'night'
   plays.begin('digin')
 }
 function toSetup() {
@@ -475,6 +497,15 @@ function toss(what: number, at?: { x: number; y: number }) {
   const { x, y } = at ?? aimFor(game, me, what)
   command({ t: [what, Math.min(W - 1, Math.max(0, x)), Math.min(W - 1, Math.max(0, y))] })
   armed.value = -1
+}
+/** Cards can wait, and come back when you ask for them. */
+function later() {
+  picking.value = false
+  taken.value = dealt.value
+}
+function pickUp() {
+  taken.value = ''
+  picking.value = true
 }
 function choose(n: number) {
   if (!choosing.value || !game) return
@@ -633,7 +664,7 @@ function keydown(event: KeyboardEvent) {
   switch (code) {
     case 'KeyB': return tool.value ? putAway() : toggle('build')
     case 'KeyN': return toggle('book')
-    case 'KeyC': if (desk.value?.cards) picking.value = !picking.value; return
+    case 'KeyC': return !desk.value?.cards ? undefined : choosing.value ? later() : pickUp()
     case 'KeyX': return tool.value === RAZE ? putAway() : take(RAZE)
     case 'KeyG': return desk.value?.grave ? toss(T.dynamite!) : undefined
     case 'KeyF': return turnAuto()
@@ -677,14 +708,15 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
     <canvas ref="canvas" class="ground" :class="{ busy: tool || armed >= 0 }" role="img" :aria-label="`${MAPS[game?.setup.map ?? setup.map]!.name}, ${desk?.day ? 'by day' : 'at night'}`" @pointerdown="press" @pointermove="slide" @pointerup="release" @pointercancel="cancel" @pointerleave="leave" @wheel.prevent="wheel" @contextmenu.prevent />
 
     <template v-if="desk">
-      <div class="teeth" role="progressbar" aria-label="Teeth for the next card" :aria-valuenow="Math.round(desk.teeth * 100)"><i :style="{ width: desk.teeth * 100 + '%' }" /><DigPic of="own:tooth" :size="1" /></div>
+      <div class="teeth" role="progressbar" aria-label="Teeth for the next card" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(desk.teeth * 100)"><i :style="{ width: desk.teeth * 100 + '%' }" /><DigPic of="own:tooth" :size="1" /></div>
       <div class="top">
         <ul class="stuff" aria-label="What you have">
           <li v-for="(n, s) in desk.stock" :key="s" :title="STUFF[s]" :class="{ none: !n }"><DigPic :of="`own:${STUFF[s]}`" :size="2" :max="30" /><b>{{ n }}</b><small v-if="desk.load[s]">+{{ desk.load[s] }}</small><span class="sr-only">{{ STUFF[s] }}</span></li>
+          <li v-if="!tv" class="bite" title="Teeth for the next card"><DigPic of="own:tooth" :size="2" :max="24" /><b>{{ desk.bite }}</b><span class="sr-only">teeth for the next card</span></li>
         </ul>
         <p class="night"><b>{{ desk.day ? `Before night ${desk.night}` : desk.last ? 'The last night' : `Night ${desk.night}` }}</b><span v-if="!desk.day">{{ desk.left }} left</span><span v-else-if="tv">{{ desk.ready }} of {{ desk.people }} ready</span><span v-if="desk.card">{{ desk.card.name }}</span></p>
         <div class="corner">
-          <button v-if="!tv && !touch" class="push" aria-label="Notebook" title="Notebook (N)" @click="toggle('book')"><DigPic of="own:book" :size="1" /></button>
+          <button v-if="!tv" class="push" aria-label="Notebook" title="Notebook (N)" @click="toggle('book')"><DigPic of="own:book" :size="1" /></button>
           <button v-if="!online && !tv" class="push" aria-label="Pause" title="Pause (P)" @click="pause"><i class="bars" /></button>
         </div>
       </div>
@@ -715,7 +747,7 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
 
       <div v-if="banner && !choosing" :key="banner.id" class="banner" :class="{ bad: banner.bad }" role="status"><b>{{ banner.title }}</b><span>{{ banner.text }}</span></div>
       <p v-if="line && playing && !choosing && !away && !behind && (!panel || (panel === 'night' && wide))" class="words letter" role="status">{{ line }}</p>
-      <p v-if="desk.down && playing && !tv" class="downed"><b>You are down</b>{{ desk.crew.length > 1 ? 'Crawl to a friend: whoever stands next to you pulls you up.' : 'Hold on, the dog is coming. It does this once a night.' }}</p>
+      <p v-if="desk.down && playing && !tv" class="downed"><b>You are down</b><span v-if="desk.by">{{ desk.by }}</span>{{ desk.crew.length > 1 ? 'Crawl to a friend: whoever stands next to you pulls you up.' : 'Hold on, the dog is coming. It does this once a night.' }}</p>
 
       <template v-if="!tv && playing">
         <div class="base">
@@ -737,7 +769,7 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
               </button>
             </div>
             <button v-if="desk.grave" class="push red main" title="Close this grave (G)" @click="toss(T.dynamite!)"><DigPic of="own:dynamite" :size="2" :max="34" /><span>Close it</span></button>
-            <button v-if="desk.cards && !choosing" class="push gold main pick" title="Pick a card (C)" @click="picking = true"><DigPic of="own:card" :size="2" :max="34" /><span>Pick{{ desk.cards > 1 ? ` ×${desk.cards}` : '' }}</span></button>
+            <button v-if="desk.cards && !choosing" class="push gold main pick" title="Pick a card (C)" @click="pickUp"><DigPic of="own:card" :size="2" :max="34" /><span>Pick{{ desk.cards > 1 ? ` ×${desk.cards}` : '' }}</span></button>
             <button v-if="desk.day" class="push main" :class="{ gold: desk.mine < 0 && panel !== 'night' }" :aria-expanded="panel === 'night'" title="Who comes tonight, and the bell" @click="toggle('night')"><DigPic of="built:bell" :size="2" :max="34" /><span>{{ open ? `${desk.clock} s` : 'Tonight' }}</span><i v-if="desk.guests.some(guest => guest.fresh) || desk.tonight >= 0" class="dot" /></button>
             <button v-else class="push main" :class="{ gold: desk.hold }" :aria-pressed="desk.hold" title="Hold your fire (Space)" @click="hold"><DigPic of="own:hold" :size="2" :max="34" /><span>{{ desk.hold ? 'Holding' : 'Hold' }}</span></button>
           </div>
@@ -747,8 +779,8 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
         <template v-else><div v-for="(stick, n) in sticks" :key="n" class="stick" :style="{ left: stick.x + 'px', top: stick.y + 'px' }"><i :style="{ translate: `${stick.dx}px ${stick.dy}px` }" /></div></template>
 
         <DigNight v-if="panel === 'night' && desk.day" class="nightly" :night="desk.night" :guests="desk.guests" :boss="desk.tonight" :offer="desk.offer" :mine="desk.mine" :ready="desk.ready" :people="desk.people" :clock="desk.clock" :closing="!!open" :graves="desk.graves" :all="desk.all" :keys="!touch" @ring="ring" @close="panel = ''" />
-        <DigBuild v-if="panel === 'build'" :pieces="desk.pieces" :tab="tab" :stock="desk.stock" :night="desk.night" :waits="!online" @tab="tab = $event" @pick="take" @raze="take(RAZE)" @close="shut" />
-        <DigCards v-if="choosing && desk.hand" :key="dealt" :hand="desk.hand" :more="desk.cards - 1" :waits="!online" :keys="!touch" @take="choose" @close="picking = false; taken = dealt" />
+        <DigBuild v-if="panel === 'build'" :pieces="desk.pieces" :tab="tab" :stock="desk.stock" :waits="!online" @tab="tab = $event" @pick="take" @raze="take(RAZE)" @close="shut" />
+        <DigCards v-if="choosing && desk.hand" :key="dealt" :hand="desk.hand" :more="desk.cards - 1" :waits="!online" :keys="!touch" @take="choose" @close="later" />
         <DigBook v-if="panel === 'book'" @close="panel = ''" />
       </template>
       <BattleNotes v-if="!tv && playing" :away="away" :behind="behind" :relieved="relieved" :lost="false" :open="!!open" :alone="!online" gone="" yours="The computer dug for you while you were away. It’s yours again." />
@@ -774,6 +806,7 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
     </PlayCard>
     <PlayCard v-else-if="victory && playing && !tv" over title="The ground is yours">
       <p>The last grave is closed, and the Landlord is under it. New ones will open tonight, if you like it here.</p>
+      <dl v-if="spoils" class="sums"><div v-for="[name, n] in spoils.rows.slice(0, 8)" :key="name"><dt>{{ name }}</dt><dd>{{ n.toLocaleString('en') }}</dd></div></dl>
       <template #actions>
         <Button icon="mdi:shovel" @click="stay">Stay a while</Button>
         <Button variant="line" @click="emit('exit')">Go home</Button>
@@ -781,6 +814,7 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
     </PlayCard>
     <PlayCard v-else-if="phase === 'over' && outcome" over :title="outcome.title">
       <p>{{ outcome.text }}</p>
+      <p v-if="outcome.by && !tv">{{ outcome.by }}</p>
       <ul v-if="!tv" class="arms"><li v-for="gun in outcome.guns" :key="gun.id" :class="{ golden: gun.gold }"><DigPic :of="`weapon:${gun.id}`" :size="1" /><span class="sr-only">{{ gun.name }}, rank</span>{{ gun.rank }}</li></ul>
       <dl class="sums"><div v-for="[name, n] in outcome.rows" :key="name"><dt>{{ name }}</dt><dd>{{ n.toLocaleString('en') }}</dd></div></dl>
       <p v-if="outcome.news.length" class="fresh"><b>New:</b> {{ outcome.news.slice(0, 6).join(', ') }}{{ outcome.news.length > 6 ? ' and more' : '' }}</p>

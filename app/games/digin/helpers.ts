@@ -3,7 +3,7 @@ import type { Crew, Dig } from './engine'
 import { flow, inside, NOWHERE } from './flow'
 import { MIDDLE } from './land'
 import { apart, COS, facing, far, floor, SIN, TURNS } from './math'
-import { BOARDS, CONCRETE, FULL, G, N, P, PARTS, PLANK, RATE, ROCK, SCRAP, SEA, STONE, THING_WANT, TRAPDOOR, W, WATER, WOOD } from './rules'
+import { BOARDS, CONCRETE, FULL, G, isBoss, N, P, PARTS, PLANK, RATE, ROCK, SCRAP, SEA, STONE, THING_WANT, TRAPDOOR, W, WATER, WOOD, Z } from './rules'
 
 /**
  * The computer's people. They do what anybody would do without being told: work on your plans, bury, gather, stand on the side
@@ -32,12 +32,14 @@ function path(g: Dig, from: number, to: number) {
 }
 export function go(g: Dig, c: Crew, to: number, near: number) {
   const here = g.at(c.x, c.y), d = far(to % W - here % W, floor(to / W) - floor(here / W))
-  if (!d && g.plan[to]) {
-    // Not on top of what they want to build
-    c.way = [1, -1, W, -W].map(d => to + d).filter(i => g.free(i) && !g.plan[i]).slice(0, 1)
+  const aside = (i: number) => far(i % W + 0.5 - c.x, floor(i / W) + 0.5 - c.y)
+  if (g.plan[to] && (!d || (PARTS[g.plan[to]!]!.solid && aside(to) < 1))) {
+    // Not on top of what they want to build, nor half over it
+    const out = [1, -1, W, -W].filter(d => g.free(to + d) && !g.plan[to + d]).sort((a, b) => aside(to + a) - aside(to + b) || a - b)[0]
+    c.way = out === undefined ? [] : g.free(to + out * 2) ? [to + out, to + out * 2] : [to + out]
     return
   }
-  if (d <= near) {
+  if (d <= near || (g.plan[to] && near > 1 && aside(to) < 1.75)) {
     c.way = []
     c.walk = 0
     return
@@ -99,7 +101,7 @@ export function helper(g: Dig, c: Crew, me: number) {
   let goal = -1, least = 999, near = 1.6
   for (let i = W; i < N - W; i++) if (g.plan[i]) {
     const d = here(i) + others.filter(o => o.bot && far(o.x - i % W, o.y - floor(i / W)) < 2).length * 4
-    if (d < least && (day || (g.lit[i] && d < 9))) [least, goal] = [d, i]
+    if (d < least && (day || ((g.lit[i] || g.plan[i] === P.lamp) && d < 9))) [least, goal] = [d, i]
   }
   if (goal < 0) for (const t of g.things) {
     const k = g.kind[t]!, d = here(t)
@@ -120,6 +122,9 @@ export function helper(g: Dig, c: Crew, me: number) {
       const crank = g.things.find(t => g.kind[t] === P.crank && !others.some(o => far(o.x - t % W - 0.5, o.y - floor(t / W) - 0.5) < 1.7) && far(t % W - MIDDLE, floor(t / W) - MIDDLE) < 9)
       if (crank !== undefined && n) goal = crank
       near = 0.9
+      // The Organist never comes closer, so somebody has to go out there once it gets quiet.
+      const player = g.queue.length || c.hp < c.max * 0.6 ? undefined : g.dead.find(z => z.k === Z.organist)
+      if (player && g.dead.filter(z => !isBoss(z.k) && far(z.x - c.x, z.y - c.y) < 6).length < 4) [goal, near] = [g.at(player.x, player.y), 6]
     }
     go(g, c, goal, near)
     return follow(g, c)
@@ -191,10 +196,18 @@ export function blueprint(g: Dig): Want[] {
   list.push(['power', -2, -2], ['coil', 1, 3], ['coil', -1, -3], ['flame', -1, 3], ['mortar', 1, -3], ['catapult', 2, 1], ['ear', -2, 1], ['net', 0, -3], ['search', 3, -1], ['gram', 0, 5])
   return list
 }
+/** Without any light nobody can build, so a helper sees to that first, by day and by night: in the old place, or else right beside somebody. */
+export function relight(g: Dig, team: number) {
+  if (g.plan.includes(P.lamp!)) return
+  const spots = [MIDDLE * W + MIDDLE, ...g.crew.filter(c => !c.down).flatMap(c => [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([x, y]) => g.at(c.x + x!, c.y + y!)))]
+  const spot = spots.find(i => !g.refusal(i, P.lamp!))
+  if (spot !== undefined) g.want(spot, P.lamp!, 0, team)
+}
 /** Plans whatever comes next and can be paid. */
 export function architect(g: Dig, team: number, list = blueprint(g)) {
   let plans = 0
   for (let i = 0; i < N; i++) if (g.plan[i]) plans++
+  if (g.darkness()) return
   for (const [id, x, y, dir] of list) {
     if (plans > 14) return
     const i = (MIDDLE + y) * W + MIDDLE + x, part = P[id]!

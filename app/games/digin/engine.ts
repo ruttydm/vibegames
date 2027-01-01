@@ -1,7 +1,7 @@
 import type { Beat } from '../battle'
 import { fire, shots, traps, turrets, zones } from './arms'
 import { flow, inside, NOWHERE } from './flow'
-import { architect, helper } from './helpers'
+import { architect, helper, relight } from './helpers'
 import { crowd, fell, rise } from './horde'
 import { EBB, FLOOD, grow, MIDDLE, type Grave } from './land'
 import { clamp, COS, facing, far, floor, pack, SIN, TURNS, unpack } from './math'
@@ -35,7 +35,7 @@ export type Order =
   /** Hold your fire */
   | { h: boolean }
 
-export interface Weapon { k: number; rank: number; side: number; gift: number; gold: boolean; ammo: number; cool: number; count: number }
+export interface Weapon { k: number; rank: number; side: number; gift: number; gold: boolean; ammo: number; cool: number; count: number; felled: number; hot: number }
 export interface Crew {
   who: number; bot: boolean; x: number; y: number; hp: number; max: number
   walk: number; aim: number; serial: number
@@ -49,10 +49,13 @@ export interface Crew {
   /** The cell they work on, and at what: 1 building, 2 mending, 3 burying, 4 gathering, 5 lifting */
   job: number; doing: number; gather: number
   still: number; run: number; grudge: number; bitten: number
+  /** What kind got them down, or -1 */
+  felled: number
+ 
   load: number[]
   kills: number; lifted: number; spent: boolean
   /** Shots that the second of the Twins still has to repeat */
-  echo: number[]
+  echo: [tick: number, gun: number, dir: number][]
   /** Only for the computer: the cells it still wants to walk, and how long until it thinks again */
   way: number[]; think: number
 }
@@ -63,6 +66,8 @@ export interface Body {
   /** Whatever this kind has to remember */
   a: number; b: number; c: number
   from: number; asleep: boolean; free: boolean; shock: number
+  /** Called up by somebody who can do that for ever, so there is nothing to earn */
+  poor?: boolean
 }
 /** Something on its way through the air */
 export interface Shot { k: string; x: number; y: number; dx: number; dy: number; left: number; harm: number; by: number; gun: number; a: number; b: number; hit: number[] }
@@ -175,6 +180,10 @@ export class Dig {
       this.bag[n] = this.bag[m]!
       this.bag[m] = other
     }
+    // The first one is somebody you can already have an answer to: no nets, mines or listening posts in the fifth night.
+    const early = this.bag.findIndex(k => k === Z.ploughman || k === Z.organist || k === Z.mayor), first = this.bag[0]!
+    this.bag[0] = this.bag[early]!
+    this.bag[early] = first
     this.light()
     this.muster()
     this.dusk()
@@ -215,7 +224,9 @@ export class Dig {
     return JSON.parse(JSON.stringify(state)) as Record<string, unknown>
   }
   private restore(state: Record<string, unknown>) {
-    const copy = JSON.parse(JSON.stringify(state))
+    const copy = JSON.parse(JSON.stringify(state)), kind = (value: unknown) => Array.isArray(value) ? 'list' : typeof value
+    // It may come out of a browser's storage, where anything can have happened to it.
+    if (copy.version !== VERSION || PLAIN.some(name => kind(copy[name]) !== kind(this[name])) || [...GRIDS.map(name => copy[name]), ...[copy.fields].flat()].some(text => typeof text !== 'string') || copy.fields.length !== this.fields.length) throw new Error('This is not a whole save')
     for (const name of PLAIN) (this as Record<string, unknown>)[name] = copy[name]
     for (const name of GRIDS) unpack(copy[name], this[name])
     for (const [i, text] of (copy.fields as string[]).entries()) unpack(text, this.fields[i]!)
@@ -225,19 +236,24 @@ export class Dig {
   // ---- People
 
   private born(i: number, bot: boolean): Crew {
-    return {
-      who: bot ? i % 3 : 0, bot, x: MIDDLE + [1, -1, 1.2, -1.2][i % 4]! * 1.5, y: MIDDLE + [1.6, 1.6, -1, -1][i % 4]!, hp: 100, max: 100, walk: 0, aim: 0, serial: 0, look: 16, down: false, lift: 0, under: -1,
-      guns: [this.gun(G.handgun!), this.gun(G.spade!)], habits: HABITS.map(() => 0), cards: [], ready: -1, hold: false, cool: 0, job: -1, doing: 0, gather: 0, still: 0, run: 0, grudge: -1, bitten: 0, load: [0, 0, 0, 0], kills: 0, lifted: 0, spent: false, echo: [], way: [], think: i
+    const c: Crew = {
+      who: 0, bot, x: MIDDLE + [1, -1, 1.2, -1.2][i % 4]! * 1.5, y: MIDDLE + [1.6, 1.6, -1, -1][i % 4]!, hp: 100, max: 100, walk: 0, aim: 0, serial: 0, look: 16, down: false, lift: 0, under: -1,
+      guns: [this.gun(G.handgun!), this.gun(G.spade!)], habits: HABITS.map(() => 0), cards: [], ready: -1, hold: false, cool: 0, job: -1, doing: 0, gather: 0, still: 0, run: 0, grudge: -1, bitten: 0, felled: -1, load: [0, 0, 0, 0], kills: 0, lifted: 0, spent: false, echo: [], way: [], think: i
     }
+    this.outfit(c, bot ? i % 3 : 0)
+    return c
   }
-  gun = (k: number): Weapon => ({ k, rank: 1, side: -1, gift: -1, gold: false, ammo: GUNS[k]!.ammo, cool: 0, count: 0 })
-  /** Somebody becomes who they want to be. */
-  become(c: Crew, who: number) {
+  gun = (k: number): Weapon => ({ k, rank: 1, side: -1, gift: -1, gold: false, ammo: GUNS[k]!.ammo, cool: 0, count: 0, felled: 0, hot: -99 })
+  private outfit(c: Crew, who: number) {
     const person = CREW[who]!
     c.who = who
     c.max = c.hp = person.hp
     c.guns = [this.gun(G.handgun!), this.gun(G.spade!)]
     if (person.gun) c.guns.push(this.gun(G[person.gun]!))
+  }
+  /** Somebody becomes who they want to be. */
+  become(c: Crew, who: number) {
+    this.outfit(c, who)
     this.light()
   }
   is = (c: Crew, who: string) => c.who === WHO[who]
@@ -305,6 +321,7 @@ export class Dig {
     this.link()
     if (this.tick % 15 === 0) this.currents()
     for (const [i, c] of this.crew.entries()) this.act(c, i)
+    if (this.tick % 30 === 0 && this.darkness() && this.crew.some(c => c.bot && !c.down)) relight(this, this.crew.findIndex(c => c.bot && !c.down))
     this.ways()
     if (this.phase === 'night') rise(this)
     crowd(this)
@@ -384,7 +401,7 @@ export class Dig {
       this.comfort(c, i)
       if (this.kind[i] === P.hatch && c.still === 4) this.dive(c, i)
     }
-    if (this.lit[i] && c.load.some(Boolean)) for (let n = 0; n < 4; n++) {
+    if (c.load.some(Boolean) && (this.lit[i] || this.darkness())) for (let n = 0; n < 4; n++) {
       this.stock[n]! += c.load[n]!
       c.load[n] = 0
     }
@@ -418,14 +435,14 @@ export class Dig {
     c.hp = Math.min(c.max, c.hp)
     if (floor(c.hp / 10) > floor(wasHp / 10)) this.say('heal', c.x, c.y)
   }
-  /** Guns fill by themselves in the light near a store. */
+  /** Guns fill by themselves in the light near a store, and three times slower while they fire. */
   private reload(c: Crew, i: number) {
     if (this.tick % 5 || c.down) return
     const store = this.lit[i] && (this.habit(c, 'arms') > 2 || this.close(P.store!, c.x, c.y, PARTS[P.store!]!.reach!))
     if (!store) return
     for (const gun of c.guns) {
       const most = this.holds(c, gun)
-      if (gun.ammo < most) gun.ammo = Math.min(most, gun.ammo + most / 34)
+      if (gun.ammo < most) gun.ammo = Math.min(most, gun.ammo + most / (this.tick - gun.hot < RATE ? 100 : 34))
     }
   }
   holds = (c: Crew, gun: Weapon) => GUNS[gun.k]!.ammo * (this.habit(c, 'mule') > 2 ? 1.5 : 1) * (1 + 0.15 * (gun.rank - 1))
@@ -491,7 +508,10 @@ export class Dig {
     } else if (this.kind[i] && this.hp[i]! < PARTS[this.kind[i]!]!.hp) {
       c.doing = 2
       this.hp[i] = Math.min(PARTS[this.kind[i]!]!.hp, this.hp[i]! + Math.ceil(speed * 1.2))
-      if (this.load[i]! < 0) this.load[i] = Math.min(0, this.load[i]! + 6)
+      if (this.load[i]! < 0) {
+        this.load[i] = Math.min(0, this.load[i]! + 6)
+        if (!this.load[i] && this.kind[i] === P.lamp) this.light()
+      }
       this.count('mended')
     } else if (this.load[i]! < 0 && this.kind[i] === P.lamp) {
       // A lamp that somebody blew out
@@ -589,7 +609,7 @@ export class Dig {
     const it = PARTS[part]
     if (!it || part < 1 || !inside(i % W, floor(i / W)) || i % W < 2 || i % W > W - 3) return 'Not here.'
     if (!this.known(part)) return `From night ${it.night}.`
-    if (!this.lit[i] && !(part === P.lamp && this.glow(i))) return 'Too dark. Put a lamp closer.'
+    if (!this.lit[i] && !(part === P.lamp && (this.glow(i) || (this.darkness() && this.near(i % W + 0.5, floor(i / W) + 0.5, 6))))) return this.darkness() ? 'No lamp left. Put a new one close to you first.' : 'Too dark. Put a lamp closer.'
     const k = this.kind[i]!, hole = this.hole[i]!, x = i % W, y = floor(i / W)
     if (this.plan[i]) return 'Somebody is already busy here.'
     if (this.graves.some(grave => grave.open && far(grave.x - x, grave.y - y) < 5)) return 'Too close to a grave.'
@@ -615,6 +635,10 @@ export class Dig {
     if (k) return it.solid && it.tab === 'wall' && PARTS[k]!.solid && PARTS[k]!.tab === 'wall' && k !== part ? undefined : 'Something stands here.'
     if (it.wide && (PARTS[this.kind[i - 1]!]!.wide || PARTS[this.kind[i + 1]!]!.wide || PARTS[this.plan[i - 1]!]!.wide || PARTS[this.plan[i + 1]!]!.wide)) return 'These two need a cell between them.'
     return undefined
+  }
+  /** Not one lamp stands. Then the first new one may come anywhere near you, or nobody could ever build again. */
+  darkness() {
+    return !this.things.some(t => this.kind[t] === P.lamp)
   }
   /** A new lamp may stand a few cells outside the light. */
   private glow(i: number) {
@@ -914,6 +938,7 @@ export class Dig {
       return
     }
     c.hp = 0
+    c.felled = by
     c.down = true
     c.lift = 0
     c.load = [0, 0, 0, 0]
@@ -983,9 +1008,11 @@ export class Dig {
       }
       if (!close) continue
       if (day || d < 2) {
-        const real = far(close.x - x, close.y - y) || 1, v = Math.min(real, day ? 1.3 : 0.55)
-        tooth[0] = x += (close.x - x) / real * v
-        tooth[1] = y += (close.y - y) / real * v
+        const real = far(close.x - x, close.y - y), v = Math.min(real, day ? 1.3 : 0.55)
+        if (real > 0) {
+          tooth[0] = x += (close.x - x) / real * v
+          tooth[1] = y += (close.y - y) / real * v
+        }
         if (real < 0.7) {
           const double = this.habit(close, 'magpie') > 2 && this.rnd() < 0.25 ? 2 : 1
           this.teethSum += tooth[2]! * double
@@ -1026,8 +1053,33 @@ export class Dig {
     }
     this.crates = this.crates.filter(({ what }) => what >= 0)
   }
-  /** Three cards for one of the crew. A card is [what, which, extra]: 1 new gun, 2 a gun goes up, 3 a habit, 4 a gun turns into gold, 5 a gift, 6 a meal, 7 a load of stuff. */
+  /** A card for one of the crew. What is on it is only drawn when its turn comes, or two could offer the same. */
   deal(c: Crew) {
+    c.cards.push([])
+    this.tidy(c)
+  }
+  /** The first hand has to fit what they carry now. */
+  tidy(c: Crew) {
+    while (c.cards.length) {
+      const hand = c.cards[0]!
+      if (hand.length && hand.every(card => this.fits(c, card))) return
+      if (hand[0]?.[0] !== 5) return void (c.cards[0] = this.hand(c))
+      const again = this.bounty(c, hand[0][2]!)
+      if (again.length) return void (c.cards[0] = again)
+      c.cards.shift()
+    }
+  }
+  private fits(c: Crew, [what, which, extra]: number[]) {
+    const gun = c.guns.find(({ k }) => k === which)
+    if (what === 1) return !gun && c.guns.length < HANDS
+    if (what === 2) return !!gun && !gun.gold && gun.rank < RANKS && (gun.rank === 2) === !!extra
+    if (what === 3) return c.habits[which!] === extra! - 1 && (extra! > 1 || c.habits.filter(Boolean).length < HABIT_SLOTS)
+    if (what === 4) return !!gun && !gun.gold && gun.rank === RANKS && gun.gift >= 0
+    if (what === 5) return !!gun && !gun.gold && gun.gift < 0
+    return true
+  }
+  /** Three cards. A card is [what, which, extra]: 1 new gun, 2 a gun goes up, 3 a habit, 4 a gun turns into gold, 5 a gift, 6 a meal, 7 a load of stuff. */
+  private hand(c: Crew) {
     const pool: [number[], number][] = [], own = c.guns.map(({ k }) => k)
     for (const gun of c.guns) {
       if (gun.gold) continue
@@ -1049,7 +1101,7 @@ export class Dig {
       pool.splice(n, 1)
     }
     while (hand.length < 3) hand.push(hand.some(([what]) => what === 6) ? [7, 0, 0] : [6, 0, 0])
-    c.cards.push(hand)
+    return hand
   }
   /** Does the building stand that this gun wants to turn into gold? */
   golden(k: number) {
@@ -1058,7 +1110,7 @@ export class Dig {
   }
   choose(c: Crew, n: number) {
     const card = c.cards[0]?.[n]
-    if (!card) return
+    if (!card || !this.fits(c, card)) return
     c.cards.shift()
     const [what, which, extra] = card as [number, number, number], gun = c.guns.find(({ k }) => k === which)
     if (what === 1 && !gun && c.guns.length < HANDS) c.guns.push(this.gun(which))
@@ -1083,15 +1135,19 @@ export class Dig {
       this.stock[FUEL]! += 2
     }
     this.say('chose', c.x, c.y, what, which)
+    this.tidy(c)
   }
   /** A boss fell: everybody hangs what it carried on one of their guns. */
   gifts(boss: number) {
     const id = DEAD[boss]!.id, gift = GIFTS.findIndex(({ boss }) => boss === id)
     if (gift < 0) return
     for (const c of this.crew) {
-      const own = c.guns.filter(({ gift, gold }) => gift < 0 && !gold).sort((a, b) => b.rank - a.rank || a.k - b.k).slice(0, 3)
-      if (own.length) c.cards.unshift(own.map(({ k }) => [5, k, gift]))
+      const hand = this.bounty(c, gift)
+      if (hand.length) c.cards.unshift(hand)
     }
+  }
+  private bounty(c: Crew, gift: number) {
+    return c.guns.filter(({ gift, gold }) => gift < 0 && !gold).sort((a, b) => b.rank - a.rank || a.k - b.k).slice(0, 3).map(({ k }) => [5, k, gift])
   }
 
   // ---- What you throw
@@ -1157,11 +1213,21 @@ export class Dig {
   }
   private wake() {
     this.last = true
-    if (this.phase === 'day') this.dusk()
+    // He comes alone: whoever else would lead this night stays in bed.
+    if (this.phase === 'day') {
+      this.boss = -1
+      this.dusk()
+    }
     this.queue = []
     const { x, y } = this.graves[this.any(this.graves.length)]!
     this.spawn(Z.landlord!, x, y, 0)
     this.say('landlord', x, y)
+  }
+  /** One more of them, called up by a boss */
+  call(k: number, x: number, y: number) {
+    const z = this.spawn(k, x, y, 0)
+    z.poor = true
+    return z
   }
   spawn(k: number, x: number, y: number, from: number): Body {
     const kind = DEAD[k]!
@@ -1182,7 +1248,7 @@ export class Dig {
     this.boss = this.night % BOSS_EVERY === 0 ? this.bag[floor(this.night / BOSS_EVERY - 1) % this.bag.length]! : -1
     this.share()
     let left = points(this.night, this.heads, this.setup.hard) * (this.card === C.market ? 0.5 : 1) * (this.boss >= 0 ? 0.75 : 1)
-    const kinds = DEAD.map((kind, k) => ({ ...kind, k })).filter(({ from, id }) => from <= this.night && !(this.card === C.market && id === 'villager'))
+    const kinds = DEAD.map((kind, k) => ({ ...kind, k })).filter(({ from, id }) => from <= Math.min(98, this.night) && !(this.card === C.market && id === 'villager'))
     // Whoever is new comes for certain.
     for (const { k, points, from } of kinds) if (k !== Z.villager && from === this.night) {
       this.queue.push(k)
@@ -1239,6 +1305,7 @@ export class Dig {
       this.hole[i] = WATER
       this.fresh.add(i)
     }
+    if (this.card === C.frost) for (let i = 0; i < N; i++) if (this.hole[i] === WATER) this.freeze(i)
     for (const t of this.things) if (this.kind[t] === P.log) this.load[t] = 0
     for (const z of this.dead) z.asleep = false
     if (this.boss >= 0) {
@@ -1253,6 +1320,10 @@ export class Dig {
     }
     this.friends = []
     this.say('dusk', this.night)
+  }
+  freeze(i: number) {
+    this.ice[i] = RATE * 25
+    this.fresh.add(i)
   }
   /** Is the night over? */
   private watch() {
@@ -1290,6 +1361,7 @@ export class Dig {
       if (best && !this.lit[this.at(c.x, c.y)]) {
         c.guns.splice(c.guns.indexOf(best), 1)
         this.friends.push([this.crew.indexOf(c), best.k, best.rank, best.side, best.gift])
+        this.tidy(c)
       }
       c.x = lamp % W + 0.5
       c.y = floor(lamp / W) + 1.6
@@ -1309,6 +1381,7 @@ export class Dig {
     this.drop(this.night % 3 ? 0 : 1)
     for (let i = 0; i < N; i++) {
       this.heat[i]! >>= 1
+      if (this.ice[i]) this.fresh.add(i)
       this.ice[i] = this.fear[i] = 0
       // The fire goes out, and what it burned is gone.
       this.fire[i] = 0
@@ -1413,8 +1486,15 @@ export class Dig {
     this.won = true
     this.count('won')
     this.say('won')
-    for (const z of this.dead) if (z.hp > 0) this.hurt(z, 9999, -1, 3)
+    // Nobody survives him, not even those who sleep, dig or don't mind fire.
+    for (const z of this.dead) if (z.hp > 0) {
+      z.under = 0
+      z.asleep = false
+      this.hurt(z, 99999, -1, 3)
+      z.hp = 0
+    }
     this.queue = []
+    this.shots = []
   }
   /** Runs its course by itself: helpers for the picture and the tests */
   play = (beat: Beat<Order>) => this.step(beat)

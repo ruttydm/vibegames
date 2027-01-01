@@ -38,12 +38,10 @@ export function fire(g: Dig, c: Crew, me: number) {
   if (g.card === C.wind && g.phase === 'night') more -= 1
   if (aim >= 0) c.look = aim
   else if (c.walk) c.look = c.walk - 1
-  if (c.echo.length && g.tick >= c.echo[1]!) {
+  while (c.echo.length && g.tick >= c.echo[0]![0]) {
     // The other Twin does the same, a second later and half as hard.
-    const [, , k, dir] = c.echo as [number, number, number, number], gun = c.guns.find(gun => gun.k === k)
-    c.echo[0] = -1
-    if (gun) pull(g, c, me, gun, { x: x + COS[dir]! * 4, y: y + SIN[dir]! * 4 }, dir, more)
-    c.echo = []
+    const [, k, dir] = c.echo.shift()!, gun = c.guns.find(gun => gun.k === k)
+    if (gun && !c.down) pull(g, c, me, gun, { x: x + COS[dir]! * 4, y: y + SIN[dir]! * 4 }, dir, more, 0.5)
   }
   for (const gun of c.guns) {
     const it = GUNS[gun.k]!
@@ -63,11 +61,12 @@ export function fire(g: Dig, c: Crew, me: number) {
     if (aim < 0 && !c.walk) c.look = dir
     gun.cool += it.every * (1 - 0.06 * (gun.rank - 1)) * (gun.k === G.rifle && gun.side === 1 ? 0.6 : gun.k === G.elephant && gun.side === 0 ? 0.62 : 1) * (c.down ? 1.5 : 1)
     if (gun.cool < 0) gun.cool = 0
+    gun.hot = g.tick
     if (it.ammo) spend(g, c, gun)
     gun.count++
     pull(g, c, me, gun, z, dir, more)
-    if (g.is(c, 'twins') && !c.echo.length && it.every > 5) c.echo = [me, g.tick + RATE, gun.k, dir]
-    if (g.card === C.quiet && !it.quiet && g.phase === 'night' && !g.is(c, 'ringer') && g.tick % 3 === 0) for (const o of g.dead) if (!o.rage && far(o.x - x, o.y - y) < 12) o.rage = 20
+    if (g.is(c, 'twins')) c.echo.push([g.tick + RATE, gun.k, dir])
+    if (g.card === C.quiet && !it.quiet && g.phase === 'night' && !g.is(c, 'ringer')) for (const o of g.dead) if (!o.rage && far(o.x - x, o.y - y) < 12) o.rage = 20
   }
 }
 function spend(g: Dig, c: Crew, gun: Weapon) {
@@ -123,8 +122,8 @@ const shove = (g: Dig, z: Body, dx: number, dy: number, much: number) => {
 }
 
 /** One gun goes off. */
-function pull(g: Dig, c: Crew, me: number, gun: Weapon, z: { x: number; y: number }, dir: number, more: number) {
-  const it = GUNS[gun.k]!, harm = it.harm * ranked(gun.rank) * (gun.gold ? 1.25 : 1), { x, y } = c
+function pull(g: Dig, c: Crew, me: number, gun: Weapon, z: { x: number; y: number }, dir: number, more: number, part = 1) {
+  const it = GUNS[gun.k]!, harm = part * it.harm * ranked(gun.rank) * (gun.gold ? 1.25 : 1), { x, y } = c
   const dx = COS[dir]!, dy = SIN[dir]!, reach = Math.min(it.reach + more, fogged(g) ? 6 : 99) + 0.8
   /** Along a line: everybody on it, the closest first */
   const line = (way: number, far_: number, most: number, hurt: (o: Body, n: number) => void, through = false) => {
@@ -355,7 +354,6 @@ function pull(g: Dig, c: Crew, me: number, gun: Weapon, z: { x: number; y: numbe
       break
     }
     default: fly('record', 0.72, RATE * 5, (gun.side === 1 ? 9 : 4) + gun.rank, gun.side === 0 ? 1 : 0)
-      g.say('fling', x, y)
   }
 }
 
@@ -545,7 +543,7 @@ function land(g: Dig, s: Shot, c: Crew | undefined, gun: Weapon | undefined) {
   }
 }
 
-const TURRET_EVERY: Record<number, number> = { [P.nest!]: 11, [P.crank!]: 3, [P.hosegun!]: 3, [P.coil!]: 15, [P.flame!]: 3, [P.mortar!]: 66, [P.search!]: 6, [P.net!]: 10, [P.catapult!]: 75 }
+const TURRET_EVERY: Record<number, number> = { [P.nest!]: 11, [P.crank!]: 3, [P.hosegun!]: 3, [P.coil!]: 18, [P.flame!]: 3, [P.mortar!]: 50, [P.search!]: 6, [P.net!]: 10, [P.catapult!]: 56 }
 /** They shoot by themselves, as long as they have what they need. `load` is how long until the next time; below zero it is charged. */
 export function turrets(g: Dig) {
   if (!g.dead.length) return
@@ -570,7 +568,7 @@ export function turrets(g: Dig) {
       if (z) {
         shot = true
         g.say('turret', k, x, y, z.x, z.y)
-        hurt(z, 13, BULLET)
+        hurt(z, 16, BULLET)
       }
     } else if (k === P.crank) {
       const hand = g.near(x, y, 1.7), z = hand ? pick() : undefined
@@ -620,14 +618,14 @@ export function turrets(g: Dig) {
           const d = far(o.x - x, o.y - y)
           if (d > reach || o.under || (d > 0.6 && apart(facing(o.x - x, o.y - y), dir) > 11)) continue
           if (!o.wet) o.burn = Math.max(o.burn, 45)
-          hurt(o, o.wet ? 2 : 5, HEAT)
+          hurt(o, o.wet ? 2 : 4, HEAT)
         }
         for (let n = 1; n < reach; n++) {
           const j = g.at(x + COS[dir]! * n, y + SIN[dir]! * n)
           if (g.hole[j] === OIL || g.bodies[j]! > 0) g.ignite(j, 60)
         }
-        // A fuel for about fifteen seconds of fire
-        if (g.rnd() < 0.013) g.stock[FUEL]!--
+        // A fuel for about eleven seconds of fire
+        if (g.rnd() < 0.018) g.stock[FUEL]!--
       }
     } else if (k === P.mortar || k === P.catapult) {
       const body = k === P.catapult ? corpse(g, x, y) : -1
@@ -644,7 +642,7 @@ export function turrets(g: Dig) {
       if (best) {
         shot = true
         const ticks = 20
-        g.shots.push({ k: k === P.mortar ? 'shell' : 'ball', x, y: y - 0.5, dx: (best.x - x) / ticks, dy: (best.y - y + 0.5) / ticks, left: ticks, harm: (k === P.mortar ? 60 : 46) * (charged ? 2 : 1), by: -1, gun: -1, a: ticks, b: 0, hit: [] })
+        g.shots.push({ k: k === P.mortar ? 'shell' : 'ball', x, y: y - 0.5, dx: (best.x - x) / ticks, dy: (best.y - y + 0.5) / ticks, left: ticks, harm: (k === P.mortar ? 70 : 62) * (charged ? 2 : 1), by: -1, gun: -1, a: ticks, b: 0, hit: [] })
         g.say('lob', x, y, k)
         if (body >= 0) {
           g.bodies[body]!--
@@ -779,7 +777,9 @@ export function zones(g: Dig) {
     if (g.wet[i]! > 0) g.wet[i] = Math.max(0, g.wet[i]! - 3)
     if (g.trip[i]! > 0) g.trip[i] = Math.max(0, g.trip[i]! - 3)
     if (g.fear[i]! > 0) g.fear[i] = Math.max(0, g.fear[i]! - 3)
-    if (g.ice[i]! > 0) {
+    if (g.card === C.frost && g.phase === 'night' && g.hole[i] === WATER) {
+      if (!g.ice[i]) g.freeze(i)
+    } else if (g.ice[i]! > 0) {
       g.ice[i] = Math.max(0, g.ice[i]! - 3)
       if (!g.ice[i]) g.fresh.add(i)
     }

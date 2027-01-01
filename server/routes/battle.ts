@@ -71,7 +71,7 @@ const DROP_IN = 240
 const RECENT = 60
 /**
  * So many battles the server follows at once. The ones after that get a log, like every other game. Twenty late nights of Dig In, the only
- * game that is followed so far, take 12 to 24% of one core (0.35 to 0.8 ms a tick) and 9 MB; letting somebody in takes 10 ms.
+ * game that is followed so far, take 12 to 24% of one core (0.35 to 0.8 ms a tick, 1.2 when 300 of them walk around) and 9 MB; letting somebody in takes 10 ms.
  */
 export const FOLLOWED = 20
 /** TVs in one room */

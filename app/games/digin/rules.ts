@@ -60,8 +60,8 @@ export const DEAD: readonly Kind[] = [
   z('organist', 'The Organist', 99, 0, 700, 1, 12, 2, WALK, 'Sits out of range. While he plays, the dead get up.', 'Somebody has to go out there.', { heavy: true, teeth: 12 }),
   z('roller', 'The Steamroller', 99, 0, 1400, 0.9, 30, 40, BIG, 'Flattens everything that stands up.', 'Mud, or a ditch three wide. Then mines.', { heavy: true, teeth: 12 }),
   z('mole', 'Old Mole', 99, 0, 800, 1.2, 20, 4, WALK, 'Digs out the ground under your base until it sinks.', 'Hear him, and blow him up when he surfaces.', { heavy: true, teeth: 12 }),
-  z('flock', 'The Flock', 99, 0, 650, 2, 3, 0, CLIMB, 'A cloud of crows. Walls mean nothing to it, and it blocks your light.', 'Nets, shotguns and a searchlight.', { heavy: true, teeth: 12 }),
-  z('mayor', 'The Mayor', 99, 0, 800, 1, 14, 2, WALK, 'Sends the whole horde at whatever hurts most.', 'Give him a turret to hate. When he falls, they wander.', { heavy: true, teeth: 12 }),
+  z('flock', 'The Flock', 99, 0, 650, 2, 3, 0, CLIMB, 'A cloud of crows. Walls mean nothing to it, and it keeps you away from your teeth.', 'Nets, shotguns and a searchlight.', { heavy: true, teeth: 12 }),
+  z('mayor', 'The Mayor', 99, 0, 800, 1, 14, 2, WALK, 'His speeches drive them wild, and he always brings another butcher.', 'Get to him first. When he falls, they stand around, lost.', { heavy: true, teeth: 12 }),
   z('wheel', 'The Big Wheel', 99, 0, 1300, 1.7, 26, 30, BIG, 'Rolls right through, and drops a passenger at every turn.', 'Harpoon the axle, or dig where it will fall.', { heavy: true, teeth: 12 }),
   z('landlord', 'The Landlord', 99, 0, 2500, 1.1, 30, 12, BIG, 'Wakes when the last grave is closed. All ground is his: his hands come out of every hole you ever dug.', 'Decide which holes to fill, and which to trap.', { heavy: true, teeth: 30 })
 ]
@@ -77,8 +77,8 @@ export const flies = (k: number) => k === Z.bird || k === Z.flock
 /** How many points of dead come: a few in the first night, and always a bit more than last time. */
 export const points = (night: number, people: number, hard: number) => Math.round((14 + 12 * (night - 1) + 2.5 * (night - 1) * (night - 1)) * (1 + 0.7 * (people - 1)) * [0.7, 1, 1.3][hard]!)
 /** They also get a little tougher every night, and when a grave closes the others push harder. */
-export const tough = (night: number, closed: number, heads: number, hard: number) => (1 + 0.06 * (heads - 1) + 0.07 * (heads - 1) * (heads - 1))
-  * (1 + 0.055 * (night - 1) + 0.008 * (night - 1) * (night - 1)) * (1 + 0.1 * closed) * [0.72, 1, 1.12][hard]!
+export const tough = (night: number, closed: number, heads: number, hard: number) => (1 + 0.08 * (heads - 1) + 0.09 * (heads - 1) * (heads - 1))
+  * (1 + 0.06 * (night - 1) + 0.011 * (night - 1) * (night - 1)) * (1 + 0.1 * closed) * [0.72, 1, 1.12][hard]!
 /** How hard they bite and how fast they walk, as the nights go by */
 export const fierce = (night: number) => 1 + 0.03 * night
 export const brisk = (night: number) => Math.min(1.4, 1 + 0.02 * (night - 1))
@@ -90,19 +90,19 @@ export const MOST = 300
 export const spread = (night: number) => Math.min(95, 34 + night * 4)
 export const BOSS_EVERY = 5, CARDS_FROM = 6
 /** Teeth for the next card, for one person */
-export const need = (level: number, people: number) => Math.round((6 + level * 3.1 + level * level * 0.05) * (1 + 0.7 * (people - 1)))
+export const need = (level: number, people: number) => Math.round((5 + level * 3.15 + level * level * 0.05) * (1 + 0.7 * (people - 1)))
 
 export interface Card { id: string; name: string; what: string; gain: string }
 export const CARDS: readonly Card[] = [
-  { id: 'moon', name: 'Full moon', what: 'You see everything. They walk a quarter faster.', gain: 'Half more teeth' },
+  { id: 'moon', name: 'Full moon', what: 'You see everything. They walk a quarter faster.', gain: 'Three teeth for every two' },
   { id: 'dark', name: 'New moon', what: 'Only lamps give light.', gain: 'A crate at dawn' },
   { id: 'rain', name: 'Rain', what: 'Everyone is wet, and fire goes out.', gain: 'Ditches fill with water' },
-  { id: 'frost', name: 'Frost', what: 'Moats carry them, and digging takes twice as long.', gain: 'Hard hits break them, no bodies' },
+  { id: 'frost', name: 'Frost', what: 'Water freezes: they walk over your moat. Digging takes twice as long.', gain: 'Hard hits break them, no bodies' },
   { id: 'wind', name: 'Wind', what: 'Your guns reach a little less far.', gain: 'Wood blows in' },
   { id: 'fog', name: 'Fog', what: 'Nobody sees farther than six cells.', gain: 'They don’t either' },
   { id: 'market', name: 'Market night', what: 'Half as many, and not one villager.', gain: 'A card for everybody' },
   { id: 'double', name: 'Double shift', what: 'Two nights, no day in between.', gain: 'A second crate and a boss gift' },
-  { id: 'quiet', name: 'Quiet please', what: 'Every shot draws them to whoever fired.', gain: 'The spade gives two teeth' },
+  { id: 'quiet', name: 'Quiet please', what: 'Whoever hears a shot starts to run.', gain: 'The spade gives two teeth' },
   { id: 'gold', name: 'Gold teeth', what: 'Crows take teeth quickly.', gain: 'All teeth count double' }
 ]
 export const C = named(CARDS)
@@ -150,7 +150,7 @@ export const ranked = (rank: number) => 1 + 0.32 * (rank - 1)
 
 export interface Gift { id: string; name: string; what: string; boss: string }
 export const GIFTS: readonly Gift[] = [
-  { id: 'share', name: 'Ploughshare', what: 'Opens the ground under every eighth one it fells.', boss: 'ploughman' },
+  { id: 'share', name: 'Ploughshare', what: 'Opens the ground under every eighth one this gun fells.', boss: 'ploughman' },
   { id: 'pipe', name: 'Organ pipe', what: 'Now and then it stuns whoever stands close.', boss: 'organist' },
   { id: 'boiler', name: 'Boiler', what: 'Hits leave a cloud of steam: wet and slow.', boss: 'roller' },
   { id: 'claw', name: 'Claw', what: 'Pulls the others in towards whoever it hits.', boss: 'mole' },
@@ -212,7 +212,7 @@ export const PARTS: readonly Part[] = [
   p('bank', 'Earth bank', 'wall', 1, [3, 0, 0, 0], 16, 0, 'Made from what you dug. Cannot be eaten, only climbed.', { icon: 'bank' }),
   p('fence', 'Board fence', 'wall', 1, [0, 1, 0, 0], 10, 90, 'Cheap and quick. You shoot over it. Burns.', { solid: true, low: true, icon: 'fence' }),
   p('gate', 'Gate', 'wall', 1, [0, 3, 1, 0], 18, 190, 'Opens by itself for you. The weak spot you choose yourself.', { solid: true, low: true, icon: 'gate' }),
-  p('bags', 'Sandbags', 'wall', 2, [2, 1, 0, 0], 14, 170, 'You shoot over them. Does not burn.', { solid: true, low: true, icon: 'bags' }),
+  p('bags', 'Sandbags', 'wall', 2, [2, 1, 0, 0], 14, 170, 'You shoot over them. They don’t burn.', { solid: true, low: true, icon: 'bags' }),
   p('wire', 'Barbed wire', 'wall', 3, [0, 1, 1, 0], 12, 60, 'Holds and hurts the light ones, tears under the heavy ones.', { icon: 'wire' }),
   p('brick', 'Brick wall', 'wall', 5, [3, 0, 0, 1], 24, 480, 'Strong, and blocks your own shots too.', { solid: true, needs: 'kiln', icon: 'brick' }),
   p('floor', 'Brick floor', 'wall', 7, [2, 0, 0, 0], 12, 0, 'Nothing comes up through it.', { needs: 'kiln' }),
@@ -229,7 +229,7 @@ export const PARTS: readonly Part[] = [
 
   p('lamp', 'Lamp', 'yard', 1, [0, 3, 2, 0], 24, 160, 'You can build where there is light, and who was lost comes back here at dawn.', { solid: true, low: true, icon: 'lamp', reach: 9 }),
   p('store', 'Store', 'yard', 1, [0, 8, 4, 0], 45, 320, 'Fills your guns and feeds turrets within ten cells.', { solid: true, wide: true, icon: 'built:store', reach: 10 }),
-  p('bench', 'Tool shed', 'yard', 3, [0, 6, 6, 0], 45, 220, 'Everything in its light is built and mended twice as fast.', { solid: true, wide: true, icon: 'built:bench', reach: 10 }),
+  p('bench', 'Tool shed', 'yard', 3, [0, 6, 6, 0], 45, 220, 'Everything within ten cells is built and mended twice as fast.', { solid: true, wide: true, icon: 'built:bench', reach: 10 }),
   p('kitchen', 'Kitchen', 'yard', 3, [0, 5, 3, 0], 40, 200, 'Soup heals whoever is near.', { solid: true, wide: true, icon: 'built:kitchen', reach: 4.5 }),
   p('sawmill', 'Sawmill', 'yard', 4, [0, 6, 5, 0], 45, 220, 'Ten more wood every dawn.', { solid: true, wide: true, icon: 'own:sawmill' }),
   p('still', 'Still', 'yard', 4, [0, 4, 6, 0], 45, 140, 'Five more fuel every dawn, and oil for ditches. Blows up well.', { solid: true, wide: true, icon: 'built:still' }),
@@ -244,7 +244,7 @@ export const PARTS: readonly Part[] = [
   p('crank', 'Crank gun', 'turret', 4, [0, 4, 8, 0], 40, 180, 'The strongest, as long as somebody stands next to it.', { solid: true, low: true, icon: 'turret:crank', reach: 9 }),
   p('hosegun', 'Water cannon', 'turret', 6, [0, 5, 6, 0], 40, 160, 'Wets and pushes. Does no harm alone.', { solid: true, low: true, needs: 'pump', icon: 'turret:hose', reach: 7 }),
   p('coil', 'Coil', 'turret', 7, [0, 2, 10, 0], 45, 150, 'Jumps between the wet ones. Needs power.', { solid: true, low: true, power: true, icon: 'turret:coil', reach: 5.5 }),
-  p('flame', 'Flame pipe', 'turret', 8, [0, 1, 8, 2], 45, 180, 'Short and wide, and drinks fuel. Keep it away from wood.', { solid: true, low: true, icon: 'turret:flame', reach: 3.6 }),
+  p('flame', 'Flame pipe', 'turret', 8, [0, 1, 8, 2], 45, 180, 'Short and wide, and drinks fuel. Lights oil, and the bodies too.', { solid: true, low: true, icon: 'turret:flame', reach: 3.6 }),
   p('mortar', 'Mortar', 'turret', 9, [3, 3, 12, 1], 50, 200, 'Far only, where they stand together.', { solid: true, low: true, icon: 'turret:mortar', reach: 15 }),
   p('search', 'Searchlight', 'turret', 8, [0, 3, 8, 0], 40, 140, 'What it lights is hit much harder. It hurts nobody.', { solid: true, low: true, power: true, icon: 'turret:search', reach: 11 }),
   p('net', 'Pigeon net', 'turret', 10, [0, 5, 2, 0], 30, 120, 'Catches birds. That is all, and you will want one.', { solid: true, low: true, wide: true, icon: 'turret:net', reach: 7 }),
@@ -284,22 +284,22 @@ export interface Habit { id: string; name: string; what: readonly [string, strin
 const h = (id: string, name: string, one: string, two: string, three: string): Habit => ({ id, name, what: [one, two, three] })
 export const HABITS: readonly Habit[] = [
   h('left', 'Left-handed', 'Dig and build without shooting slower.', 'And do both a fifth quicker.', 'And another fifth.'),
-  h('mole', 'Mole', 'Dig half faster.', 'Dig twice as fast.', 'Three times, and you feel what moves below.'),
+  h('mole', 'Mole', 'Dig one and a half times as fast.', 'Dig twice as fast.', 'Three times, and you feel what moves below.'),
   h('magpie', 'Magpie', 'Teeth fly to you from farther.', 'From twice as far.', 'And one in four counts double.'),
   h('mule', 'Mule', 'Cut and break things twice as fast.', 'One more of everything you gather, now and then.', 'Your guns hold half more.'),
   h('owl', 'Night owl', 'You see and shoot a cell farther.', 'Two cells.', 'Three, and those in the dark take a fifth more.'),
-  h('pyro', 'Pyromaniac', 'Fire does not hurt you.', 'Every fire burns half harder.', 'And yours twice as long.'),
+  h('pyro', 'Pyromaniac', 'Fire does not hurt you.', 'Every fire hurts one and a half times as much.', 'And yours twice as long.'),
   h('boots', 'Wet boots', 'You leave wet ground where you run.', 'It stays wet twice as long.', 'And you run a little faster.'),
   h('butter', 'Butterfingers', 'Now and then you drop a lit bottle when they are close.', 'More often.', 'And it never burns what you built.'),
   h('tidy', 'Tidy mind', 'Every third body you bury is worth a tooth.', 'Every second.', 'Every one.'),
-  h('patient', 'Patient', 'Stand still and you hit a quarter harder.', 'Half harder.', 'Three quarters, and they can’t push you.'),
+  h('patient', 'Patient', 'Stand still and you hit a quarter harder.', 'A half harder.', 'Three quarters, and they can’t push you.'),
   h('restless', 'Restless', 'Run a tenth faster.', 'A fifth.', 'And you shoot faster while you run.'),
   h('loud', 'Loud', 'They come to you first, and you take a tenth less.', 'A fifth less.', 'A third less.'),
-  h('hinges', 'Good with hinges', 'Gates and lamps near you take half.', 'Everything near you takes a third less.', 'Half less.'),
+  h('hinges', 'Good with hinges', 'Gates and lamps near you take half the damage.', 'Everything near you takes a third less.', 'Half less.'),
   h('recycler', 'Recycler', 'What falls gives half back.', 'Gives everything back.', 'And one scrap more.'),
   h('arms', 'Long arms', 'Reach a cell farther to build and mend.', 'Two cells.', 'Three, and your guns fill anywhere in the light.'),
-  h('grudge', 'Grudge', 'Half more to whatever kind bit you last.', 'Twice as much.', 'And it heals you.'),
-  h('last', 'Last orders', 'Below a third of your health you hit half harder.', 'Twice as hard.', 'And you run faster.'),
+  h('grudge', 'Grudge', 'Hit one and a half times as hard whatever kind bit you last.', 'Twice as much.', 'And it heals you.'),
+  h('last', 'Last orders', 'Below a third of your health you hit one and a half times as hard.', 'Twice as hard.', 'And you run faster.'),
   h('warm', 'Warm hands', 'Lift people twice as fast.', 'They get up healthy.', 'And whoever is near you heals slowly.'),
   h('plumber', 'Bad plumber', 'Ditches near you fill with water.', 'From twice as far.', 'And water slows them more.'),
   h('static', 'Static', 'Walk past wet ones and they get a shock.', 'A bigger one.', 'And it jumps.')
@@ -309,7 +309,7 @@ export const HABIT_SLOTS = 6
 /** Two people with these two, close together */
 export const PAIRS: readonly { a: string; b: string; name: string; what: string }[] = [
   { a: 'boots', b: 'static', name: 'Live trail', what: 'The whole wet trail gives shocks.' },
-  { a: 'loud', b: 'patient', name: 'Look at me', what: 'The patient one hits half harder on whoever follows the loud one.' },
+  { a: 'loud', b: 'patient', name: 'Look at me', what: 'The patient one hits whoever follows the loud one one and a half times as hard.' },
   { a: 'mole', b: 'arms', name: 'Chain gang', what: 'You dig and build half faster side by side.' },
   { a: 'magpie', b: 'tidy', name: 'Finders, keepers', what: 'Buried bodies give one tooth more.' },
   { a: 'mule', b: 'restless', name: 'Moving day', what: 'You both run a tenth faster.' },
@@ -319,13 +319,13 @@ export const PAIRS: readonly { a: string; b: string; name: string; what: string 
 export interface Person { id: string; name: string; what: string; gun?: string; unlock: string; hp: number; speed: number }
 export const CREW: readonly Person[] = [
   { id: 'watchman', name: 'The Watchman', what: 'Your light reaches two cells farther.', unlock: '', hp: 100, speed: 4.1 },
-  { id: 'gardener', name: 'The Gardener', what: 'Digs two cells at once, and the spade hits twice as hard.', unlock: '', hp: 110, speed: 4.1 },
+  { id: 'gardener', name: 'The Gardener', what: 'Digs nearly twice as fast, and the spade hits twice as hard.', unlock: '', hp: 110, speed: 4.1 },
   { id: 'widow', name: 'The Widow', what: 'Starts with a shotgun. They notice her last.', gun: 'shotgun', unlock: '', hp: 90, speed: 4.1 },
   { id: 'plumber', name: 'The Plumber', what: 'Starts with the fire hose. Wet ones take a quarter more from everybody near.', gun: 'hose', unlock: 'Fill 50 cells with water', hp: 105, speed: 4 },
   { id: 'electrician', name: 'The Electrician', what: 'Starts with the spark gun. Whatever you stand next to has power.', gun: 'spark', unlock: 'Kill 40 with a shock', hp: 90, speed: 4.1 },
   { id: 'postwoman', name: 'The Postwoman', what: 'Very fast, and picks up teeth from afar. Builds at half speed.', unlock: 'Gather 150 teeth outside the light', hp: 85, speed: 5.1 },
   { id: 'baker', name: 'The Baker', what: 'Whoever is near slowly heals, and the kitchen costs nothing.', unlock: 'Eat 300 health worth of soup', hp: 120, speed: 3.9 },
-  { id: 'ringer', name: 'The Bell-ringer', what: 'Makes no noise. Alarm clocks and bells work twice as long.', gun: 'crossbow', unlock: 'Close a grave', hp: 95, speed: 4.2 },
+  { id: 'ringer', name: 'The Bell-ringer', what: 'Makes no noise. Alarm clocks ring twice as long.', gun: 'crossbow', unlock: 'Close a grave', hp: 95, speed: 4.2 },
   { id: 'twins', name: 'The Twins', what: 'Two small people. The second shoots everything again, a bit softer, one second later.', unlock: 'Secret: lift somebody 10 times', hp: 70, speed: 4.3 },
   { id: 'gerald', name: 'Gerald', what: 'One of them. Villagers leave him alone, until he bites. Soup does nothing for him.', unlock: 'Secret: be down, and live to see dawn, 5 times', hp: 150, speed: 3.6 }
 ]

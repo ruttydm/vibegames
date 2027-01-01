@@ -380,6 +380,12 @@
 .banner span {
   font-size: clamp(22px, 2.4vw, 30px);
 }
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    opacity: 1;
+    animation: none;
+  }
+}
 .banner.bad b {
   color: #ff6a4d;
 }
@@ -410,6 +416,10 @@
   text-align: center;
   pointer-events: none;
 }
+/* The list of tonight takes the corner, so the map makes room for it. */
+.aside .chart {
+  right: calc(max(8px, env(safe-area-inset-right)) + 398px);
+}
 .aside .words {
   left: calc(50% - 200px);
   max-width: min(520px, calc(100% - 440px));
@@ -426,6 +436,10 @@
   text-align: center;
   text-shadow: 0 2px 0 var(--px-ink), 2px 0 0 var(--px-ink), -2px 0 0 var(--px-ink);
   pointer-events: none;
+}
+.downed span {
+  display: block;
+  color: var(--px-gold);
 }
 .downed b {
   display: block;
@@ -673,8 +687,10 @@ dt {
   color: #a6ee86;
 }
 
-.cinema .top {
-  font-size: 30px;
+.cinema .top,
+.cinema .stuff,
+.cinema .stuff small {
+  font-size: 32px;
 }
 .cinema .night b {
   font-size: 50px;
@@ -740,14 +756,28 @@ dt {
   .belt {
     width: 100%;
   }
+  /* All of them in sight, in two rows when there are many */
+  .belt {
+    align-items: end;
+  }
   .throws {
     flex: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow: visible;
   }
-  .how {
-    display: none;
+  .bite {
+    display: none !important;
   }
   .tools {
+    flex-wrap: wrap;
     width: 100%;
+  }
+  .how {
+    order: -1;
+    flex-basis: 100%;
+    max-width: none;
+    text-align: center;
   }
   .now {
     flex: 1;
@@ -761,11 +791,14 @@ dt {
     max-height: calc(100% - 200px);
   }
   .words {
-    bottom: 92px;
+    bottom: 164px;
     width: calc(100% - 16px);
   }
   .drawing .words {
-    bottom: 246px;
+    bottom: 262px;
+  }
+  .pad {
+    bottom: 126px;
   }
   .sums {
     grid-template-columns: 1fr;
@@ -845,28 +878,76 @@ dt {
   }
   /* The middle of a low screen is where you stand. */
   .words {
-    top: 76px;
+    top: 74px;
+    right: max(8px, env(safe-area-inset-right));
     bottom: auto;
+    left: auto;
+    translate: none;
     width: max-content;
-    max-width: 46%;
+    max-width: 260px;
     font-size: 20px;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .banner ~ .words {
+    display: none;
+  }
+  .drawing .habits {
+    display: none;
   }
   .drawing .words {
     bottom: auto;
   }
   .nightly {
-    top: 24px;
-    max-height: calc(100% - 96px);
+    top: 72px;
+    bottom: auto;
+    left: auto;
+    width: min(680px, calc(100% - 16px));
+    max-height: calc(100% - 78px);
   }
   .boss {
     top: 74px;
+    width: 33%;
   }
   .pad {
-    bottom: 78px;
+    bottom: 74px;
+    width: 104px;
+    height: 104px;
+  }
+  .pad i {
+    inset: 28px;
   }
 }
 
+@media (max-height: 480px) and (min-width: 640px) {
+  dl:not(.sums) {
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 16px;
+    margin-block: 4px;
+    font-size: 18px;
+    line-height: 1.1;
+  }
+  dl:not(.sums) div {
+    grid-template-columns: 84px 1fr;
+    gap: 8px;
+  }
+  .field :deep(.card h2) {
+    margin-bottom: 0;
+    font-size: 30px;
+  }
+  .field :deep(.card) {
+    max-width: 680px !important;
+    padding-block: 2px 6px !important;
+  }
+  .field :deep(.card .actions) {
+    margin-top: 6px;
+  }
+}
 @media (max-height: 480px) {
+  .sums {
+    grid-template-columns: 1fr 1fr 1fr;
+    margin-block: 4px;
+  }
   .sums div:nth-child(n + 7) {
     display: none;
   }

@@ -14,7 +14,7 @@ const PLAIN: Record<string, Sound> = {
   swing: 'digin.swing', flames: 'digin.flames', spray: 'digin.spray', zap: 'digin.zap', spark: 'digin.zap', hook: 'digin.hook', net: 'digin.swing', charge: 'digin.zap', pop: 'digin.pop', buzz: 'digin.buzz', clack: 'digin.clack',
   bite: 'digin.bite', chew: 'digin.chew', broke: 'digin.broke', boom: 'digin.boom', smash: 'digin.smash', splat: 'digin.splat', freeze: 'digin.freeze', steam: 'digin.steam', splash: 'digin.splash', light: 'digin.light',
   built: 'digin.built', plan: 'digin.plan', down: 'digin.down', tooth: 'digin.tooth', crate: 'digin.crate', bury: 'digin.spade', fall: 'digin.fall', up: 'digin.up', scream: 'digin.scream', organ: 'digin.organ', speech: 'digin.speech',
-  alarm: 'digin.alarm', cans: 'digin.cans', rake: 'digin.rake', jaws: 'digin.snap', trapdoor: 'digin.snap', spring: 'digin.spring', fling: 'digin.spring', log: 'digin.log', lob: 'digin.lob', toss: 'digin.swing', bark: 'digin.bark', crow: 'digin.crow',
+  alarm: 'digin.alarm', cans: 'digin.cans', rake: 'digin.rake', jaws: 'digin.snap', trapdoor: 'digin.snap', spring: 'digin.spring', log: 'digin.log', lob: 'digin.lob', toss: 'digin.swing', milk: 'digin.swing', bark: 'digin.bark', crow: 'digin.crow',
   burrow: 'digin.spade', mound: 'digin.spade', plank: 'digin.hammer', mend: 'digin.hammer', tumble: 'digin.hit', thud: 'digin.hit', hatch: 'digin.snap', puff: 'digin.steam', word: 'digin.smash', taxed: 'digin.crate', tax: 'digin.down', lampout: 'digin.down', nurse: 'digin.groan'
 }
 /** Everybody hears these, wherever they are. */
@@ -31,7 +31,8 @@ export function noise(game: Dig, me: number, [what, ...n]: News): Sound | undefi
   switch (what) {
     case 'shot': return GUN[n[0]!]
     case 'sent': return GUN[a]
-    case 'turret': return TURRET[a]
+    // What rattles on by itself is only heard half the time.
+    case 'turret': return (a === P.crank || a === P.flame || a === P.hosegun) && Math.random() < 0.5 ? undefined : TURRET[a]
     case 'work': return a === P.ditch || a === P.fill || a === P.bank || a === P.bags ? 'digin.spade' : 'digin.hammer'
     case 'chop': return a === WRECK || a === RIDE ? 'digin.clack' : 'digin.chop'
     case 'chose': return (n[2] ?? 0) === 4 ? 'digin.gold' : 'digin.chose'

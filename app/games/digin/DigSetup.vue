@@ -63,15 +63,17 @@ function pick(i: number) {
               </div>
               <p class="tip">{{ LEVELS[setup.hard]!.about }}</p>
             </fieldset>
-            <div v-if="hosting" class="main"><Button size="lg" icon="mdi:play" :disabled="(room && total < 2) || room?.running" @click="emit('start')">Dig in</Button></div>
-            <div class="go">
-              <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="emit('create')">{{ opening ? 'Opening room…' : 'Play with friends' }}</Button>
-              <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="emit('createTv')">Laptop and TV</Button>
-              <Button v-if="!room" variant="line" icon="mdi:account-group" :disabled="opening" @click="emit('join')">Dig in with strangers</Button>
+            <div class="main">
+              <p v-if="room?.running" role="status">A night is on. Wait here, or ask them to start again.</p>
+              <p v-else-if="room && !hosting" role="status">The host picks the place and starts.</p>
+              <p v-else-if="room && total < 2" role="status">Wait for a friend, or add a helper.</p>
+              <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="(room && total < 2) || room?.running" @click="emit('start')">Dig in</Button>
+              <div v-if="!room" class="go">
+                <button class="push" :disabled="opening" @click="emit('create')">{{ opening ? 'Opening room…' : 'With friends' }}</button>
+                <button class="push" :disabled="opening" @click="emit('join')">With strangers</button>
+                <button v-if="roomy" class="push" :disabled="opening" @click="emit('createTv')">Laptop and TV</button>
+              </div>
             </div>
-            <p v-if="room?.running" role="status">A night is on. Wait here, or ask them to start again.</p>
-            <p v-else-if="room && !hosting" role="status">The host picks the place and starts.</p>
-            <p v-else-if="room && total < 2" role="status">Wait for a friend, or add a helper.</p>
           </template>
           <button v-if="!room" class="push book" @click="emit('book')"><DigPic of="own:book" :size="2" />Notebook</button>
         </template>
@@ -123,7 +125,7 @@ h2 {
   color: var(--px-dim);
 }
 .plans fieldset {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 legend {
   margin-bottom: 8px;
@@ -164,8 +166,8 @@ legend {
   filter: grayscale(0.8) brightness(0.45);
 }
 .about {
-  min-height: 3.5em;
-  margin-top: 8px;
+  min-height: 3.4em;
+  margin-top: 4px;
   color: var(--px-dim);
 }
 .about b {
@@ -204,7 +206,7 @@ legend {
   border-image-source: var(--gold);
   color: var(--px-ink);
 }
-.chips input:disabled + span {
+.chips input:disabled:not(:checked) + span {
   border-image-source: var(--grey);
   color: #a79dc4;
 }
@@ -219,14 +221,21 @@ legend {
   bottom: 0;
   z-index: 2;
   display: grid;
-  margin-top: 12px;
+  gap: 6px;
+  margin-block: 12px 8px;
   padding-block: 8px;
   background: var(--px-panel);
 }
 .go {
-  display: grid;
+  display: flex;
   gap: 6px;
-  margin-bottom: 10px;
+}
+.go .push {
+  flex: 1;
+  min-height: 48px;
+  padding-inline: 4px;
+  border-image-source: var(--card);
+  text-align: center;
 }
 .book {
   display: flex;
@@ -292,6 +301,12 @@ legend {
   .places {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
+  }
+}
+/* Too low for a button that stays */
+@media (max-height: 480px) {
+  .main {
+    position: static;
   }
 }
 @media (max-width: 440px) {

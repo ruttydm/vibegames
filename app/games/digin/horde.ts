@@ -60,14 +60,12 @@ export function fell(g: Dig, z: Body, much: number, by: number, how: number, gun
     }
     if (g.habit(c, 'owl') > 2 && !g.lit[g.at(z.x, z.y)]) much *= 1.2
     if (how === HEAT && g.habit(c, 'pyro') > 1) much *= 1.5
-    if (c.echo.length && c.echo[0] === -1) much *= 0.5
   }
   // Frozen stiff: one hard blow breaks them.
   const breaks = (z.cold > 0 || (g.card === C.frost && g.phase === 'night')) && much >= 22 && !kind.heavy
   if (breaks) much = z.hp
   z.hp -= much
   if (z.k === Z.bride && !z.a) z.b = 1
-  if (z.k === Z.mayor && c && g.rnd() < 0.05) z.a = by + 1
   if (much >= 1) g.say('hit', z.x, z.y, Math.round(much), z.id, how)
   if (z.hp > 0) return false
   if (z.k === Z.pair && how !== BANG && !z.a) {
@@ -98,6 +96,7 @@ function die(g: Dig, z: Body, by: number, how: number, gun: number, broken: bool
   const sixFeet = weapon?.gold && gun === G.spade
   if (sixFeet) teeth++
   if (gun === G.spade && g.card === C.quiet) teeth *= 2
+  if (z.poor) teeth = 0
   for (let n = teeth; n > 0;) {
     const worth = Math.min(n, teeth > 4 ? 4 : 1)
     g.tooth(z.x + g.rnd() - 0.5, z.y + g.rnd() - 0.5, worth)
@@ -125,6 +124,7 @@ function die(g: Dig, z: Body, by: number, how: number, gun: number, broken: bool
       gun.side = floor(z.c / 10) % 10 - 1
       gun.gift = floor(z.c / 1000) - 1
       owner.guns.push(gun)
+      g.tidy(owner)
     }
     g.count('friends')
   }
@@ -139,7 +139,7 @@ function die(g: Dig, z: Body, by: number, how: number, gun: number, broken: bool
 
   if (!weapon) return
   // What hangs on the gun, and what the gun itself became
-  if (weapon.gift === 0 && c!.kills % 8 === 0 && !deep && !g.kind[i] && !g.plan[i] && g.ground[i] !== CONCRETE && !g.crew.some(o => far(o.x - z.x, o.y - z.y) < 1.1)) g.dig(i)
+  if (weapon.gift === 0 && ++weapon.felled % 8 === 0 && !deep && !g.kind[i] && !g.plan[i] && g.ground[i] !== CONCRETE && !g.crew.some(o => far(o.x - z.x, o.y - z.y) < 1.1)) g.dig(i)
   if (weapon.gold && gun === G.spark) {
     let best = -1, close = 14
     for (const t of g.things) {
@@ -694,12 +694,12 @@ function lead(g: Dig, z: Body) {
         for (let j = 0; j < g.bodies.length && up < 5; j++) if (g.bodies[j] && !g.fire[j] && g.rnd() < 0.3 && far(j % W - z.x, floor(j / W) - z.y) < 20) {
           g.bodies[j]!--
           g.fresh.add(j)
-          const one = g.spawn(Z.villager!, j % W + 0.5, floor(j / W) + 0.5, 0)
+          const one = g.call(Z.villager!, j % W + 0.5, floor(j / W) + 0.5)
           one.stun = 15
           up++
         }
         // Without bodies he makes do with fresh ones.
-        for (; up < 2; up++) g.spawn(Z.villager!, z.x + up - 0.5, z.y + 1, 0)
+        for (; up < 2; up++) g.call(Z.villager!, z.x + up - 0.5, z.y + 1)
       }
       run(g, z, kind.bite, 1.3)
       break
@@ -713,7 +713,7 @@ function lead(g: Dig, z: Body) {
       if (g.tick % (wheel ? 3 : 2) === 0) steer(z, x, y, 1)
       const met = plough(g, z, v, kind.chew)
       if (met < 0) z.a = (z.a + TURNS / 2) % TURNS
-      if (wheel && g.tick % (RATE * 5) === 0) g.spawn(g.rnd() < 0.3 ? Z.butcher! : Z.villager!, z.x, z.y + 0.6, 0)
+      if (wheel && g.tick % (RATE * 5) === 0) g.call(g.rnd() < 0.3 ? Z.butcher! : Z.villager!, z.x, z.y + 0.6)
       run(g, z, kind.bite, 1.35)
       for (const o of g.dead) if (!isBoss(o.k) && !o.under && far(o.x - z.x, o.y - z.y) < 0.9) g.hurt(o, 30, -1, BANG)
       break
@@ -774,7 +774,7 @@ function lead(g: Dig, z: Body) {
         g.say('speech', z.x, z.y)
         for (const o of g.dead) if (!isBoss(o.k) && far(o.x - z.x, o.y - z.y) < 13) o.rage = RATE * 4
       }
-      if (g.tick % (RATE * 7) === 30) g.spawn(Z.butcher!, z.x + 1, z.y, 0)
+      if (g.tick % (RATE * 7) === 30) g.call(Z.butcher!, z.x + 1, z.y)
       run(g, z, kind.bite, 1.2)
       break
     }
@@ -792,14 +792,14 @@ function lead(g: Dig, z: Body) {
             if (!(g.hole[j]! > 0) || g.bodies[j]! >= FULL || g.fire[j]! > 0 || g.live[j] || g.hole[j] === TRAPDOOR) continue
             g.say('hand', j % W + 0.5, floor(j / W) + 0.5)
             if (far(j % W + 0.5 - c.x, floor(j / W) + 0.5 - c.y) < 2.3) g.harm(c, 15, z.k)
-            else g.spawn(Z.villager!, j % W + 0.5, floor(j / W) + 0.5, 0).stun = 10
+            else g.call(Z.villager!, j % W + 0.5, floor(j / W) + 0.5).stun = 10
             break
           }
         }
       }
       if (g.tick % (RATE * (angry ? 6 : 9)) === 0) {
         const kinds = [Z.butcher, Z.paperboy, Z.mason, Z.brewer, Z.huntsman], grave = g.graves[g.any(g.graves.length)]!
-        for (let n = 0; n < 2 + floor(g.heads); n++) g.spawn(n % 3 ? Z.villager! : kinds[g.any(kinds.length)]!, grave.x + n * 0.3, grave.y + 1, 0)
+        for (let n = 0; n < 2 + floor(g.heads); n++) g.call(n % 3 ? Z.villager! : kinds[g.any(kinds.length)]!, grave.x + n * 0.3, grave.y + 1)
       }
       if (g.setup.map !== M.fair && g.tick % (RATE * 5) === 40 && !g.hole[i] && !g.kind[i]) g.dig(i)
     }

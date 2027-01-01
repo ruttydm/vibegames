@@ -57,7 +57,7 @@ export const digSfx = {
   'digin.built': () => play('dbuilt', 140, 800, (near, far, now) => notes([[near, 0.12], [far, 0.05]], now, [[392, 0], [587, 0.07]], 'triangle', 0.16)),
   'digin.plan': () => play('dplan', 60, 300, (near, _, now) => slide([[near, 0.16]], now, { shape: 'triangle', from: 430, to: 520, decay: 0.05 })),
   'digin.down': () => play('dtake', 150, 600, (near, _, now) => notes([[near, 0.12]], now, [[392, 0], [262, 0.07]], 'triangle', 0.14)),
-  'digin.tooth': () => play('dtooth', 45, 300, (near, _, now) => slide([[near, 0.1]], now, { shape: 'triangle', from: any(1250, 1420), to: 1900, decay: 0.06 })),
+  'digin.tooth': () => play('dtooth', 80, 300, (near, _, now) => slide([[near, 0.1]], now, { shape: 'triangle', from: any(1250, 1420), to: 1900, decay: 0.06 })),
   'digin.level': () => play('dlevel', 400, 1700, (near, far, now) => notes([[near, 0.11], [far, 0.08]], now, [[523, 0], [659, 0.07], [784, 0.14], [1047, 0.21]], 'square', 0.22)),
   'digin.chose': () => play('dchose', 120, 1100, (near, far, now) => notes([[near, 0.13], [far, 0.06]], now, [[587, 0], [880, 0.07]], 'triangle', 0.26)),
   'digin.gold': () => play('dgold', 500, 2600, (near, far, now) => notes([[near, 0.1], [far, 0.1]], now, [[523, 0], [784, 0.1], [1047, 0.2], [1319, 0.3], [1568, 0.45], [2093, 0.6]], 'square', 0.45)),
@@ -104,8 +104,10 @@ export function createDigSong() {
   const kick = new Tone.MembraneSynth({ pitchDecay: 0.05, octaves: 4, envelope: { attack: 0.001, decay: 0.24, sustain: 0, release: 0.1 }, volume: -14 }).connect(out)
   const snare = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.02 }, volume: -22 }).connect(wet)
   const hat = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.025, sustain: 0, release: 0.01 }, volume: -32 }).connect(out)
-  let step = 0, piece = PIECES[mood], playing = mood, lines: string[][] = []
-  const loop = new Tone.Loop((time) => {
+  let step = 0, piece = PIECES[mood], playing = mood, lines: string[][] = [], before = 0
+  const loop = new Tone.Loop((due) => {
+    // After a change of speed or a stall two steps can land on the same moment, and one voice can't start twice at once.
+    const time = before = Math.max(due, before + 0.003)
     const at = step % 16
     if (!at) {
       if (playing !== mood) {
