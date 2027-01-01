@@ -55,8 +55,8 @@ assert.match(await get('/me'), /Your page/)
 assert.equal((await me('')).me, undefined)
 assert.equal((await account('new', {}, '', 'text/plain')).status, 415)
 assert.equal((await account('nothing', {})).status, 404)
-assert.equal((await fetch(new URL('/api/play/begin', base), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401)
-assert.ok([401, 503].includes((await fetch(new URL('/api/shelf', base), { signal })).status))
+assert.equal((await fetch(at('/api/play/begin'), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401)
+assert.ok([401, 503].includes((await fetch(at('/api/shelf'), { signal })).status))
 assert.ok([401, 503].includes((await account('delete', { password: 'nine lives' })).status))
 if (process.env.DATABASE_URL) {
   const name = 'Smoke' + crypto.randomUUID().slice(0, 8), password = 'nine lives of a teapot', enter = async (deed, secret) => {
@@ -68,13 +68,13 @@ if (process.env.DATABASE_URL) {
   assert.equal(made.status, 200)
   // What a guest played comes along, and a game starts, goes on and ends.
   assert.equal((await first.json()).me.sticks, 38)
-  const plays = async (deed, more = {}) => (await fetch(new URL('/api/play/' + deed, base), { method: 'POST', signal, headers: { 'content-type': 'application/json', cookie: made.token }, body: JSON.stringify({ game: 'poker', kind: 'public', people: 2, seconds: 3600, ended: 'won', ...more }) })).json()
+  const plays = async (deed, more = {}) => (await fetch(at('/api/play/' + deed), { method: 'POST', signal, headers: { 'content-type': 'application/json', cookie: made.token }, body: JSON.stringify({ game: 'poker', kind: 'public', people: 2, seconds: 3600, ended: 'won', ...more }) })).json()
   const { id } = await plays('begin')
   assert.match(id, /^[\w-]{36}$/)
   assert.deepEqual(await plays('beat', { id }), {})
   assert.deepEqual([await plays('end', { id: 'x' }), await plays('end', { id, seconds: 20 }), await plays('end', { id })], [{ gone: 'elsewhere' }, {}, { gone: 'here' }])
   // Their own page has it, with the achievement it brought.
-  const shelf = await fetch(new URL('/api/shelf', base), { headers: { cookie: made.token }, signal }), { plays: played, got, last } = await shelf.json()
+  const shelf = await fetch(at('/api/shelf'), { headers: { cookie: made.token }, signal }), { plays: played, got, last } = await shelf.json()
   assert.match(shelf.headers.get('cache-control'), /no-store/)
   assert.deepEqual([played, Object.keys(got), last.map(({ game, sticks }) => [game, sticks])], [1, ['first'], [['snake', 38]]])
   assert.match(made.cookie, /^__Host-player=.{43};.*Path=\/.*HttpOnly.*Secure.*SameSite=Lax/i)

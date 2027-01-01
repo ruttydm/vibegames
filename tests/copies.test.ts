@@ -36,3 +36,7 @@ test('every socket counts who is playing, and every page opens it in its own cop
     for (const [, what] of readFileSync('app/' + file, 'utf8').matchAll(/new WebSocket\(\s*(\w+)/g)) expect([file, what]).toEqual([file, 'socketUrl'])
   }
 })
+
+test('the smoke test asks the copy it is about, also before visitors go there', () => {
+  expect(readFileSync('tests/smoke.mjs', 'utf8')).not.toMatch(/new URL\(['"`]/)
+})
