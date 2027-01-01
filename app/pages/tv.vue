@@ -79,7 +79,7 @@ function change() {
           <label for="watch">Already playing? Type that code</label>
           <input id="watch" v-model="code" class="text-field" maxlength="12" placeholder="PLAY-7Q2B" autocomplete="off" autocapitalize="characters" spellcheck="false" :aria-invalid="wrong" :aria-describedby="wrong ? 'watch-error' : undefined" @input="wrong = false">
           <Button type="submit" variant="line" icon="mdi:television-play">Show it</Button>
-          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room of Snake, Liquid War, Waterloo, Mud & Crowns or Asteroids.</p>
+          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room of Snake, Liquid War, Waterloo, Mud & Crowns, Heavy Starch or Asteroids.</p>
         </form>
       </section>
     </div>

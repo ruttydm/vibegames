@@ -49,6 +49,10 @@ const slide = (s: Tone.Synth, now: number, from: number, to: number, long: numbe
 }
 const tune = (s: { triggerAttackRelease: (note: string, length: number, time: number) => unknown }, now: number, notes: [note: string, at: number, long?: number][]) => notes.forEach(([note, at, long]) => s.triggerAttackRelease(note, long ?? .08, now + at))
 
+/** A squeezebox with a voice per note of the chord. Tone's own PolySynth starts later notes from a timer, and trips over them after a stall. */
+const reeds = (out: Tone.InputNode, voices: number, volume: number, envelope: Parameters<typeof tone>[3]) => Array.from({ length: voices }, () => tone(out, 'sawtooth', volume, envelope))
+const squeeze = (box: Tone.Synth[], chord: readonly string[], long: number, time: number) => chord.forEach((note, i) => box[i]?.triggerAttackRelease(note, long, time))
+
 const boom = (out: Tone.InputNode, now: number, size = 1) => {
   const k = thud(out, -5 + size * 2, .5 * size, 5)
   k.triggerAttackRelease(size > 1.2 ? 'C1' : 'F1', .3, now)
@@ -321,10 +325,9 @@ export const starchSfx = {
     return [c, s]
   }),
   'heavystarch.won': () => play('won', 1000, 4200, (out, now) => {
-    const s = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'sawtooth' }, envelope: { attack: .02, decay: .2, sustain: .4, release: .4 } }).connect(out)
-    s.volume.value = -17
-    for (const [chord, at, long] of [[['D4', 'F#4', 'A4'], 0, .16], [['D4', 'F#4', 'A4'], .22, .16], [['G4', 'B4', 'D5'], .44, .4], [['A4', 'C#5', 'E5'], .9, .4], [['D4', 'A4', 'D5', 'F#5'], 1.4, 1.6]] as const) s.triggerAttackRelease([...chord], long, now + at)
-    return [s]
+    const s = reeds(out, 4, -17, { attack: .02, decay: .2, sustain: .4, release: .4 })
+    for (const [chord, at, long] of [[['D4', 'F#4', 'A4'], 0, .16], [['D4', 'F#4', 'A4'], .22, .16], [['G4', 'B4', 'D5'], .44, .4], [['A4', 'C#5', 'E5'], .9, .4], [['D4', 'A4', 'D5', 'F#5'], 1.4, 1.6]] as const) squeeze(s, chord, long, now + at)
+    return s
   })
 }
 
@@ -386,24 +389,27 @@ function band(t: Tune) {
     clock.bpm.value = t.bpm
     const soft = new Tone.Filter({ type: 'lowpass', frequency: 1700 }).connect(bus), warm = new Tone.Filter({ type: 'lowpass', frequency: 700 }).connect(bus)
     const bass = tone(warm, 'sawtooth', -15, { attack: .005, decay: .22, sustain: .15, release: .06 }), lead = tone(soft, t.leadWave ?? 'square', -23, { attack: .01, decay: .16, sustain: .35, release: .1 })
-    const box = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'sawtooth' }, envelope: { attack: .02, decay: .1, sustain: .25, release: .08 } }).connect(soft)
-    box.volume.value = -29
+    const box = reeds(soft, 3, -29, { attack: .02, decay: .1, sustain: .25, release: .08 })
     const kick = thud(bus, -13, .18), snare = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: .001, decay: .1, sustain: 0, release: .02 } }).connect(bus), hat = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: .001, decay: .025, sustain: 0, release: .01 } })
     const thin = new Tone.Filter({ type: 'highpass', frequency: 7000 }).connect(bus), iron = clang(bus, -33, .09)
     hat.connect(thin)
     snare.volume.value = -22
     hat.volume.value = -27
-    things = [bass, lead, box, kick, snare, hat, thin, iron, soft, warm, bus]
+    things = [bass, lead, ...box, kick, snare, hat, thin, iron, soft, warm, bus]
     const T = { bass: track(t.bass), lead: track(t.lead), box: track(t.box), kick: track(t.kick), snare: track(t.snare), hat: track(t.hat), iron: track(t.iron) }, step = 60 / t.bpm / 4
     let i = 0, before = 0
     const at = (notes: string[]) => notes.length ? notes[i % notes.length]! : '.'
     loop = new Tone.Loop((now) => {
-      // After a stall two steps may share a moment, and a synth can't start twice at once.
-      const time = before = Math.max(now, before + .012)
+      // After a stall the late steps all land on this moment, and a synth can't start twice at once: leave them out.
+      if (now < Math.max(before + .012, Tone.immediate())) {
+        i++
+        return
+      }
+      const time = before = now
       const b = at(T.bass), l = at(T.lead), c = at(T.box)
       if (b !== '.') bass.triggerAttackRelease(b, step * 1.7, time)
       if (l !== '.' && (!t.rest || Math.floor(i / T.lead.length) % t.rest)) lead.triggerAttackRelease(l, step * (t.leadLong ?? 1.6), time)
-      if (c !== '.') box.triggerAttackRelease(c.split('+'), step * 1.5, time)
+      if (c !== '.') squeeze(box, c.split('+'), step * 1.5, time)
       if (at(T.kick) !== '.') kick.triggerAttackRelease('B0', .1, time)
       if (at(T.snare) !== '.') snare.triggerAttackRelease(.08, time)
       if (at(T.hat) !== '.') hat.triggerAttackRelease(.02, time)
