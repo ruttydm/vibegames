@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { draw } from '../app/games/gutfeeling/art.ts'
 import { ART } from '../app/games/notmymess/art.ts'
 
 // Draws every game's label art: thumbnail.svg (320x180) and hero.svg (same art with room for words on the left).
-// Run: node scripts/labels.mjs
+// Run: bun scripts/labels.mjs
 const out = 'public/games'
 const INK = '#151a2e', PAPER = '#fdfaf0', RED = '#d92b1e', SUN = '#ffcf21'
 const f = n => +n.toFixed(1)
@@ -461,4 +462,14 @@ ${put('sneaker', 92, 54, 29, -28)}${put('duck', 256, 48, 27, 16)}${put('pizza', 
 <path d="M72 126Q66 98 70 74" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M69 108q-14-2-17-12q12-1 17 7z" fill="${INK}"/>
 <g transform="translate(70 62)"><path d="M-22-2Q-24-20-6-18Q0-26 10-19Q26-18 22 0Q20 16 2 14Q-18 16-22-2Z" fill="${INK}" transform="translate(0 4)"/><path d="M-22-2Q-24-20-6-18Q0-26 10-19Q26-18 22 0Q20 16 2 14Q-18 16-22-2Z" fill="${RED}"/><path d="M-12-6Q0 4 13-6" fill="none" stroke="#9c2519" stroke-width="3" stroke-linecap="round"/><circle cy="-2" r="6" fill="${INK}"/></g>
 <g data-label fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M262 34l14-10M272 52l17-3M258 16l6-13"/></g>`, 460)
+}
+
+// Gut Feeling: a row of sheep under two suns. One of them is not a sheep.
+{
+  const one = (k, x, y, s, more) => draw({ k, x, y, s, ...more })
+  save('gutfeeling', 'A row of sheep under two suns. The third sheep is a penguin in a hat', `
+<path fill="#ff7d6b" d="M0 0h320v180H0z"/>
+${one('sun', 52, 72, 1.5)}${one('sun', 262, 66, 1.5)}
+<path d="M-760 138Q-300 118 0 134T340 126V220H-760Z" fill="${INK}"/><path d="M-760 143Q-300 123 0 139T340 131V220H-760Z" fill="#4fae54"/>
+${one('sheep', 20, 158, 3.1)}${one('sheep', 96, 164, 3.3)}${one('sheep', 288, 164, 3.3, { f: true })}${one('penguin', 190, 170, 4.3, { hat: true })}`, 720)
 }

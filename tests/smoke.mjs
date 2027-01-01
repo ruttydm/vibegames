@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'poker', 'notmymess', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'pivot', 'poker', 'notmymess', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule', 'notmymess']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'notmymess']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.ok(picker.includes('/games/pivot?play=1&amp;tv=1'), 'pivot')
@@ -571,6 +571,43 @@ try {
   console.log('Bright Spark keeps the answers until the reveal and takes a dropped player back.')
 } finally {
   for (const peer of [wall, pupil, classmate, returned]) peer.close()
+}
+
+const easel = await simulationPeer('/gut'), hunch = await simulationPeer('/gut'), doubt = await simulationPeer('/gut')
+const reopened = await simulationPeer('/gut')
+try {
+  easel.send({ create: true, tv: true })
+  const { view: { code } } = await easel.read()
+  assert.match(code, /^GUT-[A-Z0-9]{4}$/)
+  hunch.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await hunch.read()
+  doubt.send({ join: code, name: 'Bo' })
+  let news = await doubt.read()
+  const until = async (peer, phase) => {
+    for (;;) {
+      const message = await peer.read()
+      if (message.view.phase === phase) return message
+    }
+  }
+  easel.send({ start: true, serial: news.view.serial })
+  news = await until(easel, 'card')
+  easel.send({ skip: true, serial: news.view.serial })
+  news = await until(easel, 'look')
+  assert.equal(news.view.picture.t, 'scene')
+  // The picture is gone when the question comes, and the answer is not there yet.
+  news = await until(doubt, 'ask')
+  assert.equal(news.view.picture, undefined)
+  assert.equal(news.view.result, undefined)
+  hunch.close()
+  reopened.send({ join: code, back: ticket })
+  assert.equal((await reopened.read()).you, you)
+  for (const peer of [reopened, doubt]) peer.send({ answer: 1, serial: news.view.serial })
+  news = await until(doubt, 'reveal')
+  assert.deepEqual(news.view.result.picks, { 0: 1, 1: 1 })
+  assert.ok(news.view.result.truth)
+  console.log('Gut Feeling hides the picture and the answer, and takes a dropped player back.')
+} finally {
+  for (const peer of [easel, hunch, doubt, reopened]) peer.close()
 }
 
 const gallery = await simulationPeer('/rule'), white = await simulationPeer('/rule'), black = await simulationPeer('/rule')

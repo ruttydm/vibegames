@@ -334,7 +334,7 @@ canvas {
 
 ## Step 5: Draw the label
 
-Add the game to `scripts/labels.mjs` and run `node scripts/labels.mjs`. It writes two files:
+Add the game to `scripts/labels.mjs` and run `bun scripts/labels.mjs`. It writes two files:
 
 - `thumbnail.svg`, 320x180: one big, funny, recognisable subject in flat inks. The background equals `ground`.
   An ink copy of the main shape, printed about 6 units lower, gives it weight.

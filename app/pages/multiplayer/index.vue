@@ -14,6 +14,7 @@ const how: Record<string, [string, string, string]> = {
   auldlangsea: ['Open a room', '/games/auldlangsea?create=1', 'Up to eight pirate captains bluff for islands with a hand of poker. Your cards stay secret on your own phone.'],
   poker: ['Open a table', '/games/poker?create=1', 'Up to eight people, twenty-one kinds of poker and a box of matches each. Computer players fill the empty chairs.'],
   brightspark: ['Open a room', '/games/brightspark?create=1', 'Up to twelve people take the same IQ test. Everyone answers on their own screen, and the fastest right answer earns the most.'],
+  gutfeeling: ['Open a room', '/games/gutfeeling?create=1', 'Up to twelve people guess the same sheep, seconds and strange numbers. Nobody has to know anything, and the closest guess gets the most.'],
   notmymess: ['Play on TV', '/games/notmymess?create=1&tv=1', 'Your phone is a room under the TV. Flick your junk out through the top and it lands in somebody else’s phone. Up to eight.'],
   onemorerule: ['Open a room', '/games/onemorerule?create=1', 'Chess that keeps adding rules. One against one, or two teams of up to four who take turns. The first side to lose track loses.'],
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],

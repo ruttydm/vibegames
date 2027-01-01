@@ -19,6 +19,7 @@ To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay
 | Over the Top | A trench war from 1914 on, alone or with up to six on two sides. The front hardly moves for years, until tanks break it. |
 | Auld Lang Sea | One to eight pirate captains. Open it on a shared display and join with phones, or open a room without a TV. Computer captains fill the table. |
 | Matchstick Poker | Twenty-one kinds of poker and four mixes for up to eight players, for matches and never for money. Open it on a shared display and hold your cards on your phone, open a table without a TV, or play against the computer. |
+| Gut Feeling | A guessing party for one to twelve people: count the sheep after a five-second look, find the mistake, feel the seconds, measure by eye and guess numbers nobody knows. On a shared display with phones, in a room without a TV, or alone. |
 | Bright Spark | An IQ test for one to twelve people: patterns, numbers, space, memory, words and knowledge. Open it on a shared display and join with phones, open a room without a TV, or take the test alone. |
 | One More Rule | Chess that keeps adding rules until somebody loses track. Alone against the computer, one against one, or two teams of up to four, online or on a shared display with phones. |
 | PIVOT! | Two rival startups racing to $1B on a shared TV with one microphone. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch, or tap any yellow bubble. |
