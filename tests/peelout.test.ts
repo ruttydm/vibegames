@@ -145,3 +145,7 @@ test('the server takes only real keys and setups', () => {
   expect(peelout.validSetup({ bots: 0, swap: true, more: 1 })).toEqual({ bots: 1, swap: true })
   for (const bad of [null, {}, { swap: 'yes' }]) expect(peelout.validSetup(bad)).toBe(null)
 })
+
+test('the music plays on a page without https too, like a second laptop at home', async () => {
+  expect((await Bun.file('app/games/peelout/audio.ts').text()).match(/new Tone\.(PluckSynth|BitCrusher|JCReverb|Freeverb|FeedbackCombFilter)/)).toBeNull()
+})
