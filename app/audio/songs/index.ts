@@ -13,6 +13,7 @@ import { createMudSong } from '~/games/mudcrowns/audio'
 import { createMessSong } from '~/games/notmymess/audio'
 import { createRuleMess, createRuleSong } from '~/games/onemorerule/audio'
 import { createTopSong } from '~/games/overthetop/audio'
+import { createPromptWarsSong } from '~/games/promptwars/audio'
 import { createSnakeSong } from '~/games/snake/audio'
 import { createSandSong } from '~/games/treadlightly/audio'
 import { createNapoleonicMarch } from '~/games/waterloo/audio'
@@ -42,6 +43,7 @@ const songs = {
   onemorerule: createRuleSong,
   onemorerulemess: createRuleMess,
   overthetop: createTopSong,
+  promptwars: createPromptWarsSong,
   snake: createSnakeSong,
   treadlightly: createSandSong,
   waterloo: createNapoleonicMarch,

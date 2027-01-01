@@ -20,3 +20,4 @@ DATABASE_URL = "$DB_URL"
 DATABASE_URL = "$DB_URL"
 PORT = "$PORT"
 HOST = "127.0.0.1"
+WARS_DIR = ".data/wars"              # Prompt Wars keeps its wars here
