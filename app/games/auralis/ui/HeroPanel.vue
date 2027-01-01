@@ -70,21 +70,21 @@ const sip = (event: Event) => game.say({ do: 'sip', at: Number((event.target as 
       <button v-if="upgrade" class="b go" @click="game.say({ do: 'best' }); game.hear('wear')">Wear the best I have</button>
       <div class="line" />
       <div class="head"><h3>Bag</h3><span class="small dim">{{ hero.bag.length }} of {{ BAG }}</span><button class="b slim push" @click="desk.open('shop')">Shop</button></div>
-      <div v-if="bag.length" class="grid"><ItemBox v-for="one in bag" :key="one.u" :id="one.id" :piece="one" :on="open === one.u" :short="gearOf(one.id)!.weight !== undefined && gearOf(one.id)!.weight !== weight" @click="open = open === one.u ? undefined : one.u" /></div>
+      <div v-if="bag.length" class="grid"><ItemBox v-for="one in bag" :id="one.id" :key="one.u" :piece="one" :on="open === one.u" :short="gearOf(one.id)!.weight !== undefined && gearOf(one.id)!.weight !== weight" @click="open = open === one.u ? undefined : one.u" /></div>
       <p v-else class="empty">No gear in here yet. Beasts drop some, and Brunna makes it.</p>
       <div v-if="junk.length > 2" class="row">
         <button class="b slim" @click="game.say({ do: 'sell', list: junk.map(one => one.u) }); game.hear('coins')">Sell {{ junk.length }} plain ones, {{ gold }} gold</button>
         <button class="b slim" @click="game.say({ do: 'scrap', list: junk.map(one => one.u) })">Take them apart</button>
       </div>
       <div v-if="thing" class="plank on thing">
-        <div class="pic"><ItemBox as="span" :id="thing" /></div>
+        <div class="pic"><ItemBox :id="thing" as="span" /></div>
         <div><b>{{ itemOf(thing)?.name }}</b><p class="small dim">{{ (itemOf(thing) as { about: string }).about }}</p></div>
         <button v-if="thing === 'homestone' && hero.zone !== 'town'" class="b slim push" @click="game.say({ do: 'home' }); desk.close()">Use</button>
         <button v-else-if="thing === 'lure' && !hero.lure" class="b slim push" @click="game.say({ do: 'apply', id: 'lure' }); thing = undefined">Use</button>
       </div>
       <div class="grid">
-        <ItemBox v-for="[id, n] in supplies" :key="id" :id="id" :n="n" :on="thing === id" @click="thing = thing === id ? undefined : id" />
-        <ItemBox v-for="[id, n] in stuff" :key="id" :id="id" :n="n" :on="thing === id" @click="thing = thing === id ? undefined : id" />
+        <ItemBox v-for="[id, n] in supplies" :id="id" :key="id" :n="n" :on="thing === id" @click="thing = thing === id ? undefined : id" />
+        <ItemBox v-for="[id, n] in stuff" :id="id" :key="id" :n="n" :on="thing === id" @click="thing = thing === id ? undefined : id" />
       </div>
     </template>
 

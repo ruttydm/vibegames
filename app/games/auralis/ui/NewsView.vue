@@ -27,7 +27,7 @@ const quiet = computed(() => !fight.value || fight.value.over)
         <p class="dim small">{{ folkOf(quest.to ?? quest.who)?.name }}</p>
         <p v-if="quest.stone" class="stone"><i /> The stone of {{ zoneOf(quest.stone).name }} burns again.</p>
         <p class="gains"><span v-if="thanks.xp">+{{ short(thanks.xp) }} experience</span><span class="gold">+{{ short(thanks.gold) }} gold</span></p>
-        <div v-if="thanks.items.length" class="got"><div v-for="[id, n] in thanks.items" :key="id"><ItemBox as="span" :id="id" :n="n > 1 ? n : undefined" /><span class="small">{{ itemOf(id)?.name }}</span></div></div>
+        <div v-if="thanks.items.length" class="got"><div v-for="[id, n] in thanks.items" :key="id"><ItemBox :id="id" as="span" :n="n > 1 ? n : undefined" /><span class="small">{{ itemOf(id)?.name }}</span></div></div>
         <button class="b go" @click="thanks = undefined">Go on</button>
       </div>
     </div>
@@ -38,7 +38,7 @@ const quiet = computed(() => !fight.value || fight.value.over)
         <p>{{ hero.name }} hunted {{ beastOf(away.beast)?.name.toLowerCase() }} for {{ long(away.seconds) }}, won {{ away.wins }} {{ away.wins === 1 ? 'fight' : 'fights' }}{{ away.falls ? ` and fell ${away.falls === 1 ? 'once' : away.falls + ' times'}` : '' }}.</p>
         <p class="gains"><span>+{{ short(away.xp) }} experience</span><span class="gold">+{{ short(away.gold) }} gold</span><span v-if="away.levels" class="gold">{{ away.levels }} {{ away.levels > 1 ? 'levels' : 'level' }}</span></p>
         <p v-for="id in away.tamed" :key="id" class="good">{{ beastOf(id)?.name }} follows you now.</p>
-        <div v-if="away.items.length" class="got"><div v-for="[id, n] in away.items.slice(0, 8)" :key="id"><ItemBox as="span" :id="id" :n="n" /></div></div>
+        <div v-if="away.items.length" class="got"><div v-for="[id, n] in away.items.slice(0, 8)" :key="id"><ItemBox :id="id" as="span" :n="n" /></div></div>
         <p class="small dim">Away from home your hero hunts at half the speed, for eight hours at most. Rare beasts and rare gear wait for you.</p>
         <button class="b go" @click="away = undefined">Go on</button>
       </div>

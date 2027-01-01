@@ -216,7 +216,7 @@ onBeforeUnmount(() => {
           <span class="tag">{{ nameOf(spot) }}</span>
         </template>
         <template v-else-if="spot.kind === 'herb' || spot.kind === 'ore'">
-          <span class="node"><ItemBox as="span" :id="stuff(spot.kind)!" /></span>
+          <span class="node"><ItemBox :id="stuff(spot.kind)!" as="span" /></span>
           <span v-if="back(spot.id)" class="tag dim">{{ clock(back(spot.id)) }}</span>
           <span v-else class="sr-only">{{ nameOf(spot) }}</span>
         </template>
@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
           </div>
           <p class="small about">{{ beast.about }}</p>
           <div class="drops">
-            <span v-for="id in beast.drops" :key="id" class="drop"><ItemBox as="span" :id="id" /></span>
+            <span v-for="id in beast.drops" :key="id" class="drop"><ItemBox :id="id" as="span" /></span>
             <span v-if="friend?.mine" class="small good"><Icon name="mdi:paw" /> Follows you</span>
             <span v-else-if="beast.rank !== 'champion' || friend" class="trust small dim">Trust<span class="meter tame"><i :style="{ width: (friend?.tame ?? 0) * 100 + '%' }" /></span></span>
             <span v-else class="small dim">Follows who has beaten everybody here</span>

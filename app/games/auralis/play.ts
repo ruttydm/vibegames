@@ -121,7 +121,7 @@ export function playAuralis() {
       }
       case 'hero': {
         const before = hero.value, next = { ...before, ...news.part }
-        for (const key of news.gone ?? []) delete next[key]
+        for (const key of news.gone ?? []) Reflect.deleteProperty(next, key)
         hero.value = next
         if (next.level > before.level) hear('level')
         return

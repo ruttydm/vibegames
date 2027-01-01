@@ -41,7 +41,7 @@ function accept(id: string) {
       <h3>{{ first.title }}</h3>
       <ul><li v-for="step in first.steps" :key="step.say">{{ step.say }}</li></ul>
       <p class="small gives"><span v-if="reward!.xp">{{ short(reward!.xp) }} experience</span><span class="gold">{{ short(reward!.gold) }} gold</span></p>
-      <div v-if="first.items?.length" class="items"><span v-for="[id, n] in first.items" :key="id" :title="itemOf(id)?.name"><ItemBox as="span" :id="id" :n="n > 1 ? n : undefined" /></span></div>
+      <div v-if="first.items?.length" class="items"><span v-for="[id, n] in first.items" :key="id" :title="itemOf(id)?.name"><ItemBox :id="id" as="span" :n="n > 1 ? n : undefined" /></span></div>
       <button v-if="isDone" class="b go" @click="game.say({ do: 'finish', quest: first.id }); quest = undefined">It’s done</button>
       <button v-else class="b go" @click="accept(first.id)">I’ll do it</button>
     </div>

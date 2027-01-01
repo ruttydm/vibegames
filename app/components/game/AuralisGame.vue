@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { beastOf } from '~/games/auralis/content/beasts'
 import { SKILLS } from '~/games/auralis/content/skills'
-import { SIGHTS } from '~/games/auralis/content/story'
+import { SIGHTS, QUESTS , folkOf  } from '~/games/auralis/content/story'
 import { ZONES, zoneOf } from '~/games/auralis/content/zones'
-import { QUESTS } from '~/games/auralis/content/story'
 import { isOpen, isReady } from '~/games/auralis/errands'
 import { best, pointsLeft } from '~/games/auralis/hero'
 import { AURALIS, clock, errands, playAuralis, short, type Errand } from '~/games/auralis/play'
 import { need } from '~/games/auralis/rules'
-import { folkOf } from '~/games/auralis/content/story'
 import BeastPanel from '~/games/auralis/ui/BeastPanel.vue'
 import BookPanel from '~/games/auralis/ui/BookPanel.vue'
 import DoorView from '~/games/auralis/ui/DoorView.vue'
@@ -175,7 +173,7 @@ const GONE = { elsewhere: ['You are somewhere else', 'This hero is in the world 
         </template>
 
         <div class="notes" aria-live="polite">
-          <TransitionGroup name="rise"><div v-for="one in notes" :key="one.id" class="note" :class="{ no: one.bad }"><template v-if="one.items"><span v-for="[id, n] in one.items" :key="id" class="pic"><ItemBox as="span" :id="id" :n="'+' + n" /></span></template><template v-else>{{ one.text }}</template></div></TransitionGroup>
+          <TransitionGroup name="rise"><div v-for="one in notes" :key="one.id" class="note" :class="{ no: one.bad }"><template v-if="one.items"><span v-for="[id, n] in one.items" :key="id" class="pic"><ItemBox :id="id" as="span" :n="'+' + n" /></span></template><template v-else>{{ one.text }}</template></div></TransitionGroup>
         </div>
         <Transition name="fade"><div v-if="risen" class="risen"><h2>Level {{ risen.level }}</h2><p v-for="line in risen.news" :key="line">{{ line }}</p></div></Transition>
         <p v-if="!online" class="lost">The line is gone for a moment…</p>

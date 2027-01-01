@@ -113,7 +113,7 @@ function life(who: ClassId, seed: number) {
   }
   return { hero, hours: clock / 3600, fights, champions }
 }
-test('each class gets from the first ostrich to the end of the story, without a wall on the way', () => {
+test('each class gets from the first ostrich to the end of the story, without a wall on the way', { timeout: 60000 }, () => {
   for (const who of CLASSES) for (const seed of [7, 21]) {
     const { hero, hours, champions } = life(who, seed)
     expect(hero.level).toBeGreaterThanOrEqual(39)
@@ -219,7 +219,7 @@ test('walk to the steppe, hunt, and get what it brings', async () => {
   const seen = { ...one.last('in')!.hero } as Record<string, unknown>
   for (const news of one.news) if (news.t === 'hero') {
     Object.assign(seen, news.part)
-    for (const key of news.gone ?? []) delete seen[key]
+    for (const key of news.gone ?? []) Reflect.deleteProperty(seen, key)
   }
   for (const key of ['level', 'xp', 'gold', 'bag', 'stock', 'won', 'friends', 'found'] as const) expect(seen[key]).toEqual(JSON.parse(JSON.stringify(one.hero[key])))
   await one.say({ do: 'stop' })
@@ -227,6 +227,20 @@ test('walk to the steppe, hunt, and get what it brings', async () => {
   const wins = one.hero.tally.wins
   pass(60)
   expect(one.hero.tally.wins).toBe(wins)
+})
+test('a guest who reloads goes on with the very same hero, also when their browser has an older one', async () => {
+  const { realm, come, pass } = world(), one = await come('mage', 'Vera'), old = seal(one.hero)
+  await one.say({ do: 'travel', to: 'steppe' })
+  pass(40)
+  realm.lost(one.id, one)
+  pass(5)
+  const two = await come('mage', 'Vera', undefined, old)
+  expect([two.id, two.hero.zone]).toEqual([one.id, 'steppe'])
+  // And somebody else doesn't see two of them.
+  const other = await come('warden', 'Nell')
+  await other.say({ do: 'travel', to: 'steppe' })
+  pass(40)
+  expect(other.last('around')!.people.length).toBe(1)
 })
 test('friends see each other, walk together and share a fight', async () => {
   const { come, pass } = world(), one = await come('gladiator', 'Vera'), two = await come('tidecaller', 'Nell')

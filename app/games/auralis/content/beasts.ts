@@ -23,7 +23,6 @@ export interface Beast {
   about: string
   /** How tall it stands in a fight, as a part of the picture */
   size: number
-  /** Which way its painting looks */
   /** It hangs in the air, so high above the ground */
   flies?: number
 }

@@ -183,7 +183,7 @@ function pick(event: MouseEvent) {
           <span class="name">{{ skillOf(id)?.name }}</span><em class="hint">{{ i + 1 }}</em>
         </button>
         <button v-for="what in (['health', 'mana'] as const)" :key="what" class="key2 sip" :disabled="!me.belt?.[what] || !!ended || me.hp <= 0" :class="{ want: me.want === what, poor: !me.belt?.[what], cold: sipping > 0 }" @click="use(what)">
-          <ItemBox as="span" :id="what + 'potion'" />
+          <ItemBox :id="what + 'potion'" as="span" />
           <i v-if="sipping" :key="me.drank" :style="{ animationDuration: '12s', animationDelay: -(12000 - sipping) + 'ms' }" />
           <b class="count">{{ me.belt?.[what] ?? 0 }}</b><em class="hint">{{ what === 'health' ? 'Q' : 'E' }}</em>
         </button>
@@ -205,8 +205,8 @@ function pick(event: MouseEvent) {
           <p v-if="loot.tamed" class="good">{{ beastOf(loot.tamed)?.name }} eats from your hand.</p>
           <p v-if="loot.star" class="good">{{ beastOf(loot.star)?.name }} has earned a star.</p>
           <div v-if="loot.items.length || loot.pieces.length" class="got">
-            <div v-for="piece in loot.pieces" :key="piece.u"><ItemBox as="span" :id="piece.id" :piece="piece" /></div>
-            <div v-for="[id, n] in loot.items" :key="id"><ItemBox as="span" :id="id" :n="n" /></div>
+            <div v-for="piece in loot.pieces" :key="piece.u"><ItemBox :id="piece.id" as="span" :piece="piece" /></div>
+            <div v-for="[id, n] in loot.items" :key="id"><ItemBox :id="id" as="span" :n="n" /></div>
           </div>
           <p v-if="loot.pieces.length" class="small">{{ loot.pieces.map(piece => known(piece.id)).join(', ') }}</p>
           <p v-if="loot.rare" class="rare"><Icon name="mdi:star-four-points" /> Something rare has shown itself. Look at the map.</p>

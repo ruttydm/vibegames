@@ -46,7 +46,7 @@ function offer() {
 <template>
   <div class="card">
     <div class="top">
-      <div class="pic"><ItemBox as="span" :id="piece.id" :piece="piece" /></div>
+      <div class="pic"><ItemBox :id="piece.id" as="span" :piece="piece" /></div>
       <div class="grow">
         <h3>{{ gear.name }}<template v-if="piece.p"> +{{ piece.p }}</template></h3>
         <p class="small" :class="'q' + piece.r">{{ RARITIES[piece.r] }} {{ gear.slot }}<span class="dim">, {{ zoneOf(gear.zone).name }}</span></p>

@@ -34,7 +34,7 @@
 .aur .row > .b.wide { flex: 1; }
 .aur .col { display: flex; flex-direction: column; gap: 12px; }
 .aur .push { margin-left: auto; }
-.aur .tabs2 { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1.5px solid var(--edge); margin: 0 -16px; padding: 0 16px; flex: none; }
+.aur .tabs2 { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1.5px solid var(--edge); margin: -12px -16px 0; padding: 0 16px; flex: none; }
 .aur .tabs2 button { flex: none; min-height: 44px; padding: 8px 12px; font-weight: 700; color: var(--dim); border-bottom: 3px solid transparent; }
 .aur .tabs2 button.on { color: var(--bone); border-color: var(--gold); }
 .aur .tabs2 button .mark { margin-left: 4px; }
@@ -50,7 +50,8 @@
 
 /* Panels */
 .aur .plank { border: 1.5px solid #5d4020; border-radius: 6px; background: #24170e; padding: 12px; }
-.aur .plank.pick { display: block; width: 100%; text-align: left; }
+:where(.aur .plank.pick) { display: block; }
+.aur .plank.pick { width: 100%; text-align: left; }
 .aur .plank.pick:hover { border-color: #b58a4a; }
 .aur .plank.on { border-color: var(--gold); background: #33210f; }
 .aur .line { height: 1px; background: #5d4020; flex: none; }

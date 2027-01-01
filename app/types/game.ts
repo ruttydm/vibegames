@@ -21,6 +21,8 @@ export interface Game {
   company: string
   /** Runs on the shared TV screen without opening a phone room. */
   sharedScreen?: boolean
+  /** One world that everybody is in, instead of rooms: no code, no TV, and not for a game night. */
+  world?: boolean
   /** Never over: whoever stops playing has played it to the end. */
   endless?: boolean
 }

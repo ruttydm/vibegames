@@ -49,6 +49,7 @@ const sum = (past: Past, of: (record: Tally) => number) => Object.values(past.ga
 const most = (past: Past, of: (record: Tally) => number) => Math.max(0, ...Object.values(past.games).map(of))
 const one = (yes: boolean | undefined) => yes ? 1 : 0
 const WORLDS = ['moon', 'mars', 'mercury', 'europa', 'titan', 'ganymede', 'enceladus', 'ceres', 'pluto']
+const LANDS = ['steppe', 'beach', 'boreal', 'jungle', 'dark', 'desert', 'tundra', 'arena']
 const HOUR = 3600
 /** For "Down to crumbs" */
 const CRUMBS = 5000
@@ -73,6 +74,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'antcolony.hill', game: 'antcolony', name: 'Busy hill', how: 'Ant Colony: look after one colony for half an hour.', have: ({ games }) => one((games.antcolony?.longest ?? 0) >= HOUR / 2) },
   { id: 'overthetop.home', game: 'overthetop', name: 'Home at last', how: 'Over the Top: win the war.', have: ({ games }) => one(!!games.overthetop?.won) },
   { id: 'digin.landlord', game: 'digin', name: 'Evicted', how: 'Dig In: close the last grave and beat the Landlord.', have: ({ games }) => one(!!games.digin?.won) },
+  { id: 'auralis.lands', game: 'auralis', name: 'The long way', how: 'Auralis: set foot in every land beyond Hearthmere.', goal: LANDS.length, marks: LANDS },
   { id: 'whatgoesaround.orbit', game: 'whatgoesaround', name: 'Full orbit', how: 'What Goes Around: hold every world.', have: ({ games }) => one(!!games.whatgoesaround?.won) },
   { id: 'escargo.cup', game: 'escargo', name: 'Slow and steady', how: 'Escargo!: win the cup.', have: ({ games }) => one(!!games.escargo?.won) },
   { id: 'brightspark.people', game: 'brightspark', name: 'Brightest here', how: 'Bright Spark: win against real people.', have: ({ games }) => one((games.brightspark?.beaten ?? 0) > 1) },

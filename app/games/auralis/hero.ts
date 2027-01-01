@@ -4,7 +4,7 @@ import { BASIC, SKILLS, TRICKS, skillOf, type When } from './content/skills'
 import { ZONES, isZone, type ZoneId } from './content/zones'
 import type { Move, Plan, Rule } from './fight'
 import {
-  BAG, DROPS, HALF, HEARTS, MOST_PLUS, RARE_AT_LAST, RARE_CHANCE, SET_BONUS, STARS, TAME, TOP, bare, chanceOf, crowd, gearLevel, goldFor, heartsOf, makeCost, need, petLevel, plusCost, rarity, scrapOf, sellPrice, starCost, statsOf, tame, wearLevel, wild, xpFor,
+  BAG, DROPS, HALF, HEARTS, MOST_PLUS, RARE_AT_LAST, RARE_CHANCE, SET_BONUS, STARS, TAME, TOP, bare, chanceOf, crowd, gearLevel, goldFor, makeCost, need, petLevel, plusCost, rarity, scrapOf, sellPrice, starCost, statsOf, tame, wearLevel, wild, xpFor,
   type Piece, type Rarity, type Stats
 } from './rules'
 
@@ -72,6 +72,8 @@ export interface Hero {
   /** Somebody else's hero came along */
   ally?: { name: string; plan: HiredHero; until: number }
   saved: number
+  /** A guest's hero, so the server knows it when they come back */
+  tag?: string
 }
 /** What others may borrow of a hero: how it fights, and nothing else */
 export interface HiredHero { name: string; who: ClassId; look: 'm' | 'f'; level: number; stats: Stats; gifts: Gift[]; bar: string[]; ranks: Record<string, number>; rules: Rule[]; pets: { id: string; stats: Stats; level: number; stars: number }[] }
@@ -218,7 +220,7 @@ export function hiredPlans(copy: HiredHero, id: string, { side = 0 as 0 | 1, as 
 export interface Loot { xp: number; gold: number; items: [id: string, count: number][]; pieces: Piece[]; /** The bag was full: these went for gold */ sold: number; levels: number; /** A beast follows you now, or got a star */ tamed?: string; star?: string; rare?: boolean; first?: boolean }
 export const give = (hero: Hero, id: string, count: number) => {
   hero.stock[id] = Math.max(0, (hero.stock[id] ?? 0) + count)
-  if (!hero.stock[id]) delete hero.stock[id]
+  if (!hero.stock[id]) Reflect.deleteProperty(hero.stock, id)
   if (count > 0 && itemOf(id)?.kind === 'material') find(hero, id)
 }
 export const find = (hero: Hero, id: string) => void (hero.found.includes(id) || hero.found.push(id))
@@ -347,7 +349,7 @@ export function doff(hero: Hero, slot: Slot): No {
   const piece = hero.worn[slot]
   if (!piece) return
   if (hero.bag.length >= BAG) return 'Your bag is full.'
-  delete hero.worn[slot]
+  Reflect.deleteProperty(hero.worn, slot)
   hero.bag.push(piece)
 }
 export function sell(hero: Hero, list: number[]) {
@@ -458,9 +460,9 @@ export function revive(data: unknown): Hero | undefined {
   if (!isZone(all.zone)) all.zone = 'town'
   const good = (piece: Piece | undefined) => !!piece && !!gearOf(piece.id)
   all.bag = all.bag.filter(good)
-  for (const slot of SLOTS) if (!good(all.worn[slot])) delete all.worn[slot]
-  for (const id in all.stock) if (!itemOf(id) || !(all.stock[id]! > 0)) delete all.stock[id]
-  for (const id in all.friends) if (!beastOf(id)) delete all.friends[id]
+  for (const slot of SLOTS) if (!good(all.worn[slot])) Reflect.deleteProperty(all.worn, slot)
+  for (const id in all.stock) if (!itemOf(id) || !(all.stock[id]! > 0)) Reflect.deleteProperty(all.stock, id)
+  for (const id in all.friends) if (!beastOf(id)) Reflect.deleteProperty(all.friends, id)
   all.side = all.side.filter(id => all.friends[id]?.mine)
   all.rules = all.rules.filter(([id]) => skillOf(id))
   setBar(all, all.bar)

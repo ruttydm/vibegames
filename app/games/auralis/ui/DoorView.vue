@@ -81,7 +81,7 @@ const leaving = ref<ClassId>()
 .art {
   position: absolute;
   inset: 0;
-  background: #17100b url('/games/auralis/art/title-tall.webp') center calc(-58cqw) / max(100%, 52cqh) auto no-repeat;
+  background: linear-gradient(#17100b00 62cqw, #17100b 91cqw), #17100b url('/games/auralis/art/title-tall.webp') center calc(-58cqw) / 100% auto no-repeat;
 }
 .box {
   position: relative;
@@ -90,7 +90,7 @@ const leaving = ref<ClassId>()
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: linear-gradient(#17100b00 12cqh, #17100bcc 30cqh, #17100b 38cqh);
+  background: linear-gradient(#17100b00 14cqh, #17100bcc 32cqh, #17100bf2 42cqh);
 }
 .title {
   text-shadow: 0 2px 10px #000, 0 0 30px #000;
@@ -106,6 +106,7 @@ h1 {
 }
 .hero .pick {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 14px;
 }
@@ -211,8 +212,7 @@ input {
     justify-content: flex-start;
   }
   .art {
-    background-image: url('/games/auralis/art/title-wide.webp');
-    background-position: center;
+    background: url('/games/auralis/art/title-wide.webp') center / cover;
   }
   .box {
     width: min(540px, 62cqw);

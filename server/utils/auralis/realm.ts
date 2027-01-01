@@ -8,7 +8,7 @@ import { zoneOf, isZone, type ZoneId } from '../../../app/games/auralis/content/
 import { accept, finish, happened } from '../../../app/games/auralis/errands'
 import { STEP, aim, ask as want, begin, join, step, type Fight, type Plan } from '../../../app/games/auralis/fight'
 import {
-  best, born, bond, choose, copyOfHero, doff, fall, feed, find, give, hiredPlans, learn, make, petsFor, planFor, pagesOf, powerOf, put, scrap, sell, setBar, statsFor, teach, train, upgrade, wear, wildFor, win, WHENS,
+  best, born, bond, choose, doff, fall, feed, find, give, hiredPlans, learn, make, petsFor, planFor, pagesOf, powerOf, put, scrap, sell, setBar, statsFor, teach, train, upgrade, wear, wildFor, win, WHENS,
   type Hero, type HiredHero, type Loot
 } from '../../../app/games/auralis/hero'
 import { REGULARS, diceOf, homeOf, regular } from '../../../app/games/auralis/regulars'
@@ -96,6 +96,7 @@ export const TASK = 1500
 export class Realm {
   players = new Map<string, Player>()
   battles = new Map<string, Battle>()
+  /** By account and class, or by the tag of a guest's hero */
   private byAccount = new Map<string, Player>()
   private changed = new Map<ZoneId, { now: Set<Player>; gone: Set<string> }>()
   private turn = 0
@@ -130,9 +131,10 @@ export class Realm {
   async enter(line: Line, account: { id: number; name: string } | undefined, ask: Extract<Ask, { do: 'enter' }>): Promise<string | undefined> {
     const { who } = ask, now = this.now()
     if (!CLASS_NAMES[who]) return
-    const key = account && `${account.id}:${who}`, here = key && this.byAccount.get(key)
+    const own = unseal(ask.sealed), guest = own?.who === who ? own : undefined
+    const known = (hero?: Hero) => account ? `${account.id}:${who}` : hero?.tag, here = this.byAccount.get(known(guest) ?? '')
     if (here) return this.back(here, line)
-    const own = unseal(ask.sealed), guest = own?.who === who ? own : undefined, look = ask.look === 'f' ? 'f' : 'm'
+    const look = ask.look === 'f' ? 'f' : 'm'
     let hero: Hero, lease = ''
     if (account) {
       lease = randomUUID()
@@ -140,6 +142,7 @@ export class Realm {
         // A guest who made an account takes their hero along. What they found stays theirs, so it can't be sold.
         const hero = guest ?? born(who, look, account.name, now)
         hero.name = account.name
+        delete hero.tag
         for (const piece of [...hero.bag, ...Object.values(hero.worn)]) if (piece) piece.b = 1
         return hero
       }
@@ -149,6 +152,8 @@ export class Realm {
     } else if (guest) hero = guest
     else if (ask.look) hero = born(who, look, publicName(ask.name), now)
     else return void line.send({ t: 'note', text: 'That hero isn’t here.', bad: 1 })
+    if (!account) hero.tag ??= randomUUID()
+    const key = known(hero)
     if (this.players.size >= 400) return void line.send({ t: 'gone', why: 'full' })
     const player: Player = { id: 'h' + randomUUID().slice(0, 8), line, account: account?.id, hero, lease, sent: new Map(), dirty: true, heard: now, lit: 0, next: 0, follow: true, asked: new Map(), said: 0, work: 0 }
     // Two tabs at the same moment: the first one in has it.
@@ -205,7 +210,7 @@ export class Realm {
     if (player.battle) this.leaveFight(player)
     this.part(player)
     this.players.delete(player.id)
-    if (player.account) this.byAccount.delete(`${player.account}:${hero.who}`)
+    this.byAccount.delete(player.account ? `${player.account}:${hero.who}` : hero.tag ?? '')
     this.changes(hero.zone).now.delete(player)
     this.changes(hero.zone).gone.add(player.id)
   }
@@ -1223,7 +1228,7 @@ export class Realm {
     const stuff = shelf.materials.find(([,,, node]) => node === place.kind)!, n = 3 + Math.floor(this.roll() * 3)
     give(hero, stuff[0], n)
     hero.back[id] = this.now() + NODE_REST
-    for (const key in hero.back) if (hero.back[key]! < this.now() && key !== 'bell') delete hero.back[key]
+    for (const key in hero.back) if (hero.back[key]! < this.now() && key !== 'bell') Reflect.deleteProperty(hero.back, key)
     player.line?.send({ t: 'picked', items: [[stuff[0], n]] })
     this.sync(player)
     this.state(player)

@@ -22,7 +22,7 @@ function buy(id: string, n: number) {
     <div class="tabs2"><button :class="{ on: part === 'buy' }" @click="part = 'buy'">Buy</button><button :class="{ on: part === 'sell' }" @click="part = 'sell'">Sell materials</button></div>
     <template v-if="part === 'buy'">
       <div v-for="item in wares" :key="item.id" class="ware">
-        <div class="pic"><ItemBox as="span" :id="item.id" :n="hero.stock[item.id]" /></div>
+        <div class="pic"><ItemBox :id="item.id" as="span" :n="hero.stock[item.id]" /></div>
         <div class="grow"><b>{{ item.name }}</b><p class="small dim">{{ item.about }}</p></div>
         <div class="buys">
           <button class="b slim" :disabled="hero.gold < priceOf(item, hero.level)" @click="buy(item.id, 1)">{{ short(priceOf(item, hero.level)) }} gold</button>
@@ -34,7 +34,7 @@ function buy(id: string, n: number) {
       <p class="dim">Gear goes from your bag. Keep enough of this for the forge.</p>
       <p v-if="!stuff.length" class="empty">You have nothing she wants.</p>
       <div v-for="{ item, n } in stuff" :key="item.id" class="ware">
-        <div class="pic"><ItemBox as="span" :id="item.id" :n="n" /></div>
+        <div class="pic"><ItemBox :id="item.id" as="span" :n="n" /></div>
         <div class="grow"><b>{{ item.name }}</b><p class="small dim">{{ worth(item) }} gold each</p></div>
         <div class="buys"><button class="b slim" @click="game.say({ do: 'sellstuff', id: item.id, n: Math.ceil(n / 2) }); game.hear('coins')">Half</button><button class="b slim" @click="game.say({ do: 'sellstuff', id: item.id, n }); game.hear('coins')">All, {{ short(worth(item) * n) }}</button></div>
       </div>

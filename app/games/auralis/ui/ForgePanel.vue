@@ -60,14 +60,14 @@ const source = (id: string) => {
     <template v-if="part === 'better'">
       <p v-if="!piece" class="dim">Put something on the anvil. Every plus makes a piece 5% stronger, up to +{{ MOST_PLUS }}.</p>
       <div v-else-if="gear" class="anvil" :class="{ busy, good: word?.good, bad: word && !word.good }">
-        <div class="big" :key="word?.key"><ItemBox as="span" :id="piece.id" :piece="piece" /></div>
+        <div :key="word?.key" class="big"><ItemBox :id="piece.id" as="span" :piece="piece" /></div>
         <div class="col tight">
           <h3>{{ gear.name }}<template v-if="piece.p"> +{{ piece.p }}</template></h3>
           <p v-if="word" class="word" :class="word.good ? 'gold' : 'bad'">{{ word.text }}</p>
           <p v-else-if="cost" class="small dim">To +{{ piece.p + 1 }}: <b class="good">+{{ short(gain) }} power</b></p>
           <p v-else class="gold">It can’t get any better.</p>
           <template v-if="cost">
-            <div class="needs"><div v-for="[id, n] in cost.items" :key="id" :title="source(id)"><ItemBox as="span" :id="id" :n="need(id, n)" :short="(hero.stock[id] ?? 0) < n" /></div><div><ItemBox as="span" id="gold" :n="short(cost.gold)" :short="hero.gold < cost.gold" /></div></div>
+            <div class="needs"><div v-for="[id, n] in cost.items" :key="id" :title="source(id)"><ItemBox :id="id" as="span" :n="need(id, n)" :short="(hero.stock[id] ?? 0) < n" /></div><div><ItemBox id="gold" as="span" :n="short(cost.gold)" :short="hero.gold < cost.gold" /></div></div>
             <p class="small" :class="chanceOf(piece) < 0.6 && !hero.whet ? 'bad' : 'dim'">{{ hero.whet ? 'This one can’t fail' : `${Math.round(chanceOf(piece) * 100)}% goes well` }}</p>
           </template>
         </div>
@@ -77,20 +77,20 @@ const source = (id: string) => {
         <button v-if="hero.stock.whetstone && !hero.whet && chanceOf(piece) < 1" class="b" @click="game.say({ do: 'apply', id: 'whetstone' })">Use a whetstone</button>
       </div>
       <p v-if="cost && !affords(hero, cost)" class="small dim">You still need {{ cost.items.filter(([id, n]) => (hero.stock[id] ?? 0) < n).map(([id]) => source(id).toLowerCase()).concat(hero.gold < cost.gold ? ['gold'] : []).join(' and ') }}.</p>
-      <div class="grid"><ItemBox v-for="one in all" :key="one!.u" :id="one!.id" :piece="one" :on="one!.u === anvil" @click="anvil = one!.u; word = undefined" /></div>
+      <div class="grid"><ItemBox v-for="one in all" :id="one!.id" :key="one!.u" :piece="one" :on="one!.u === anvil" @click="anvil = one!.u; word = undefined" /></div>
     </template>
 
     <template v-else>
       <div class="row tight"><button v-for="zone in lands" :key="zone.id" class="b slim" :class="{ go: land === zone.id }" @click="land = zone.id">{{ zone.name }}</button></div>
-      <div class="grid wide"><ItemBox v-for="item in makes" :key="item.id" :id="item.id" :on="made === item.id" :short="wearLevel(item) > hero.level" @click="made = item.id" /></div>
+      <div class="grid wide"><ItemBox v-for="item in makes" :id="item.id" :key="item.id" :on="made === item.id" :short="wearLevel(item) > hero.level" @click="made = item.id" /></div>
       <div v-if="plan && makes2" class="plank on col">
         <div><h3>{{ plan.name }}</h3><p class="small dim">A {{ plan.slot === 'feet' ? 'pair of boots' : plan.slot === 'head' ? 'hat' : plan.slot }} from level {{ wearLevel(plan) }}. How good it gets, you see when it’s done: about half are plain, one in eight is rare.</p></div>
-        <div class="needs"><div v-for="[id, n] in makes2.items" :key="id" :title="source(id)"><ItemBox as="span" :id="id" :n="need(id, n)" :short="(hero.stock[id] ?? 0) < n" /></div><div><ItemBox as="span" id="gold" :n="short(makes2.gold)" :short="hero.gold < makes2.gold" /></div></div>
+        <div class="needs"><div v-for="[id, n] in makes2.items" :key="id" :title="source(id)"><ItemBox :id="id" as="span" :n="need(id, n)" :short="(hero.stock[id] ?? 0) < n" /></div><div><ItemBox id="gold" as="span" :n="short(makes2.gold)" :short="hero.gold < makes2.gold" /></div></div>
         <p class="small dim">{{ makes2.items.map(([id]) => source(id)).join(', ') }}</p>
         <button class="b go" :disabled="busy || !affords(hero, makes2)" @click="work({ do: 'make', id: plan.id })"><Icon name="mdi:hammer" /> {{ busy ? 'Clang…' : 'Make it' }}</button>
       </div>
       <p v-else class="dim">Pick what you want. The materials come from the beasts, the herbs and the rocks of that land.</p>
-      <div v-if="word && piece && part === 'make'" class="plank fresh"><div class="pic"><ItemBox as="span" :id="piece.id" :piece="piece" /></div><div><p class="word gold">{{ word.text }}</p><p class="small">{{ gearOf(piece.id)?.name }} is in your bag.</p></div></div>
+      <div v-if="word && piece && part === 'make'" class="plank fresh"><div class="pic"><ItemBox :id="piece.id" as="span" :piece="piece" /></div><div><p class="word gold">{{ word.text }}</p><p class="small">{{ gearOf(piece.id)?.name }} is in your bag.</p></div></div>
     </template>
   </div>
 </template>
