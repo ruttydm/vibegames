@@ -16,6 +16,8 @@
   --font-display: 'Pixelify Sans', monospace;
   --font-body: 'Jersey 20', 'Pixelify Sans', monospace;
   --font-label: 'Jersey 20', 'Pixelify Sans', monospace;
+  /* In Pixelify a Z looks like a 2, and a room code has both. */
+  --font-code: var(--font-label);
   --panel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%23c98a1e' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23ffcf21' d='M1 1h9v1H2v8H1z'/%3E%3Cpath fill='%231a1326' d='M2 2h8v8H2z'/%3E%3Cpath fill='%23342a58' d='M3 3h6v6H3z'/%3E%3C/svg%3E");
   --card: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%236a5ca6' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23312752' d='M2 2h9v9H1v-1h1z'/%3E%3Cpath fill='%233f3470' d='M2 2h8v8H2z'/%3E%3C/svg%3E");
   --blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%237fb2ff' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23203c86' d='M2 10h9V2H1v9h1z' /%3E%3Cpath fill='%237fb2ff' d='M1 1h10v1H1z'/%3E%3Cpath fill='%23345fc4' d='M2 2h8v8H2z'/%3E%3C/svg%3E");

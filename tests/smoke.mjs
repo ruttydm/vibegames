@@ -18,7 +18,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -26,7 +26,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -625,10 +625,11 @@ await Promise.all([
   playOnTv('mudcrowns', { map: 'meadow', bots: 0, skill: 1, pact: 0 }, [8, 1]),
   playOnTv('deepfurrow', { bots: 0, skill: 1, act: 0 }, [240, 200, 1, 0, 1, 0, 0, 0]),
   playOnTv('overthetop', { ground: 'meadow', bots: 0, skill: 1, together: false }, [2, 13]),
+  playOnTv('digin', { bots: 0, map: 0, hard: 1 }, { m: [1, 0, 7] }),
   playOnTv('treadlightly', { bots: 0, skill: 0 }, 12),
   playOnTv('liquidwar', { map: 'world1', bots: 0, rules: { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 } }, [40, 60])
 ])
-console.log('Two phones and a spectator TV synchronized in all nine battle games and started a rematch.')
+console.log('Two phones and a spectator TV synchronized in all ten battle games and started a rematch.')
 
 // A laptop plays and gets a TV halfway: the TV catches up, comes back after a drop, and can't look into public battles.
 {
