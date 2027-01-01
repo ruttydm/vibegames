@@ -43,6 +43,9 @@ export interface Pilot {
   /** A press that took something doesn't also work a lever. */
   spent: boolean
   human: boolean
+  /** The last keys this player sent, and the ticks since then without any */
+  said: number
+  idle: number
   /** Ticks since anything useful happened */
   stuck: number
   skip: boolean
@@ -104,6 +107,8 @@ export const JUMP_STEAM = 24
 const FIRE_STEAM = 5, VENT_STEAM = 24, SHIELD_STEAM = 11 / RATE
 export const HOLDS = { fire: 16, whistle: 10, fix: 26 }
 const FUSE = 13 * RATE
+/** This long without a key, and the computer takes your machine until you press one */
+export const DOZE = 60 * RATE
 /** Practice beats: shoot, shield, coal and jump, whistle, first hit wins */
 export const BEATS = 5
 /** How far one hit rolls the crate, per point of harm */
@@ -189,7 +194,7 @@ export class HeavyStarch {
     return { hull: HULL, steam: 60, heat: 20, burn: 0, loaded: [], second: 0, cool: 0, aim: 1, shield: 0, shielding: false, jump: 0, vent: 0, rack: [0, 0, 0], damage: [], items: [], parts: [] }
   }
   private pilot(human: boolean): Pilot {
-    return { body: newBody(), hands: null, fuse: 0, keys: 0, fresh: 0, hold: 0, act: '', spent: false, human, stuck: 0, skip: false, whim: this.rnd(18), stats: { fired: 0, blocked: 0, coal: 0, fixed: 0, caught: 0, floored: 0 } }
+    return { body: newBody(), hands: null, fuse: 0, keys: 0, fresh: 0, hold: 0, act: '', spent: false, human, said: 0, idle: 0, stuck: 0, skip: false, whim: this.rnd(18), stats: { fired: 0, blocked: 0, coal: 0, fixed: 0, caught: 0, floored: 0 } }
   }
   private deal(n: 0 | 1) {
     const a = this.rnd(3), b = (a + 1 + this.rnd(2)) % 3
@@ -303,6 +308,7 @@ export class HeavyStarch {
       this.next = 240
       for (const m of this.machines) {
         m.loaded = []
+        m.second = 0
         m.items = []
         m.cool = 0
       }
@@ -328,13 +334,28 @@ export class HeavyStarch {
   }
   private ready(team: number) {
     const p = this.pilots[team]!
-    return !p.human || p.skip
+    return !this.awake(team) || p.skip
+  }
+  /** Somebody is there and plays. Otherwise the computer does it. */
+  awake(team: number) {
+    const p = this.pilots[team]!
+    return p.human && p.idle < DOZE
   }
 
   /** Keys from every player, in the order the server dealt them. */
   press(team: number, keys: number) {
     const p = this.pilots[team]
-    if (!p) return
+    if (!p?.human) return
+    if (keys !== p.said) {
+      // Whoever wakes up starts with their own keys, not with those the computer held.
+      if (!this.awake(team)) p.keys = p.fresh = 0
+      p.said = keys
+      p.idle = 0
+    }
+    if (this.awake(team)) this.steer(team, keys)
+  }
+  private steer(team: number, keys: number) {
+    const p = this.pilots[team]!
     p.fresh |= keys & ~p.keys
     p.keys = keys
   }
@@ -343,19 +364,21 @@ export class HeavyStarch {
     const p = this.pilots[team]
     if (!p) return
     p.human = !computer
-    p.keys = p.fresh = 0
+    p.keys = p.fresh = p.said = p.idle = 0
     if (computer) this.paused = false
   }
 
   play() {
     this.tick++
     if (this.pilots.some(p => p.human && p.fresh & PAUSE)) this.paused = !this.paused
+    // Nobody left who plays: wait for them, instead of telling the story to an empty couch.
+    else if (this.pilots.some(p => p.human) && ![0, 1].some(team => this.awake(team))) this.paused = true
     if (this.paused) {
       for (const p of this.pilots) p.fresh = 0
       return
     }
     this.t++
-    for (const team of [0, 1]) if (!this.pilots[team]!.human) this.press(team, think(this, team))
+    for (const team of [0, 1]) if (!this.awake(team)) this.steer(team, think(this, team))
     if (this.phase === 'scene') this.watch()
     else if (this.phase === 'pick') this.choose()
     else if (this.phase === 'ko') {
@@ -376,7 +399,7 @@ export class HeavyStarch {
   }
 
   private watch() {
-    for (const p of this.pilots) if (p.human && p.fresh & (JUMP | USE) && this.t > 12) p.skip = true
+    for (const team of [0, 1]) if (this.awake(team) && this.pilots[team]!.fresh & (JUMP | USE) && this.t > 12) this.pilots[team]!.skip = true
     const all = this.pilots.some(p => p.skip) && [0, 1].every(team => this.ready(team))
     if (all || this.t >= sceneTicks(this.scene)) this.enter(this.step + 1)
   }
@@ -409,6 +432,8 @@ export class HeavyStarch {
   private run(team: number) {
     const p = this.pilots[team]!, m = this.machines[team]!, b = p.body
     p.stuck++
+    // In practice you may have to wait for your brother; that isn't sleeping.
+    if (p.human && !p.said && !(this.phase === 'lesson' && this.done[team])) p.idle++
     if (b.stun > 0) {
       p.hold = 0
       p.act = ''
@@ -518,17 +543,22 @@ export class HeavyStarch {
       p.hands = null
       p.fuse = 0
     }
-    if (m.loaded.length >= room || thing === STARCH) {
+    if (thing === STARCH) {
+      // It needs the whole cannon, also the second barrel.
+      if (m.loaded.length) this.tell('swap', team, { kind: thing })
+      m.loaded = []
+      m.second = 0
+    } else if (m.loaded.length >= room) {
       // Swap: a bluff, or a change of mind
       const old = m.loaded.shift()
-      if (old !== undefined && thing !== STARCH) {
+      if (old !== undefined) {
         if (byHand) {
           p.hands = old
           p.fuse = this.live(old)
           p.spent = true
         } else this.put(team, old, STATIONS.cannon.x - 1.6, DECKS[1] + 1, -3, 3, this.live(old))
+        this.tell('swap', team, { kind: thing })
       }
-      if (old !== undefined) this.tell('swap', team, { kind: thing })
     }
     m.loaded.push(thing)
     this.useful(team)

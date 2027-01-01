@@ -41,7 +41,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/heavystarch/` - Heavy Starch (two laptops and a TV, 1v1 and co-op on the spud kit): `plan.ts` holds the decks, stations, shells and
   how a potato moves, `engine.ts` the rules from practice to boss, `bot.ts` the computer, `script.ts` every word, `ahead.ts` draws your own potato before
   the server answers, `inside.ts` the laptop's cutaway, `outside.ts` the TV's world and its cameras, `announcer.ts` turns what happens into words and
-  sounds per screen. An order is the keys you hold plus a count. Never show on a laptop what winds up: that is what the TV is for. Look at any
+  sounds per screen. An order is the keys you hold plus a count. Whoever presses nothing for a minute gets the computer's help
+  (`awake()`), and when nobody plays the story pauses. Never show on a laptop what winds up: that is what the TV is for. Look at any
   moment with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/heavystarch.ts duel kip`
 - `app/games/spud/` - The 3D kit of the potato games, on Three.js' WebGPU renderer (WebGL 2 where that is missing): `stage.ts` the
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`

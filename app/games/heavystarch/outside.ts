@@ -67,10 +67,15 @@ export class Outside {
 
   static async open(canvas: HTMLCanvasElement, options: { tv?: boolean; calm?: boolean; tier?: Tier; lean?: boolean } = {}) {
     const it = new Outside(options)
-    it.stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.air.sun, tier: options.tier, tv: options.tv, look: Outside.look })
-    it.air.reflect(it.stage.renderer)
-    await it.stage.ready()
-    return it
+    try {
+      it.stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.air.sun, tier: options.tier, tv: options.tv, look: Outside.look })
+      it.air.reflect(it.stage.renderer)
+      await it.stage.ready()
+      return it
+    } catch (error) {
+      it.dispose()
+      throw error
+    }
   }
 
   constructor(private options: { calm?: boolean; lean?: boolean } = {}) {

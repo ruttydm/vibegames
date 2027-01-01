@@ -57,6 +57,8 @@ export function think(game: HeavyStarch, team: number): number {
   if (game.phase === 'lesson') {
     const aim = game.goal(team)
     if (!aim) return 0
+    // Hands full of something else, for instance after taking over from a player: throw it to the other end.
+    if (p.hands !== null && (aim.why === 'coal' || aim.why === 'shell')) return b.face === (b.x < WIDE / 2 ? 1 : -1) ? tap(THROW) : b.x < WIDE / 2 ? RIGHT : LEFT
     if (aim.why === 'block' || aim.why === 'vent' || aim.why === 'jump') return walk(game, team, STATIONS[aim.station].deck, STATIONS[aim.station].x, .5)
     return use(aim.station, USE, aim.why === 'fire')
   }
@@ -106,7 +108,7 @@ export function think(game: HeavyStarch, team: number): number {
   if (game.phase === 'stand') {
     const drone = game.drones.find(d => d.on === 1 - team && d.t > -20)
     const mate = game.pilots[1 - team]!
-    if (drone && !(mate.human && mate.act === 'winch') && game.drones.length > 1) return m.loaded.length ? shoot(drone.deck) : take(FRY)
+    if (drone && !(game.awake(1 - team) && mate.act === 'winch') && game.drones.length > 1) return m.loaded.length ? shoot(drone.deck) : take(FRY)
     return use('hatch', USE, true)
   }
   if (game.phase === 'raid') {

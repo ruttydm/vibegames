@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { think } from '../app/games/heavystarch/bot'
-import { ANSWER, BEATS, CHAPTERS, DRAWERS, HeavyStarch, HULL, type Phase, type Setup } from '../app/games/heavystarch/engine'
+import { ANSWER, BEATS, CHAPTERS, DOZE, DRAWERS, HeavyStarch, HULL, type Phase, type Setup } from '../app/games/heavystarch/engine'
 import { Ahead } from '../app/games/heavystarch/ahead'
-import { LEFT, RATE, RIGHT, UP, USE } from '../app/games/heavystarch/plan'
+import { COAL, DECKS, FRY, LEFT, MASH, PAUSE, RATE, RIGHT, STARCH, STATIONS, UP, USE } from '../app/games/heavystarch/plan'
 import { heavystarch, validSetup } from '../app/games/heavystarch/room'
 import { LESSON, SCENES, type Line } from '../app/games/heavystarch/script'
 
@@ -100,7 +100,7 @@ test('practice waits for both, and nobody can fail it', () => {
   const g = new HeavyStarch(5, 1, setup())
   finish(g, it => it.phase === 'lesson')
   // The computer does its part of the first beat; the person stands still.
-  for (let i = 0; i < 60 * RATE; i++) g.play()
+  for (let i = 0; i < 50 * RATE; i++) g.play()
   expect([g.beat, g.done[0], g.done[1]]).toEqual([0, false, true])
   expect(g.machines.map(m => m.hull)).toEqual([HULL, HULL])
   const beats = new Set<number>()
@@ -134,6 +134,8 @@ test('the boss never ends the evening: a beaten giant gets up again', () => {
   // Two people who only watch.
   let falls = 0, before: Phase = g.phase
   for (let i = 0; i < 12 * 60 * RATE; i++) {
+    // Two keys that do nothing here, so nobody takes them for asleep.
+    if (i % 300 === 0) for (const team of [0, 1]) g.press(team, i % 600 ? 0 : LEFT)
     g.play()
     if (g.phase === 'down' && before !== 'down') falls++
     before = g.phase
@@ -145,6 +147,73 @@ test('the boss never ends the evening: a beaten giant gets up again', () => {
   g.hand(1, true)
   finish(g, () => false, 40)
   expect(g.over()).toBe(true)
+})
+
+test('whoever does nothing gets help from the computer, in every chapter', () => {
+  for (let chapter = 0; chapter < CHAPTERS.length; chapter++) for (const sleeper of [0, 1]) {
+    const g = new HeavyStarch(5, 2, setup(chapter))
+    finish(g, () => {
+      g.press(1 - sleeper, think(g, 1 - sleeper))
+      return false
+    })
+    expect([chapter, g.over()]).toEqual([chapter, true])
+  }
+})
+
+test('the story waits when nobody plays, and goes on with the first key', () => {
+  for (const people of [1, 2]) for (let chapter = 0; chapter < CHAPTERS.length; chapter++) {
+    const g = new HeavyStarch(9, people, setup(chapter))
+    finish(g, it => it.paused, 20)
+    expect(g.paused).toBe(true)
+    const { t } = g
+    for (let i = 0; i < 300; i++) g.play()
+    expect(g.t).toBe(t)
+    g.press(0, PAUSE)
+    g.play()
+    g.press(0, 0)
+    g.play()
+    expect([g.paused, g.awake(0), g.awake(1)]).toEqual([false, true, false])
+  }
+})
+
+test('one key gives you your machine back, and the same keys again don’t count', () => {
+  const g = new HeavyStarch(5, 2, setup(1))
+  finish(g, it => it.phase === 'duel')
+  for (let i = 0; i < DOZE + 5; i++) {
+    if (i % 30 === 0) g.press(0, 0)
+    g.press(1, i % 2 ? LEFT : 0)
+    g.play()
+  }
+  expect([g.awake(0), g.awake(1)]).toEqual([false, true])
+  g.press(0, RIGHT)
+  expect([g.awake(0), g.pilots[0].keys]).toEqual([true, RIGHT])
+})
+
+test('the computer can take over in practice with anything in its hands', () => {
+  for (let beat = 0; beat < BEATS; beat++) for (const thing of [FRY, MASH, COAL] as const) {
+    const g = new HeavyStarch(5, 1, setup())
+    finish(g, () => {
+      g.press(0, think(g, 0))
+      return g.phase === 'lesson' && g.beat === beat
+    })
+    g.pilots[0].hands = thing
+    g.hand(0, true)
+    finish(g, it => it.phase !== 'lesson', 10)
+    expect([beat, thing, g.phase]).not.toEqual([beat, thing, 'lesson'])
+  }
+})
+
+test('the Heavy Starch takes the whole cannon, also the second barrel', () => {
+  const g = new HeavyStarch(5, 2, setup(5)), p = g.pilots[0]
+  finish(g, it => it.phase === 'boss')
+  g.bossPhase = 4
+  g.machines[0].parts = ['double']
+  Object.assign(g.machines[0], { loaded: [FRY, FRY], second: 9 })
+  Object.assign(p, { hands: STARCH })
+  Object.assign(p.body, { x: STATIONS.cannon.x, y: DECKS[1], vx: 0, vy: 0, ground: true, ladder: false, stun: 0 })
+  g.press(0, USE)
+  for (let i = 0; i < 40; i++) g.play()
+  expect(g.machines[0].loaded).toEqual([STARCH])
 })
 
 test('each shell has its own answer', () => {

@@ -59,6 +59,7 @@ export class Announcer {
   private hinted = 0
   private stepped = 0
   private waits = 0
+  private dozed = false
 
   constructor(private on: Screens) {}
 
@@ -280,11 +281,11 @@ export class Announcer {
     w.look = !!threat && threat.wind > 0 || now < this.lookOver
     if (phase === 'pick') w.bench = { parts: [...game.bench], point: game.point, chooser: game.chooser, taken: game.clock ? game.machines[game.chooser]!.parts.at(-1) : undefined }
     else if (w.bench) w.bench = undefined
-    const skips = phase === 'scene' ? game.pilots.map(p => p.skip || !p.human) as [boolean, boolean] : undefined
+    const skips = phase === 'scene' ? game.pilots.map((p, team) => p.skip || !game.awake(team)) as [boolean, boolean] : undefined
     if (skips?.join() !== w.skips?.join()) w.skips = skips
     // ------------------------------------------------------------ sounds that aren't events
     const song = game.paused ? undefined : this.tune(game)
-    if (song !== this.song) {
+    if ((song ?? '') !== this.song) {
       this.song = song ?? ''
       this.on.song(song)
     }
@@ -292,7 +293,11 @@ export class Announcer {
       const p = game.pilots[me]!
       if (p.act && p.act !== this.doing) this.on.sfx('heavystarch.trigger')
       this.doing = p.act
-      if (p.stuck > 240 && game.goal(me) && now > this.hinted) {
+      const dozing = p.human && !game.awake(me) && !game.paused
+      if (dozing) this.note('The computer took over. Press anything to play again.')
+      else if (this.dozed) this.note('')
+      this.dozed = dozing
+      if (!dozing && p.stuck > 240 && game.goal(me) && now > this.hinted) {
         this.hinted = now + 5000
         this.on.sfx('heavystarch.guide')
       }
@@ -308,7 +313,8 @@ export class Announcer {
   }
   private tune(game: HeavyStarch): SongId | undefined {
     if (!this.on.world()) return undefined
-    if (game.phase === 'over' || (game.phase === 'scene' && game.scene === 'epilogue')) return 'heavystarchhome'
+    if (game.phase === 'over') return undefined
+    if (game.phase === 'scene' && game.scene === 'epilogue') return 'heavystarchhome'
     if (game.phase === 'boss' && game.music > 0 && game.broken < DRAWERS[game.bossPhase]!) return 'heavystarchhold'
     if (game.phase === 'scene' && game.scene === 'clamp') return game.t < 88 ? undefined : 'heavystarchhome'
     if (game.phase === 'scene' && (game.scene.startsWith('duel2_') && game.scene !== 'duel2_intro')) return 'heavystarchstand'
@@ -349,7 +355,7 @@ export interface Prompt { key: 'WASD' | 'E' | 'F' | 'Space' | 'W S'; hold: boole
 /** What your hands can do right here */
 export function prompt(game: HeavyStarch, team: number, b: Body): Prompt | undefined {
   const p = game.pilots[team]!, m = game.machines[team]!, deck = deckOf(b.y), c = game.core(team)
-  if (b.stun > 0 || !b.ground || !['lesson', 'duel', 'raid', 'stand', 'boss'].includes(game.phase)) return
+  if (b.stun > 0 || !b.ground || !game.awake(team) || !['lesson', 'duel', 'raid', 'stand', 'boss'].includes(game.phase)) return
   const at = (id: StationId) => STATIONS[id].deck === deck && Math.abs(STATIONS[id].x - b.x) <= STATIONS[id].reach
   const press = (text: string, key: Prompt['key'] = 'E'): Prompt => ({ key, hold: false, text, k: 0 }), hold = (text: string, k = 0): Prompt => ({ key: 'E', hold: true, text, k })
   const hurt = m.damage.filter(d => d.deck === deck && Math.abs(d.x - b.x) < 1.5).sort((d, e) => Math.abs(d.x - b.x) - Math.abs(e.x - b.x))[0]

@@ -66,7 +66,7 @@ export class Ahead {
     const real = game.pilots[this.team]!.body, slow = game.slow(this.team)
     const stage = game.phase + game.step
     const held = game.paused || !['lesson', 'duel', 'raid', 'stand', 'boss'].includes(game.phase)
-    if (stage !== this.stage || held || !game.pilots[this.team]!.human) {
+    if (stage !== this.stage || held || !game.awake(this.team)) {
       this.stage = stage
       this.waiting = []
       this.clock = this.dx = this.dy = 0

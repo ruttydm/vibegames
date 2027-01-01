@@ -26,7 +26,6 @@ const house = ref<HTMLCanvasElement>(), land = ref<HTMLCanvasElement>()
 const team = ref(0)
 const paused = ref(false)
 const warming = ref(true)
-const broke = ref(false)
 /** Without a TV the shared picture sits in a corner; Tab makes it big. */
 const enlarged = ref(false)
 const staged = ref(false)
@@ -44,8 +43,10 @@ let counter: ReturnType<typeof setInterval> | undefined
 let queue: number[] = []
 const held = new Set<string>(), pads = new Set<number>()
 let sent = 0
+/** Presses that walk the workbench to the part you touched */
+let nudges: number[] = []
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('heavystarch', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, giveUp, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('heavystarch', {
   begin,
   play({ orders, hands }) {
     if (!game) return
@@ -91,10 +92,17 @@ watch(setup, (next) => {
   const now = room.value?.setup
   if (now && hosting.value && JSON.stringify(now) !== JSON.stringify(next)) settle({ ...next })
 })
+// The touch buttons go away during a scene, also from under your thumb.
+watch(() => !!(words.value?.skips || words.value?.bench), (gone) => {
+  if (!gone || !pads.size) return
+  pads.clear()
+  press()
+})
 // A TV that joins takes the picture, the music and the voices; a TV that leaves gives them back.
 watch(shared, (now) => {
   voice?.again()
-  if (!now && game && !outside) void openWorld(game)
+  const next = game
+  if (!now && next && !outside) openWorld(next).catch(error => fail(next, error))
 })
 
 function start() {
@@ -124,9 +132,10 @@ function begin(round: RoundStart<Setup>, returning = false) {
   })
   words.value = voice.words
   result.value = undefined
-  paused.value = enlarged.value = broke.value = false
+  paused.value = enlarged.value = false
   staged.value = true
   warming.value = true
+  trouble.value = ''
   sent = due = 0
   queue = []
   phase.value = returning ? 'play' : 'count'
@@ -135,11 +144,11 @@ function begin(round: RoundStart<Setup>, returning = false) {
       await Promise.all(['400 60px "Dela Gothic One"', '700 60px "Sofia Sans Condensed"'].map(font => document.fonts.load(font, 'Boom')))
       if (game !== next) return
       if (!shared.value) await openWorld(next)
+      if (game !== next) return
       if (!tv) await openHouse(next)
       if (game === next) warming.value = false
     } catch (error) {
-      console.error(error)
-      if (game === next) broke.value = true
+      fail(next, error)
     }
   })
   last = performance.now()
@@ -157,6 +166,10 @@ function begin(round: RoundStart<Setup>, returning = false) {
       phase.value = 'play'
     })
   }, 1000)
+}
+function fail(next: HeavyStarch, error: unknown) {
+  console.error(error)
+  if (game === next) giveUp('This browser can’t draw the game. Try a recent Chrome, Edge or Safari.')
 }
 async function openHouse(next: HeavyStarch) {
   const it = await Inside.open(house.value!, team.value, { calm: calm.value })
@@ -177,6 +190,7 @@ function halt() {
   stopSong()
   held.clear()
   pads.clear()
+  nudges = []
   const open = inside || outside
   inside?.dispose()
   outside?.dispose()
@@ -193,6 +207,9 @@ function step() {
   game.play()
   ahead.played()
   inside?.step(game)
+  // One press at a time, or two of them in one tick would count as one.
+  if (game.phase !== 'pick') nudges = []
+  else if (nudges.length && game.tick % 4 === 0) tap(nudges.shift()!)
   const news = game.news.splice(0)
   if (behind.value) return
   for (const n of news) {
@@ -344,18 +361,20 @@ function finger(bit: number, on: boolean) {
   press()
 }
 function point(i: number) {
-  if (!game) return
+  if (!game || nudges.length) return
   const gap = i - game.point
   if (!gap) return tap(USE)
-  for (let n = Math.abs(gap); n; n--) {
-    send(gap > 0 ? RIGHT : LEFT)
-    send(0)
-  }
+  nudges = Array.from({ length: Math.abs(gap) }, () => gap > 0 ? RIGHT : LEFT)
 }
 function hidden() {
   if (document.hidden) {
     drop()
     if (!online.value && game && !game.paused) tap(PAUSE)
+    // No more frames from here on, so the pause itself only comes when you are back.
+    if (!online.value) {
+      stopSong()
+      voice?.again()
+    }
   } else last = performance.now()
 }
 // Scripts that play the game for a check look in here.
@@ -422,8 +441,7 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
     </div>
     <StarchHands v-if="!tv && words && phase === 'play'" :words="words" :me="team" :prompt="badge" :at="at" :lost="lost" :above="above" :still="calm" :touch="touch" @hold="finger" @point="point" @swap="tap(JUMP)" />
     <BattleNotes v-if="!tv && phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="false" :open="false" gone="" yours="The computer ran your machine while you were away. It’s yours again." />
-    <p v-if="warming && !broke && phase === 'play'" class="warming" role="status">Lighting the boiler…</p>
-    <p v-if="broke" class="warming" role="alert">This browser can’t draw the game. Try a recent Chrome, Edge or Safari.</p>
+    <p v-if="warming && phase === 'play'" class="warming" role="status">Lighting the boiler…</p>
     <CountIn v-if="phase === 'count'" :count="count">
       <p v-if="!tv" class="lead">You are <b :style="{ background: INKS[team] }">{{ BROTHERS[team] }}</b> in the {{ team ? 'blue' : 'red' }} half</p>
       <p v-if="warming && count < 2 && !online" class="lead">Lighting the boiler…</p>

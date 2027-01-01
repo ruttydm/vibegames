@@ -78,10 +78,15 @@ export class Inside {
   static look: Partial<Look> = { rays: .16, bloom: .24, contact: .9, exposure: 1.02, vignette: .3, blur: .9, focus: 34, depth: 16, saturation: 1.05, gloss: 1 }
   static async open(canvas: HTMLCanvasElement, team: number, options: { calm?: boolean; tier?: Tier } = {}) {
     const it = new Inside(team, options.calm)
-    it.stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.air.sun, tier: options.tier, look: Inside.look })
-    it.air.reflect(it.stage.renderer, .5)
-    await it.stage.ready()
-    return it
+    try {
+      it.stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.air.sun, tier: options.tier, look: Inside.look })
+      it.air.reflect(it.stage.renderer, .5)
+      await it.stage.ready()
+      return it
+    } catch (error) {
+      it.dispose()
+      throw error
+    }
   }
 
   constructor(readonly team: number, private calm = false) {
