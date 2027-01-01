@@ -1,7 +1,7 @@
 import { getAudioEngine, Tone } from './engine'
 
 /** How loud the music is while somebody talks */
-const QUIET = .34
+const QUIET = .24
 
 /** The spoken lines of a game: recordings in `folder`, one voice at a time, and music that steps back for it. */
 export function speech(folder: string) {
@@ -42,7 +42,8 @@ export function speech(folder: string) {
         const sound = await Tone.getContext().decodeAudioData(tape.slice(0)), late = (performance.now() - asked) / 1000
         if (mine !== turn || late > seconds * .5 || !engine.sounding()) return
         const player = new Tone.Player(new Tone.ToneAudioBuffer(sound)).connect(out)
-        player.volume.value = 5
+        // Any louder, and a loud voice over the music distorts.
+        player.volume.value = 1.5
         player.fadeOut = .05
         hush(true)
         const end = () => {
