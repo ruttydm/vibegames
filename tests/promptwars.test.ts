@@ -5,7 +5,7 @@ import { COLS, Land, ROWS, WATER } from '../app/games/promptwars/land'
 import { manual, TOPICS } from '../app/games/promptwars/manual'
 import { command } from '../app/games/promptwars/marshal'
 import { agentPrompt, MODES, type FromServer } from '../app/games/promptwars/room'
-import { BUY, FREE, H, KINDS, RATE, SELL, W, WAGE } from '../app/games/promptwars/rules'
+import { BUY, FREE, H, KINDS, RATE, SELL, TEAMS, W, WAGE } from '../app/games/promptwars/rules'
 import { picture } from '../app/games/promptwars/story'
 import { report, staffMap } from '../app/games/promptwars/staff'
 import { agentCall, hear, leave, warLoad } from '../server/utils/wars'
@@ -633,5 +633,27 @@ describe('what the second round of players found', () => {
       chased.war.step()
     }
     expect(chased.runner.gone).toBe(true)
+  })
+
+  test('who has nothing left is told so while the ally fights on', async () => {
+    const ann = screen(), last = () => (ann.heard.findLast(m => 'frame' in m && m.frame.desk) as { frame: { desk: { out: boolean } } } | undefined)?.frame.desk.out
+    await ann.say({ create: 'pairs', level: 0, name: 'Ann' })
+    await ask(ann.token, 'join', { model: 'Test 1' })
+    await ann.say({ start: true })
+    await Bun.sleep(700)
+    expect(last()).toBe(false)
+    await ann.say({ surrender: true })
+    for (let i = 0; i < 60 && !last(); i++) await Bun.sleep(100)
+    expect([last(), ann.room.room.phase]).toEqual([true, 'war'])
+    await ann.say({ pause: true })
+    ann.leave()
+  })
+
+  test('every army has the name that goes with its colour and flag, in every kind of war', () => {
+    for (const { teams } of Object.values(MODES)) {
+      const war = new War(5, teams.map(t => ({ ...t })))
+      expect(war.teams.map(t => t.name)).toEqual(TEAMS.slice(0, teams.length).map(t => t.name))
+      expect(new Set(war.towns.filter(t => t.team >= 0).map(t => t.team)).size).toBe(teams.length)
+    }
   })
 })

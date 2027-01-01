@@ -1,10 +1,11 @@
 /** What goes over the line between the server and a screen. */
 export type Mode = 'solo' | 'duel' | 'allies' | 'pairs'
+/** The sides take turns, because an army's number is also its country in TEAMS: its name, its colour and its flag. */
 export const MODES: Record<Mode, { name: string; about: string; teams: { side: number; computer: boolean }[] }> = {
   solo: { name: 'Against the computer', about: 'You and your agent against a computer general', teams: [{ side: 0, computer: false }, { side: 1, computer: true }] },
   duel: { name: 'Duel', about: 'Two players, each with an agent', teams: [{ side: 0, computer: false }, { side: 1, computer: false }] },
-  allies: { name: 'Together', about: 'Two players against two computer generals', teams: [{ side: 0, computer: false }, { side: 0, computer: false }, { side: 1, computer: true }, { side: 1, computer: true }] },
-  pairs: { name: 'Two against two', about: 'Four players, each with an agent', teams: [{ side: 0, computer: false }, { side: 0, computer: false }, { side: 1, computer: false }, { side: 1, computer: false }] }
+  allies: { name: 'Together', about: 'Two players against two computer generals', teams: [{ side: 0, computer: false }, { side: 1, computer: true }, { side: 0, computer: false }, { side: 1, computer: true }] },
+  pairs: { name: 'Two against two', about: 'Four players, each with an agent', teams: [{ side: 0, computer: false }, { side: 1, computer: false }, { side: 0, computer: false }, { side: 1, computer: false }] }
 }
 export const LEVELS_OF_WAR = ['Recruits', 'Regulars', 'Veterans'] as const
 export interface SeatView { team: number; side: number; army: string; name: string; computer: boolean; here: boolean; /** When the agent joined and when it was last heard */ agent: 'none' | 'here' | 'quiet'; /** What the agent says it is */ model: string; helpers: string[]; ready: boolean }
@@ -27,7 +28,7 @@ export interface Frame {
   works?: WorkRow[]
   hq?: { x: number; y: number; team: number }[]
   riders?: [x: number, y: number, back: number][]
-  desk?: { gold: number; men: number; horses: number; powder: number; riders: number; units: number; most: number; lost: number; killed: number; people: number; dangers: string[] }
+  desk?: { gold: number; men: number; horses: number; powder: number; riders: number; units: number; most: number; lost: number; killed: number; people: number; dangers: string[]; /** Nothing left, while the war goes on */ out: boolean }
   marks?: { name: string; kind: 'pin' | 'line' | 'area' | 'route'; x: number; y: number; x2: number; y2: number; points?: [number, number][] }[]
   /** Points on the way of our own units, by number */
   ways?: Record<number, [x: number, y: number][]>

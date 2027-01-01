@@ -244,7 +244,7 @@ function show(room: Room, screen: Screen, full = false) {
     frame.riders = war.riders.filter(r => r.team === team).map(r => [Math.round(r.x), Math.round(r.y), r.back ? 1 : 0])
     if (war.tick % 10 === 0 || full) {
       const mine = war.towns.filter(o => o.team === team)
-      frame.desk = { gold: Math.floor(t.store.gold), men: Math.floor(t.store.men), horses: Math.floor(t.store.horses), powder: Math.floor(t.store.powder), riders: t.riders, units: war.of(team).length, most: limit(war.levels(team), war.teams.length), lost: Math.round(t.lost), killed: Math.round(t.killed), people: Math.round(mine.reduce((s, o) => s + o.people, 0)), dangers: dangers(war, team).slice(0, 4) }
+      frame.desk = { out: t.out, gold: Math.floor(t.store.gold), men: Math.floor(t.store.men), horses: Math.floor(t.store.horses), powder: Math.floor(t.store.powder), riders: t.riders, units: war.of(team).length, most: limit(war.levels(team), war.teams.length), lost: Math.round(t.lost), killed: Math.round(t.killed), people: Math.round(mine.reduce((s, o) => s + o.people, 0)), dangers: dangers(war, team).slice(0, 4) }
     }
     if (war.tick % 10 === 0 || full) {
       const ways: NonNullable<Frame['ways']> = {}

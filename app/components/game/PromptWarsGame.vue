@@ -659,6 +659,8 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-if="room.paused && room.phase === 'war'" class="paused" role="status"><b>Paused</b> <span>Orders can still be written. They leave when the war goes on.</span> <Button v-if="!tv" icon="mdi:play" @click="pause">Go on</Button></div>
+      <!-- Many leave here and never see the result. -->
+      <div v-else-if="desk?.out && room.phase === 'war' && !tv" class="paused" role="status"><span>Your army is gone. Your ally fights on.</span><RateGame slim /></div>
       <div v-if="room.phase === 'over' && !film" class="over">
         <h2>{{ won === undefined ? `${SIDES[room.won] ?? 'Nobody'} holds everything` : won ? 'Everything is yours' : 'Everything is lost' }}</h2>
         <p>{{ clock }} of war. {{ sides.map(s => s.seats.map(p => `${p.army}: ${chief(p)}`).join(', ')).join('. ') }}.<template v-if="desk"> You lost {{ desk.lost.toLocaleString('en') }} men, they lost {{ desk.killed.toLocaleString('en') }}.</template></p>
@@ -1255,12 +1257,14 @@ dd .low {
   background: #10131ff5;
   border-radius: 4px;
 }
+.paused,
+.over {
+  --star: var(--color-sulphur);
+}
 .paused b {
   font: 400 24px var(--font-display);
 }
 .over {
-  --star: var(--color-sulphur);
-
   display: block;
   padding: 22px 26px;
 }
@@ -1394,6 +1398,9 @@ dd .low {
 
 /* Half a laptop, or a phone: the staff moves into a drawer at the bottom. */
 @container war (max-width: 860px) {
+  .paused {
+    top: 138px;
+  }
   .board,
   .store {
     max-width: calc(100% - 20px);
