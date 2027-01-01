@@ -153,7 +153,7 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
 
   // Resolution follows the frame time: first fewer pixels, then a lower tier.
   const most = Math.min(globalThis.devicePixelRatio || 1, tv ? 1.25 : 1.75)
-  let ratio = most, width = 0, height = 0, slow = 0, quick = 0, frames = 0
+  let ratio = most, best = most, width = 0, height = 0, usual = 16, quick = 0, frames = 0, grew = false
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h || (w === width && h === height)) return
@@ -177,18 +177,23 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
   function judge(ms: number) {
     // The first frames compile shaders; a long frame is a tab that was away.
     if (fixed || ++frames < 90 || ms > 200) return
-    slow = ms > 21 ? slow + 1 : Math.max(0, slow - 2)
-    quick = ms < 17.5 ? quick + 1 : 0
-    if (slow > 45) {
-      slow = 0
+    // The usual frame, not the worst: half the frames late already looks like half the speed.
+    usual += (ms - usual) * .025
+    quick = usual < 17.4 ? quick + 1 : 0
+    if (usual > 20.5) {
+      usual = 16
       frames = 30
+      // It grew and couldn't keep it up: stay at this size.
+      if (grew) best = Math.max(.6, ratio * .9)
+      grew = false
       if (ratio > .8) scale(ratio * .82)
       else if (tier !== 'low') {
         setTier(TIERS[TIERS.indexOf(tier) + 1]!)
         scale(most * .8)
       }
-    } else if (quick > 1200 && ratio < most) {
+    } else if (quick > 1200 && ratio < best) {
       quick = 0
+      grew = true
       scale(ratio * 1.1)
     }
   }
