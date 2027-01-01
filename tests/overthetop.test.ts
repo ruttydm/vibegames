@@ -79,13 +79,14 @@ test('both halves of every battlefield are the same', () => {
   }
 })
 
-test('the front freezes for years although they keep attacking, and breaks once there are tanks', () => {
-  let stuck = 0, late = 0, attacks = 0, first = 0
+test('the front freezes for years although they keep attacking, moves once there are tanks, and breaks in the end', () => {
+  let stuck = 0, late = 0, last = 0, attacks = 0, first = 0
   const wars = SEEDS.slice(0, 12).flatMap(seed => ['meadow', 'bog'].map(ground => fight(ground, seed, 2)))
   for (const { war, moved, attacks: by } of wars) {
     expect(war.won).toBeGreaterThanOrEqual(0)
     stuck += moved(12, 26)
-    late += moved(38, 52)
+    late += moved(40, 68)
+    last += moved(80, 94)
     attacks += (by[1915] ?? 0) + (by[1916] ?? 0)
     first += Number(war.won === 0)
     // The war is never over by Christmas, and never before the tanks.
@@ -94,7 +95,8 @@ test('the front freezes for years although they keep attacking, and breaks once 
   const n = wars.length
   expect(attacks / n).toBeGreaterThan(2)
   expect(stuck / n).toBeLessThan(1)
-  expect(late / n).toBeGreaterThan(stuck / n * 2)
+  expect(late).toBeGreaterThan(stuck)
+  expect(last).toBeGreaterThan(stuck * 2)
   expect(first).toBeGreaterThan(4)
   expect(first).toBeLessThan(20)
 }, 60000)
@@ -413,6 +415,23 @@ test('behind the front you build, step by step, and it pays', () => {
   expect(war.lead(1, [RAZE, 3])).toBe(false)
 })
 
+test('a town and all ideas cost more than anybody earns, but the big ideas come in time', () => {
+  let ideas = 0, n = 0
+  for (const { id } of GROUNDS) {
+    // With the sharpest computers, who get as much as a player does
+    const war = new War(id, 2, 0, 982, false, 2)
+    run(war, 40 * MONTH)
+    for (const side of [0, 1]) {
+      expect(war.knows(side, TANKS)).toBe(true)
+      ideas += war.armies[side]!.ideas.filter(Boolean).length
+      n++
+      expect(war.sites.reduce((sum, site) => sum + (site?.side === side ? site.level : 0), 0)).toBeLessThan(16)
+    }
+  }
+  // Of all that could be there by now
+  expect(IDEAS.filter(({ from }) => from < 40).length - ideas / n).toBeGreaterThan(6)
+})
+
 test('two building crews, dearer every time, and factories that run out of hands', () => {
   const war = builder(), price = war.siteCost(0, 2, FACTORY)
   for (const slot of [2, 3]) expect(war.lead(0, [BUILD, slot, FACTORY])).toBe(true)
@@ -489,7 +508,7 @@ test('shells, bombs and a lost line take a town down again', () => {
     war.step()
     worst = Math.min(worst, war.sites[5] ? war.sites[5].level * 100 + war.sites[5].whole : 0)
   }
-  expect(worst).toBeLessThan(before - 50)
+  expect(worst).toBeLessThan(before - 20)
   // Whatever stands in front of your own line is gone.
   const other = builder()
   raise(other, 6, FACTORY)

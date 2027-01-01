@@ -508,7 +508,7 @@ export class War {
   private train(player: Player, team: number) {
     const pay = this.pay(player.side) / this.crew(player.side) / RATE * (player.computer ? [0.6, 0.78, 1][this.skill]! : 1)
     player.money += pay
-    player.fund = player.computer ? Math.min(700, player.money, player.fund + pay * [0.22, 0.38, 0.45][this.skill]!) : 0
+    player.fund = player.computer ? Math.min(PURSE * 10, player.money, player.fund + pay * [0.22, 0.38, 0.45][this.skill]!) : 0
     for (let i = 0; i < player.wait.length; i++) if (player.wait[i]) player.wait[i]!--
     for (const one of player.queue.slice(0, this.drills(player.side))) if (--one.left <= 0) {
       player.queue.splice(player.queue.indexOf(one), 1)
@@ -526,11 +526,11 @@ export class War {
     const own = this.squads.filter(s => s.side === side)
     // With the enemy at the gates, everybody who can hold a broom comes too.
     const bunks = this.steps(side, BARRACKS), close = Math.abs(this.front(side) - this.home(side)) < 4 && !this.knows(1 - side, ALL_ARMS) && this.front(1 - side) !== this.home(1 - side) + this.way(1 - side) * this.camp
-    // Whoever is outnumbered calls up more, and faster the closer it gets. Once the other side has everything in one plan there is nobody left to call.
+    // Whoever is outnumbered calls up more, and faster the closer it gets. Once the other side has everything in one plan, an army without heart gets hardly anybody.
     const last = this.knows(1 - side, ALL_ARMS), grit = this.grit(side)
     const wanted = Math.max(THIN + bunks * 2 + (close ? 7 : 0), last ? 0 : (this.squads.length - own.length) * EVEN)
     if (own.length >= wanted) army.call = 0
-    else if (++army.call > CALL_UP / (1 + bunks * 0.1) / (close ? Math.max(2.5, grit) : grit) * 10000 / Math.max(400, army.will * army.will)) {
+    else if (++army.call > CALL_UP / (1 + bunks * 0.1) / (close ? Math.max(2.5, grit) : grit) * (last ? 10000 / Math.max(400, army.will * army.will) : 1)) {
       army.call = 0
       // To whoever in the team has the fewest.
       const crew = this.players.flatMap((p, i) => p.side === side ? [i] : []), squads = (team: number) => own.filter(s => s.owner === team).length

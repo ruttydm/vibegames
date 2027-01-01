@@ -53,7 +53,13 @@ export function paper(w: War, team: number): [string, string] | undefined {
   else if (w.knows(1 - side, ALL_ARMS) && w.ahead(side) <= -1) return ['last', 'They have everything in one plan, and nobody is left to call up. Hit back before the front starts to run.']
   const month = w.month(), season = SEASONS[w.season()]!
   if (month < 14 && [1, 4, 7, 10, 13].includes(month) && month > 1) return [season.name, `${season.name}. ${season.about}`]
-  if (w.month() === 26 && !w.knows(side, TANKS)) return ['tanks', 'There is talk of a machine that drives over trenches. Look under Ideas.']
+  // You can't have every idea, so say in time which ones to save for.
+  for (const [id, text] of [[TANKS, 'Somebody is drawing a machine that drives over trenches'], [ALL_ARMS, 'The staff is working on one plan for tanks, planes, shells and men']] as const) {
+    const { from, name } = IDEAS[id]!, cost = w.ideaCost(side, id)
+    if (w.knows(side, id) || w.armies[side]!.idea === id) continue
+    if (month === from - 4) return [`save${id}`, `${text}. Save for it: ${cost} supplies by ${monthName(from)}.`]
+    if (month === from + 1) return [`now${id}`, `${name} can be invented now, for ${cost} supplies. Without it the front will not break.`]
+  }
 }
 
 /** What is at this place, in one line */
