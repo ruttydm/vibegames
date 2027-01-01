@@ -10,7 +10,7 @@ import { partModel } from './parts'
 import { BENCH, FRY, MASH, PARTS, STARCH, TOTS, WIDE, type Part, type Shell } from './plan'
 import { Appraiser, Carrier, DRAWER_AT, Drone, Dummy } from './rig'
 import { SCENES, sceneLead, sceneLine, type SceneId, type Speaker } from './script'
-import { FLOORS, KEEL, PATCHES, Walker, dress } from './walker'
+import { FLOORS, PATCHES, Walker, dress } from './walker'
 
 const { damp, lerp, clamp, smoothstep } = MathUtils
 type V = [number, number, number]
@@ -139,7 +139,7 @@ export class Outside {
       if (scene === 'stand_intro') return { x: side * (sceneLine(scene, game.t).i < 1 ? 11 : 7.5), z: 0, turn: Math.PI, down: sceneLine(scene, game.t).i < 1 ? 0 : 1, walk: sceneLine(scene, game.t).i < 1 ? .5 : 0 }
       if (scene === 'clamp') {
         const k = smoothstep(t, .4, 2.9)
-        return { x: side * lerp(5, 0, k * k), z: 0, turn: Math.PI, down: 1 - smoothstep(t, 2.6, 4.2), walk: 0 }
+        return { x: side * lerp(5, 0, k * k), z: 0, turn: Math.PI, down: 1 - smoothstep(t, .6, 2.7), walk: 0 }
       }
       if (game.giant) return { x: 0, z: 0, turn: Math.PI, down: 0, walk: 0 }
       if (scene.startsWith('raid')) return { x: side * 12, z: 0, turn: -side * .6, down: 0, walk: 0 }
@@ -550,9 +550,16 @@ export class Outside {
     this.stage.look.depth = Math.max(5, far * .85)
   }
 
-  draw(ms: number, game: HeavyStarch, part: number) {
+  /** Above a machine, as a part of the picture from 0 to 1: for the sign with the answer to what comes at it */
+  over(team: number, giant = false) {
+    const w = this.walkers[team]!, v = w.position.clone().add(new Vector3(giant ? 0 : team ? .8 : -.8, giant ? 21 : 19.4, 0)).project(this.camera)
+    return [v.x / 2 + .5, .5 - v.y / 2] as const
+  }
+
+  /** `calls`: how many screens refreshes this picture takes, for the small picture that is drawn every other time */
+  draw(ms: number, game: HeavyStarch, part: number, calls = 1) {
     this.paint(ms, game, part)
-    this.stage.render(ms)
+    this.stage.render(ms / calls)
   }
   paint(ms: number, game: HeavyStarch, part: number) {
     const real = Math.min(.05, ms / 1000)
@@ -560,7 +567,7 @@ export class Outside {
     this.slowFor = Math.max(0, this.slowFor - real)
     this.slow = damp(this.slow, this.slowFor > 0 ? this.slow : 1, 5, real)
     const dt = real * this.slow, t = this.clock += dt, cx = this.middle(game), { phase } = game
-    this.stage.look.smear = damp(this.stage.look.smear ?? 0, this.slow < .6 ? 1.4 : 0, 8, real)
+    this.stage.look.smear = damp(this.stage.look.smear ?? 0, this.slow < .6 ? .8 : 0, 8, real)
     this.shake = Math.max(0, Math.min(1.6, this.shake) - real * 2.2)
     const scene = phase === 'scene' ? sceneLine(game.scene, game.t) : undefined, speaker = scene?.line?.[0], sceneMood = scene?.line?.[2]
     const cut = this.act !== cx
@@ -628,13 +635,13 @@ export class Outside {
     if (shut && !this.joined) {
       const at = new Vector3(cx, 11, -1)
       for (const y of [6, 11, 16]) this.sparks.burst({ at: [cx, y, 0], go: [0, 5, -9], spread: 20, count: 420, size: .24, life: 1.8, tone: y === 11 ? '#fff0c0' : ORANGE })
-      this.shocks.ring([at.x, at.y, at.z], 30, { life: .9, turn: new Quaternion() })
-      this.shocks.ring([cx, .4, 0], 40, { life: 1.1 })
+      this.shocks.ring([at.x, at.y, at.z], 15, { life: .55, turn: new Quaternion() })
+      this.shocks.ring([cx, .4, 0], 26, { life: .9 })
       this.scraps.throw(0, 16, [cx, 10, -1], { go: [0, 8, -7], spread: 9 })
       this.scraps.throw(2, 7, [cx, 10, -1], { go: [0, 9, -7], spread: 9, size: 1.5 })
       this.shake = 1.6
-      if (!this.options.calm) this.stage.flash(.4, '#fff0c8')
-      this.ease(.2, 1.5)
+      if (!this.options.calm) this.stage.flash(.26, '#fff0c8')
+      this.ease(.28, 1.2)
       this.land.cheer(2)
     }
     this.joined = shut

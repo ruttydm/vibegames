@@ -1,4 +1,4 @@
-import { BufferAttribute, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type BufferGeometry, type Material, type Scene } from 'three/webgpu'
+import { BufferAttribute, CylinderGeometry, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type BufferGeometry, type Material, type Matrix4, type Scene } from 'three/webgpu'
 import { attribute, instancedBufferAttribute, mix, mx_noise_float, positionGeometry, positionLocal, smoothstep, time, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 import { fbm, ink, soil } from '../spud/materials'
@@ -298,7 +298,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
 }
 
 /** Potatoes the size of a bootlace eyelet: one welded shape, a colour each, and they jump when it gets good. */
-function crowd(roll: ReturnType<typeof dice>, shout: ReturnType<typeof uniform<number>> | { value: number }) {
+function crowd(roll: ReturnType<typeof dice>, shout: { value: number }) {
   const parts: [BufferGeometry, Matrix4, number][] = [
     [lump({ size: [.42, .54, .38], detail: 14, eyes: 3, seed: 3 }), matrix([0, .72, 0]), 0], [ball(.1, 10), matrix([-.14, .86, .33]), 1], [ball(.1, 10), matrix([.14, .86, .33]), 1], [ball(.05, 8), matrix([-.14, .86, .42]), 2], [ball(.05, 8), matrix([.14, .86, .42]), 2],
     [pill(.06, .5), matrix([-.5, 1.05, .05], [0, 0, .5]), 0], [pill(.06, .5), matrix([.5, 1.05, .05], [0, 0, -.5]), 0], [ball(.11, 10), matrix([-.66, 1.38, .05]), 3], [ball(.11, 10), matrix([.66, 1.38, .05]), 3],

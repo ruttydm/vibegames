@@ -305,7 +305,7 @@ export class Carrier extends Group {
   readonly muzzle = new Group()
   constructor() {
     super()
-    const s = inks(), o = office(), f = new Forge(), g = this
+    const s = inks(), o = office(), f = new Forge(), g = new Group()
     f.add(g, s.tar, box(13, 7, 4.2, .8), {}).add(g, o.chrome, box(13.3, .5, 4.5, .2), { at: [0, .6, 0] }).add(g, o.pale, box(4.4, 1.7, .3, .15), { at: [0, -1.6, 2.15] })
     for (const x of [-4, 4]) f.add(g, s.brass, box(1.3, 1.7, .5, .15), { at: [x, .6, 2.2] }).add(g, s.brass, ball(.25, 12), { at: [x, .2, 2.5] })
     for (const x of [-6.3, 6.3]) for (const y of [-3.2, 3.2]) f.add(g, s.brass, ball(.75, 16), { at: [x, y, 1.7] })
@@ -328,6 +328,7 @@ export class Carrier extends Group {
     crest.scale.setScalar(1.45)
     crest.position.set(0, -1.6, 2.34)
     g.add(crest)
+    this.add(g)
   }
   hit() {
     this.shake = 1

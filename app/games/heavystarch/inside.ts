@@ -4,7 +4,7 @@ import { fbm, glow, ink } from '../spud/materials'
 import { Potato, dice, type Mood } from '../spud/potato'
 import { createStage, type Look, type Stage, type Tier } from '../spud/stage'
 import { Puffs, WEATHER, outdoors } from '../spud/world'
-import { Forge, TONES, ball, box, cog, coolForge, inks, lamp, lathe, pill, pipe, ring, rivets, rock, rod, sign, thing } from './forge'
+import { Forge, TONES, ball, box, cog, inks, lamp, lathe, pill, pipe, ring, rivets, rock, rod, sign, thing } from './forge'
 import { DECKS, HATCH_X, LADDER, PARTS, RACKS, STARCH, STATIONS, TRAPS, WIDE, type Body, type Part, type Shell, type StationId, type Thing } from './plan'
 import { HULL, type HeavyStarch, type News } from './engine'
 import { SIGNS } from './script'
@@ -833,6 +833,5 @@ export class Inside {
     this.scene.traverse((o) => {
       if (o instanceof Mesh) o.geometry.dispose()
     })
-    coolForge()
   }
 }
