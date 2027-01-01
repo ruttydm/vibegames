@@ -1,0 +1,1309 @@
+.pivot-stage {
+  --felt: #0d4a3b;
+  --deep: #07302a;
+  --cream: #fff1d6;
+  --ink: #1b1512;
+  --say: #ffc527;
+  --say-edge: #c98a00;
+  --p0: #f2452b;
+  --p1: #4fb0ff;
+  --p0-edge: #a82712;
+  --p1-edge: #1f6fb5;
+  --viral: #8b4fd6;
+  --fat: 'Bowlby One', 'Dela Gothic One', sans-serif;
+  --body: 'Archivo', 'Sofia Sans', sans-serif;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--felt);
+  color: var(--cream);
+  font-family: var(--body);
+  user-select: none;
+}
+
+.pivot-stage * {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.pivot-stage .p-table {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* The HUD is laid out in 1080p TV pixels and scaled as one piece. Nothing below 30px. */
+.pivot-stage .p-hud {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% / var(--s, 1));
+  height: calc(100% / var(--s, 1));
+  transform: scale(var(--s, 1));
+  transform-origin: 0 0;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.pivot-stage .p-hud > * {
+  position: absolute;
+}
+
+.pivot-stage .hidden {
+  display: none !important;
+}
+
+.pivot-stage .p0 {
+  --me: var(--p0);
+  --edge: var(--p0-edge);
+  --on: #fff8ea;
+}
+
+.pivot-stage .p1 {
+  --me: var(--p1);
+  --edge: var(--p1-edge);
+  --on: var(--ink);
+}
+
+/* ---- speech bubbles: the one thing on screen that is yellow is the thing you can say */
+.pivot-stage .say {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: var(--fat);
+  font-size: 62px;
+  line-height: 1;
+  color: var(--ink);
+  padding: 20px 36px 24px;
+  border-radius: 30px;
+  background: var(--say);
+  box-shadow: 0 9px 0 var(--say-edge);
+}
+
+.pivot-stage .say::after {
+  content: '';
+  position: absolute;
+  left: 40px;
+  bottom: -34px;
+  width: 34px;
+  height: 36px;
+  background: var(--say-edge);
+  clip-path: polygon(0 0, 100% 0, 12% 100%);
+}
+
+.pivot-stage .say.big {
+  font-size: 118px;
+  padding: 30px 62px 38px;
+  border-radius: 46px;
+}
+
+.pivot-stage .say.small {
+  font-size: 32px;
+  padding: 12px 20px 14px;
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--say-edge);
+}
+
+.pivot-stage .say.small::after {
+  left: 20px;
+  bottom: -19px;
+  width: 18px;
+  height: 20px;
+}
+
+.pivot-stage .say.said {
+  animation: pivot-said 0.32s ease-out;
+}
+
+@keyframes pivot-said {
+  35% {
+    transform: scale(1.16);
+    background: #fff;
+  }
+}
+
+/* ---- the race: both bars run to the $1B coin in the middle */
+.pivot-stage .p-race {
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 112px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--deep);
+}
+
+.pivot-stage .lane {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 0 110px 0 34px;
+}
+
+.pivot-stage .lane.p1 {
+  flex-direction: row-reverse;
+  padding: 0 34px 0 110px;
+}
+
+.pivot-stage .lane i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--v, 0) * 1%);
+  background: var(--me);
+  transition: width 0.7s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.pivot-stage .lane.p1 i {
+  inset: 0 0 0 auto;
+}
+
+.pivot-stage .lane b,
+.pivot-stage .lane span {
+  position: relative;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.pivot-stage .lane b {
+  font-family: var(--fat);
+  font-weight: 400;
+  font-size: 64px;
+  line-height: 1;
+}
+
+.pivot-stage .lane span {
+  font-size: 42px;
+  font-weight: 800;
+  font-stretch: 85%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pivot-stage .p-coin {
+  left: 50%;
+  top: 6px;
+  width: 148px;
+  height: 148px;
+  margin-left: -74px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cream);
+  color: var(--ink);
+  font: 400 46px/1 var(--fat);
+  border: 10px solid var(--ink);
+  z-index: 2;
+}
+
+.pivot-stage .p-coin.hot {
+  animation: pivot-hot 0.5s infinite alternate ease-in-out;
+  background: var(--me);
+  color: var(--on);
+}
+
+@keyframes pivot-hot {
+  to {
+    transform: scale(1.12) rotate(6deg);
+  }
+}
+
+/* ---- tokens */
+.pivot-stage .tokens {
+  top: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 32px;
+  font-weight: 800;
+  font-stretch: 88%;
+}
+
+.pivot-stage .tokens.p0 {
+  left: 34px;
+}
+
+.pivot-stage .tokens.p1 {
+  right: 34px;
+  align-items: flex-end;
+}
+
+.pivot-stage .tokens div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pivot-stage .tokens.p1 div {
+  flex-direction: row-reverse;
+}
+
+.pivot-stage .tokens u {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--me);
+  border: 5px solid var(--cream);
+}
+
+.pivot-stage .tokens u.off {
+  background: transparent;
+  border-color: rgba(255, 241, 214, 0.25);
+}
+
+.pivot-stage .tokens .bump {
+  animation: pivot-bump 0.5s;
+}
+
+@keyframes pivot-bump {
+  40% {
+    transform: scale(1.5);
+  }
+}
+
+/* ---- deals */
+.pivot-stage .p-deals {
+  left: 34px;
+  top: 268px;
+  width: 372px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pivot-stage .cap {
+  font: 400 34px/1 var(--fat);
+}
+
+.pivot-stage .spot {
+  outline: 6px solid var(--cream);
+  outline-offset: 16px;
+  border-radius: 8px;
+  animation: pivot-fadein 0.3s;
+}
+
+@keyframes pivot-fadein {
+  from {
+    opacity: 0;
+  }
+}
+
+.pivot-stage .p-deals,
+.pivot-stage .p-deck,
+.pivot-stage .tokens {
+  animation: pivot-fadein 0.35s;
+}
+
+.pivot-stage .deal {
+  position: relative;
+  background: var(--cream);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 16px 20px 18px;
+  -webkit-mask:
+    radial-gradient(circle 15px at 0 50%, #0000 98%, #000) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle 15px at 100% 50%, #0000 98%, #000) 100% 0 / 51% 100% no-repeat;
+  transition: opacity 0.4s;
+}
+
+.pivot-stage .deal em {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-style: normal;
+  font-size: 25px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pivot-stage .deal em span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pivot-stage .deal em b {
+  font-family: var(--fat);
+  font-weight: 400;
+  font-stretch: 100%;
+}
+
+.pivot-stage .deal p {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pivot-stage .deal q {
+  quotes: none;
+  font-size: 36px;
+  font-weight: 850;
+  font-stretch: 84%;
+  line-height: 1;
+  padding: 7px 12px 6px;
+  border-radius: 9px;
+  background: rgba(27, 21, 18, 0.1);
+}
+
+.pivot-stage .deal q.p0,
+.pivot-stage .deal q.p1 {
+  background: var(--me);
+  color: var(--on);
+}
+
+.pivot-stage .deal.won {
+  animation: pivot-won 1.5s both;
+}
+
+@keyframes pivot-won {
+  20% {
+    transform: scale(1.12) rotate(-2deg);
+  }
+  60% {
+    transform: scale(1.12) rotate(-2deg);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-130%);
+    opacity: 0;
+  }
+}
+
+.pivot-stage .deal.new {
+  animation: pivot-slidein 0.5s both;
+}
+
+@keyframes pivot-slidein {
+  from {
+    transform: translateX(-130%);
+  }
+}
+
+/* ---- deck */
+.pivot-stage .p-deck {
+  right: 34px;
+  top: 268px;
+  width: 330px;
+  text-align: right;
+}
+
+.pivot-stage .p-deck .pct {
+  font: 400 118px/1 var(--fat);
+  margin: 14px 0 14px;
+}
+
+.pivot-stage .p-deck .pct.hot {
+  animation: pivot-throb 0.5s infinite alternate ease-in-out;
+  transform-origin: 100% 100%;
+}
+
+@keyframes pivot-throb {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+.pivot-stage .minis {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pivot-stage .mini {
+  width: 48px;
+  height: 62px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font: 400 32px/1 var(--fat);
+  background: var(--cream);
+  color: var(--ink);
+  transition: opacity 0.3s, transform 0.3s;
+}
+
+.pivot-stage .mini.viral {
+  background: var(--viral);
+  color: #fff;
+  font-size: 30px;
+}
+
+.pivot-stage .mini.crash {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.pivot-stage .mini.gone {
+  opacity: 0.13;
+  transform: scale(0.82);
+}
+
+/* ---- market labels, pinned to tiles */
+.pivot-stage .p-labels {
+  inset: 0;
+  pointer-events: none;
+}
+
+.pivot-stage .label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border-radius: 13px;
+  white-space: nowrap;
+  will-change: transform;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.pivot-stage .label span {
+  font-size: 33px;
+  font-weight: 850;
+  font-stretch: 76%;
+  line-height: 1;
+  padding: 2px 13px 0;
+}
+
+.pivot-stage .label b {
+  align-self: center;
+  font: 400 46px/56px var(--fat);
+  min-width: 50px;
+  padding: 0 9px;
+  text-align: center;
+  border-radius: 13px;
+  background: var(--me);
+  color: var(--on);
+  box-shadow: 0 0 0 5px var(--ink);
+}
+
+.pivot-stage .label b:empty {
+  display: none;
+}
+
+.pivot-stage .label small {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 4px);
+  font-size: 30px;
+  font-weight: 800;
+  font-stretch: 74%;
+  line-height: 1;
+  padding: 5px 10px 4px;
+  border-radius: 9px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.pivot-stage .label small:empty {
+  display: none;
+}
+
+.pivot-stage .label.can {
+  pointer-events: auto;
+  cursor: pointer;
+  background: var(--say);
+  color: var(--ink);
+  height: 54px;
+  box-shadow: 0 6px 0 var(--say-edge);
+  z-index: 2;
+}
+
+.pivot-stage .label.can span {
+  font-size: 37px;
+  font-weight: 900;
+}
+
+.pivot-stage .label.mute {
+  visibility: hidden;
+}
+
+.pivot-stage .label.off > span {
+  opacity: 0.5;
+}
+
+.pivot-stage .label.off small {
+  opacity: 0.7;
+}
+
+/* ---- the push: cards, pot, consequence */
+.pivot-stage .p-stage {
+  left: 420px;
+  right: 420px;
+  top: 176px;
+  height: 420px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.pivot-stage .p-cards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 250px;
+}
+
+.pivot-stage .card {
+  width: 168px;
+  height: 236px;
+  margin-left: 14px;
+  perspective: 900px;
+  transition: margin 0.3s;
+}
+
+.pivot-stage .card:first-child {
+  margin-left: 0;
+}
+
+.pivot-stage .p-cards:has(.card:nth-child(5)) .card + .card {
+  margin-left: -58px;
+}
+
+.pivot-stage .p-cards:has(.card:nth-child(9)) .card + .card {
+  margin-left: -104px;
+}
+
+.pivot-stage .card > div {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.34s cubic-bezier(0.3, 1.3, 0.5, 1);
+  transform: translateY(-6px) rotateY(180deg);
+}
+
+.pivot-stage .card.up > div {
+  transform: rotateY(0);
+}
+
+.pivot-stage .card.tense > div {
+  animation: pivot-tense 0.16s infinite alternate;
+}
+
+@keyframes pivot-tense {
+  from {
+    transform: translate(-3px, -6px) rotateY(180deg) rotateZ(-1.5deg);
+  }
+  to {
+    transform: translate(3px, -12px) rotateY(180deg) rotateZ(1.5deg);
+  }
+}
+
+.pivot-stage .face {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  backface-visibility: hidden;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  font: 400 124px/1 var(--fat);
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.pivot-stage .face small {
+  font-size: 32px;
+}
+
+.pivot-stage .face.viral {
+  background: var(--viral);
+  color: #fff;
+  font-size: 92px;
+}
+
+.pivot-stage .face.crash {
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 41px;
+  gap: 10px;
+}
+
+.pivot-stage .face.back {
+  transform: rotateY(180deg);
+  background: var(--deep);
+  color: var(--cream);
+  font-size: 110px;
+  border: 9px solid var(--cream);
+}
+
+.pivot-stage .p-pot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-left: 44px;
+}
+
+.pivot-stage .p-pot span {
+  font: 400 40px/1 var(--fat);
+}
+
+.pivot-stage .p-pot b {
+  font: 400 200px/1 var(--fat);
+  font-variant-numeric: tabular-nums;
+}
+
+.pivot-stage .p-pot b.pop {
+  animation: pivot-pop 0.3s;
+}
+
+@keyframes pivot-pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+
+.pivot-stage .p-effect {
+  font-size: 44px;
+  font-weight: 800;
+  font-stretch: 90%;
+  background: var(--ink);
+  border-radius: 18px;
+  padding: 14px 28px;
+  white-space: nowrap;
+}
+
+.pivot-stage .p-effect:empty {
+  visibility: hidden;
+}
+
+/* ---- bottom bar */
+.pivot-stage .p-bar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 150px;
+  padding: 0 34px 22px;
+  background: var(--me, var(--deep));
+  color: var(--on, var(--cream));
+  transition: background 0.3s;
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr) 360px;
+  align-items: center;
+  gap: 20px;
+}
+
+.pivot-stage .p-mic {
+  left: 34px;
+  bottom: 30px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  height: 84px;
+  padding: 0 10px;
+  border-radius: 42px;
+  background: var(--ink);
+  color: var(--cream);
+  pointer-events: none;
+}
+
+.pivot-stage .p-mic i {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: scale(calc(0.5 + var(--level, 0) * 0.7));
+  transition: transform 60ms linear;
+}
+
+.pivot-stage .p-mic.deaf i {
+  background: transparent;
+  border: 8px solid currentColor;
+  transform: scale(0.6);
+}
+
+.pivot-stage .p-mic span {
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 700;
+  font-stretch: 80%;
+  max-height: 66px;
+  overflow: hidden;
+}
+
+.pivot-stage .p-mic span:not(:empty) {
+  padding-right: 16px;
+}
+
+.pivot-stage .p-mic span:empty {
+  display: none;
+}
+
+.pivot-stage .p-mic.huh span {
+  animation: pivot-huh 0.35s;
+}
+
+@keyframes pivot-huh {
+  25% {
+    transform: translateX(-10px);
+  }
+  75% {
+    transform: translateX(10px);
+  }
+}
+
+.pivot-stage .p-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.pivot-stage .p-prompt > em {
+  font: 400 38px/1 var(--fat);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pivot-stage .p-also {
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.pivot-stage .badge {
+  font: 400 30px/1 var(--fat);
+  padding: 11px 18px 13px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.pivot-stage .label.nudge {
+  animation: none;
+}
+
+.pivot-stage .label.nudge span,
+.pivot-stage .say.nudge {
+  animation: pivot-nudge 0.5s ease-in-out;
+}
+
+@keyframes pivot-nudge {
+  50% {
+    scale: 1.08;
+  }
+}
+
+/* ---- takeovers */
+.pivot-stage .p-slab {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 470px;
+  background: var(--me);
+  color: var(--on);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  z-index: 5;
+  animation: pivot-rise 0.22s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.pivot-stage .p-slab.crash {
+  background: var(--ink);
+  color: var(--cream);
+  border-top: 12px solid var(--me);
+}
+
+.pivot-stage .p-slab.tall {
+  height: 540px;
+  gap: 24px;
+}
+
+.pivot-stage .p-slab p {
+  font-size: 40px;
+  font-weight: 750;
+}
+
+.pivot-stage .p-slab small {
+  font-size: 34px;
+  font-weight: 700;
+  opacity: 0.88;
+  margin-top: 14px;
+}
+
+.pivot-stage .p-slab .corner {
+  position: absolute;
+  right: 34px;
+  bottom: 44px;
+}
+
+@keyframes pivot-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.pivot-stage .p-slab h2 {
+  font: 400 58px/1.05 var(--fat);
+  text-align: center;
+}
+
+.pivot-stage .p-slab .fuse {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 26px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.pivot-stage .p-slab .fuse i {
+  display: block;
+  height: 100%;
+  background: var(--cream);
+  transform-origin: 0 50%;
+}
+
+.pivot-stage .p-banner {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 270px;
+  margin-top: -135px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: var(--me);
+  color: var(--on);
+  z-index: 6;
+  animation: pivot-sweep 1.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.pivot-stage .p-banner h1 {
+  font: 400 112px/1 var(--fat);
+  white-space: nowrap;
+}
+
+.pivot-stage .p-banner p {
+  font-size: 50px;
+  font-weight: 800;
+  margin-top: 16px;
+}
+
+@keyframes pivot-sweep {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  22%,
+  78% {
+    clip-path: inset(0);
+  }
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+.pivot-stage .p-banner.stay {
+  animation: pivot-sweepin 0.35s both;
+}
+
+@keyframes pivot-sweepin {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+.pivot-stage .p-news {
+  left: 50%;
+  top: 50%;
+  width: 1180px;
+  margin-left: -590px;
+  background: var(--cream);
+  color: var(--ink);
+  padding: 34px 50px 46px;
+  z-index: 7;
+  text-align: center;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  animation: pivot-paper 0.6s cubic-bezier(0.2, 1.1, 0.4, 1) both;
+}
+
+@keyframes pivot-paper {
+  from {
+    transform: translateY(-50%) rotate(-380deg) scale(0.1);
+  }
+  to {
+    transform: translateY(-50%) rotate(-2deg);
+  }
+}
+
+.pivot-stage .p-news header {
+  font-size: 34px;
+  font-weight: 800;
+  font-stretch: 120%;
+  border-bottom: 6px solid var(--ink);
+  padding-bottom: 14px;
+}
+
+.pivot-stage .p-news h1 {
+  font: 400 104px/1.02 var(--fat);
+  margin: 30px 0 24px;
+  text-wrap: balance;
+}
+
+.pivot-stage .p-news p {
+  font-size: 50px;
+  font-weight: 750;
+}
+
+.pivot-stage .p-news small {
+  display: block;
+  margin-top: 26px;
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.pivot-stage .p-micwarn {
+  left: 50%;
+  top: 126px;
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 32px;
+  font-weight: 800;
+  padding: 14px 28px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* ---- teaching */
+.pivot-stage .p-coach {
+  z-index: 4;
+  pointer-events: none;
+  text-align: center;
+  background: var(--ink);
+  color: var(--cream);
+  border: 5px solid rgba(255, 241, 214, 0.22);
+  border-radius: 26px;
+  padding: 26px 36px 30px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  animation: pivot-fadein 0.25s;
+}
+
+.pivot-stage .p-coach h2 {
+  font: 400 50px/1.05 var(--fat);
+  text-wrap: balance;
+}
+
+.pivot-stage .p-coach p {
+  font-size: 38px;
+  line-height: 1.2;
+  margin-top: 14px;
+  text-wrap: balance;
+}
+
+.pivot-stage .p-coach small {
+  display: block;
+  font-size: 32px;
+  opacity: 0.8;
+  margin-top: 16px;
+}
+
+.pivot-stage .p-coach.top {
+  left: 50%;
+  top: 172px;
+  width: 1160px;
+  margin-left: -580px;
+}
+
+.pivot-stage .p-coach.top.wide {
+  width: 1660px;
+  margin-left: -830px;
+}
+
+.pivot-stage .p-coach.center {
+  left: 50%;
+  top: 50%;
+  width: 1000px;
+  margin-left: -500px;
+  transform: translateY(-56%);
+}
+
+.pivot-stage .p-coach.low {
+  left: 50%;
+  bottom: 176px;
+  width: 1060px;
+  margin-left: -530px;
+}
+
+.pivot-stage .p-coach.left {
+  left: 34px;
+  top: 210px;
+  width: 384px;
+  text-align: left;
+  padding: 26px 28px 30px;
+}
+
+.pivot-stage .p-coach.left h2 {
+  font-size: 40px;
+}
+
+.pivot-stage .p-coach.left p {
+  font-size: 35px;
+}
+
+.pivot-stage .p-hint {
+  left: 0;
+  right: 0;
+  bottom: 150px;
+  height: 70px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--ink);
+  color: var(--cream);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: pivot-fadein 0.3s;
+}
+
+.pivot-stage .p-hud:has(.p-hint) .p-deals {
+  top: 224px;
+}
+
+.pivot-stage .p-hint b {
+  font: 400 30px/1 var(--fat);
+  padding: 6px 14px 8px;
+  border-radius: 9px;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.pivot-stage .p-hint span {
+  font-size: 36px;
+  font-weight: 750;
+  font-stretch: 92%;
+}
+
+/* ---- full screens */
+.pivot-stage .screen {
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 46px;
+  text-align: center;
+}
+
+.pivot-stage .screen.title {
+  justify-content: space-between;
+  padding: 36px 0 84px;
+}
+
+.pivot-stage .screen.title .p-logo {
+  font-size: 340px;
+}
+
+.pivot-stage .screen.title p {
+  font-size: 48px;
+  font-weight: 800;
+  margin-top: 34px;
+}
+
+.pivot-stage .screen.solid {
+  background: var(--felt);
+}
+
+.pivot-stage .screen.me {
+  background: var(--me);
+  color: var(--on);
+}
+
+.pivot-stage .p-logo {
+  font: 400 400px/0.9 var(--fat);
+  display: flex;
+  justify-content: center;
+  letter-spacing: -0.02em;
+  text-shadow: 0 16px 0 var(--ink);
+}
+
+.pivot-stage .p-logo i {
+  font-style: normal;
+  display: inline-block;
+  transform-origin: 50% 8%;
+  animation: pivot-swing 2.4s infinite alternate ease-in-out;
+}
+
+@keyframes pivot-swing {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+
+.pivot-stage .screen h1 {
+  font: 400 110px/1.05 var(--fat);
+  text-wrap: balance;
+  max-width: 1640px;
+}
+
+.pivot-stage .screen p {
+  font-size: 50px;
+  font-weight: 700;
+  line-height: 1.25;
+  max-width: 1400px;
+  text-wrap: balance;
+}
+
+.pivot-stage .screen .row {
+  display: flex;
+  gap: 40px;
+  align-items: center;
+  justify-content: center;
+}
+
+.pivot-stage .screen .row > em {
+  font: 400 50px/1 var(--fat);
+}
+
+.pivot-stage .screen button {
+  font: 400 62px/1 var(--fat);
+  color: var(--ink);
+  background: var(--cream);
+  border: 0;
+  border-radius: 30px;
+  padding: 34px 60px 40px;
+  cursor: pointer;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.35);
+}
+
+.pivot-stage .screen button:focus-visible {
+  outline: 8px solid var(--ink);
+}
+
+.pivot-stage .heard {
+  min-height: 150px;
+  font: 400 130px/1.1 var(--fat);
+}
+
+.pivot-stage .eyebrow {
+  font: 400 44px/1 var(--fat);
+  padding: 18px 30px 22px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--cream);
+}
+
+.pivot-stage .versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  min-height: 230px;
+  font: 400 56px/1 var(--fat);
+}
+
+.pivot-stage .versus div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+}
+
+.pivot-stage .versus .chips {
+  gap: 4px;
+}
+
+.pivot-stage .versus .chips i {
+  width: 150px;
+  height: 26px;
+  border-radius: 9px;
+  background: repeating-linear-gradient(90deg, var(--me) 0 24px, var(--cream) 24px 36px);
+}
+
+.pivot-stage .versus b {
+  font-weight: 400;
+  padding: 12px 24px 15px;
+  border-radius: 14px;
+  background: var(--me);
+  color: var(--on);
+  font-size: 44px;
+}
+
+.pivot-stage .versus .coin {
+  width: 190px;
+  height: 190px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 12px solid var(--ink);
+  background: var(--cream);
+  color: var(--ink);
+}
+
+.pivot-stage .screen.sheet {
+  justify-content: space-between;
+  padding: 44px 0 58px;
+  gap: 20px;
+}
+
+.pivot-stage .screen.sheet h1 {
+  font-size: 72px;
+}
+
+.pivot-stage .sheet section {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+  width: 1800px;
+}
+
+.pivot-stage .sheet article {
+  background: var(--deep);
+  border-radius: 22px;
+  padding: 30px 32px 34px;
+  text-align: left;
+  min-height: 318px;
+}
+
+.pivot-stage .sheet h2 {
+  font: 400 44px/1 var(--fat);
+}
+
+.pivot-stage .sheet article p {
+  font-size: 38px;
+  line-height: 1.22;
+  margin-top: 18px;
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pivot-stage .p-logo i,
+  .pivot-stage .card.tense > div,
+  .pivot-stage .p-coin.hot,
+  .pivot-stage .p-deck .pct.hot {
+    animation: none;
+  }
+}

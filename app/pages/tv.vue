@@ -28,14 +28,15 @@ onMounted(() => grid.value?.querySelector('a')?.focus({ preventScroll: true }))
       <NuxtLink
         v-for="game in games"
         :key="game.slug"
-        :to="game.slug === 'party' ? '/party' : '/games/' + game.slug + '?create=1&tv=1'"
+        :to="game.slug === 'party' ? '/party' : game.slug === 'pivot' ? '/games/pivot?play=1&tv=1' : '/games/' + game.slug + '?create=1&tv=1'"
         :data-on="game.on"
         :style="{ '--ground': game.ground }"
       >
         <img :src="game.thumbnail" alt="" width="320" height="180">
         <div>
           <strong>{{ game.label }}</strong>
-          <span><Icon name="mdi:cellphone" />{{ ['asteroids', 'evosim', 'party'].includes(game.slug) ? 2 : 1 }}–{{ game.maxPlayers }}</span>
+          <span v-if="game.slug === 'pivot'"><Icon name="mdi:microphone" />2</span>
+          <span v-else><Icon name="mdi:cellphone" />{{ ['asteroids', 'evosim', 'party'].includes(game.slug) ? 2 : 1 }}–{{ game.maxPlayers }}</span>
         </div>
       </NuxtLink>
     </nav>

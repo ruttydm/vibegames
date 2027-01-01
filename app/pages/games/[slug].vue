@@ -16,7 +16,7 @@ const score = ref<number>()
 const saved = ref(false)
 
 const primary = computed(() => {
-  if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : 'Continue your world'
+  if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : slug === 'pivot' ? 'Continue your match' : 'Continue your world'
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
 /** These take turns as the public battle. */
@@ -40,6 +40,7 @@ onMounted(async () => {
   try {
     if (slug === 'antcolony') saved.value = !!localStorage.getItem('vibegames.antcolony.v1')
     if (slug === 'evosim') saved.value = !!(await (await import('~/games/evosim/vault')).read('Autosave'))
+    if (slug === 'pivot') saved.value = !!localStorage.getItem('vibegames.pivot.save')
   } catch {
     // Storage is blocked; the game says so itself.
   }
@@ -85,6 +86,7 @@ useHead({
     <LazyBrightSparkGame v-else-if="slug === 'brightspark'" @score="score = $event" @exit="leave" />
     <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" @exit="leave" />
+    <LazyPivotGame v-else-if="slug === 'pivot'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
   </PlayStage>
 
@@ -123,6 +125,7 @@ useHead({
           <p v-if="slug === 'snake'" class="touch">On a phone, swipe anywhere on the board and hold the button to sprint.</p>
           <p v-if="slug === 'asteroids'" class="touch">On a phone, use the buttons under the screen.</p>
           <p v-if="slug === 'lunar'" class="touch">On a phone, use the buttons on the screen. Pause shows every key on a computer.</p>
+          <p v-if="slug === 'pivot'" class="touch">Built for two players sharing one screen and one microphone — speech runs locally on your device, or tap any yellow bubble instead.</p>
         </div>
         <div>
           <h2>In the box</h2>
@@ -130,7 +133,7 @@ useHead({
             <span class="sticks"><MatchStick v-for="i in game.maxPlayers || 1" :key="i" /></span>
             <p><b>{{ playerRange(game) }}</b><br>{{ game.company }}</p>
           </div>
-          <template v-if="seats(game, 2)">
+          <template v-if="online && seats(game, 2)">
             <CodeForm class="join" :example="examples[slug]" />
           </template>
         </div>

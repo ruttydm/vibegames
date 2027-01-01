@@ -18,7 +18,7 @@ test('each listed game has a thumbnail and a playable category', async () => {
   for (const category of catalog.getAllCategories()) {
     expect(catalog.getGamesByCategory(category.slug).length).toBeGreaterThan(0)
   }
-  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'auldlangsea', 'brightspark', 'onemorerule', 'party'])
+  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'party'])
 })
 
 test('every kind of room code opens its own game', () => {
@@ -41,7 +41,9 @@ test('every kind of room code opens its own game', () => {
 test('the player picker finds games that seat the group', () => {
   const fits = (n: number) => useGames().getAllGames().filter(game => seats(game, n)).map(game => game.slug)
   expect(fits(1)).not.toContain('party')
+  expect(fits(1)).not.toContain('pivot')
   expect(fits(2)).toContain('asteroids')
+  expect(fits(2)).toContain('pivot')
   expect(fits(5)).toEqual(['snake', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'auldlangsea', 'brightspark', 'onemorerule', 'party'])
   expect(fits(9)).toEqual(['snake', 'liquidwar', 'brightspark', 'party'])
 })
