@@ -39,6 +39,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   const away = ref(false)
   /** Ticks still to play while catching up. */
   const behind = ref(0)
+  /** The round hasn't begun: a screen in the room still loads. */
+  const waiting = ref(false)
   /** The computer led your side while the tab was hidden. */
   const relieved = ref(false)
   const trouble = ref('')
@@ -55,6 +57,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   let seed: number | undefined, shown: string | undefined, ended = false
   /** Open the TV's window as soon as the room is there. */
   let adding = false
+  /** This screen can show the round. */
+  let loaded = false
   /** This screen opened the room, so it tells the game night about it. */
   let made = false
 
@@ -95,8 +99,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       seed = message.start.seed
       names = message.start.names
       told = ''
-      ended = false
-      online.value = true
+      ended = loaded = false
+      online.value = waiting.value = true
       beats = []
       missed = 0
       sent = ''
@@ -111,12 +115,16 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       for (const [at, beat] of log) beats[from + at] = beat
       // The beat after these gives us our side back.
       missed = beats.length + 1
+      if (count) waiting.value = false
+      // The server only knows the connection that is gone.
+      if (loaded) ready()
       away.value = false
       heard = performance.now()
       sent = ''
       if (document.hidden) link.send({ away: true })
     } else if ('beat' in message) {
       heard = performance.now()
+      waiting.value = false
       beats.push(message.beat)
       if (document.hidden && beats.length < 50 && hooks.played() !== undefined) while (beats.length) play()
     } else if ('named' in message) {
@@ -243,6 +251,11 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     hooks.stop()
     trouble.value = why
   }
+  /** This screen has everything it needs. Only games with `waits` have to say so. */
+  function ready() {
+    loaded = true
+    link.send({ ready: true })
+  }
   /** Your browser saw the end. */
   function done() {
     link.send({ done: true, seed })
@@ -331,9 +344,9 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   })
 
   return {
-    tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
+    tv, room, open, hosting, left, online, waiting, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
-    enter, create: openRoom, createWithTv, joinPublic, resign, giveUp, done, order, advance, settled, part,
+    enter, create: openRoom, createWithTv, joinPublic, resign, giveUp, ready, done, order, advance, settled, part,
     start: () => link.send({ start: true }),
     settle: (setup: S) => link.send({ setup })
   }

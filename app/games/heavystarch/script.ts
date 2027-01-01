@@ -1,9 +1,12 @@
 import type { Mood } from '../spud/potato'
 import type { Part, StationId } from './plan'
+import { CLIPS } from './voices'
 
-/** Every word of the story. On the TV a line has at most eight words, because you read it from three metres away. */
+/** Every word of the story. Somebody says each of these out loud: after a change run `bun scripts/voices/say.ts`. */
 export type Speaker = 'kip' | 'russet' | 'appraiser' | 'garnet' | 'grandpa' | 'narrator'
-export type Line = [who: Speaker, text: string, mood: Mood]
+/** What the camera shows in the opening */
+export type View = 'valley' | 'arrive' | 'pair' | 'empty' | 'saw' | 'halves' | 'inside' | 'crowd' | 'county' | 'goal'
+export type Line = [who: Speaker, text: string, mood: Mood, view?: View]
 export type SceneId = 'prologue' | 'duel1_intro' | 'duel1_kipwins' | 'duel1_russetwins' | 'raid_intro' | 'raid_win' | 'duel2_intro' | 'duel2_kipwins' | 'duel2_russetwins'
   | 'stand_intro' | 'clamp' | 'boss_intro' | 'boss_phase2' | 'boss_phase3' | 'boss_final' | 'epilogue'
 export const SPEAKERS: Record<Speaker, { name: string; ink: string }> = {
@@ -13,16 +16,23 @@ export const SPEAKERS: Record<Speaker, { name: string; ink: string }> = {
 
 export const SCENES: Record<SceneId, Line[]> = {
   prologue: [
-    ['narrator', 'Grandpa Yukon left one brass walker.', 'happy'],
-    ['narrator', 'He left no will at all.', 'sleepy'],
-    ['russet', 'Eldest gets the machine. Simple law.', 'smug'],
-    ['kip', 'You never even greased the knees.', 'angry'],
-    ['narrator', 'One hacksaw solved nothing that afternoon.', 'sad'],
-    ['narrator', 'Six winters later, they still fight.', 'sleepy'],
-    ['russet', 'Your pole is on my gravel.', 'angry'],
-    ['kip', 'Your kettle lid wakes the valley.', 'angry'],
-    ['narrator', 'Today, the county sent a shredder.', 'shock'],
-    ['appraiser', 'Lovely driveway. Let us appraise it.', 'happy']
+    ['narrator', 'This is Starch Valley. Two hundred potatoes, and not one quiet morning.', 'happy', 'valley'],
+    ['narrator', 'Grandpa Yukon looked after all of it, with one brass walker.', 'happy', 'arrive'],
+    ['narrator', 'It took two to drive it. His grandsons, Kip and Russet.', 'happy', 'pair'],
+    ['narrator', 'Then Grandpa was gone. He left one machine, and no will.', 'sad', 'empty'],
+    ['russet', 'The eldest gets the machine. That is simply the law.', 'smug'],
+    ['kip', 'You never even greased the knees!', 'angry'],
+    ['narrator', 'So they settled it fairly. With a hacksaw.', 'sleepy', 'saw'],
+    ['narrator', 'That was six winters ago. They have been shooting at each other ever since.', 'sleepy', 'halves'],
+    ['kip', 'I got the red half. The good half!', 'smug'],
+    ['russet', 'And I have the blue half. The half with the brains.', 'smug'],
+    ['narrator', 'Each brother runs his own half from the inside. Loading, stoking, and aiming.', 'happy', 'inside'],
+    ['narrator', 'And out here, the whole valley gets to see what comes of it.', 'happy', 'crowd'],
+    ['narrator', 'But today, somebody else came to look.', 'shock', 'county'],
+    ['appraiser', 'Good afternoon. What a lovely driveway. I have come to flatten it.', 'happy'],
+    ['narrator', 'One whole walker could stop that thing. Two halves? Not a chance.', 'shock', 'goal'],
+    ['russet', 'He is standing on my gravel.', 'angry'],
+    ['kip', 'Your gravel? Right. To the cannons!', 'angry']
   ],
   duel1_intro: [
     ['russet', 'Fresh brass in the scrap pit.', 'happy'],
@@ -126,13 +136,13 @@ export const SCENES: Record<SceneId, Line[]> = {
     ['garnet', 'You welded the left hip upside down.', 'smug']
   ]
 }
-/** One line before each practice beat */
+/** One line before each practice beat: what to do, in the brothers' own words */
 export const LESSON: Line[] = [
-  ['russet', 'Try hitting the hay, little brother.', 'smug'],
-  ['kip', 'Watch out, big brain. Hammer incoming.', 'happy'],
-  ['russet', 'Mind your sprouts. Jump the log.', 'smug'],
-  ['kip', 'Crows! Blow that whistle, Russ!', 'shock'],
-  ['kip', 'Done practising. First dent buys dinner.', 'brave']
+  ['russet', 'Practice first. Load a shell, and hit the hay.', 'smug'],
+  ['kip', 'Hammer coming! Hold on to that shield lever!', 'happy'],
+  ['russet', 'Feed your boiler some coal. Then jump over that log.', 'smug'],
+  ['kip', 'Crows! Blow the whistle, Russ!', 'shock'],
+  ['kip', 'Done practising. First dent buys dinner!', 'brave']
 ]
 /** What the quicker brother says while he waits */
 export const WAITING: [Line, Line] = [['kip', 'Come on, Russ! I’m growing roots here!', 'smug'], ['russet', 'Do let me know when you’re ready, Kip.', 'smug']]
@@ -144,12 +154,17 @@ export const DOWN: Line[] = [
   ['russet', 'Even Yukon fell off the porch.', 'brave'],
   ['kip', 'Right. Round two. No mercy.', 'happy']
 ]
-const LEAD = 20, TAIL = 24
-/** How long a line stays up, in ticks: long enough to read it aloud */
-export const lineTicks = ([, text]: Line) => 42 + text.split(' ').length * 9
+const LEAD = 20, TAIL = 24, BREATH = 11
+/** The recording of a line: its file, and how many ticks it takes */
+export const clipOf = (who: Speaker, text: string) => CLIPS[`${who}: ${text}`]
+/** How long a line stays up, in ticks: as long as somebody says it, and a breath */
+export const lineTicks = ([who, text]: Line) => {
+  const clip = clipOf(who, text)
+  return clip ? clip[1] + BREATH : 42 + text.split(' ').length * 9
+}
 export const sceneTicks = (id: SceneId) => SCENES[id].reduce((sum, line) => sum + lineTicks(line), LEAD + TAIL + (EXTRA[id] ?? 0))
-/** Time for the picture alone, before the first line */
-const EXTRA: Partial<Record<SceneId, number>> = { prologue: 60, clamp: 110, epilogue: 130, stand_intro: 70, raid_intro: 40, duel2_kipwins: 30, duel2_russetwins: 30 }
+/** Time for the picture alone, or for the title of the act, before the first line */
+const EXTRA: Partial<Record<SceneId, number>> = { prologue: 75, duel1_intro: 85, raid_intro: 85, duel2_intro: 85, stand_intro: 90, boss_intro: 85, clamp: 110, epilogue: 130, duel2_kipwins: 30, duel2_russetwins: 30 }
 /** Which line is up `t` ticks into a scene, and how far into it */
 export function lineAt(lines: Line[], t: number, lead = LEAD) {
   let at = t - lead
@@ -185,6 +200,17 @@ export const SHOUTS = {
   hot: 'BOILER RUNNING HOT!', fry: 'FRY LANCE! SHIELD UP!', mash: 'MASH MORTAR! JUMP!', tots: 'TOT SWARM! BLOW WHISTLE!', drones: 'SHOOT YOUR BROTHER’S DRONES!', hatch: 'HATCH OPEN, THROW!',
   crank: 'CRANK TOGETHER!', together: 'FIRE TOGETHER!', duel: 'BRACE FOR CANNON!', boss: 'STOP THE APPRAISER!', clamp: 'CLANG!', carrier: 'HIT THE CARRIER!', swap: 'SWAP JOBS!', both: 'THROW BOTH WAYS!', won: 'DRAWER SMASHED!', blown: 'BOILER BLEW!', nosteam: 'OUT OF STEAM!', first: 'FIRST HIT WINS!'
 }
+
+/** What the storyteller calls out with a shout. What comes often has more than one way to say it. */
+export const CALLS: Partial<Record<keyof typeof SHOUTS, string[]>> = {
+  fry: ['Fry lance! Shields up!', 'Shield! Get that shield up!', 'Fry lance coming in! Shield!'], mash: ['Mash mortar! Jump!', 'Heads up, mortar! Jump, jump!', 'Big one falling! Jump!'], tots: ['Tot swarm! Blow the whistle!', 'Here come the tots! Whistle!', 'Swarm! Blow that whistle!'],
+  drones: ['Shoot the drones off your brother!'], carrier: ['There is the carrier! Bring it down!'], hatch: ['The hatch is open! Throw those shells!'], crank: ['Crank it! Both of you, together!'], together: ['Both triggers! Fire together!'],
+  duel: ['Brace yourselves! Cannons up!'], boss: ['Stop the Appraiser!'], swap: ['Swap jobs! Quick!'], both: ['Both cannons! Throw both ways!'], won: ['Drawer smashed!', 'There goes a drawer!', 'Right in the paperwork!'], first: ['First hit wins!']
+}
+/** The same for a practice beat that both have done */
+export const CHEERS = ['Direct hit!', 'Solid block!', 'Clean jump!', 'All clear!', 'That is the first dent!']
+/** The title of each act, out loud */
+export const ACTS = ['', 'Act one. The scrap heap.', 'Act two. The repo drones.', 'Act three. Grandpa’s crate.', 'Act four. The last stand.', 'Act five. The Appraiser.']
 
 export interface Aim { laptop: string; tv: string }
 /** What to do now, in plain words. Keys only on the laptop. */
@@ -229,3 +255,13 @@ export const AWARDS = [
   ['fired', 'Trigger-happy spud', 'shells fired'], ['blocked', 'Thickest skin', 'shots stopped'], ['coal', 'Chief stoker', 'coal shovelled'],
   ['fixed', 'Soggy jacket', 'repairs done'], ['caught', 'Hot potato hands', 'shells caught'], ['floored', 'Tumbled tuber', 'times knocked over']
 ] as const
+
+/** Everything that somebody says, once each: what the recordings are made from */
+export function everyLine(): Line[] {
+  const all: Line[] = [...Object.values(SCENES).flat(), ...LESSON, ...WAITING, ...DOWN]
+  for (const [list, talks] of Object.entries(BARKS)) for (const [text, mood] of talks) all.push([list.split('_')[0] as Speaker, text, mood])
+  for (const { by, note } of Object.values(PART_WORDS)) all.push([by, note, 'smug'])
+  for (const text of [...Object.values(CALLS).flat(), ...CHEERS]) all.push(['narrator', text, 'brave'])
+  for (const text of [...ACTS.slice(1), RESULTS.end]) all.push(['narrator', text, 'happy'])
+  return [...new Map(all.map(line => [`${line[0]}: ${line[1]}`, line])).values()]
+}
