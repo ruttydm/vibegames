@@ -92,8 +92,9 @@ Game components in `app/components/game/` must:
   room and `opened(slug)` when that room is gone (`useBattle()` and `useTable()` do it), shows `ticket(code)` instead of its own
   code, has `<NightNext big />` on its result, and doesn't ask a guest's name again.
 - Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
-  never the public battle). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` until it is full
-  screen. `useBigScreen()` has the "Add a TV" button and keeps the laptop quiet while the TV's window plays the sound.
+  never the public battle). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` while it is still
+  on the laptop screen, and hides it once the window moves to the TV, goes full screen, or is dismissed. `app/utils/screen.ts`
+  picks the TV screen and checks placement; `useBigScreen()` has the "Add a TV" button and keeps the laptop quiet while the TV's window plays the sound.
 - A TV must not give secrets away. In Mud & Crowns `sight.ts` decides what a screen may show; ask it before you draw or play
   anything about a unit or a building.
 - A dropped player gets back in with the key from `start`: the server sends the beats they missed and the browser plays
