@@ -417,6 +417,30 @@ const games: Game[] = [
     company: 'Two on one screen or phones'
   },
   {
+    slug: 'peelout',
+    title: 'Peel Out',
+    label: 'Peel Out',
+    tagline: 'Escape the mash. Steal the gold.',
+    description: 'Two bickering potatoes escape from a weeping cook’s giant kitchen. Throw each other, hide from his eyes and work together to open every door, because only one of you carries the gold sticker out. For two laptops and a TV, or practise with a computer friend.',
+    thumbnail: '/games/peelout/thumbnail.svg',
+    categories: ['arcade', 'strategy'],
+    mode: 'coop',
+    controls: [
+      { key: 'WASD / Arrow Keys', action: 'Run' },
+      { key: 'Space', action: 'Jump' },
+      { key: 'E', action: 'Grab your friend or the sticker, and throw' },
+      { key: 'Shift', action: 'Roll, or hide while you stand still' },
+      { key: 'Mouse', action: 'Hold and drag to look around' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#ff8a3c',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch'],
+    company: 'Solo or for two'
+  },
+  {
     slug: 'poker',
     title: 'Matchstick Poker',
     label: 'Poker',

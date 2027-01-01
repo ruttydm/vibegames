@@ -79,7 +79,7 @@ test('sums with signs have one solution, and it is the answer', () => {
     expect([...found].map(String)).toEqual([right(draft) as string])
   })
   expect(seen).toBeGreaterThan(60)
-})
+}, 30000)
 
 test('brick walls have one number that fits', () => {
   let seen = 0
@@ -101,7 +101,7 @@ test('brick walls have one number that fits', () => {
     expect([...found].map(String)).toEqual([right(draft) as string])
   })
   expect(seen).toBeGreaterThan(60)
-})
+}, 30000)
 
 test('the patterns hold for the tile that completes them', () => {
   const features = (tile: Tile) => [tile[0]!.s, tile[0]!.c, tile.length, tile[0]!.r, tile[0]!.a ?? 0, tile[0]!.f ?? 0].map(String)

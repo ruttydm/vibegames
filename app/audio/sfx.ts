@@ -5,6 +5,7 @@ import { furrowSfx } from '~/games/deepfurrow/audio'
 import { gutSfx } from '~/games/gutfeeling/audio'
 import { starchSfx } from '~/games/heavystarch/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
+import { peelSfx } from '~/games/peelout/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { messSfx } from '~/games/notmymess/audio'
 import { snailSfx } from '~/games/escargo/audio'
@@ -231,7 +232,7 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Matchstick Poker, Liquid War and Lunar
+  // Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War and Lunar
   ...seaSfx,
   ...sparkSfx,
   ...furrowSfx,
@@ -241,6 +242,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...gutSfx,
   ...starchSfx,
   ...mudSfx,
+  ...peelSfx,
   ...messSfx,
   ...orbitSfx,
   ...topSfx,

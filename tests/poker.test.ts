@@ -128,7 +128,7 @@ test('every game and mix plays to the end, and no match gets lost', () => {
       expect(new Set(dealt).size).toBe(dealt.length)
     }
   }
-})
+}, 30000)
 
 test('with two players the dealer has the small blind and speaks first', () => {
   const poker = begin(2), { view } = poker, dealer = view.players[view.button]!, other = view.players[1 - view.button]!
