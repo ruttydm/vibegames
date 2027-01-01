@@ -59,7 +59,7 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
         <h2 class="start">Or start your own</h2>
         <ul>
           <li v-for="game in games" :key="game.slug" class="label" :data-on="game.on" :style="{ '--ground': game.ground }">
-            <img :src="game.thumbnail" alt="" width="320" height="180">
+            <GameLabel :game="game" />
             <div class="copy">
               <h3>{{ game.title }}</h3>
               <p class="range">{{ playerRange(game) }}</p>
@@ -114,10 +114,8 @@ ul {
   color: var(--on);
   overflow: hidden;
 }
-.label img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.label .game-label {
+  aspect-ratio: auto;
 }
 .copy {
   display: flex;
@@ -146,8 +144,8 @@ h3 {
   .label {
     grid-template-columns: 1fr;
   }
-  .label img {
-    height: auto;
+  .label .game-label {
+    aspect-ratio: 16 / 9;
   }
 }
 @media (max-width: 760px) {
