@@ -127,8 +127,9 @@ function pull(g: Dig, c: Crew, me: number, gun: Weapon, z: { x: number; y: numbe
   const it = GUNS[gun.k]!, harm = it.harm * ranked(gun.rank) * (gun.gold ? 1.25 : 1), { x, y } = c
   const dx = COS[dir]!, dy = SIN[dir]!, reach = Math.min(it.reach + more, fogged(g) ? 6 : 99) + 0.8
   /** Along a line: everybody on it, the closest first */
-  const line = (dir: number, far_: number, most: number, hurt: (o: Body, n: number) => void, through = false) => {
-    const ax = COS[dir]!, ay = SIN[dir]!, hit: [number, Body][] = []
+  const line = (way: number, far_: number, most: number, hurt: (o: Body, n: number) => void, through = false) => {
+    // What is aimed at somebody goes right at them: far away the directions lie further apart than a body is wide.
+    const d = far(z.x - x, z.y - y), ax = way === dir && d > 0.5 ? (z.x - x) / d : COS[way]!, ay = way === dir && d > 0.5 ? (z.y - y) / d : SIN[way]!, hit: [number, Body][] = []
     for (const o of g.dead) {
       const ex = o.x - x, ey = o.y - y, along = ex * ax + ey * ay, side = ex * ay - ey * ax, fat = DEAD[o.k]!.heavy ? 0.65 : 0.45
       if (along > 0 && along < far_ && side < fat && side > -fat && seen(g, o)) hit.push([along, o])

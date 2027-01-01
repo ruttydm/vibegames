@@ -6,7 +6,7 @@ import { crowd, fell, rise } from './horde'
 import { EBB, FLOOD, grow, MIDDLE, type Grave } from './land'
 import { clamp, COS, facing, far, floor, pack, SIN, TURNS, unpack } from './math'
 import {
-  BIG, BOARDS, BOSS_EVERY, BOSSES, C, CARDS, CARDS_FROM, CLIMB, CONCRETE, CREW, DAWN, DEAD, DRY, EARTH, EARTHEN, EAT, FIELDS, FOUND, FUEL, FULL, G, GIFTS, GUNS, H, HABIT_SLOTS, HABITS, HANDS, HB, HEDGE, isBoss, LAMPS,
+  BIG, BOARDS, BOSS_EVERY, BOSSES, C, CARDS, CARDS_FROM, CLIMB, CONCRETE, CREW, DAWN, DEAD, DRY, EARTH, EARTHEN, EAT, FIELDS, FOUND, FUEL, FULL, G, GIFTS, GUNS, H, HABIT_SLOTS, HABITS, HAND, HANDS, HB, HEDGE, isBoss, LAMPS,
   M, MUD, N, need, OIL, OPEN, P, PARTS, PLANK, points, PURSE, RANKS, RATE, REACH, ROCK, SCRAP, SEA, spread, STAKES, STONE, THROWS, tough, TRAPDOOR, TREE, VERSION, W, WALK, WATER, WHO, WOOD, YARD, Z, type Cost
 } from './rules'
 
@@ -202,7 +202,7 @@ export class Dig {
   }
   /** How many the night counts with: helpers count for less than people do. */
   get heads() {
-    return this.people + (this.crew.length - this.people) * 0.55
+    return this.people + (this.crew.length - this.people) * HAND
   }
 
   // ---- Keeping it
@@ -1165,8 +1165,8 @@ export class Dig {
   }
   spawn(k: number, x: number, y: number, from: number): Body {
     const kind = DEAD[k]!
-    let hp = kind.hp * tough(this.night, this.closed)
-    if (isBoss(k)) hp *= (0.55 + 0.45 * this.heads) * (k === Z.landlord ? 1 : 1 + 0.5 * floor(this.night / (BOSS_EVERY * BOSSES.length))) * [0.75, 1, 1.25][this.setup.hard]!
+    let hp = kind.hp * tough(this.night, this.closed, isBoss(k) ? 1 : this.heads, this.setup.hard)
+    if (isBoss(k)) hp *= (0.5 + 0.5 * this.heads) * (this.night > BOSS_EVERY ? 1 : 0.85) * (k === Z.landlord ? 1 : 1 + 0.5 * floor(this.night / (BOSS_EVERY * BOSSES.length)))
     const z: Body = { id: this.serial++, k, x, y, hp, max: hp, way: 1, cool: this.any(12), stuck: 0, under: k === Z.gravedigger || k === Z.mole ? 1 : 0, wet: 0, cold: 0, burn: 0, stun: 0, glue: 0, mark: 0, chain: 0, rage: 0, a: 0, b: 0, c: 0, from, asleep: false, free: false, shock: 0 }
     this.dead.push(z)
     if (this.next.length <= this.dead.length) this.next = new Int16Array(this.next.length * 2)

@@ -3,7 +3,7 @@ import type { Body, Dig } from './engine'
 import { inside, NOWHERE } from './flow'
 import { COS, far, floor, SIN, TURNS } from './math'
 import {
-  BANG, BLADE, BOARDS, BULLET, C, CLIMB, CONCRETE, DEAD, DRY, EARTHEN, flies, FUEL, FULL, G, HEAT, isBoss, M, MOST, OIL, P, PARTS, PLANK, RATE, ROCK, SCRAP, SEA, SHOCK, STAKES, STING, TRAPDOOR, TREE, W, WATER, WOOD, Z
+  BANG, BLADE, BOARDS, brisk, BULLET, C, CLIMB, CONCRETE, DEAD, DRY, EARTHEN, fierce, flies, FUEL, FULL, G, HEAT, isBoss, M, MOST, OIL, P, PARTS, PLANK, RATE, ROCK, SCRAP, SEA, SHOCK, STAKES, STING, TRAPDOOR, TREE, W, WATER, WOOD, Z
 } from './rules'
 
 /** How the dead come up, walk, bite and fall. Everything about them that is not a number in `rules.ts` is here. */
@@ -163,6 +163,7 @@ export const deep = (g: Dig, i: number) => g.hole[i]! > 0 && g.hole[i] !== TRAPD
 export function crowd(g: Dig) {
   const { dead } = g
   if (!dead.length) return
+  const hot = g.crew.some(c => g.habit(c, 'pyro') > 1) ? 1.5 : 1
   const moon = g.card === C.moon && g.phase === 'night' ? 1.25 : 1, band = dead.filter(z => z.k === Z.conductor)
   const noises = g.zones.filter(({ k }) => k === 'alarm'), smoke = g.zones.filter(({ k }) => k === 'smoke'), music = g.things.filter(t => g.kind[t] === P.gram && !g.plan[t])
   const rain = g.card === C.rain && g.phase === 'night'
@@ -189,13 +190,13 @@ export function crowd(g: Dig) {
         g.say('steam', z.x, z.y)
       } else {
         z.burn--
-        if (g.tick % 3 === 0 && g.hurt(z, 2.4, -1, HEAT)) continue
+        if (g.tick % 3 === 0 && g.hurt(z, 2.4 * hot, -1, HEAT)) continue
         if (g.tick % 20 === n % 20 && g.hole[i] === OIL) g.ignite(i, 110)
       }
     }
     if (g.fire[i]! > 0 && !flies(z.k)) {
       z.burn = Math.max(z.burn, 40)
-      if (g.tick % 3 === 0 && g.hurt(z, 2.6, -1, HEAT)) continue
+      if (g.tick % 3 === 0 && g.hurt(z, 2.6 * hot, -1, HEAT)) continue
     }
     if (g.live[i] && !z.under && !flies(z.k) && g.tick % 5 === 0) {
       z.wet = 60
@@ -318,7 +319,7 @@ export function crowd(g: Dig) {
         }
       }
     }
-    let v = kind.speed * moon / RATE
+    let v = kind.speed * moon * brisk(g.night) / RATE
     if (z.rage > 0) v *= 1.7
     if (!z.free) {
       if (z.cold > 0) v *= 0.35
@@ -451,7 +452,7 @@ function bite(g: Dig, z: Body, reach: number) {
   if (z.cool > 0) return true
   z.cool = z.rage > 0 ? 9 : 15
   const trench = g.hole[g.at(c.x, c.y)] === BOARDS && !z.stuck ? 0.6 : 1
-  g.harm(c, kind.bite * (1 + 0.02 * g.night) * trench * (z.stuck ? 0.5 : 1), z.k)
+  g.harm(c, kind.bite * fierce(g.night) * trench * (z.stuck ? 0.5 : 1), z.k)
   g.say('bite', c.x, c.y, z.k, g.crew.indexOf(c))
   // A bird is gone after a few pecks.
   return !flies(z.k)

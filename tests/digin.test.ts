@@ -326,7 +326,8 @@ describe('guns', () => {
     }
     g.place(cell(-3, -2), P.nest!, 32, 0)
     const them = guests(g, 'villager', scene === 'far' ? 1 : 24, 2.5, hp)
-    if (scene === 'far') them[0]!.x = MIDDLE + 13
+    // Just too far, unless the gun reaches further than it used to
+    if (scene === 'far') them[0]!.x = MIDDLE + Math.max(13, GUNS[k]!.reach + 2.5)
     if (scene === 'behind') for (const z of them) z.x = Math.min(z.x, MIDDLE - 1)
     for (const z of them) z.wet = z.id % 2 * 400
     run(g, RATE * 6, () => {
@@ -553,7 +554,10 @@ describe('people', () => {
         }
         if (g.since === 10) g.batter(fence, 99)
         if (g.since === 60) g.fire[g.at(c.x, c.y)] = 40
-        if (g.since === 62) g.step({ orders: [[0, { t: [T.petrol!, c.x + 2, c.y] }]] })
+        if (g.since === 62) {
+          const near = them.filter(z => z.hp > 0).sort((a, b) => Math.abs(a.x - c.x) + Math.abs(a.y - c.y) - Math.abs(b.x - c.x) - Math.abs(b.y - c.y))[0]
+          g.step({ orders: [[0, { t: [T.petrol!, near?.x ?? c.x + 2, near?.y ?? c.y] }]] })
+        }
       })
       return then.join().replace(/"habits":\[[^\]]*\]/g, '')
     }

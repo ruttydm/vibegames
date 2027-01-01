@@ -63,7 +63,7 @@ export const DEAD: readonly Kind[] = [
   z('flock', 'The Flock', 99, 0, 650, 2, 3, 0, CLIMB, 'A cloud of crows. Walls mean nothing to it, and it blocks your light.', 'Nets, shotguns and a searchlight.', { heavy: true, teeth: 12 }),
   z('mayor', 'The Mayor', 99, 0, 800, 1, 14, 2, WALK, 'Sends the whole horde at whatever hurts most.', 'Give him a turret to hate. When he falls, they wander.', { heavy: true, teeth: 12 }),
   z('wheel', 'The Big Wheel', 99, 0, 1300, 1.7, 26, 30, BIG, 'Rolls right through, and drops a passenger at every turn.', 'Harpoon the axle, or dig where it will fall.', { heavy: true, teeth: 12 }),
-  z('landlord', 'The Landlord', 99, 0, 3200, 1.1, 30, 12, BIG, 'Wakes when the last grave is closed. All ground is his: his hands come out of every hole you ever dug.', 'Decide which holes to fill, and which to trap.', { heavy: true, teeth: 30 })
+  z('landlord', 'The Landlord', 99, 0, 2500, 1.1, 30, 12, BIG, 'Wakes when the last grave is closed. All ground is his: his hands come out of every hole you ever dug.', 'Decide which holes to fill, and which to trap.', { heavy: true, teeth: 30 })
 ]
 const named = <T extends { id: string }>(list: readonly T[]) => Object.fromEntries(list.map((one, i) => [one.id, i])) as Record<string, number>
 /** The place of each in DEAD */
@@ -75,9 +75,15 @@ export const flies = (k: number) => k === Z.bird || k === Z.flock
 // ---- The nights
 
 /** How many points of dead come: a few in the first night, and always a bit more than last time. */
-export const points = (night: number, people: number, hard: number) => Math.round((14 + 11 * (night - 1) + 2.3 * (night - 1) * (night - 1)) * (1 + 0.7 * (people - 1)) * [0.7, 1, 1.4][hard]!)
+export const points = (night: number, people: number, hard: number) => Math.round((14 + 12 * (night - 1) + 2.5 * (night - 1) * (night - 1)) * (1 + 0.7 * (people - 1)) * [0.7, 1, 1.3][hard]!)
 /** They also get a little tougher every night, and when a grave closes the others push harder. */
-export const tough = (night: number, closed: number) => (1 + 0.035 * (night - 1)) * (1 + 0.1 * closed)
+export const tough = (night: number, closed: number, heads: number, hard: number) => (1 + 0.06 * (heads - 1) + 0.07 * (heads - 1) * (heads - 1))
+  * (1 + 0.055 * (night - 1) + 0.008 * (night - 1) * (night - 1)) * (1 + 0.1 * closed) * [0.72, 1, 1.12][hard]!
+/** How hard they bite and how fast they walk, as the nights go by */
+export const fierce = (night: number) => 1 + 0.03 * night
+export const brisk = (night: number) => Math.min(1.4, 1 + 0.02 * (night - 1))
+/** What one of the computer's people counts for, when the night decides how many to send */
+export const HAND = 0.8
 /** More than this never walk around at once; the rest waits below. */
 export const MOST = 300
 /** Seconds over which a night's dead come up */
@@ -282,7 +288,7 @@ export const HABITS: readonly Habit[] = [
   h('magpie', 'Magpie', 'Teeth fly to you from farther.', 'From twice as far.', 'And one in four counts double.'),
   h('mule', 'Mule', 'Cut and break things twice as fast.', 'One more of everything you gather, now and then.', 'Your guns hold half more.'),
   h('owl', 'Night owl', 'You see and shoot a cell farther.', 'Two cells.', 'Three, and those in the dark take a fifth more.'),
-  h('pyro', 'Pyromaniac', 'Fire does not hurt you.', 'Your fire burns half harder.', 'And twice as long.'),
+  h('pyro', 'Pyromaniac', 'Fire does not hurt you.', 'Every fire burns half harder.', 'And yours twice as long.'),
   h('boots', 'Wet boots', 'You leave wet ground where you run.', 'It stays wet twice as long.', 'And you run a little faster.'),
   h('butter', 'Butterfingers', 'Now and then you drop a lit bottle when they are close.', 'More often.', 'And it never burns what you built.'),
   h('tidy', 'Tidy mind', 'Every third body you bury is worth a tooth.', 'Every second.', 'Every one.'),
