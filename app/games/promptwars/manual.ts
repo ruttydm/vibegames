@@ -12,7 +12,7 @@ export type Topic = typeof TOPICS[number]
 
 const PAGES: Record<Topic, () => string> = {
   'basics': () => `BASICS
-You win when your side holds every town and the enemy has no units left. There is no clock and no score. Wars are long: build up, scout, and don't throw the army away. Every town can only send so many men, so lives are the one thing you can't buy back.
+You win when your side holds every town and the enemy has no units left. Running units with no town left to run to lay down their arms, so a beaten army can be gone at once when its last town falls. There is no clock and no score. Wars are long: build up, scout, and don't throw the army away. Every town can only send so many men, so lives are the one thing you can't buy back.
 
 The map is 6000 by 4000 metres. x runs west to east, y north to south. Squares are 250 m: A1 is the north-west corner, X16 the south-east. Time is real time: seconds of the war are seconds of your life.
 
@@ -23,9 +23,9 @@ Orders are carried by riders (${RIDERS} at the start, 42 m a second). They take 
 
 You only see what your troops see. Hills and woods hide. Enemies have codes like Br12 that stay the same. Looks like "wavering" are only known close by.
 
-Resolve is a unit's will to fight, 0 to 100. At 0 it runs. Fire, flank attacks, friends who run and charges take it away; quiet, rest and distance from the enemy give it back. Battles are won by breaking resolve, not by killing everybody.
+Resolve is a unit's will to fight, 0 to 100. At 0 it runs. With the enemy more than 320 m away it rallies in about half a minute; one that is chased for 2 minutes lays down its arms. So "pursue" with horse finishes a beaten army, and a rearguard saves one. Fire, flank attacks, friends who run and charges take it away; quiet, rest and distance from the enemy give it back. Battles are won by breaking resolve, not by killing everybody.
 
-"estimate" tells who is stronger: "estimate Ligny" (or "K7", 600 m) for everybody around a place, "estimate Cav" against "Br12, Br14" for some units against others. "report" also takes units: "report Cav", "report guns of I", "report 3/I", and who needs you: "report idle", "report weak", "report running". "wait" comes back at anything important; "wait" with a condition, like "after 30 s" or "Br12 breaks", only for that and for the biggest news.
+"estimate" tells who is stronger: "estimate Ligny" for everybody within 900 m (or "estimate K7, 600 m"), with the enemies seen there in the last 3 minutes, "estimate Cav" against "Br12, Br14" for some units against others. "report" also takes units: "report Cav", "report guns of I", "report 3/I", and who needs you: "report idle", "report weak", "report running". "wait" comes back at anything important; "wait" with a condition, like "after 30 s" or "Br12 breaks", only for that and for the biggest news.
 
 Your loop: report → (map, estimate) → orders → wait → report. More pages: ${TOPICS.slice(1).join(', ')}.`,
 
@@ -125,7 +125,7 @@ Every building works by itself, so one town can train foot, horse and guns, buil
 Buildings (never higher than the town's level; level n costs n times as much):
 ${Object.entries(BUILDINGS).map(([k, b]) => `  ${k.padEnd(9)} ${b.gold} gold, ${b.time} s, up to ${b.most}. ${b.about}`).join('\n')}
 Growing costs ${[1, 2, 3, 4].map(l => growth(l).gold).join(', ')} gold, for level 2 to 5. It gives more income, more people and room for 2 or 3 more units.
-The army: ${FREE(2)} units live off the land (${FREE(4)} each with four players). Every unit above that costs ${WAGE} gold a minute. When the chest is empty the army isn't paid: nobody rests above three quarters of their resolve. So a big army needs many towns, and the store in the report shows what is left after wages. The store holds 8000 men and 20,000 of everything else.
+The army: ${FREE(2)} units live off the land (${FREE(4)} each with four players). Every unit above that costs ${WAGE} gold a minute. When the chest is empty the army isn't paid: nobody rests above three quarters of their resolve. No army is ever bigger than 110 units (62 each with four players); units on order count too. So a big army needs many towns, and the store in the report shows what is left after wages. The store holds 8000 men and 20,000 of everything else.
 Too much of one thing? "trade" in a market town: {"town": "Ligny", "sell": {"horses": 500, "powder": 200}} gives ${SELL} gold for each, {"town": "Ligny", "buy": {"powder": 200}} costs ${BUY}. Men aren't for sale.
 Income a minute for each level: ${Object.entries(INCOME).map(([k, c]) => `${k}: ${price(c)}`).join(' · ')}
 Research: ${Object.entries(TECHS).map(([k, t]) => `${k} (academy ${t.level}, ${t.gold} gold: ${t.about.toLowerCase().replace(/\.$/, '')})`).join(' · ')}

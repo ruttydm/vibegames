@@ -1,7 +1,7 @@
 import { bearing, facing, type Chore, type Cut, type Fire, type Job, type Load, type Order, type Parcel, type Rule, type Spot, type Stop, type Town, type Unit, type Verb, type War } from './engine'
 import { GROUPS, SHAPES, type GroupName, type Shape, type ShapeName, type Slot, type Spacing } from './formations'
 import { squareOf, type Point } from './land'
-import { BUILDINGS, BUY, H, KINDS, RATE, SELL, SQUARE, TECHS, VOICE, W, WORKS, type BuildingKey, type Cost, type TechKey, type WorkKey } from './rules'
+import { BUILDINGS, BUY, H, KINDS, limit, RATE, SELL, SQUARE, TECHS, VOICE, W, WORKS, type BuildingKey, type Cost, type TechKey, type WorkKey } from './rules'
 import { jobLine } from './staff'
 import { readCond, type Cond, type Who } from './when'
 
@@ -609,6 +609,7 @@ export class Desk {
       for (const [what, n] of goods) {
         if (what !== 'horses' && what !== 'powder') wrong(`"${way}": horses and powder, nothing else`)
         const key = what as 'horses' | 'powder', many = number(n, way, 1, 20000)!, gold = Math.round(many * (way === 'sell' ? SELL : BUY))
+        if (way === 'buy' && store[key] + many > 20000) wrong(`The store has room for ${Math.floor(20000 - store[key])} more ${key}`)
         if (way === 'sell' ? store[key] < many : store.gold < gold) wrong(way === 'sell' ? `You have ${Math.floor(store[key])} ${key}` : `${many} ${key} cost ${gold} gold; you have ${Math.floor(store.gold)}`)
         if (!dry) {
           store[key] += way === 'sell' ? -many : many
@@ -619,7 +620,10 @@ export class Desk {
     }
     if (deals.length && !jobs.length) return `${town.name}: ${deals.join(', ')}`
     if (!jobs.length) wrong('A town order needs "train" (with "count", "corps", "rally"), "build", "research", "grow": true or "cancel": true')
-    if (dry) return `${town.name}: would start ${jobs.length} job${jobs.length > 1 ? 's' : ''}`
+    if (dry) {
+      const levels = war.levels(this.by.team), grown = jobs.filter(j => j.grow).length, more = limit(levels + grown, war.teams.length) - limit(levels, war.teams.length)
+      return `${town.name}: would start ${jobs.length} job${jobs.length > 1 ? 's' : ''}${grown ? `, room for ${more} more unit${more === 1 ? '' : 's'} after growing` : ''}`
+    }
     let done = 0
     for (const job of jobs) {
       const no = war.work(this.by.team, town, job, corps, rally, true, !!s.repeat && job.kind !== undefined)
@@ -641,13 +645,15 @@ export class Desk {
       const close = (u: { x: number; y: number }) => Math.hypot(u.x - x, u.y - y) < m
       const ours = war.units.filter(u => !u.gone && war.side(u) === this.side && close(u)), seen = war.units.filter(u => !u.gone && war.side(u) !== this.side && war.visible(u, this.side) && close(u))
       const ghosts = Object.entries(war.ghosts[this.side as 0 | 1]).filter(([id, g]) => close(g) && war.unit(Number(id)) && !war.visible(war.unit(Number(id))!, this.side))
-      const a = this.worth(ours), b = this.worth(seen)
+      // Whoever was there a moment ago still counts: a wood or a hill hides them, it doesn't make them go away.
+      const late = ghosts.filter(([, g]) => war.tick - g.tick < 180 * RATE).map(([id, g]) => ({ ...war.unit(Number(id))!, men: g.men, nerve: 90, square: false, routing: false }))
+      const a = this.worth(ours), b = this.worth([...seen, ...late])
       const ground = war.land.ground(x, y), high = war.land.high(x, y), around = Math.max(...[0, 45, 90, 135, 180, 225, 270, 315].map((d) => {
         const [fx, fy] = facing(d)
         return war.land.high(x + fx * 250, y + fy * 250)
       }))
       return { ok: true, text: [`Within ${m} m of ${squareOf(x, y)} [${Math.round(x)}, ${Math.round(y)}]:`, `Ours:  ${this.count(ours, true)}`, `Theirs, seen now: ${this.count(seen, false)}`, ghosts.length ? `Theirs, seen earlier: ${ghosts.length} units, about ${ghosts.reduce((s, [, g]) => s + g.men, 0)} men; last ${Math.round((war.tick - Math.max(...ghosts.map(([, g]) => g.tick))) / RATE)} s ago` : '',
-        `Odds in an open fight: ${!b ? 'nobody in sight to fight' : `${(a / b).toFixed(1)} to 1 for us`}${b ? ' (the one who attacks needs about 1.5; a square, a redoubt, a town or a hill makes the defender stronger)' : ''}`,
+        `Odds in an open fight: ${!b ? (seen.length ? 'none needed, all of them are running' : 'nobody in sight to fight') : `${(a / b).toFixed(1)} to 1 for us`}${late.length ? `, counting the ${late.length} seen in the last 3 minutes` : ''}${b ? ' (the one who attacks needs about 1.5; a square, a redoubt, a town or a hill makes the defender stronger)' : ''}`,
         `Ground: ${['open', 'wood: slow, hides, no horse', 'river', 'town: cover'][ground]}, height ${Math.round(high)} m${high > around + 4 ? ', higher than everything around it' : high < around - 8 ? `, there is higher ground nearby (${Math.round(around)} m)` : ''}`].filter(Boolean).join('\n') }
     } catch (e) {
       if (e instanceof Wrong) return { ok: false, text: e.message }

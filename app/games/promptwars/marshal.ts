@@ -173,7 +173,9 @@ function weld(war: War, list: Unit[]) {
 
 function fight(war: War, team: number, list: Unit[], near: Unit[], send: (units: Unit[], order: Order) => void, skill: number) {
   const free = list.filter(u => !u.melee && war.resolve(u) > 30), foot = free.filter(u => arm(u) === 'foot'), guns = free.filter(u => arm(u) === 'guns'), horse = free.filter(u => arm(u) === 'horse'), work = free.filter(u => arm(u) === 'work')
-  const cx = near.reduce((s, u) => s + u.x, 0) / near.length, cy = near.reduce((s, u) => s + u.y, 0) / near.length, center = { x: cx, y: cy }
+  // The closest group of enemies. The middle of all of them can be an empty field.
+  const ours = { x: list.reduce((s, u) => s + u.x, 0) / list.length, y: list.reduce((s, u) => s + u.y, 0) / list.length }, first = near.reduce((a, b) => far(b, ours) < far(a, ours) ? b : a), group = near.filter(e => far(e, first) < 450)
+  const cx = group.reduce((s, u) => s + u.x, 0) / group.length, cy = group.reduce((s, u) => s + u.y, 0) / group.length, center = { x: cx, y: cy }
   const marching = foot.filter(u => (!skill || war.nearest(u).gap > 210) && (!u.task || !['attack', 'assault'].includes(u.task.do) || Math.hypot(u.task.x - cx, u.task.y - cy) > 500))
   if (marching.length) send(marching, { do: 'attack', at: center, face: center, group: marching.length > 5 ? 'two lines' : 'line' })
   else if (skill > 0) {

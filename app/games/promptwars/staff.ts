@@ -27,7 +27,7 @@ function doing(war: War, u: Unit, side: number) {
   if (!t) return u.camp ? 'waiting for orders' : 'standing'
   const on = t.target >= 0 ? war.unit(t.target) : undefined
   const goal = on && !on.gone ? war.label(on, side) : squareOf(t.x, t.y)
-  return `${t.do} ${goal}${t.path.length && Math.hypot(t.x - u.x, t.y - u.y) > 30 ? ` (${Math.round(Math.hypot(t.x - u.x, t.y - u.y))} m to go)` : ''}${u.before ? `, now: ${u.rules[u.before.rule]?.name ?? 'own rule'}` : ''}`
+  return `${t.do} ${goal}${t.path.length && Math.hypot(t.x - u.x, t.y - u.y) > 30 ? ` (${Math.round(Math.hypot(t.x - u.x, t.y - u.y))} m ${t.do === 'bombard' ? 'away' : 'to go'})` : ''}${u.before ? `, now: ${u.rules[u.before.rule]?.name ?? 'own rule'}` : ''}`
 }
 
 export function unitLine(war: War, u: Unit) {

@@ -580,3 +580,58 @@ describe('what the audit found', () => {
     for (const s of [ann, bo]) s.leave()
   }, 15000)
 })
+
+describe('what the second round of players found', () => {
+  test('no two units of an army ever have the same name', () => {
+    const war = duel(3)
+    for (const kind of [0, 1, 2, 0, 2]) war.raise(0, kind, 'Guard', 800, 1500)
+    const names = war.of(0).map(u => u.name)
+    expect(new Set(names).size).toBe(names.length)
+  })
+
+  test('an estimate still counts who was there a moment ago', () => {
+    const war = duel(3), foe = war.of(1)[0]!, place = { x: 3000, y: 2000 }
+    for (const u of war.units) if (u.id !== foe.id) u.x = u.team ? 5900 : 100
+    Object.assign(foe, { x: 5900, y: 3900 })
+    Object.assign(war.of(0)[0]!, place)
+    war.ghosts[0][foe.id] = { ...place, tick: war.tick, men: 500 }
+    foe.seen = 2
+    const { text } = new Desk(war, { team: 0 }).estimate([place.x, place.y])
+    expect(text).toContain('counting the 1 seen')
+    expect(text).toContain('to 1 for us')
+  })
+
+  test('a headquarters that is overrun gets away, and not once every tick', () => {
+    const war = duel(3), { hq, store } = war.teams[0]!, home = war.towns.find(t => t.team === 0)!, [raider] = war.of(1)
+    for (const t of war.towns) if (t !== home) t.team = 1
+    store.gold = 1000
+    const told = () => war.news.filter(n => n.type === 'hq').length
+    for (let i = 0; i < 20 * RATE; i++) {
+      Object.assign(hq, { x: home.x, y: home.y })
+      Object.assign(raider!, { x: home.x, y: home.y, nerve: 90, routing: false, men: 600, gone: false })
+      war.step()
+    }
+    expect(told()).toBe(1)
+    expect(store.gold).toBeGreaterThan(600)
+  })
+
+  test('who runs gets around the enemy between him and home, or gives up when nobody lets go', () => {
+    const field = () => {
+      const war = duel(3), home = war.towns.find(t => t.team === 0)!, runner = war.of(0).find(u => u.kind === 0)!, foe = war.of(1).find(u => u.kind === 0)!
+      for (const u of war.units) if (u !== runner && u !== foe) u.gone = true
+      for (const t of war.towns) t.team = t === home ? 0 : 1
+      Object.assign(runner, { x: home.x + 900, y: home.y, camp: false, nerve: 0, routing: true, ran: 0 })
+      Object.assign(foe, { x: home.x + 560, y: home.y, camp: false, rules: [] })
+      return { war, runner, foe }
+    }
+    const free = field()
+    run(free.war, 110)
+    expect([free.runner.gone, free.runner.routing, free.runner.rallied]).toEqual([false, false, 1])
+    const chased = field()
+    for (let i = 0; i < 150 * RATE; i++) {
+      Object.assign(chased.foe, { x: chased.runner.x + 150, y: chased.runner.y, nerve: 90 })
+      chased.war.step()
+    }
+    expect(chased.runner.gone).toBe(true)
+  })
+})

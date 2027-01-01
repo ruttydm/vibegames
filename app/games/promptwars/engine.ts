@@ -82,6 +82,8 @@ export interface Unit {
   shot: number
   flanked: number
   routing: boolean
+  /** Running since this tick */
+  ran?: number
   rallied: number
   speed: number
   xp: number
@@ -122,7 +124,7 @@ export interface Team {
   computer: boolean
   store: Cost
   techs: TechKey[]
-  hq: { x: number; y: number; goal: Point | null; hidden: number }
+  hq: { x: number; y: number; goal: Point | null; hidden: number; /** Overrun at this tick: the staff gets away and isn't caught again at once */ fled?: number }
   riders: number
   /** When each lost rider is replaced */
   late: number[]
@@ -187,6 +189,16 @@ const START: [corps: string, site: number, kinds: number[]][] = [
   ['III', 0, [0, 0, 0, 0, 0, 0, LIGHT, 6, 6]],
   ['Cav', 0, [5, 5, LANCERS, LANCERS, 3, 3]]
 ]
+/** So long the staff has before it can be overrun again */
+const FLIGHT = 120 * RATE
+/** Who runs this long with the enemy on his heels gives up */
+const CAUGHT = 120 * RATE
+/** What a rider's papers say, and the same order only once */
+const letters = (loads: Load[]) => {
+  const sum = new Map<string, number>()
+  for (const l of loads) sum.set(l.parcel.text, (sum.get(l.parcel.text) ?? 0) + l.units.length)
+  return [...sum].map(([text, n]) => `${n > 1 ? n + ' units' : 'one unit'} ${text}`).join('; ')
+}
 const SHORT = ['', 'L', 'G', 'Hus', 'Lanc', 'Cuir', 'Bty', 'Hvy', 'How', 'Rkt', 'Siege', 'Eng']
 
 export class War {
@@ -260,8 +272,8 @@ export class War {
     return this.random()
   }
   raise(team: number, kind: number, corps: string, x: number, y: number): Unit {
-    const k = KINDS[kind]!, t = this.teams[team]!, label = SHORT[kind]! + '/' + corps, n = t.numbers[label] = (t.numbers[label] ?? 0) + 1
-    const name = kind === 0 ? `${n}/${corps}` : kind === GUARD && corps === 'Guard' ? `${n}/Guard` : `${SHORT[kind]}${n}/${corps}`
+    const k = KINDS[kind]!, t = this.teams[team]!, label = (kind === GUARD && corps === 'Guard' ? '' : SHORT[kind]!) + '/' + corps, n = t.numbers[label] = (t.numbers[label] ?? 0) + 1
+    const name = label.replace('/', `${n}/`)
     const u: Unit = {
       id: this.next++, team, name, kind, corps, x, y, fx: t.side ? -1 : 1, fy: 0, men: k.men, most: k.men, nerve: this.nerveOf(team, kind), tired: 0, powder: 100, ...shapeOf(k.arm === 'foot' ? 'column' : 'line', kind, k.men),
       camp: false, morph: 0, task: null, fire: {}, rules: structuredClone(t.rules ?? DEFAULT_RULES), ruled: [], before: null, load: Math.floor(this.roll() * k.load * RATE), melee: 0, shot: 0, flanked: 0, routing: false, rallied: 0, speed: 0, xp: 0, seen: 1 << t.side, gone: false
@@ -633,7 +645,7 @@ export class War {
     if (town.jobs.length >= 12) return `${town.name} already has 12 jobs`
     const { name, cost, time, no, yet } = this.needs(team, town, what, town.jobs)
     if (no || (yet && !patient)) return no ?? `${name}: not before ${yet}`
-    if (what.kind !== undefined && !again && this.room(team) - this.towns.reduce((sum, t) => sum + t.jobs.filter(j => j.team === team && j.kind !== undefined && !j.paid && !j.again).length, 0) < 1) return `You have the most units your towns can feed (${limit(this.levels(team), this.teams.length)}). Grow or take towns, or merge weak units`
+    if (what.kind !== undefined && !again && this.room(team) - this.towns.reduce((sum, t) => sum + t.jobs.filter(j => j.team === team && j.kind !== undefined && !j.paid && !j.again).length, 0) < 1) return `You have the most units your towns can feed (${limit(this.levels(team), this.teams.length)}: ${this.of(team).length} in the field, the rest on order). Grow or take towns, merge weak units, or cancel an order`
     const job: Job = { ...what, what: name, left: time, time, corps, rally, team, n: this.serial++, ...(again ? { again } : {}) }
     if (!patient) {
       if (!this.pay(team, cost)) return `${name}: costs ${price(cost)}; you have ${price(this.teams[team]!.store)}`
@@ -688,7 +700,7 @@ export class War {
       const income = INCOME[t.trade], { store } = this.teams[t.team]!, share = t.taking > 0 ? 0.3 : 1
       for (const key of ['gold', 'horses', 'powder'] as const) store[key] = Math.min(20000, store[key] + income[key] * t.level * share * dt / 60)
       // Every town has only so many sons. That ends wars, not a clock.
-      const call = Math.min(t.people, store.men < 8000 ? income.men * t.level * share * dt / 60 : 0)
+      const call = Math.min(t.people, Math.max(0, 8000 - store.men), income.men * t.level * share * dt / 60)
       t.people += BIRTHS * t.level * dt / 60 - call
       store.men += call
       // Each building works by itself, so a barracks doesn't wait for the academy.
@@ -966,7 +978,7 @@ export class War {
         if (u.gone || u.routing || this.side(u) === side) continue
         const reach = armOf(u) === 'horse' ? 110 : 55
         if (Math.abs(u.x - r.x) > reach || Math.hypot(u.x - r.x, u.y - r.y) > reach || this.roll() > 0.06) continue
-        const said = r.loads.map(l => `${l.units.length > 1 ? l.units.length + ' units' : 'one unit'} ${l.parcel.text}`).join('; ')
+        const said = letters(r.loads)
         this.tell('rider', r.loads.length ? `A rider for ${r.label} was caught at ${squareOf(r.x, r.y)}. Lost orders: ${said}` : `A rider was caught at ${squareOf(r.x, r.y)}`, r.x, r.y, 1 << side, r.team, 5, true)
         this.tell('caught', r.loads.length ? `${this.label(u, 1 - side)} caught a rider. His papers said: ${said}` : `${this.label(u, 1 - side)} caught a rider on his way back`, r.x, r.y, 1 << (1 - side), u.team, 5, true)
         r.to = [-1, -1]
@@ -993,13 +1005,15 @@ export class War {
         }
       }
       const raider = this.units.find(u => !u.gone && !u.routing && this.side(u) !== t.side && Math.hypot(u.x - hq.x, u.y - hq.y) < 90)
-      if (!raider || t.out) continue
-      const towns = this.towns.filter(o => this.side(o) === t.side).sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))
-      const safe = towns.find(o => Math.hypot(o.x - hq.x, o.y - hq.y) > 500) ?? towns[0]
+      if (!raider || t.out || this.tick - (hq.fled ?? -FLIGHT) < FLIGHT) continue
+      // To the nearest place without enemies: a town, or the edge of the land behind it.
+      const calm = (p: { x: number; y: number }) => Math.hypot(p.x - hq.x, p.y - hq.y) > 500 && !this.units.some(u => !u.gone && !u.routing && this.side(u) !== t.side && Math.hypot(u.x - p.x, u.y - p.y) < 400)
+      const near = (list: { x: number; y: number }[]) => list.filter(calm).sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))[0], edge = t.side ? W - 200 : 200
+      const safe = near(this.towns.filter(o => this.side(o) === t.side)) ?? near([0.1, 0.3, 0.5, 0.7, 0.9].map(part => ({ x: edge, y: H * part }))) ?? { x: edge, y: H / 2 }
       this.tell('hq', `The headquarters of ${t.name} was overrun`, hq.x, hq.y, 3, i, 10, true)
       for (const u of this.units) if (this.side(u) === t.side) u.nerve = Math.max(5, u.nerve - 12)
       t.store.gold = Math.floor(t.store.gold * 0.7)
-      Object.assign(hq, safe ? { x: safe.x, y: safe.y } : { x: t.side ? W - 200 : 200, y: H / 2 }, { goal: null })
+      Object.assign(hq, { x: safe.x, y: safe.y, goal: null, fled: this.tick })
     }
   }
   private judge() {
@@ -1535,9 +1549,30 @@ export class War {
     if (other && gap < 4 && armOf(other) === 'horse') this.hurt(u, other.men * 0.006, 0, other)
     const home = this.towns.filter(t => this.side(t) === this.side(u)).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0] ?? { x: this.side(u) ? W - 60 : 60, y: u.y }
     const way = this.route([u.x, u.y], [home.x, home.y])[0] ?? [home.x, home.y]
-    // Away from the enemy first, then home
+    // Nobody runs forever: who can't shake off the enemy is taken prisoner.
+    if (gap > 320) u.ran = this.tick
+    else if (other && this.tick - (u.ran ?? this.tick) > CAUGHT) {
+      u.gone = true
+      this.teams[other.team]!.killed += u.men
+      this.teams[u.team]!.lost += u.men
+      this.tell('gone', `${KINDS[u.kind]!.name} of ${this.teams[u.team]!.name} couldn't get away and laid down ${u.men > 40 ? 'their' : 'its'} arms at ${squareOf(u.x, u.y)}`, u.x, u.y, 3, u.team, 4)
+      return
+    }
+    // Away from the enemy and home, and around him when he stands in between
     let goal: Point = way
-    if (other && gap < 260) goal = [clamp(u.x + (u.x - other.x), 15, W - 15), clamp(u.y + (u.y - other.y), 15, H - 15)]
+    if (other && gap < 420) {
+      const far = Math.hypot(u.x - other.x, u.y - other.y) || 1, ax = (u.x - other.x) / far, ay = (u.y - other.y) / far, long = Math.hypot(way[0] - u.x, way[1] - u.y) || 1
+      let hx = (way[0] - u.x) / long, hy = (way[1] - u.y) / long
+      const into = hx * ax + hy * ay, fear = clamp((420 - gap) / 160, 0, 1)
+      if (into < 0) {
+        // The part of the way that leads to the enemy goes, and what is left is the way around. Straight ahead there is none, so they pick a side.
+        hx -= into * ax
+        hy -= into * ay
+        const side = Math.hypot(hx, hy)
+        ;[hx, hy] = side > 0.15 ? [hx / side, hy / side] : u.id % 2 ? [-ay, ax] : [ay, -ax]
+      }
+      goal = [clamp(u.x + (ax * fear + hx * (1 - fear * 0.6)) * 120, 15, W - 15), clamp(u.y + (ay * fear + hy * (1 - fear * 0.6)) * 120, 15, H - 15)]
+    }
     if (this.land.bank(...goal) !== this.land.bank(u.x, u.y) && !this.bridged(u.x, u.y)) goal = way
     // With the river behind them the only way out is the bridge.
     const d = Math.hypot(goal[0] - u.x, goal[1] - u.y) || 1, px = u.x + (goal[0] - u.x) / d * 30, py = u.y + (goal[1] - u.y) / d * 30
@@ -1591,6 +1626,7 @@ export class War {
     // They run, and the sight of it spreads.
     u.nerve = 0
     u.routing = true
+    u.ran = this.tick
     u.camp = false
     u.task = null
     u.before = null
