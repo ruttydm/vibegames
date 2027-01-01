@@ -7,6 +7,7 @@ import { INKS, SnakeView } from '~/games/snake/view'
 const emit = defineEmits<{ score: [points: number | undefined]; exit: [] }>()
 const { playerName, initPlayer } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
+const { roomy } = useBigScreen()
 
 const phase = ref<'setup' | 'count' | 'play' | 'paused' | 'over'>('setup')
 const count = ref(3)
@@ -26,7 +27,7 @@ let me = 0, watched = 0, names: string[] = [], frame = 0, last = 0, due = 0, ref
 let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
 const sprint = ref(false)
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
   begin,
   play({ orders, hands }) {
     if (!battle) return
@@ -289,8 +290,8 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
 </script>
 
 <template>
-  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" :inks="INKS">
-    <Button v-if="room.people.length && players >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
+  <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="INKS">
+    <Button v-if="room?.people.length && players >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
   <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="den">
@@ -314,6 +315,7 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
           <div class="go">
             <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="(!!room && players < 2) || room?.running" @click="start">Start</Button>
             <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
+            <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
             <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join the public battle</Button>
           </div>
           <p v-if="room?.running" role="status">A round is on. You’re in the next one.</p>

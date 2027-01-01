@@ -4,6 +4,8 @@ import type { RoomState } from '~/games/battle'
 /** Who is in, and when it starts. Both the public battle and a room with a code. */
 const props = defineProps<{ room: RoomState; slug: string; title: string; left: number; inks: string[]; rule: string }>()
 const { copied, invite } = useInvite()
+const { place, roomy, open } = useBigScreen()
+const host = location.host
 const share = () => invite(`Play ${props.title} with me`, `${location.origin}/games/${props.slug}?join=${props.room.code}`)
 </script>
 
@@ -27,6 +29,10 @@ const share = () => invite(`Play ${props.title} with me`, `${location.origin}/ga
       </li>
     </ul>
     <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="share">{{ copied ? 'Link copied' : room.open ? 'Bring a friend' : 'Share invite link' }}</Button>
+    <template v-if="place">
+      <Button v-if="roomy" class="tv" variant="line" :icon="room.screens ? 'mdi:television-play' : 'mdi:television'" @click="open">{{ room.screens ? 'Add another TV' : 'Add a TV' }}</Button>
+      <p class="dim small" role="status">{{ room.screens ? 'Your TV is in the room and shows the whole battle.' : roomy ? 'Play here and watch the whole battle on the TV, with AirPlay or a cable.' : `Want it on a TV too? Open ${host}/tv there and type this code.` }}</p>
+    </template>
   </div>
 </template>
 
@@ -39,6 +45,13 @@ h3 {
 }
 .dim {
   color: var(--color-stage-dim);
+}
+.tv {
+  margin-top: 10px;
+}
+.small {
+  margin-top: 10px;
+  max-width: 44ch;
 }
 h2 + .dim {
   margin-top: 10px;

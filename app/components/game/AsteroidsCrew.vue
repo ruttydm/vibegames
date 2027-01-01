@@ -92,8 +92,8 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div class="fleet" data-on="paper">
-    <TvLobby v-if="tv && room && !online" :code="room.code" :people="room.people" :count="room.people.length" :inks="fleetColors" tip="Two to four pilots. Each phone steers a ship. Share your lives and score.">
-      <Button v-if="room.people.length >= 2 && !room.running" @click="start">Launch fleet</Button>
+    <TvLobby v-if="tv && !online" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="fleetColors" tip="Two to four pilots. Each phone steers a ship. Share your lives and score.">
+      <Button v-if="room && room.people.length >= 2 && !room.running" @click="start">Launch fleet</Button>
     </TvLobby>
     <div v-else-if="!online" class="wait">
       <template v-if="room">

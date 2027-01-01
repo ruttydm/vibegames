@@ -1,7 +1,8 @@
 import { AXE, BARE, COLOURS, drawBuilding, drawUnit, drawWild, HAMMER, HIGH, HOE, INK, MATCH, PAPER, SULPHUR, toolFor } from './art'
 import { BUILDING, FIGHTING, gap, GATHERING, line, outside, type Building, type Feud, type News, type Shot, type Unit } from './engine'
 import { GRASS, growLand, WATER, type Land } from './land'
-import { BUILDINGS, CATAPULT, FARM, KNIGHT, MONK, RAM, UNITS, VILLAGER, WALL, WOOD } from './rules'
+import { AGE, BUILDINGS, CATAPULT, FARM, KNIGHT, MONK, RAM, UNITS, VILLAGER, WALL, WOOD } from './rules'
+import { Sight } from './sight'
 
 const DARK = '#171c30', GROUND = '#9cc763', PATCH = '#92bd59', DAMP = '#5aa9d6', DEEP = '#3f8dbd'
 /** Sizes to paint at. What is on screen is scaled down from the next one up. */
@@ -29,13 +30,9 @@ export class MudView {
   private chunks = new Map<number, HTMLCanvasElement>()
   private chunkSize = 0
   private readonly looks: Uint8Array
-  readonly seen: Uint8Array
-  readonly known: Uint8Array
-  /** Buildings of others you have come across */
-  private readonly met = new Set<number>()
+  readonly sight: Sight
   private readonly fog = document.createElement('canvas')
   private readonly pixels: ImageData
-  private lit = -99
   private readonly rows: (() => void)[][] = []
   private puffs: Puff[] = []
   private words: Word[] = []
@@ -47,13 +44,12 @@ export class MudView {
   private readonly base = document.createElement('canvas')
   private based = -1e9
 
-  /** `me` is your town, or -1 for a screen that shows everything. */
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly feud: Feud, private readonly me: number) {
+  /** `me` is your town, or -1 for a TV. The first `people` towns are not the computer's. */
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly feud: Feud, private readonly me: number, people: number) {
     this.ctx = canvas.getContext('2d')!
     const { size } = feud, count = size * size
     this.looks = Uint8Array.from({ length: count }, (_, t) => (Math.imul(t + 11, 2654435761) >>> 13) & 7)
-    this.seen = new Uint8Array(count).fill(me < 0 ? 1 : 0)
-    this.known = new Uint8Array(count).fill(me < 0 ? 1 : 0)
+    this.sight = new Sight(feud, me, people)
     // The fog reaches one tile past the edge, so no grass shows through there.
     this.fog.width = this.fog.height = size + 2
     this.base.width = this.base.height = size
@@ -61,9 +57,9 @@ export class MudView {
     veil.fillStyle = DARK
     veil.fillRect(0, 0, size + 2, size + 2)
     this.pixels = new ImageData(size, size)
-    const home = feud.buildings.find(b => b.team === Math.max(0, me))
-    this.x = me < 0 ? size / 2 : home?.x ?? size / 2
-    this.y = me < 0 ? size / 2 : home?.y ?? size / 2
+    const home = this.sight.side < 0 ? undefined : feud.buildings.find(b => b.team === Math.max(0, me))
+    this.x = home?.x ?? size / 2
+    this.y = home?.y ?? size / 2
     this.measure()
     this.zoom = me < 0 ? 0.9 : Math.min(1.15, Math.max(0.72, Math.min(this.wide, this.high) / 520))
   }
@@ -107,29 +103,8 @@ export class MudView {
   // ---------------------------------------------------------------- what you can see
 
   private lookAround() {
-    const { feud, seen, known, me } = this
-    if (me < 0 || feud.tick - this.lit < 3) return
-    this.lit = feud.tick
-    seen.fill(0)
-    const side = feud.sideOf(me), { size } = feud
-    const light = (x: number, y: number, r: number) => {
-      const x1 = Math.max(0, Math.floor(x - r)), x2 = Math.min(size - 1, Math.floor(x + r)), y2 = Math.min(size - 1, Math.floor(y + r))
-      for (let ty = Math.max(0, Math.floor(y - r)); ty <= y2; ty++) {
-        for (let tx = x1; tx <= x2; tx++) {
-          const dx = tx + 0.5 - x, dy = ty + 0.5 - y
-          if (dx * dx + dy * dy <= r * r) seen[ty * size + tx] = known[ty * size + tx] = 1
-        }
-      }
-    }
-    const beaten = feud.towns[me]!.gone
-    if (beaten) {
-      seen.fill(1)
-      known.fill(1)
-    } else {
-      for (const u of feud.units) if (feud.sideOf(u.team) === side) light(u.x, u.y, UNITS[u.kind]!.sight)
-      for (const b of feud.buildings) if (feud.sideOf(b.team) === side) light(b.x, b.y, b.built < 1 ? 2 : BUILDINGS[b.kind]!.sight)
-    }
-    for (const b of feud.buildings) if (!this.met.has(b.id) && this.sees(b.x, b.y, b.size)) this.met.add(b.id)
+    const { sight } = this, { seen, known } = sight
+    if (!sight.look() || sight.side < 0) return
     const { data } = this.pixels
     for (let t = 0; t < seen.length; t++) {
       const i = t * 4
@@ -140,15 +115,6 @@ export class MudView {
     }
     this.fog.getContext('2d')!.putImageData(this.pixels, 1, 1)
   }
-  private sees(x: number, y: number, size = 1) {
-    if (size === 1) return !!this.seen[this.feud.tileAt(x, y)]
-    const half = size / 2 - 0.5
-    for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) if (this.seen[this.feud.tileAt(x + dx, y + dy)]) return true
-    return false
-  }
-  private shows(b: Building) {
-    return this.me < 0 || this.met.has(b.id) || this.feud.sideOf(b.team) === this.feud.sideOf(this.me)
-  }
 
   // ---------------------------------------------------------------- picking
 
@@ -157,18 +123,18 @@ export class MudView {
     const { feud, zoom } = this
     let best: Unit | undefined, least = reach
     for (const unit of feud.units) {
-      if (!this.sees(unit.x, unit.y)) continue
+      if (!this.sight.spots(unit, unit.x, unit.y)) continue
       const [x, y] = this.at(unit.x, unit.y, unit.kind === KNIGHT || unit.kind === RAM ? 16 : 11), far = Math.hypot(px - x, (py - y) * 0.8) - (unit.team === this.me ? 3 : 0)
       if (far < least) [best, least] = [unit, far]
     }
     if (best) return { unit: best }
     for (let up = 72; up >= 0; up -= 6) {
       const building = feud.building(feud.lot[this.tile(px, py + up * zoom)]!)
-      if (building && this.shows(building) && (up <= 2 || up <= HIGH[building.kind]! * 0.8)) return { building }
+      if (building && this.sight.shows(building) && (up <= 2 || up <= HIGH[building.kind]! * 0.8)) return { building }
     }
     for (const up of [30, 16, 0]) {
       const tile = this.tile(px, py + up * zoom), kind = feud.land.kind[tile]!
-      if (kind >= 0 && this.known[tile] && (kind === WOOD || up < 20)) return { tile }
+      if (kind >= 0 && this.sight.known[tile] && (kind === WOOD || up < 20)) return { tile }
     }
   }
   /** Your people in a box on the screen: soldiers when there are any, or else villagers. */
@@ -188,16 +154,16 @@ export class MudView {
   // ---------------------------------------------------------------- news
 
   tell(item: News, now: number) {
-    const { x, y } = item, ours = item.team === this.me
+    const { x, y } = item, ours = this.sight.ours(item.team)
     if (item.type === 'raid') {
       if (ours) this.pings.push({ x, y, born: now })
       return
     }
     if (item.type === 'learned') {
-      if (ours || this.me < 0) for (let i = 0; i < 16; i++) this.puff(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, 30, SULPHUR, now, 4, 40)
+      if (ours || (this.sight.side < 0 && item.kind === AGE)) for (let i = 0; i < 16; i++) this.puff(x + (Math.random() - 0.5) * 2, y + (Math.random() - 0.5) * 2, 30, SULPHUR, now, 4, 40)
       return
     }
-    if (!this.sees(x, y)) return
+    if (!this.sight.sees(x, y)) return
     if (item.type === 'hit') {
       if (item.kind === CATAPULT) {
         for (let i = 0; i < 12; i++) this.puff(x + (Math.random() - 0.5), y + (Math.random() - 0.5), 4, i % 2 ? '#8d7a55' : '#c9b388', now, 7, 26)
@@ -252,26 +218,26 @@ export class MudView {
     for (let ty = y1; ty <= y2; ty++) {
       for (let tx = x1; tx <= x2; tx++) {
         const t = ty * size + tx, kind = feud.land.kind[t]!
-        if (kind < 0 || !this.known[t] || !shown(tx + 0.5, ty + 0.5, 40)) continue
+        if (kind < 0 || !this.sight.known[t] || !shown(tx + 0.5, ty + 0.5, 40)) continue
         const look = this.looks[t]!, off = kind === WOOD ? ((look >> 1) - 1.5) * 0.12 : 0, poor = feud.land.left[t]! <= 0
         put(tx + ty + 1, () => this.stamp(`w${kind},${look & 3},${poor}`, 34, 62, 14, c => drawWild(c, kind, look & 3, poor), tx + 0.5 + off, ty + 0.5 - off))
       }
     }
     for (const b of feud.buildings) {
-      if (!this.shows(b) || !shown(b.x, b.y, 110)) continue
+      if (!this.sight.shows(b) || !shown(b.x, b.y, 110)) continue
       if (b.kind === FARM) this.house(b, chosen.has(b.id), now)
       else put(b.x + b.y + (b.size > 1 ? 0.2 : 0), () => this.house(b, chosen.has(b.id), now))
     }
     for (const u of feud.units) {
       const x = u.px + (u.x - u.px) * part, y = u.py + (u.y - u.py) * part
-      if (!this.sees(x, y) || !shown(x, y, 40)) continue
+      if (!this.sight.spots(u, x, y) || !shown(x, y, 40)) continue
       put(x + y, () => this.person(u, x, y, chosen.has(u.id), now))
     }
     for (const row of rows) for (const paint of row) paint()
 
-    for (const shot of feud.shots) if (this.sees(shot.x, shot.y) || this.sees(shot.tx, shot.ty)) this.fly(shot, feud.tick - 1 + part)
+    for (const shot of feud.shots) if (this.sight.sees(shot.x, shot.y) || this.sight.sees(shot.tx, shot.ty)) this.fly(shot, feud.tick - 1 + part)
     this.smoke(now)
-    if (this.me >= 0) {
+    if (this.sight.side >= 0) {
       ctx.setTransform(32 * scale, 16 * scale, -32 * scale, 16 * scale, ox * ratio, oy * ratio)
       ctx.imageSmoothingEnabled = true
       ctx.drawImage(this.fog, -1, -1)
@@ -555,7 +521,7 @@ export class MudView {
     ctx.stroke()
   }
   private lie({ x, y, ink, born, big }: { x: number; y: number; ink: string; born: number; big: boolean }, now: number) {
-    if (!this.sees(x, y)) return
+    if (!this.sight.sees(x, y)) return
     const { ctx } = this, [px, py] = this.spot(x, y), s = big ? 1.7 : 1, turn = (born % 7) < 3 ? -1 : 1
     ctx.globalAlpha = Math.min(1, (9000 - now + born) / 2000)
     ctx.fillStyle = INK
@@ -677,8 +643,8 @@ export class MudView {
       for (let t = 0; t < size * size; t++) {
         const b = feud.building(feud.lot[t]!)
         let ink = tint(land, t)
-        if (b && this.shows(b)) ink = [1, 3, 5].map(i => parseInt(COLOURS[b.team]![0].slice(i, i + 2), 16))
-        const dim = this.known[t] ? this.seen[t] ? 1 : 0.62 : 0
+        if (b && this.sight.shows(b)) ink = [1, 3, 5].map(i => parseInt(COLOURS[b.team]![0].slice(i, i + 2), 16))
+        const dim = this.sight.known[t] ? this.sight.seen[t] ? 1 : 0.62 : 0
         for (let i = 0; i < 3; i++) data[t * 4 + i] = ink[i]! * dim + [23, 28, 48][i]! * (1 - dim)
         data[t * 4 + 3] = 255
       }
@@ -694,7 +660,7 @@ export class MudView {
     ctx.strokeRect(0, 0, size, size)
     const dot = Math.max(1, 1.3 / k)
     for (const u of feud.units) {
-      if (!this.sees(u.x, u.y)) continue
+      if (!this.sight.spots(u, u.x, u.y)) continue
       ctx.fillStyle = COLOURS[u.team]![0]
       ctx.fillRect(u.x - dot / 2, u.y - dot / 2, dot, dot)
     }

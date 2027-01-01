@@ -12,6 +12,7 @@ import { mapPicture, MudView, type Ghost, type Picked } from '~/games/mudcrowns/
 const emit = defineEmits<{ exit: [] }>()
 const { playerName, initPlayer } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
+const { roomy } = useBigScreen()
 
 const GOOD_ICONS = ['mdi:food-drumstick', 'mdi:pine-tree', 'mdi:gold', 'mdi:terrain']
 const LESSON_ICONS: Record<number, string> = { [AGE]: 'mdi:crown', [BLADES]: 'mdi:sword', [ARMOUR]: 'mdi:shield-half-full', [TOOLS]: 'mdi:pickaxe' }
@@ -28,7 +29,7 @@ const outcome = ref({ title: '', text: '' })
 const lost = ref(false)
 
 /** What the buttons show, renewed a few times a second. */
-interface Status { store: Cost; crews: number[]; heads: number; beds: number; age: number; idle: number; army: number; towns: { name: string; ink: string; gone: boolean; age: number; heads: number; side: number }[] }
+interface Status { store: Cost; crews: number[]; heads: number; beds: number; age: number; idle: number; army: number; towns: { name: string; ink: string; gone: boolean; about: string }[] }
 const hud = shallowRef<Status>({ store: [0, 0, 0, 0], crews: [0, 0, 0, 0], heads: 0, beds: 0, age: 0, idle: 0, army: 0, towns: [] })
 const chosen = ref<number[]>([])
 type Sheet = '' | 'build' | 'train' | 'learn' | 'house'
@@ -46,7 +47,7 @@ let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0, d
 let counter: ReturnType<typeof setInterval> | undefined
 const held = new Set<string>()
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('mudcrowns', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('mudcrowns', {
   begin,
   play({ orders, hands }) {
     if (!feud) return
@@ -130,7 +131,8 @@ function begin(round: RoundStart<Setup>, returning = false) {
   }
   void nextTick(() => {
     if (!canvas.value || feud !== next) return
-    view = new MudView(canvas.value, next, tv ? -1 : me)
+    view = new MudView(canvas.value, next, tv ? -1 : me, round.people)
+    scene = { x: view.x, y: view.y, until: 0, heat: 0, turn: -1 }
     last = performance.now()
     due = 0
     frame = requestAnimationFrame(loop)
@@ -182,12 +184,12 @@ function loop(now: number) {
   }
 }
 
-/** The camera on a TV: where they fight, or else from town to town. */
+/** The camera on a TV: where they fight, or else from town to town. It only goes where the TV may look. */
 let scene = { x: 0, y: 0, until: 0, heat: 0, turn: 0 }
 function direct(now: number, dt: number) {
   if (!feud || !view) return
   if (now > scene.until) {
-    const halls = feud.buildings.filter(b => b.kind === HALL), hall = halls[++scene.turn % halls.length]
+    const halls = feud.buildings.filter(b => b.kind === HALL && view!.sight.shows(b)), hall = halls[++scene.turn % halls.length]
     if (hall) scene = { ...scene, x: hall.x, y: hall.y, until: now + 9000, heat: 0 }
   }
   const near = 1 - Math.exp(-dt * 1.6)
@@ -197,16 +199,16 @@ function direct(now: number, dt: number) {
 function heard(item: News, now: number) {
   if (!feud || !view || behind.value) return
   view.tell(item, now)
-  const ours = item.team === me && !tv, { x, y, type } = item
-  if (tv && (type === 'hit' || type === 'fell' || type === 'turned')) {
+  const ours = item.team === me && !tv, { x, y, type } = item, { sight } = view
+  if (tv && sight.sees(x, y) && (type === 'hit' || type === 'fell' || type === 'turned')) {
     const heat = type === 'fell' ? 3 : 1
     if (!scene.heat || gap(x, y, scene.x, scene.y) < 6 || now > scene.until - 3000) scene = { ...scene, x, y, heat, until: now + 5000 }
   }
-  const [px, py] = view.at(x, y), here = px > -40 && py > -40 && px < view.wide + 40 && py < view.high + 40 && (tv || !!view.seen[feud.tileAt(x, y)])
-  if (type === 'raid' && ours) {
+  const [px, py] = view.at(x, y), here = px > -40 && py > -40 && px < view.wide + 40 && py < view.high + 40 && sight.sees(x, y)
+  if (type === 'raid' && (ours || (tv && sight.ours(item.team)))) {
     raided = { x, y, at: now }
     playSfx('mudcrowns.raid')
-  } else if (type === 'learned' && (ours || tv)) playSfx('mudcrowns.age')
+  } else if (type === 'learned' && (ours || (tv && item.kind === AGE && (sight.side < 0 || sight.ours(item.team))))) playSfx('mudcrowns.age')
   else if (type === 'made' && ours) playSfx('mudcrowns.made')
   else if (type === 'built' && ours) playSfx('mudcrowns.built')
   else if (type === 'laid' && ours) playSfx('mudcrowns.lay')
@@ -229,7 +231,7 @@ function refresh() {
   }
   hud.value = {
     store: [...town.store], crews, heads: town.heads, beds: town.beds, age: town.age, idle, army: soldiers,
-    towns: feud.towns.map(({ gone, age, heads, side }, i) => ({ name: names[i]!, ink: inks[i]!, gone, age, heads, side }))
+    towns: feud.towns.map(({ gone, age, heads }, i) => ({ name: names[i]!, ink: inks[i]!, gone, about: gone ? 'Fallen' : !view ? '' : view.sight.ours(i) ? `${AGES[age]}, ${heads}` : view.sight.side < 0 ? AGES[age]! : '' }))
   }
   lost.value = !tv && town.gone
   if (lost.value) clear()
@@ -371,7 +373,7 @@ function pickCard(id: number) {
 const villagersChosen = () => chosen.value.filter(id => feud?.unit(id)?.team === me && feud.unit(id)!.kind === VILLAGER).slice(0, BAND)
 const myPeople = () => chosen.value.filter(id => feud?.unit(id)?.team === me).slice(0, BAND)
 
-const fits = (kind: number, tile: number) => !!feud && !!view?.known[tile] && feud.fits(kind, tile % feud.size, Math.floor(tile / feud.size))
+const fits = (kind: number, tile: number) => !!feud && !!view?.sight.known[tile] && feud.fits(kind, tile % feud.size, Math.floor(tile / feud.size))
 /** Hold a building over the map, in a place where it fits. */
 function plan(kind: number) {
   if (!feud || !view) return
@@ -677,8 +679,8 @@ function look(x: number, y: number) {
 </script>
 
 <template>
-  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" :inks="inks">
-    <Button v-if="room.people.length && total >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
+  <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="inks">
+    <Button v-if="room?.people.length && total >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
   <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="den">
@@ -713,6 +715,7 @@ function look(x: number, y: number) {
           <div class="go">
             <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="total < 2 || room?.running" @click="start">Start the battle</Button>
             <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
+            <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
             <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join the public battle</Button>
           </div>
           <p v-if="room?.running" role="status">A battle is on. You’re in the next one.</p>
@@ -751,7 +754,7 @@ function look(x: number, y: number) {
         <canvas ref="mini" class="mini" role="img" aria-label="Small map" @pointerdown="jump" @pointermove="$event.buttons && jump($event)" />
         <ul class="towns">
           <li v-for="town in hud.towns" :key="town.name" :class="{ gone: town.gone }">
-            <i :style="{ background: town.ink }" /><span>{{ town.name }}</span><small v-if="tv">{{ town.gone ? 'Fallen' : `${AGES[town.age]}, ${town.heads}` }}</small>
+            <i :style="{ background: town.ink }" /><span>{{ town.name }}</span><small v-if="tv">{{ town.about }}</small>
           </li>
         </ul>
       </div>
@@ -1313,6 +1316,9 @@ dt {
 .tv .towns {
   font-size: clamp(18px, 1.5vw, 30px);
   gap: 5px;
+}
+.tv .towns span {
+  max-width: 24ch;
 }
 .tv .towns i {
   width: 18px;

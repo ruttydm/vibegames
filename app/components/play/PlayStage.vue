@@ -1,9 +1,14 @@
 <script setup lang="ts">
 /** The dark room a game is played in: one slim bar, everything else belongs to the game. */
+const route = useRoute()
 defineProps<{ title: string; score?: number }>()
 const emit = defineEmits<{ exit: [] }>()
 
-const { isMuted, toggleMute } = useAudio()
+const { isMuted, toggleMute, ensureAudioReady } = useAudio()
+const { place, hushed, roomy, open, listen } = useBigScreen()
+useOneSound()
+/** The TV's window, before it is on the TV */
+const loose = computed(() => route.query.window === '1' && !isFullscreen.value)
 const el = ref<HTMLElement>()
 const isFullscreen = ref(false)
 const canFullscreen = ref(false)
@@ -20,6 +25,17 @@ async function keepAwake() {
 const sync = () => {
   isFullscreen.value = !!document.fullscreenElement
 }
+/** All of this screen, or of the one you name. */
+async function fill(other?: Screen) {
+  try {
+    await el.value?.requestFullscreen(other ? { screen: other } as FullscreenOptions : undefined)
+  } catch {
+    // The browser wants another click for it; the window does go to the other screen.
+    if (other) window.moveTo((other as Screen & { availLeft: number }).availLeft, (other as Screen & { availTop: number }).availTop)
+  }
+}
+/** A TV has nothing else to click before its sound may start. */
+const wake = () => place.value?.tv && void ensureAudioReady()
 async function toggleFullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen()
@@ -49,13 +65,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="el" class="stage" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }">
+  <section ref="el" class="stage" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }" @click.capture="wake">
     <div class="bar">
       <button class="exit" @click="emit('exit')"><Icon name="mdi:arrow-left" /> <span>Leave<span class="sr-only"> game</span></span></button>
       <h1>{{ title }}</h1>
       <div class="right">
         <span v-if="score !== undefined" class="score"><span class="what">Score</span> <b>{{ score }}</b></span>
-        <button :aria-label="isMuted ? 'Turn sound on' : 'Turn sound off'" @click="pressed($event, toggleMute)">
+        <span v-if="place?.tv" class="score"><span class="what">Join with</span> <b>{{ place.code }}</b></span>
+        <button v-else-if="place && roomy" class="add" :title="place.screens ? 'The TV is on. Add another one' : 'Show this battle on a TV'" @click="pressed($event, open)">
+          <Icon :name="place.screens ? 'mdi:television-play' : 'mdi:television'" /> <span>{{ place.screens ? 'TV is on' : 'Add a TV' }}</span>
+        </button>
+        <button v-if="hushed" aria-label="Play the sound here too" title="The TV plays the sound. Click to play it here too" @click="pressed($event, listen)">
+          <Icon name="mdi:volume-off" />
+        </button>
+        <button v-else :aria-label="isMuted ? 'Turn sound on' : 'Turn sound off'" @click="pressed($event, toggleMute)">
           <Icon :name="isMuted ? 'mdi:volume-off' : 'mdi:volume-high'" />
         </button>
         <button v-if="canFullscreen" :aria-label="isFullscreen ? 'Exit full screen' : 'Full screen'" @click="pressed($event, toggleFullscreen)">
@@ -63,6 +86,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+    <TvGuide v-if="loose" @full="fill" />
     <div class="game">
       <ClientOnly>
         <slot :is-fullscreen="isFullscreen" :toggle-fullscreen="toggleFullscreen" />
@@ -142,6 +166,10 @@ h1 {
   justify-self: start;
   padding-inline: 8px 14px;
 }
+.add {
+  padding-inline: 10px 12px;
+  white-space: nowrap;
+}
 .right {
   display: flex;
   align-items: center;
@@ -170,6 +198,9 @@ h1 {
 }
 @media (max-width: 600px) {
   .exit span {
+    font-size: 0;
+  }
+  .add {
     font-size: 0;
   }
   .what {
