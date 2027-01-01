@@ -417,8 +417,9 @@ function ghost(now: number) {
   o.style.opacity = on ? '1' : '0'
   if (!on) return
   const k = (now - stuck.since - 8000) / 3400 % 1, go = Math.min(1, k * 1.25), goal = beat ? WIDE / 2 + (team ? 8 : -8) : clan.x + (team ? -5 : 5), top = f.ground.lid(goal) + (beat ? 4 : .5)
+  // Alone, the hill takes the top 24% of the screen.
   const [x, y] = under.at(clan.x + (goal - clan.x) * go, clan.y + (top - clan.y) * go)
-  o.style.transform = `translate(${(x + 1) * 50}cqw, ${(1 - y) * 50}cqh) scale(${k > .84 ? 1.15 : 1})`
+  o.style.transform = `translate(${(x + 1) * 50}cqw, ${(1 - y) * (alone.value ? 38 : 50)}cqh) scale(${k > .84 ? 1.15 : 1})`
   if (k < .8) playSfx('deepfurrow.scratch')
 }
 
