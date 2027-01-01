@@ -12,7 +12,7 @@ export default defineNuxtConfig({
       title: 'VibeGames: small games, open one and play',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        { name: 'description', content: 'Free browser games for one to ten players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo, pirate poker, an IQ test, chess with too many rules, poker for matches and a New Year’s party. No account, no download.' },
+        { name: 'description', content: 'Free browser games for one to ten players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo, pirate poker, an IQ test, chess with too many rules, poker for matches, junk that flies from phone to phone and a New Year’s party. No account, no download.' },
         { name: 'author', content: 'VibeGames' },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'VibeGames' },

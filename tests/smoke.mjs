@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'poker', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'poker', 'notmymess', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'an
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule', 'notmymess']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.ok(picker.includes('/games/pivot?play=1&amp;tv=1'), 'pivot')
@@ -80,6 +80,41 @@ async function simulationPeer(path) {
     }
   }
 }
+
+/** A street starts after eleven seconds of reading, so the other games are checked meanwhile. */
+async function throwJunk() {
+  const avenue = await simulationPeer('/mess'), upstairs = await simulationPeer('/mess'), downstairs = await simulationPeer('/mess')
+  try {
+    avenue.send({ create: true, tv: true })
+    const { view: { code } } = await avenue.read()
+    assert.match(code, /^MESS-[A-Z0-9]{4}$/)
+    upstairs.send({ join: code, name: 'Ann' })
+    const { you } = await upstairs.read()
+    downstairs.send({ join: code, name: 'Bo' })
+    let news = await downstairs.read()
+    downstairs.send({ shift: -1, serial: news.view.serial })
+    const until = async (peer, test) => {
+      for (;;) {
+        const message = await peer.read()
+        if (test(message)) return message
+      }
+    }
+    news = await until(avenue, ({ view }) => view.people[0]?.name === 'Bo')
+    avenue.send({ start: true, serial: news.view.serial })
+    news = await until(upstairs, ({ view, mine }) => view.phase === 'play' && mine.items.length > 0)
+    // Ann lives in the middle of three now: straight up comes straight back down.
+    const { id } = news.mine.items[0]
+    upstairs.send({ throw: id, x: 0.5, vx: 0, vy: 4, at: news.now, serial: news.view.serial })
+    news = await until(avenue, ({ view }) => view.flights.some(flight => flight.id === id && flight.from === you))
+    assert.equal(news.view.flights.find(flight => flight.id === id).to, you)
+    await until(upstairs, ({ mine }) => !mine.items.some(item => item.id === id))
+    await until(upstairs, ({ mine }) => mine.items.some(item => item.id === id))
+    console.log('Not My Mess throws junk from a phone through the TV and back.')
+  } finally {
+    for (const peer of [avenue, upstairs, downstairs]) peer.close()
+  }
+}
+const street = throwJunk()
 
 // A game night: one code, a vote, a game on the TV, and everybody back for the next one.
 async function gameNight() {
@@ -621,3 +656,4 @@ try {
 }
 
 await evening
+await street

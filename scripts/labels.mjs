@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { ART } from '../app/games/notmymess/art.ts'
 
 // Draws every game's label art: thumbnail.svg (320x180) and hero.svg (same art with room for words on the left).
 // Run: node scripts/labels.mjs
@@ -415,4 +416,24 @@ ${chip(228, 128, P1)}${chip(228, 114, P1)}${chip(228, 100, P1)}
 <path d="M282 44a32 32 0 0 1 0 46"/>
 </g>
 <g data-label fill="${PAPER}"><circle cx="32" cy="118" r="3.500"/><circle cx="292" cy="126" r="4"/></g>`, 500)
+}
+
+// Not My Mess: a phone with its roof off, and everything in it on the way to somebody else.
+{
+  const G = '#ffc59e', L = '#f2a273', P = '#d67f4c', D = '#a82418', W = '#e8402f'
+  const put = (kind, x, y, r, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${f(r / 46 * 100) / 100})" stroke-linejoin="round" stroke-linecap="round">${ART[kind].map(({ d, fill, line, w }) => (line ? `<path d="${d}" fill="none" stroke="${line}" stroke-width="${w}"/>` : '') + (fill ? `<path d="${d}" fill="${fill}"/>` : '')).join('')}</g>`
+  const house = (x, w, h, roof) => `<path d="M${x} 180V${180 - h}${roof ? `L${x + w / 2} ${150 - h}L${x + w} ${180 - h}` : `H${x + w}`}V180Z"/>`
+  const panes = (x, w, h) => Array.from({ length: Math.floor(h / 30) }, (_, i) => `<path d="M${x + w * .2} ${192 - h + i * 28}h${f(w * .22)}v15h${f(-w * .22)}zM${f(x + w * .58)} ${192 - h + i * 28}h${f(w * .22)}v15h${f(-w * .22)}z"/>`).join('')
+  const row = [[16, 66, 70, 0], [90, 54, 92, 1], [222, 58, 88, 0], [286, 60, 112, 1]], low = [[-420, 70, 22, 0], [-350, 62, 30, 1], [-288, 76, 18, 0], [-212, 60, 34, 0], [-152, 72, 20, 1], [-80, 96, 30, 0]]
+  mkdirSync(`${out}/notmymess`, { recursive: true })
+  save('notmymess', 'A phone with an open top, a cat looking out, and a sneaker, a duck, pizza and a banana flying away', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${L}">${[...low, ...row].map(r => house(...r)).join('')}</g><g fill="${P}">${row.map(([x, w, h]) => panes(x, w, h)).join('')}</g>
+<g transform="rotate(5 170 180)">
+<path d="M108 84h124v112h-124z" fill="${INK}" transform="translate(-4 5)"/>
+<path d="M106 76h12v120h-12zM222 76h12v120h-12z" fill="${INK}"/><path d="M118 82h104v110h-104z" fill="${W}"/>
+<path d="M118 82h6v110h-6zM216 82h6v110h-6z" fill="${D}"/><path d="M137 82h13v110h-13zM163 82h13v110h-13zM189 82h13v110h-13z" fill="#0001"/>
+${put('bag', 144, 158, 25, -8)}${put('bear', 197, 156, 25, 10)}${put('cat', 171, 96, 37)}</g>
+${put('sneaker', 92, 54, 29, -28)}${put('duck', 256, 48, 27, 16)}${put('pizza', 62, 122, 21, -40)}${put('banana', 300, 110, 22, 30)}${put('sock', 168, 24, 19, 24)}
+<g fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M232 76q-5-8-9-10M273 100q-9-3-16-1M170 50v8"/></g>`, 460)
 }

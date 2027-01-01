@@ -12,7 +12,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   const lead = ref(-1)
   const now = ref(Date.now())
   let seat: { code: string; ticket: string } | undefined
-  let offset = 0, retry: ReturnType<typeof setTimeout> | undefined
+  let offset = 0, ahead = -Infinity, retry: ReturnType<typeof setTimeout> | undefined
   let fallback: (() => void) | undefined
   const evening = useNight()
   /** This screen opened the room for others, so it tells the game night about it. */
@@ -21,6 +21,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   const link = useGameRoom<News<View, Mine>>(path, (message) => {
     heard?.(message.view, view.value)
     offset = message.now - Date.now()
+    ahead = Math.max(ahead, offset)
     now.value = message.now
     view.value = message.view
     mine.value = message.mine
@@ -40,6 +41,9 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     const { end, paused } = view.value ?? {}
     return end ? Math.max(0, paused ?? end - now.value) : undefined
   })
+
+  /** The server's time, by the message that came through quickest. It runs on smoothly, for things that move. */
+  const serverTime = () => Date.now() + (ahead === -Infinity ? 0 : ahead)
 
   function forget() {
     seat = undefined
@@ -131,7 +135,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     leading: computed(() => you.value === -1 || you.value === lead.value),
     seconds: computed(() => left.value === undefined ? undefined : Math.ceil(left.value / 1000)),
     lost: computed(() => !!view.value && link.status.value !== 'open'), opening: computed(() => link.status.value === 'opening'),
-    create, join, resume, send,
+    create, join, resume, send, serverTime,
     code: computed(() => typeof route.query.join === 'string' ? route.query.join.toUpperCase() : undefined)
   }
 }

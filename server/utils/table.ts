@@ -5,6 +5,8 @@ export interface TableGame {
   view: { code: string; phase: string; serial: number; end: number; paused: number | null }
   /** Move on when the clock has run out; true when something changed. */
   tick: (now: number) => boolean
+  /** When something happens before `end`. Such a game also takes a message that arrives in the same moment. */
+  wake?: () => number
   /** What only this player may see */
   mine: (id: number) => unknown
   /** A new player's number, or why there is no place */
@@ -45,7 +47,7 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
       if (peer) tell(peer, { view: game.view, mine: game.mine(id), you: id, lead, ticket, now })
     }
     const { end, paused } = game.view
-    if (end && paused === null) room.timer = setTimeout(publish, Math.max(20, end - now + 5), room)
+    if (end && paused === null) room.timer = setTimeout(publish, Math.max(20, (game.wake?.() ?? end) - now + 5), room)
   }
 
   /** Nobody is looking: hold the game, and clear the table later. */
@@ -124,7 +126,10 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
       const link = joined.get(peer)
       if (!link) return enter(peer, data)
       const { room, seat } = link, { game } = room, { view } = game, now = Date.now()
-      if (game.tick(now)) return publish(room)
+      if (game.tick(now)) {
+        publish(room)
+        if (!game.wake) return
+      }
       // A tap that belongs to a moment that has passed
       if (data.serial !== view.serial) return
       if (data.leave === true && seat.id !== TV) {

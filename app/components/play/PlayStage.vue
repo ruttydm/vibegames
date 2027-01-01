@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The dark room a game is played in: one slim bar, everything else belongs to the game. */
 const route = useRoute()
-defineProps<{ title: string; score?: number }>()
+defineProps<{ title: string; score?: number; /** The bar goes under the game, so the game reaches the top of the glass. */ low?: boolean }>()
 const emit = defineEmits<{ exit: [] }>()
 
 const { isMuted, toggleMute, ensureAudioReady } = useAudio()
@@ -61,7 +61,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="stage" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }" @click.capture="wake">
+  <section class="stage" :class="{ low }" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }" @click.capture="wake">
     <div class="bar">
       <button class="exit" @click="emit('exit')"><Icon name="mdi:arrow-left" /> <span>Leave<span class="sr-only"> game</span></span></button>
       <h1>{{ title }}</h1>
@@ -141,6 +141,12 @@ h1 {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.low .bar {
+  order: 1;
+  border-block: 1px solid var(--color-stage-line) 0;
+  height: calc(52px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .bar button {
   display: flex;

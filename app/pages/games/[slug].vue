@@ -21,7 +21,7 @@ const primary = computed(() => {
 })
 /** These take turns as the public battle. */
 const battles = ['snake', 'liquidwar', 'mudcrowns', 'waterloo']
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', onemorerule: 'RULE-7Q2B', poker: 'CARD-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', poker: 'CARD-7Q2B', waterloo: 'WAT-7Q2B' }
 /** You can add a TV to an open room of these. */
 const tvs = [...battles, 'asteroids']
 
@@ -88,6 +88,7 @@ useHead({
     v-slot="{ isFullscreen, toggleFullscreen }"
     :title="game.title"
     :score="score"
+    :low="slug === 'notmymess' && route.query.tv !== '1'"
     @exit="leave"
   >
     <LazySnakeGame v-if="slug === 'snake'" @score="score = $event" @exit="leave" />
@@ -101,6 +102,7 @@ useHead({
     <LazyPokerGame v-else-if="slug === 'poker'" @score="score = $event" @exit="leave" />
     <LazyBrightSparkGame v-else-if="slug === 'brightspark'" @score="score = $event" @exit="leave" />
     <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" @exit="leave" />
+    <LazyNotMyMessGame v-else-if="slug === 'notmymess'" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" @exit="leave" />
     <LazyPivotGame v-else-if="slug === 'pivot'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />

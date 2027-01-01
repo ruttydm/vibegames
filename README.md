@@ -21,6 +21,7 @@ To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay
 | Bright Spark | An IQ test for one to twelve people: patterns, numbers, space, memory, words and knowledge. Open it on a shared display and join with phones, open a room without a TV, or take the test alone. |
 | One More Rule | Chess that keeps adding rules until somebody loses track. Alone against the computer, one against one, or two teams of up to four, online or on a shared display with phones. |
 | PIVOT! | Two rival startups racing to $1B on a shared TV with one microphone. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch, or tap any yellow bubble. |
+| Not My Mess | The TV is a street and every phone is a room under it. Flick junk out through the top of your phone into somebody else's, for up to eight. Open it on a shared display and join with phones, or play alone with the street on the same screen. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
 
 ## Development
