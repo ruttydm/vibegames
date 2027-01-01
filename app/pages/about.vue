@@ -32,7 +32,7 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
             <dt>What are achievements?</dt>
             <dd>Things to do once and keep, like growing to 40 long in Snake or finishing a game with four real people. They are on your own page, with how far you are. Only you see them.</dd>
             <dt>What is in the boxes?</dt>
-            <dd>Somewhere between every {{ FUSE[0] }} and {{ FUSE[1] }} sticks you get a box with a find in it: something small that fits in one of ten pictures, of twelve finds each. Of a hundred boxes {{ CHANCES.common }} hold a common find, {{ CHANCES.uncommon }} an uncommon one and {{ CHANCES.rare }} a rare one. One you already have becomes a spare, and {{ PRICE }} spares buy any find you miss. Boxes can’t be bought, they never run out, and they make nobody stronger.</dd>
+            <dd>Somewhere between every {{ FUSE[0] }} and {{ FUSE[1] }} sticks you get a box with a find in it: something small that fits in a picture of twelve, drawn in the style of its game. Of a hundred boxes {{ CHANCES.common }} hold a common find, {{ CHANCES.uncommon }} an uncommon one and {{ CHANCES.rare }} a rare one. One you already have becomes a spare, and {{ PRICE }} spares buy any find you miss. Boxes can’t be bought, they never run out, and they make nobody stronger.</dd>
           </div>
           <div>
             <dt>Saves</dt>

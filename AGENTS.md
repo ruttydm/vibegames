@@ -108,11 +108,16 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   measure after a change to it. `view/` only draws: `bernard.ts` the cook, `story.ts` the camera and acting of each shot, `mats.ts` the materials.
   What only the TV may show lies on the layer `SECRET`. Look at a room or a shot with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/peelout.ts tv3 ending-5`
 - `app/games/whatgoesaround/` - What Goes Around, a space war on real orbits for one to six: `orbit.ts` holds the maths (kilometres and seconds of flight, `CLOCK` seconds of flight in one second on the clock), `worlds.ts` the made-up system, `trip.ts` what a journey costs, `rules.ts` every cost and strength, `engine.ts` the war, `captains.ts` the computer players; `plan.ts` is the planner on the phone, `view.ts` draws it. The phone and the server work a trip out with the same code and the server never takes the phone's word for it. A plan is a secret until the burn: it stays in `mine`, and `view` only says what everybody could work out (`near`). No clock: only holding every world ends it. A public war is short because its system is `SMALL`, and until `LATE` a newcomer gets the computer's place that `spare` finds. After a change of a number, let computers fight a few dozen wars for 2, 3 and 6 players: inner and outer homes must win about as often
-- `app/finds/` - Finds, the small things that come out of a box after a game: ten pictures of twelve finds each. `ink.ts` is the kit to draw
-  with, each other file one picture with its ground and its finds (six common, then four uncommon, then two rare), `index.ts` puts them
-  together. One drawing serves the box, the picture and the hole. A find fits in -60..60 and stands at y = 45, in the inks of `INKS`, without
-  text, gradients or filters. Never change an id or move a find to another rarity: people have it. Look at them with
-  `bun scripts/finds.ts [picture]`, also at 48 pixels. A new game joins the `games` of a picture, or the `TABLE` list in `tests/finds.test.ts`
+- `app/finds/` - Finds, the small things that come out of a box after a game: pictures of twelve finds each, in the art style of their
+  game. `ink.ts` is the kit to draw with, each other file one picture with its ground and its finds (six common, then four uncommon, then
+  two rare), `index.ts` puts them together, `load.ts` gives a browser one at a time. One drawing serves the box, the picture and the hole.
+  A find fits in -60..60 and stands at y = 45, in the inks of `INKS`, without text, gradients or filters. Never change an id or move a find
+  to another rarity: people have it. Look at them with `bun scripts/finds.ts [picture]`, also at 48 pixels
+- `app/finds/baked/`, `scripts/finds-bake.ts`, `scripts/finds-looks.ts` - Games that aren't flat ink have a picture with a `look`: `pixel`
+  (Over the Top), `clay` (the potatoes), `toy` (PIVOT!, Prompt Wars), `liquid` (Liquid War), `glow` (EvoSim), `soil` (Ant Colony). You still
+  draw flat, with the outlines; `bun scripts/finds-bake.ts [picture]` turns that into what people see, and the flat shape stays as the
+  hole. Run it after every change of such a picture and commit both, or `tests/finds.test.ts` fails. `data-print` keeps something flat in
+  a baked background. When drawings that people have change, raise the number in `findArt()`
 - `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess, What Goes Around): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
@@ -255,15 +260,15 @@ Game components in `app/components/game/` must:
   checks that `pastOf()` gives the same there and in the database.
 - **A new one for a game** is one line, when its rule can be read from wins, score, time or people. For anything else the game says a word when it
   happens, `usePlays().mark('long')`, and the achievement lists that word in `marks`. Several words are a collection, like the nine worlds of Lunar.
-  One for each game at most, since it wears the game's label. Ask for something that fits the game and that takes skill, luck or friends; never for
+  Every game has exactly one, which wears the game's label; `tests/achievements.test.ts` asks for it. Ask for something that fits the game and that takes skill, luck or friends; never for
   hours of the same.
 - They give no sticks, nobody loses one, and only you see yours. Something that isn't a play gives one with `award(sql, account, ids)`, inside its own
   transaction, has `given` in the list, and shows what came back with `NewAchievements`. The boxes do this.
 
 ## Boxes, finds and pictures
 
-- A box comes out of a play after somewhere between 90 and 190 sticks, and always out of the first one. It holds a find, which fits in one of ten
-  pictures. A find you already have is a spare; three spares buy any find you miss. Say box, find, picture and spare for these, and nothing else.
+- A box comes out of a play after somewhere between 90 and 190 sticks, and always out of the first one. It holds a find, which fits in the picture
+  of a game. A find you already have is a spare; three spares buy any find you miss. Say box, find, picture and spare for these, and nothing else.
 - `server/utils/finds.ts` decides everything: `boxes` is a `Step` of a settled play, and what is inside is only drawn when somebody opens it. Half of
   the boxes are for the picture of their own game, the rest for the one on the table, which they choose. `CHANCES`, `FUSE` and `PRICE` in
   `app/utils/finds.ts` are shown on the site, so the texts follow when you change them.
@@ -272,7 +277,8 @@ Game components in `app/components/game/` must:
 - `OpenBox` is the opening, `FindPicture` a picture with its holes (it only moves once it is complete), `MyPictures` the part on `/me`, and
   `/pictures/[id]` one picture. `/finds/ID.svg` serves one drawing. A browser loads pictures one by one through `app/finds/load.ts`; never import
   `app/finds/index.ts` in a component, because it holds every drawing. A missing find doesn't tell its name.
-- A game that gets a picture also goes in `PICTURE_OF`, so its page names it.
+- **Every game has finds, and they look like that game.** A new game joins the `games` of a picture with its subject and its style, or brings a
+  picture of its own, and goes in `PICTURE_OF`, so its page names it. At most three games share one. `drawer` belongs to the whole site.
 
 ## Assets
 

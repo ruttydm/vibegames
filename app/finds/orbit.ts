@@ -4,10 +4,10 @@ export const orbit: Picture = {
   id: 'orbit',
   title: 'Parking orbit',
   games: ['whatgoesaround', 'lunar', 'asteroids'],
-  ground: '#5c1a3c',
+  ground: '#121a3c',
   on: 'paper',
   hole: [PAPER, 0.3],
-  back: bar(0, 0, 960, 600, '#5c1a3c') + speckle(80, [10, 10, 950, 500], PAPER, 2.6) + star(470, 44, 11, SUN, 4, 0.3) + star(52, 210, 9, SUN, 4, 0.3) + star(640, 300, 8, SUN, 4, 0.3)
+  back: bar(0, 0, 960, 600, '#121a3c') + speckle(80, [10, 10, 950, 500], PAPER, 2.6) + star(470, 44, 11, SUN, 4, 0.3) + star(52, 210, 9, SUN, 4, 0.3) + star(640, 300, 8, SUN, 4, 0.3)
     + dot(806, 244, 158, 158, INK) + dot(806, 244, 152, 152, '#fff0c9') + flat('M806 92A152 152 0 0 1 806 396A196 196 0 0 0 806 92Z', '#d9bd86') + [[720, 210, 22], [748, 300, 30], [694, 288, 11], [790, 160, 14], [800, 350, 15]].map(([x, y, r]) => dot(x!, y!, r!, r! * 0.8, '#e6cf9c')).join('')
     + shape('M-80 680Q300 330 1040 590V680Z', SKY2, 6) + flat('M60 590Q240 462 420 470Q520 492 430 540Q320 590 150 610H30ZM640 496Q760 494 880 544L962 580V610H700Q580 560 640 496Z', GREEN) + line('M470 560q24-10 48 0M560 590q24-10 48 0M250 590q20-8 40 0', SKY, 5)
     + put('translate(396 232) rotate(-10)', `<ellipse rx="216" ry="70" fill="none" stroke="${INK}" stroke-width="30"/><ellipse rx="216" ry="70" fill="none" stroke="${STEEL}" stroke-width="19"/>`, line('M-216 0A216 70 0 0 0 216 0', STEEL2, 6), times(9, i => dot(+(Math.cos(i * 0.39) * 216).toFixed(0), +(Math.sin(i * 0.39) * 70).toFixed(0), 5, 5, SUN)), box(-66, -84, 132, 176, SUN, 14, 6), bar(34, -80, 28, 168, SUN2, 10), box(-50, -50, 100, 96, INK, 10, 4), bar(-44, -44, 88, 84, BLUE2, 7), box(-38, 58, 76, 16, RED, 3, 4))
