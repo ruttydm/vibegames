@@ -11,6 +11,7 @@ import { createMessSong } from '~/games/notmymess/audio'
 import { createRuleMess, createRuleSong } from '~/games/onemorerule/audio'
 import { createTopSong } from '~/games/overthetop/audio'
 import { createSnakeSong } from '~/games/snake/audio'
+import { createSandSong } from '~/games/treadlightly/audio'
 import { createNapoleonicMarch } from '~/games/waterloo/audio'
 
 /**
@@ -34,6 +35,7 @@ const songs = {
   onemorerulemess: createRuleMess,
   overthetop: createTopSong,
   snake: createSnakeSong,
+  treadlightly: createSandSong,
   waterloo: createNapoleonicMarch,
 } as const
 

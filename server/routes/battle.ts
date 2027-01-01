@@ -5,9 +5,10 @@ import { liquidwar } from '../../app/games/liquidwar/room'
 import { mudcrowns } from '../../app/games/mudcrowns/room'
 import { overthetop } from '../../app/games/overthetop/room'
 import { snake } from '../../app/games/snake/room'
+import { treadlightly } from '../../app/games/treadlightly/room'
 import { waterloo } from '../../app/games/waterloo/room'
 
-const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop } as unknown as Record<string, BattleGame>
+const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly } as unknown as Record<string, BattleGame>
 /** The public battle takes turns between these. */
 const ROTATION = ['liquidwar', 'snake', 'mudcrowns', 'overthetop', 'waterloo']
 

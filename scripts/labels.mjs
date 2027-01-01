@@ -473,3 +473,28 @@ ${one('sun', 52, 72, 1.5)}${one('sun', 262, 66, 1.5)}
 <path d="M-760 138Q-300 118 0 134T340 126V220H-760Z" fill="${INK}"/><path d="M-760 143Q-300 123 0 139T340 131V220H-760Z" fill="#4fae54"/>
 ${one('sheep', 20, 158, 3.1)}${one('sheep', 96, 164, 3.3)}${one('sheep', 288, 164, 3.3, { f: true })}${one('penguin', 190, 170, 4.3, { hat: true })}`, 720)
 }
+
+// Tread Lightly: the Landlady comes up in her curlers, and a tinker with too many pots pretends not to be there.
+{
+  const G = '#f3d9a0', D = '#dcb878', F = '#5a3a66', FL = '#75507f', N = '#ff8fc0', C = '#7fd8be', K = '#c8622a', T = '#0f7f8a'
+  const curler = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-13" y="-11" width="26" height="24" rx="3" fill="${INK}"/><rect x="-10" y="-8" width="20" height="18" rx="2" fill="${C}"/><path d="M-9 1H9" stroke="${INK}" stroke-width="2.500"/></g>`
+  const pot = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-10-7a10 11 0 0 1 20 0" fill="none" stroke="${INK}" stroke-width="3"/><ellipse cy="5" rx="14" ry="12" fill="${INK}"/><ellipse cy="3" rx="12" ry="10" fill="${K}"/><ellipse cy="-5" rx="11" ry="3.500" fill="${INK}"/></g>`
+  const hand = (x, k) => `<g transform="translate(${x} 138) scale(${k} 1)"><ellipse cy="3" rx="27" ry="18" fill="${INK}"/><ellipse rx="24" ry="15" fill="${N}"/><path d="M-13 8V22M0 10V25M13 8V22" stroke="${PAPER}" stroke-width="7" stroke-linecap="round"/></g>`
+  const ring = r => `<ellipse cx="66" cy="160" rx="${r}" ry="${f(r * .3)}" fill="none" stroke="${RED}" stroke-width="3"/>`
+  save('treadlightly', 'A giant mole in hair curlers rises from the sand behind a tinker on tiptoe with a stack of pots', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<path d="M-900 118Q-700 88-480 112T-60 104T340 100V220H-900Z" fill="${D}"/>
+<path d="M130 170V96Q130 34 200 34T270 96V170Z" fill="${INK}" transform="translate(0 5)"/><path d="M133 170V98Q133 38 200 38T267 98V170Z" fill="${F}"/><ellipse cx="200" cy="146" rx="42" ry="48" fill="${FL}"/>
+${curler(150, 52, -34)}${curler(174, 34, -14)}${curler(200, 28, 0)}${curler(226, 34, 14)}${curler(250, 52, 34)}
+<path d="M160 74L180 79M240 74L220 79" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="200" cy="124" rx="24" ry="14" fill="${INK}"/><path d="M190 110h9v13h-9zM201 110h9v13h-9z" fill="${PAPER}"/>
+<ellipse cx="200" cy="97" rx="27" ry="20" fill="${INK}"/><ellipse cx="200" cy="94" rx="24" ry="17" fill="${N}"/><ellipse cx="192" cy="95" rx="3.500" ry="5" fill="${INK}"/><ellipse cx="208" cy="95" rx="3.500" ry="5" fill="${INK}"/>
+<path d="M-900 158Q-500 138-200 154T112 150Q160 136 200 146T340 142V220H-900Z" fill="${INK}"/><path d="M-900 163Q-500 143-200 159T112 155Q160 141 200 151T340 147V220H-900Z" fill="${G}"/>
+${hand(138, 1)}${hand(264, -1)}
+${ring(26)}${ring(44)}
+${pot(44, 128, -8)}${pot(41, 108, 6)}${pot(44, 88, -5)}${pot(40, 68, 9)}
+<path d="M62 146L58 160h-8M76 146L82 157h8" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M46 150Q48 100 70 98T94 150Z" fill="${INK}"/><path d="M50 146Q52 104 70 102T90 146Z" fill="${T}"/><path d="M72 114V136" stroke="${PAPER}" stroke-width="3" stroke-linecap="round"/>
+<circle cx="72" cy="92" r="15" fill="${INK}"/><circle cx="72" cy="92" r="12" fill="#f2c196"/><ellipse cx="70" cy="94" rx="2" ry="3" fill="${INK}"/><ellipse cx="79" cy="94" rx="2" ry="3" fill="${INK}"/>
+<ellipse cx="72" cy="83" rx="21" ry="5.500" fill="${INK}"/><path d="M58 82Q58 64 72 64T86 82Z" fill="${INK}"/><path d="M59 79H85" stroke="${T}" stroke-width="4"/><path d="M80 68L86 54" stroke="${INK}" stroke-width="2.500"/><circle cx="86" cy="52" r="6" fill="${PAPER}"/><circle cx="86" cy="52" r="2.500" fill="${SUN}"/>`, 620)
+}
