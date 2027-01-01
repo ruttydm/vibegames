@@ -77,6 +77,10 @@ const ready = computed(() => view.value?.people.filter(({ ready }) => ready).len
 const book = computed(() => view.value?.cards.map((card, i) => ({ ...card, number: i + 1 })).reverse() ?? [])
 const board = ref<{ alarm?: number }>()
 const held = ref(false)
+// A pause takes the board away, and the piece in your hand with it.
+watch(playing, () => {
+  held.value = false
+})
 const won = computed(() => me.value && view.value?.result ? view.value.result.winner === me.value.side : undefined)
 
 const status = computed(() => {
@@ -90,7 +94,8 @@ const status = computed(() => {
 // ---- The rule book
 const open = ref<CardId>()
 const opened = computed(() => book.value.find(({ id }) => id === open.value))
-watch(() => [phase.value, laws.value.book], () => {
+// Two sources, not a list: the other side's move must not close the rule you are reading.
+watch([phase, () => laws.value.book], () => {
   open.value = undefined
 })
 /** The rule that has just come into force */
@@ -133,17 +138,21 @@ watch(() => [loud.value && !paused.value && (phase.value === 'move' || phase.val
   if (on) void startSong(messy ? 'onemorerulemess' : 'onemorerule')
   else stopSong()
 })
-watch(() => view.value?.serial, () => {
-  if (!loud.value || !view.value) return
-  const { phase, happened, slip, mover } = view.value
+watch(view, (now, before) => {
+  if (!loud.value || !now || now.serial === before?.serial) return
+  const { phase, happened, slip, mover } = now
   if (phase === 'final') return playSfx(won.value === false ? 'game.over' : 'victory')
   if (phase === 'lobby') return
-  if (slip) return playSfx('spark.strike')
-  if (happened?.bang) return playSfx('waterloo.cannon')
-  if (happened) playSfx(happened.took ? 'rule.take' : 'rule.move')
+  // Only what is new: after a rule card, the last move is still there.
+  if (slip && slip.n !== before?.slip?.n) return playSfx('spark.strike')
+  if (happened && happened.n !== before?.happened?.n) {
+    if (happened.bang) return playSfx('waterloo.cannon')
+    playSfx(happened.took ? 'rule.take' : 'rule.move')
+  }
   if (phase === 'card') setTimeout(playSfx, 260, 'rule.card')
   else if (mover === you.value && board.value?.alarm !== undefined) setTimeout(playSfx, 260, 'rule.check')
-})
+  // After the board, which knows whether the king is in danger.
+}, { flush: 'post' })
 watch(fresh, card => card && loud.value && playSfx('rule.start'))
 watch(held, now => now && loud.value && playSfx('rule.pick'))
 watch(() => playing.value && view.value!.end ? seconds.value ?? 9 : 9, (left) => {
@@ -253,7 +262,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
 
       <div class="field">
         <RuleBoard v-if="!paused" ref="board" :view="view" :side="near" :playing="playing" @move="move" @picked="held = $event" />
-        <p v-if="fresh" :key="fresh.id" class="fresh" role="status"><span>Rule {{ fresh.number }}</span>{{ CARDS[fresh.id].title }}</p>
+        <p v-if="fresh && !view.result" :key="fresh.id" class="fresh" role="status"><span>Rule {{ fresh.number }}</span>{{ CARDS[fresh.id].title }}</p>
       </div>
 
       <div class="side">
@@ -306,7 +315,10 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
       <div v-else-if="opened" class="veil" @click.self="open = undefined">
         <div class="sheet label">
           <RuleCard :id="opened.id" :number="opened.number" :laws="laws">
-            <div class="foot"><Button icon="mdi:arrow-left" @click="open = undefined">Back to the board</Button></div>
+            <div class="foot">
+              <Button icon="mdi:arrow-left" @click="open = undefined">Back to the board</Button>
+              <p v-if="playing && seconds !== undefined" class="wait">Your move, {{ seconds }} s</p>
+            </div>
           </RuleCard>
         </div>
       </div>
@@ -750,7 +762,12 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  margin-top: 12px;
+  /* Always on the screen, also under a long card. */
+  position: sticky;
+  bottom: -12px;
+  padding-block: 12px;
+  margin-bottom: -12px;
+  background: var(--color-paper);
 }
 .foot p {
   font-weight: 700;
@@ -801,6 +818,11 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
   }
   .status {
     min-height: 0;
+  }
+}
+@container (min-width: 600px) and (max-height: 440px) {
+  .label {
+    width: min(100%, 720px);
   }
 }
 </style>

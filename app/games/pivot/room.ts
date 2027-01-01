@@ -140,6 +140,10 @@ export class PivotRoom {
     if (this.view.phase === 'lobby') this.syncDefaultNames()
   }
 
+  has(id: number) {
+    return !!this.person(id)
+  }
+
   online(id: number, on: boolean) {
     const person = this.person(id)
     if (person) person.online = on

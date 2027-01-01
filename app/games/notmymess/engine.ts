@@ -64,6 +64,9 @@ export class Street {
   person(id: number) {
     return this.view.people.find(person => person.id === id)
   }
+  has(id: number) {
+    return this.person(id)?.bot === false
+  }
   seat(id: number) {
     return this.view.people.findIndex(person => person.id === id)
   }

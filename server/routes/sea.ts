@@ -12,6 +12,7 @@ class SeaTable {
   tick = (now: number) => this.sea.tick(now)
   mine = (id: number) => this.sea.mine(id)
   remove = (id: number) => this.sea.remove(id)
+  has = (id: number) => this.sea.captain(id)?.bot === false
   pause = (now: number, on: boolean) => this.sea.pause(now, on)
   add(name: string) {
     const id = this.sea.add(name)
