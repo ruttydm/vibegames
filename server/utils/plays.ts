@@ -1,8 +1,10 @@
 import type { TransactionSql } from 'postgres'
 import { useGames } from '../../app/composables/useGames'
+import { marksOf } from '../../app/utils/achievements'
 import { A_DAY, ENDINGS, FROM_BEFORE, MOST_PEOPLE, POCKET, worth, type Ending, type Play, type Settled } from '../../app/utils/levels'
 import { KINDS, type Kind } from '../../app/utils/ratings'
 import { accounts, tokenIn, type Account } from './accounts'
+import { achieve } from './achievements'
 import { database, type Database } from './database'
 import { Limit } from './ratings'
 
@@ -25,11 +27,12 @@ const optional = (value: unknown, most: number, least = 1) => whole(value, least
 /** What a browser says about a play, or nothing when it makes no sense. */
 export function readPlay(data: unknown): Play | undefined {
   if (!data || typeof data !== 'object') return
-  const { game, kind, people, seconds, ended, place, of, score } = data as Record<string, unknown>
+  const { game, kind, people, seconds, ended, place, of, score, marks } = data as Record<string, unknown>
   if (typeof game !== 'string' || !useGames().getGameBySlug(game) || !KINDS.includes(kind as Kind)) return
   if (!whole(people, 1, MOST_PEOPLE) || !whole(seconds, 0, WEEK) || !ENDINGS.includes(ended as Ending)) return
+  const seen = Array.isArray(marks) ? marksOf(game).filter(mark => marks.includes(mark)) : []
   const places = optional(of, 100), rank = places && optional(place, places)
-  return { game, kind: kind as Kind, people, seconds, ended: ended as Ending, ...rank && { place: rank, of: places }, score: optional(score, 2e9, -2e9) }
+  return { game, kind: kind as Kind, people, seconds, ended: ended as Ending, ...rank && { place: rank, of: places }, score: optional(score, 2e9, -2e9), ...seen.length && { marks: seen } }
 }
 const endless = (game: string) => useGames().getGameBySlug(game)?.endless
 
@@ -76,8 +79,9 @@ export class Plays {
     for (const old of pocket.slice(-POCKET).reverse()) {
       const play = readPlay(old), at = (old as { at?: unknown } | null)?.at
       if (!play) continue
-      const sticks = Math.min(left, worth(play, endless(play.game)).total)
-      if (!sticks) continue
+      const { total } = worth(play, endless(play.game)), sticks = Math.min(left, total)
+      // Without sticks left it still counts for achievements.
+      if (!total) continue
       left -= sticks
       all.push(this.settle(account, play, sticks, new Date(whole(at, now - 90 * 86400000, now) ? at : now)))
     }
@@ -130,8 +134,8 @@ export class Plays {
     return this.database.ask(sql => sql.begin(async (sql): Promise<Settled | undefined> => {
       const [kept] = await sql<{ id: string; got: number; sticks: number }[]>`with today as (select coalesce(sum(sticks), 0)::integer as had from plays where account = ${account.id} and ended_at >= ${at}::timestamptz::date and ended_at < ${at}::timestamptz::date + 1),
       kept as (
-        insert into plays (account, game, kind, people, seconds, ended, place, places, score, sticks, ended_at)
-        select ${account.id}, ${play.game}, ${play.kind}, ${play.people}, ${play.seconds}, ${play.ended}, ${play.place ?? null}, ${play.of ?? null}, ${play.score ?? null}, greatest(0, least(${sticks}, ${A_DAY} - had)), ${at} from today
+        insert into plays (account, game, kind, people, seconds, ended, place, places, score, marks, sticks, ended_at)
+        select ${account.id}, ${play.game}, ${play.kind}, ${play.people}, ${play.seconds}, ${play.ended}, ${play.place ?? null}, ${play.of ?? null}, ${play.score ?? null}, ${play.marks ?? null}, greatest(0, least(${sticks}, ${A_DAY} - had)), ${at} from today
         returning id, sticks
       )
       update accounts set sticks = accounts.sticks + kept.sticks from kept where accounts.id = ${account.id} returning kept.id, kept.sticks as got, accounts.sticks as sticks`
@@ -150,7 +154,7 @@ export class Plays {
 }
 
 /** Everything a play brings besides its sticks, in this order */
-const STEPS: Step[] = []
+const STEPS: Step[] = [achieve]
 export const plays = new Plays(database, STEPS)
 /** Games one account may start */
 export const starts = new Limit(60, 20000, 10 * 60000)

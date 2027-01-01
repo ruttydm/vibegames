@@ -54,6 +54,7 @@ assert.equal((await me('')).me, undefined)
 assert.equal((await account('new', {}, '', 'text/plain')).status, 415)
 assert.equal((await account('nothing', {})).status, 404)
 assert.equal((await fetch(new URL('/api/play/begin', base), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401)
+assert.ok([401, 503].includes((await fetch(new URL('/api/shelf', base), { signal })).status))
 assert.ok([401, 503].includes((await account('delete', { password: 'nine lives' })).status))
 if (process.env.DATABASE_URL) {
   const name = 'Smoke' + crypto.randomUUID().slice(0, 8), password = 'nine lives of a teapot', enter = async (deed, secret) => {
@@ -70,6 +71,10 @@ if (process.env.DATABASE_URL) {
   assert.match(id, /^[\w-]{36}$/)
   assert.deepEqual(await plays('beat', { id }), {})
   assert.deepEqual([await plays('end', { id: 'x' }), await plays('end', { id, seconds: 20 }), await plays('end', { id })], [{ gone: 'elsewhere' }, {}, { gone: 'here' }])
+  // Their own page has it, with the achievement it brought.
+  const shelf = await fetch(new URL('/api/shelf', base), { headers: { cookie: made.token }, signal }), { plays: played, got, last } = await shelf.json()
+  assert.match(shelf.headers.get('cache-control'), /no-store/)
+  assert.deepEqual([played, Object.keys(got), last.map(({ game, sticks }) => [game, sticks])], [1, ['first'], [['snake', 38]]])
   assert.match(made.cookie, /^__Host-player=.{43};.*Path=\/.*HttpOnly.*Secure.*SameSite=Lax/i)
   assert.equal((await me(made.token)).me.name, name)
   assert.deepEqual([(await enter('new', password)).status, (await enter('login', 'wrong words')).status], [409, 403])
