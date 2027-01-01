@@ -7,7 +7,12 @@ app. `ginger-infra` owns the first three; its runbook is `docs/runbooks/apps-nam
 Rooms and battles live in the memory of one Node process, so the job always runs exactly one copy. There is no
 volume.
 
-Star ratings are the only thing that is kept. They live in the database `vibegames` of the shared PostgreSQL, whose
+The one exception is Prompt Wars. A war can take all evening, so the server saves each one to `alloc/data/wars` every
+minute and when it stops, and opens it again when somebody comes back. That folder is Nomad's sticky ephemeral disk. It
+moves to the next allocation with a release, but it is not a backup: after a lost host the wars are gone, and the
+game starts without them. The server keeps the newest 80 wars, for at most 30 days, so the folder stays below its 300 MB.
+
+Star ratings are the only thing that is kept for good. They live in the database `vibegames` of the shared PostgreSQL, whose
 password is `DB_PASSWORD` in the Nomad Variable `nomad/jobs/vibegames-production`. The site makes its own table when it
 starts. Without the variable, or while the database is away, the site runs and no stars show; it looks again every 30
 seconds. It uses one connection of the two that the role may have; the other one is for the ranking.
@@ -24,7 +29,7 @@ It builds the image, pushes it to `registry.gingermedia.biz/apps/vibegames`, run
 Nomad calls it healthy, and opens the main pages. It uses the box's own operator access; there is no deploy
 credential for this repository in CI.
 
-A release ends the games that are being played, and the site is away for a few seconds. Prefer a quiet moment.
+A release ends the games that are being played, except for Prompt Wars, and the site is away for a few seconds. Prefer a quiet moment.
 
 ## Roll back
 
