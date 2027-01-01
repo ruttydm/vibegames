@@ -11,10 +11,10 @@ site() {
   bun run typecheck
   bun run build
   HOST=127.0.0.1 PORT=3000 node .output/server/index.mjs &
-  local with=$!
+  servers=($!)
   env -u DATABASE_URL HOST=127.0.0.1 PORT=3001 node .output/server/index.mjs &
-  local without=$!
-  trap 'kill "$with" "$without"' EXIT
+  servers+=($!)
+  trap 'kill "${servers[@]}"' EXIT
   for port in 3000 3001; do curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null "http://127.0.0.1:$port/games/snake"; done
   node tests/smoke.mjs http://127.0.0.1:3000
   bun run ratings
