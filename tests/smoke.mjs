@@ -587,8 +587,8 @@ async function playOnTv(game, setup, order) {
     assert.equal(display.seed, b.seed)
     assert.equal(a.team, 0)
     assert.equal(b.team, 1)
-    // Heavy Starch takes a while to draw: the story waits for the slowest screen.
-    const began = Date.now(), slow = game === 'heavystarch' ? 4300 : 0
+    // The 3D games take a while to draw: the story waits for the slowest screen.
+    const began = Date.now(), slow = ['heavystarch', 'deepfurrow'].includes(game) ? 4300 : 0
     if (slow) {
       for (const p of [host, guest]) p.send({ ready: true })
       setTimeout(() => screen.send({ ready: true }), slow)
