@@ -16,6 +16,7 @@ const route = useRoute()
 const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
+const { active, ticket } = useNight()
 const { view, mine, you, tv, leading, left, problem, lost, opening, code, create, join, resume, send } = useTable<SparkView, SparkMine>('/spark', 'brightspark')
 
 /** With a TV in the room the phones stay quiet. */
@@ -36,6 +37,8 @@ function enter() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
+  // Tonight's guests said who they are at the door.
+  if (active.value) return enter()
   asking.value = true
 }
 onMounted(() => {
@@ -98,9 +101,10 @@ const EMBLEMS: Record<Paper, Tile> = {
   knowledge: [{ s: 'circle', x: 50, y: 50, r: 34, c: 1 }, { s: 'star', x: 50, y: 50, r: 21, c: 2 }]
 }
 
-watch(() => view.value?.code, async (code) => {
-  if (!code) return
-  address.value = `${location.origin}/games/brightspark?join=${code}`
+const pass = computed(() => view.value && ticket(view.value.code))
+watch(() => pass.value?.path, async (path) => {
+  if (!path) return
+  address.value = location.origin + path
   qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
 })
 watch(() => view.value?.serial, () => {
@@ -188,7 +192,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
     <div v-else-if="phase === 'lobby'" class="lobby">
       <div class="inner">
         <section>
-          <h2>{{ view.solo ? 'Ready when you are' : `Room ${view.code}` }}</h2>
+          <h2>{{ view.solo ? 'Ready when you are' : `Room ${pass?.code}` }}</h2>
           <ul v-if="!view.solo" class="list">
             <li v-for="person in view.people" :key="person.id" :data-on="seatLook(person.id).on" :style="{ background: seatLook(person.id).ink }" :class="{ away: !person.online }">
               <b>{{ person.name }}</b><span v-if="person.id === you">you</span>
@@ -211,7 +215,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
         </ul>
         <div v-if="!view.solo && !view.tv" class="ticket">
           <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ view.code }}</p>
+          <p class="code">{{ pass?.code }}</p>
           <Button variant="line" icon="mdi:share-variant" @click="invite('Bright Spark', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
         </div>
       </div>
@@ -257,6 +261,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
         </ol>
         <div class="row">
           <Button v-if="leading" icon="mdi:replay" @click="again">Another test</Button>
+          <NightNext big />
           <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
         </div>
         <p class="small">Just for fun. A real IQ test takes an hour, a quiet room and a psychologist.</p>
@@ -479,6 +484,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
 }
 .code {
   font: 400 clamp(28px, 3cqw, 44px)/1 var(--font-display);
+  white-space: nowrap;
   user-select: all;
 }
 

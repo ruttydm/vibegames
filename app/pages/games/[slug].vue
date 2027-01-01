@@ -33,9 +33,17 @@ function play(event: MouseEvent) {
   score.value = undefined
   navigateTo({ path: route.path, query: { play: '1' } })
 }
+const { night, active, tv, home, along, done, leave: endNight } = useNight()
+const { windowed } = useBigScreen()
 function leave() {
   score.value = undefined
-  if (route.query.window === '1') {
+  if (active.value && along()) {
+    // The TV stops the game for everybody; a guest only steps out and can come back.
+    if (tv.value) done()
+    if (tv.value || night.value?.tv || (night.value?.guests.length ?? 0) > 1) return navigateTo(home.value, { replace: true })
+    endNight()
+  }
+  if (windowed.value) {
     // The TV's own window. Some browsers won't let a page close it; then the TV menu opens in it.
     window.close()
     if (window.closed) return
@@ -121,7 +129,7 @@ useHead({
       <div class="wrap cols">
         <div>
           <h2>How to play</h2>
-          <p v-if="online" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone.</p>
+          <p v-if="online" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone, and stays in for the next game.</p>
           <p v-if="tvs.includes(slug)" class="touch">Rather play on your laptop? Open a room and choose Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
           <dl>
             <div v-for="control in game.controls" :key="control.key">

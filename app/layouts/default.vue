@@ -9,6 +9,7 @@ const { onStage } = useStage()
       <slot />
     </main>
     <AppFooter v-if="!onStage" />
+    <NightPill v-if="!onStage" />
   </div>
 </template>
 

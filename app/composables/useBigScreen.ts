@@ -12,18 +12,39 @@ let insist = false
 
 /** A laptop to play on and a TV to watch: the same room in a window of its own. */
 export function useBigScreen() {
+  const route = useRoute(), evening = useNight()
+  /** This is the window that a laptop opened for its TV, also after it went on to the next page. */
+  const windowed = useState('windowed', () => false)
+  if (route.query.window === '1') windowed.value = true
+  onMounted(() => {
+    roomy.value = matchMedia('(hover: hover) and (pointer: fine)').matches
+  })
+
   /** Opens the TV's window. Without an opener it runs apart from this page, so neither slows the other down. */
-  function open() {
-    if (!place.value) return
-    const { slug, code } = place.value, wide = Math.min(1100, Math.round(screen.availWidth * 0.7)), high = Math.round(wide * 9 / 16) + 60
-    window.open(`/games/${slug}?tv=1&join=${code}&window=1`, '_blank', `popup,noopener,width=${wide},height=${high}`)
+  async function open() {
+    // A room that just opened becomes a game night in a moment, and then the TV stays for the whole evening.
+    for (let i = 0; i < 15 && evening.opening.value; i++) await new Promise(resolve => setTimeout(resolve, 100))
+    const night = evening.night.value, battle = place.value
+    const to = night && !night.tv ? `/tv?join=${night.code}` : battle && `/games/${battle.slug}?tv=1&join=${battle.code}`
+    if (!to) return
+    const wide = Math.min(1100, Math.round(screen.availWidth * 0.7)), high = Math.round(wide * 9 / 16) + 60
+    window.open(to + '&window=1', '_blank', `popup,noopener,width=${wide},height=${high}`)
   }
   /** Play the sound here after all. */
   function listen() {
     insist = true
     hush(false)
   }
-  return { place, hushed: readonly(hushed), roomy: readonly(roomy), open, listen }
+  /** Fill this screen, or the one you name. The whole document, so it stays that way while the games change. */
+  async function fill(other?: Screen) {
+    try {
+      await document.documentElement.requestFullscreen(other ? { screen: other } as FullscreenOptions : undefined)
+    } catch {
+      // The browser wants another click for it; the window does go to the other screen.
+      if (other) window.moveTo((other as Screen & { availLeft: number }).availLeft, (other as Screen & { availTop: number }).availTop)
+    }
+  }
+  return { place, hushed: readonly(hushed), roomy: readonly(roomy), windowed: readonly(windowed), open, listen, fill }
 }
 
 function hush(quiet: boolean) {
@@ -40,7 +61,6 @@ export function useOneSound() {
   const bye = () => void say(false)
 
   onMounted(() => {
-    roomy.value = matchMedia('(hover: hover) and (pointer: fine)').matches
     if (!('BroadcastChannel' in window)) return
     channel = new BroadcastChannel('vibegames.tv')
     channel.onmessage = ({ data }: MessageEvent<Word>) => {

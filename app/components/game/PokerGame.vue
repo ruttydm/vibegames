@@ -16,6 +16,7 @@ const route = useRoute()
 const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
+const { active, ticket } = useNight()
 const { view, mine, you, tv, leading, left, problem, lost, opening, code, create, join, resume, send } = useTable<PokerView, PokerMine>('/poker', 'poker', heard)
 
 const asking = ref(false)
@@ -77,6 +78,8 @@ function enter() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
+  // Tonight's guests said who they are at the door.
+  if (active.value) return enter()
   asking.value = true
 }
 onMounted(() => {
@@ -91,9 +94,10 @@ onBeforeUnmount(() => {
   emit('score', undefined)
 })
 
-watch(() => view.value?.code, async (code) => {
-  if (!code) return
-  address.value = `${location.origin}/games/poker?join=${code}`
+const pass = computed(() => view.value && ticket(view.value.code))
+watch(() => pass.value?.path, async (path) => {
+  if (!path) return
+  address.value = location.origin + path
   qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
 })
 watch(() => me.value && phase.value !== 'lobby' ? me.value.stack : undefined, stack => emit('score', stack))
@@ -211,7 +215,7 @@ watch(seconds, (now) => {
         <div v-if="!view.solo" class="ticket" :class="{ late: !tv }">
           <p v-if="tv" class="scan">Scan to play</p>
           <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this table">
-          <p class="code">{{ view.code }}</p>
+          <p class="code">{{ pass?.code }}</p>
           <Button v-if="!tv" variant="line" data-on="ink" icon="mdi:share-variant" @click="invite('Matchstick Poker', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
         </div>
         <section>
@@ -256,6 +260,7 @@ watch(seconds, (now) => {
           <p v-else>{{ signed(net(ranked[0]!, view)) }} matches after {{ played }}.</p>
           <div class="row">
             <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Another evening</Button>
+            <NightNext big />
             <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
           </div>
         </div>

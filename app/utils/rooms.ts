@@ -1,6 +1,7 @@
 /** Every game has its own code shape, so one box can open any room. */
 export function roomPath(input: string): string | null {
   const code = input.trim().toUpperCase()
+  if (/^PLAY-[A-Z0-9]{4}$/.test(code)) return `/night/${code}`
   if (/^ROCK-[A-Z0-9]{4}$/.test(code)) return `/games/asteroids?join=${code}`
   if (/^SNAK-[A-Z0-9]{4}$/.test(code)) return `/games/snake?join=${code}`
   if (/^EVO-[A-F0-9]{5}$/.test(code)) return `/games/evosim?join=${code}`

@@ -176,7 +176,8 @@
 }
 .fever .ticket h1 {
   letter-spacing: 0.02em;
-  font-size: clamp(52px, 8.5vh, 120px);
+  font-size: clamp(30px, min(3.6vw, 7vh), 76px);
+  white-space: nowrap;
 }
 .fever .ticket img {
   width: min(35vh, 100%);

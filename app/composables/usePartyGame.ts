@@ -1,6 +1,7 @@
 import type { Action, Command, Show, Update } from '~/games/party/protocol'
 
 export function usePartyGame(code: string, host: boolean) {
+  const evening = useNight()
   const show = shallowRef<Show>()
   const id = ref('')
   const mine = ref<string>()
@@ -57,7 +58,7 @@ export function usePartyGame(code: string, host: boolean) {
         active = false
         socket.close()
         sessionStorage.removeItem(key(code))
-        navigateTo('/party')
+        navigateTo(evening.active.value ? evening.home.value : '/party')
       }
       if (data.error) {
         error.value = data.error

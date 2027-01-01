@@ -5,8 +5,10 @@ import type { RoomState } from '~/games/battle'
 const props = defineProps<{ room: RoomState; slug: string; title: string; left: number; inks: string[]; rule: string }>()
 const { copied, invite } = useInvite()
 const { place, roomy, open } = useBigScreen()
+const { ticket, active } = useNight()
+const pass = computed(() => ticket(props.room.code))
 const host = location.host
-const share = () => invite(`Play ${props.title} with me`, `${location.origin}/games/${props.slug}?join=${props.room.code}`)
+const share = () => invite(`Play ${props.title} with me`, location.origin + (props.room.open ? `/games/${props.slug}?join=${props.room.code}` : pass.value.path))
 </script>
 
 <template>
@@ -18,8 +20,8 @@ const share = () => invite(`Play ${props.title} with me`, `${location.origin}/ga
       <h3>{{ room.people.length }} {{ room.people.length === 1 ? 'player' : 'players' }} in</h3>
     </template>
     <template v-else>
-      <p class="dim">Room code</p>
-      <p class="code">{{ room.code }}</p>
+      <p class="dim">{{ active ? 'One code for the whole evening' : 'Room code' }}</p>
+      <p class="code">{{ pass.code }}</p>
     </template>
     <ul>
       <li v-for="(person, i) in room.people" :key="person.id">
@@ -30,7 +32,7 @@ const share = () => invite(`Play ${props.title} with me`, `${location.origin}/ga
     </ul>
     <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="share">{{ copied ? 'Link copied' : room.open ? 'Bring a friend' : 'Share invite link' }}</Button>
     <template v-if="place">
-      <Button v-if="roomy" class="tv" variant="line" :icon="room.screens ? 'mdi:television-play' : 'mdi:television'" @click="open">{{ room.screens ? 'Add another TV' : 'Add a TV' }}</Button>
+      <Button v-if="roomy" variant="line" :icon="room.screens ? 'mdi:television-play' : 'mdi:television'" @click="open">{{ room.screens ? 'Add another TV' : 'Add a TV' }}</Button>
       <p class="dim small" role="status">{{ room.screens ? 'Your TV is in the room and shows the whole battle.' : roomy ? 'Play here and watch the whole battle on the TV, with AirPlay or a cable.' : `Want it on a TV too? Open ${host}/tv there and type this code.` }}</p>
     </template>
   </div>
@@ -46,8 +48,8 @@ h3 {
 .dim {
   color: var(--color-stage-dim);
 }
-.tv {
-  margin-top: 10px;
+.lobby > .btn {
+  margin: 10px 10px 0 0;
 }
 .small {
   margin-top: 10px;

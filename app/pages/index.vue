@@ -79,8 +79,8 @@ useHead({
         </div>
         <div>
           <h2>Play on TV</h2>
-          <p>Open a game on the big screen. Everyone scans the QR code and plays from their own phone.</p>
-          <Button to="/tv" size="lg" variant="line" icon="mdi:television">Pick a game</Button>
+          <p>Everyone scans one code, once. Then you go from game to game together, and vote for the next one on your phone.</p>
+          <Button to="/tv" size="lg" variant="line" icon="mdi:television">Start on this screen</Button>
         </div>
       </div>
     </section>

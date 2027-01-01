@@ -16,6 +16,7 @@ const route = useRoute()
 const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
+const { active, ticket } = useNight()
 const { view, you, tv, leading, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<RuleView, undefined>('/rule', 'onemorerule')
 
 /** With a TV in the room the phones stay quiet. */
@@ -35,6 +36,8 @@ function enter() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
+  // Tonight's guests said who they are at the door.
+  if (active.value) return enter()
   asking.value = true
 }
 onMounted(() => {
@@ -104,9 +107,10 @@ watch(() => view.value?.cards.length ?? 0, (now, before) => {
   }, 2400)
 })
 
-watch(() => view.value?.code, async (code) => {
-  if (!code) return
-  address.value = `${location.origin}/games/onemorerule?join=${code}`
+const pass = computed(() => view.value && ticket(view.value.code))
+watch(() => pass.value?.path, async (path) => {
+  if (!path) return
+  address.value = location.origin + path
   qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
 })
 
@@ -189,7 +193,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
     <div v-else-if="phase === 'lobby'" class="lobby">
       <div class="inner">
         <section>
-          <h2>{{ view.solo ? 'Three pieces. For now' : `Room ${view.code}` }}</h2>
+          <h2>{{ view.solo ? 'Three pieces. For now' : `Room ${pass?.code}` }}</h2>
           <div class="sides">
             <div v-for="side in ([0, 1] as const)" :key="side" class="camp" :class="{ mine: near === side }">
               <h3><span class="chip"><RulePiece type="king" :side="side" /></span>{{ COLOURS[side] }}</h3>
@@ -229,7 +233,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
         </section>
         <section v-if="!view.solo && !view.tv" class="ticket">
           <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ view.code }}</p>
+          <p class="code">{{ pass?.code }}</p>
           <Button variant="line" icon="mdi:share-variant" @click="invite('One More Rule', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
         </section>
       </div>
@@ -261,6 +265,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
             <p v-if="wasBest && view.cards.length">That’s the most you’ve had so far!</p>
             <div class="row">
               <Button v-if="leading" icon="mdi:replay" @click="again">Play again</Button>
+              <NightNext big />
               <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
             </div>
           </div>
