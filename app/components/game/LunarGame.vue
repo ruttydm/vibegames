@@ -209,6 +209,7 @@ function heard(item: Happening) {
   } else if (item.type === 'landed') {
     playSfx('lunar.touchdown')
     landing.value = item.landing
+    plays.mark(body.value.id)
     plays.end({ won: true, score: flight!.score })
     phase.value = 'landed'
   } else {

@@ -27,6 +27,7 @@ let me = 0, watched = 0, names: string[] = [], frame = 0, last = 0, due = 0, ref
 let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
 const sprint = ref(false)
 
+const { mark } = usePlays()
 const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
   begin,
   play({ orders, hands }) {
@@ -185,6 +186,7 @@ function refresh() {
   ghost.value = Math.ceil(mine.ghost / RATE)
   closing.value = battle.closing()
   if (!tv) emit('score', mine.score)
+  if (!tv && mine.body.length >= 40) mark('long')
 }
 
 function decide() {

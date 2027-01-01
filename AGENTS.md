@@ -42,6 +42,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `server/utils/database.ts` - The one connection to PostgreSQL and every table (`MIGRATIONS`), for whatever is kept for good
 - `server/utils/accounts.ts`, `server/utils/passwords.ts`, `server/api/account/`, `app/composables/useAccount.ts` - Accounts of a name and a password; `AccountDialog` has the forms, `/me` is a player's own page
 - `app/utils/levels.ts`, `server/utils/plays.ts`, `server/api/play/`, `app/composables/usePlays.ts` - Plays, sticks and levels; `PlayHaul` shows what a play brought, `WornBy` what somebody wears beside their name
+- `app/utils/achievements.ts`, `server/utils/achievements.ts`, `server/api/shelf.get.ts` - Achievements: the list with its rules, giving them, and what `/me` shows. `bun scripts/achievements.mjs` draws those that belong to no game
 - `app/composables/useGames.ts` - The catalog: every game, its label and its categories
 - `app/utils/rooms.ts` - Which game a room code belongs to. `server/utils/roomCode.ts` makes the codes
 - `server/utils/posted.ts`, `server/utils/stay.ts` - Reading what a browser posts (with a limit on its size) and who sent it; the login cookie
@@ -201,8 +202,8 @@ Game components in `app/components/game/` must:
 - The site has one connection, shared by everything. Keep questions short, and never hold it while you hash or wait.
 - An account is a username and a password. Nobody needs one: no wall before a game, a room or a public match, and the offer only shows in
   the name dialog and on a result. No email, so a lost password can only be replaced in a browser that is still logged in.
-- We keep the name, a scrypt hash, the day, the browsers that are logged in (only a hash of their token) and the plays: which game, when, how
-  long, with how many people and how it went. Never with whom, and never a room code. No address, ever. Limits on
+- We keep the name, a scrypt hash, the day, the browsers that are logged in (only a hash of their token), the achievements and the plays:
+  which game, when, how long, with how many people, how it went and the few `marks` a game gives it. Never with whom, and never a room code. No address, ever. Limits on
   guessing count in memory. Deleting an account deletes everything about it, so a new table points at `accounts` with `on delete cascade`.
 - Star ratings stay apart: never link one to an account.
 - Hashing goes through `passwords.ts`, one at a time on its own thread, so a running battle doesn't feel it.
@@ -225,6 +226,18 @@ Game components in `app/components/game/` must:
 - Guests: nothing about them is on the server. Their browser remembers the last 20 plays, and a new account takes up to 300 sticks of it along.
 - Other people see what is in `Worn` beside a name, and nothing else. It comes from the server, so nobody can make it up. Rooms take it from
   memory (`accounts.at(peer)`) and never wait for the database. A shared TV earns nothing and never shows what somebody earned.
+
+## Achievements
+
+- All of them are in `ACHIEVEMENTS`, each with a rule that counts in `Past`: everything somebody ever played, added up per game. So the order never
+  matters, and a new achievement also counts what people did before it. The browser counts a guest's with the same rules; `tests/achievements.test.ts`
+  checks that `pastOf()` gives the same there and in the database.
+- **A new one for a game** is one line, when its rule can be read from wins, score, time or people. For anything else the game says a word when it
+  happens, `usePlays().mark('long')`, and the achievement lists that word in `marks`. Several words are a collection, like the nine worlds of Lunar.
+  One for each game at most, since it wears the game's label. Ask for something that fits the game and that takes skill, luck or friends; never for
+  hours of the same.
+- They give no sticks, nobody loses one, and only you see yours. Something that isn't a play gives one with `award(sql, account, ids)`, inside its own
+  transaction. `soon` hides one that nobody can get yet.
 
 ## Assets
 

@@ -1,3 +1,4 @@
+import { pastOf, reached } from '~/utils/achievements'
 import { FROM_BEFORE, POCKET, worth, type Ending, type Play, type Result, type Settled, type Worth } from '~/utils/levels'
 import { kindOf, type Kind } from '~/utils/ratings'
 
@@ -15,9 +16,11 @@ interface Current {
   seconds: number
   /** Beaten, and still watching: whoever goes now played to the end. */
   out?: boolean
+  /** What the game saw happen */
+  marks?: string[]
 }
 /** What the last play brought, for the result */
-export interface Haul { play: Play; worth: Worth; /** What they had before, or nothing for a guest */ before?: number; got: number; /** The server's answer, a moment later */ settled?: Settled }
+export interface Haul { play: Play; worth: Worth; /** What they had before, or nothing for a guest */ before?: number; got: number; /** The server's answer, a moment later */ settled?: Settled; /** New achievements */ achievements: string[] }
 
 const current = shallowRef<Current>()
 const haul = shallowRef<Haul>()
@@ -51,7 +54,7 @@ export function usePlays() {
   const { account, setAccount } = usePlayer()
   const people = useState('ratings-people', () => 1)
   const router = useRouter()
-  const { getGameBySlug } = useGames()
+  const { getAllGames, getGameBySlug } = useGames()
 
   if (import.meta.client && !ready) {
     ready = true
@@ -78,10 +81,10 @@ export function usePlays() {
     else still.delete(why)
   }
   function sheet(ended: Ending, { place, of, score }: Result = {}): Play {
-    const { game, kind, seconds, settled } = current.value!
+    const { game, kind, seconds, settled, marks } = current.value!
     return {
       game, kind, people: Math.min(50, people.value), seconds: Math.round(seconds - settled), ended,
-      ...place && of && { place, of }, ...score !== undefined && { score: Math.round(score) }
+      ...place && of && { place, of }, ...score !== undefined && { score: Math.round(score) }, ...marks && { marks }
     }
   }
   const post = (deed: string, body: object) => $fetch<{ id?: string; gone?: 'here' | 'elsewhere'; settled?: Settled }>(`/api/play/${deed}`, { method: 'POST', keepalive: true, retry: 0, body })
@@ -140,6 +143,15 @@ export function usePlays() {
     rest('out', true)
     current.value.out = true
   }
+  /** Something happened that an achievement of this game waits for. Say it as often as you like. */
+  function mark(what: string) {
+    const play = current.value
+    if (!play || play.marks?.includes(what)) return
+    play.marks = [...play.marks ?? [], what]
+    store(() => sessionStorage, NOW, play)
+  }
+  /** What a guest would have with these plays */
+  const earned = (plays: typeof pocket.value) => reached(pastOf(plays, game => getGameBySlug(game)?.endless), getAllGames().length)
   function finish(ended: Ending, result?: Result) {
     count()
     const play = current.value
@@ -147,9 +159,11 @@ export function usePlays() {
     const done = sheet(ended, result), value = worth(done, getGameBySlug(play.game)?.endless), me = account.value
     drop()
     if (!value.total) return void (me && play.id && void post('end', { id: play.id, ...done }).catch(() => {}))
-    haul.value = { play: done, worth: value, before: me?.sticks, got: value.total }
+    haul.value = { play: done, worth: value, before: me?.sticks, got: value.total, achievements: [] }
     if (!me) {
+      const before = earned(pocket.value)
       pocket.value = [...pocket.value, { ...done, at: Date.now() }].slice(-POCKET)
+      haul.value = { ...haul.value, achievements: earned(pocket.value).filter(id => !before.includes(id)) }
       return store(() => localStorage, BEFORE, pocket.value)
     }
     void send(play, done, haul.value)
@@ -162,14 +176,14 @@ export function usePlays() {
       const { settled } = await post('end', { id: play.id, ...done })
       if (!settled || !account.value) return
       setAccount({ ...account.value, sticks: settled.sticks })
-      if (haul.value === shown) haul.value = { ...shown, before: settled.sticks - settled.got, got: settled.got, settled }
+      if (haul.value === shown) haul.value = { ...shown, before: settled.sticks - settled.got, got: settled.got, settled, achievements: settled.achievements ?? [] }
     } catch {
       // The server settles what it knows by itself, in a while.
     }
   }
 
   return {
-    haul, pocket, begin, rest, out,
+    haul, pocket, begin, rest, out, mark,
     /** It's over. `won` is left out when nobody can win. */
     end: (result: Result = {}) => finish(result.won === undefined ? 'played' : result.won ? 'won' : 'lost', result),
     leave,
@@ -180,6 +194,8 @@ export function usePlays() {
     },
     /** Sticks that wait for an account */
     waiting: computed(() => Math.min(FROM_BEFORE, pocket.value.reduce((sum, play) => sum + worth(play, getGameBySlug(play.game)?.endless).total, 0))),
+    /** And achievements */
+    found: computed(() => earned(pocket.value).length),
     /** A new account took everything along; the result on the screen is theirs now. */
     emptyPocket: () => {
       pocket.value = []

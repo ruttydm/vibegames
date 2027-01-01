@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ACHIEVEMENTS } from '~/utils/achievements'
 import { playerRange, seats } from '~/composables/useGames'
 import { publicPath, type Matches } from '~/utils/matches'
 
@@ -118,6 +119,7 @@ useHead({
     })
   }]
 })
+const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
 </script>
 
 <template>
@@ -203,6 +205,10 @@ useHead({
             <span class="sticks"><MatchStick v-for="i in game.maxPlayers || 1" :key="i" /></span>
             <p><b>{{ playerRange(game) }}</b><br>{{ game.company }}</p>
           </div>
+          <template v-if="feats.length">
+            <h2 class="feats">{{ feats.length > 1 ? 'Achievements' : 'Achievement' }}</h2>
+            <p v-for="one in feats" :key="one.id"><b>{{ one.name }}.</b> {{ one.how.replace(/^[^:]+: (.)/, (_, letter) => letter.toUpperCase()) }}</p>
+          </template>
           <template v-if="online && seats(game, 2)">
             <CodeForm class="join" :example="examples[slug]" />
           </template>
@@ -285,6 +291,9 @@ dl > div:last-child {
   display: flex;
   align-items: center;
   gap: 24px;
+}
+.inside .feats {
+  margin: 34px 0 10px;
 }
 .contents b {
   font-size: 22px;
