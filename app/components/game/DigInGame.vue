@@ -361,7 +361,7 @@ function record() {
   if (!game || tv) return
   const fresh = bank(game, banked)
   news.push(...fresh)
-  if (fresh.length) tell(`In your notebook: ${fresh.slice(0, 3).join(', ')}${fresh.length > 3 ? ' and more' : ''}.`)
+  if (fresh.length) tell(`In your notebook: ${fresh[0]}${fresh.length > 1 ? `, and ${fresh.length - 1} more` : ''}.`)
 }
 /** Alone, a stay can go on another day. */
 function store() {
@@ -714,8 +714,8 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
       <canvas v-if="wide || tv" ref="small" class="chart" width="96" height="96" role="img" aria-label="Map" />
 
       <div v-if="banner && !choosing" :key="banner.id" class="banner" :class="{ bad: banner.bad }" role="status"><b>{{ banner.title }}</b><span>{{ banner.text }}</span></div>
-      <p v-if="line && playing && !choosing && !away && !behind && (!panel || (panel === 'night' && wide))" class="line letter" role="status">{{ line }}</p>
-      <p v-if="desk.down && playing && !tv" class="downed">{{ desk.crew.length > 1 ? 'You are down. Crawl to somebody.' : 'You are down. The dog is coming.' }}</p>
+      <p v-if="line && playing && !choosing && !away && !behind && (!panel || (panel === 'night' && wide))" class="words letter" role="status">{{ line }}</p>
+      <p v-if="desk.down && playing && !tv" class="downed"><b>You are down</b>{{ desk.crew.length > 1 ? 'Crawl to a friend: whoever stands next to you pulls you up.' : 'Hold on, the dog is coming. It does this once a night.' }}</p>
 
       <template v-if="!tv && playing">
         <div class="base">

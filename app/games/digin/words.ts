@@ -41,7 +41,6 @@ export function tip(game: Dig, me: number, touch: boolean): [id: string, text: s
     ['walk', !day && game.night === 1 && game.since > 8, touch ? 'Left thumb walks. Right thumb aims, or let go and you aim at the nearest.' : 'Walk with WASD or the arrows. Point with the mouse. Your guns fire by themselves.'],
     ['teeth', game.teeth.length > 0 && !day, 'They drop teeth. Pick up enough and you get a card.'],
     ['light', !day && game.night === 1 && !game.lit[game.at(c.x, c.y)] && near, 'Stay near the lamp. In its light you see them coming.'],
-    ['down', c.down, game.crew.length > 1 ? 'You are down. Crawl to a friend: whoever stands next to you pulls you up.' : 'You are down. Hold on, the dog is coming. It does this once a night.'],
     ['day', day && game.night === 2, game.ground[game.at(c.x, c.y)] === CONCRETE ? 'Morning. The footprints show where they come from tonight. Concrete here: build walls.' : 'Morning. The footprints show where they come from tonight. Open Build and draw a ditch across them.'],
     ['near', day && planned && game.since > 60, 'Whatever you drew gets made while you stand near it. No need to press anything.'],
     ['stakes', day && (game.counts.dug ?? 0) > 3 && game.stock[WOOD]! > 3, 'They climb out of an empty ditch. Put stakes in it, and build a fence behind.'],
@@ -84,6 +83,7 @@ export function ending(game: Dig): { title: string; text: string } {
   const nights = game.night - (game.phase === 'over' ? 1 : 0), many = nights === 1 ? 'one night' : `${nights} nights`
   if (game.won && !game.lost) return { title: 'The ground is yours', text: 'The last grave is closed and the Landlord is under it. New ones will open, if you like it here.' }
   if (game.won) return { title: `${nights} nights`, text: 'You beat the Landlord, and stayed anyway. Nobody can say you didn’t know.' }
+  if (game.last) return { title: 'So close', text: `After ${many} every grave was shut. Only the Landlord was still standing.` }
   if (!nights) return { title: 'So soon', text: 'You did not see the sun come up. Stay near the lamp, and keep moving.' }
   return {
     title: nights > 9 ? `${nights} nights!` : `You lasted ${many}`,

@@ -138,7 +138,7 @@ li .push:disabled {
   gap: 2px;
 }
 b {
-  font: 700 22px/1.1 var(--font-display);
+  font: 400 25px/1.1 var(--font-label);
 }
 em {
   margin-left: 8px;

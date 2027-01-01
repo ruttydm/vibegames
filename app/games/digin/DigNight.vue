@@ -49,7 +49,7 @@ header {
 }
 h2 {
   color: var(--px-gold);
-  font-size: 30px;
+  font: 400 34px/1 var(--font-label);
 }
 header p {
   flex: 1;
@@ -115,7 +115,7 @@ em {
 }
 h3 {
   margin-top: 6px;
-  font-size: 23px;
+  font: 400 26px/1.1 var(--font-label);
 }
 .two {
   display: grid;
@@ -139,7 +139,7 @@ h3 {
 .two b,
 .bell b {
   display: block;
-  font: 700 22px/1.1 var(--font-display);
+  font: 400 25px/1.1 var(--font-label);
 }
 .bell {
   display: flex;

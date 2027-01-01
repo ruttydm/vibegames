@@ -107,7 +107,7 @@ small {
   font-size: 18px;
 }
 b {
-  font: 700 25px/1.05 var(--font-display);
+  font: 400 28px/1.05 var(--font-label);
 }
 .words span {
   font-size: 21px;

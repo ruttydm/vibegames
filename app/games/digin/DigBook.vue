@@ -81,6 +81,9 @@ li {
 .shut .art img {
   filter: brightness(0) opacity(0.55);
 }
+h3 {
+  font: 400 26px/1 var(--font-label);
+}
 .shut h3 {
   color: var(--px-dim);
 }

@@ -30,7 +30,7 @@ function pick(i: number) {
     <div class="den">
       <section class="plans panel" aria-label="Before the night">
         <h2 v-if="away">Getting you back into your night…</h2>
-        <BattleLobby v-else-if="room" :room="room" slug="digin" title="Dig In" :left="left" :inks="room.people.map((_, i) => COAT[i % 4]![0])" rule="You are all on the same side. Close every grave to win. There is no clock." />
+        <BattleLobby v-else-if="room" :room="room" slug="digin" title="Dig In" :left="left" :inks="room.people.map((_, i) => COAT[i % 4]![0])" :rule="`You are all on the same side. Close every grave to win. ${open ? 'The days are short here.' : 'There is no clock.'}`" />
         <template v-else>
           <h2>It gets dark early here</h2>
           <p class="tip">At night they come up, and your guns fire by themselves. By day you dig, build and mend, for as long as you like. Close every grave, and the field is yours.</p>
@@ -63,8 +63,8 @@ function pick(i: number) {
               </div>
               <p class="tip">{{ LEVELS[setup.hard]!.about }}</p>
             </fieldset>
+            <div v-if="hosting" class="main"><Button size="lg" icon="mdi:play" :disabled="(room && total < 2) || room?.running" @click="emit('start')">Dig in</Button></div>
             <div class="go">
-              <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="(room && total < 2) || room?.running" @click="emit('start')">Dig in</Button>
               <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="emit('create')">{{ opening ? 'Opening room…' : 'Play with friends' }}</Button>
               <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="emit('createTv')">Laptop and TV</Button>
               <Button v-if="!room" variant="line" icon="mdi:account-group" :disabled="opening" @click="emit('join')">Dig in with strangers</Button>
@@ -127,7 +127,7 @@ h2 {
 }
 legend {
   margin-bottom: 8px;
-  font: 700 23px/1.1 var(--font-display);
+  font: 400 26px/1.1 var(--font-label);
   text-shadow: 0 3px 0 var(--px-ink);
 }
 .carry {
@@ -140,7 +140,7 @@ legend {
 }
 .carry b {
   display: block;
-  font: 700 25px/1.1 var(--font-display);
+  font: 400 28px/1.1 var(--font-label);
 }
 .faces {
   display: grid;
@@ -171,7 +171,7 @@ legend {
 .about b {
   display: block;
   color: var(--px-paper);
-  font: 700 22px/1.2 var(--font-display);
+  font: 400 25px/1.2 var(--font-label);
 }
 .chips {
   display: flex;
@@ -213,10 +213,20 @@ legend {
   outline: 3px solid var(--px-gold);
   outline-offset: 2px;
 }
+/* Always in sight, however long the rest is */
+.main {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  margin-top: 12px;
+  padding-block: 8px;
+  background: var(--px-panel);
+}
 .go {
   display: grid;
   gap: 6px;
-  margin: 20px 0 10px;
+  margin-bottom: 10px;
 }
 .book {
   display: flex;
@@ -262,7 +272,7 @@ legend {
 }
 .places b {
   margin-top: 8px;
-  font: 700 23px/1.1 var(--font-display);
+  font: 400 26px/1.1 var(--font-label);
 }
 .places small {
   color: var(--px-dim);
