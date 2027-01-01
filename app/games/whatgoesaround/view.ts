@@ -565,7 +565,7 @@ export class Chart {
     }
     if (!this.seen(at, 30 * u)) return at
     const lead = fleet.crew.raider ? 'raider' : fleet.crew.lander ? 'lander' : 'tug', z = u * (1.05 + Math.min(0.5, heads(fleet.crew) * 0.04)) * big
-    const waits = fleet.who === you && fleet.at && mine?.fleets[fleet.id]?.next
+    const waits = fleet.who === you && fleet.at && (mine?.fleets[fleet.id]?.next || (fleet.strike && t < fleet.strike.burn))
     if (chosen?.fleet === fleet.id || waits) {
       ctx.strokeStyle = waits ? SUL : TEXT
       ctx.lineWidth = 2 * u

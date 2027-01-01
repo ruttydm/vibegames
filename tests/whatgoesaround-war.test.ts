@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { Orrery, type Fleet, type OrbitMine } from '../app/games/whatgoesaround/engine'
+import { Orrery, type Fleet } from '../app/games/whatgoesaround/engine'
 import { boostOf, HURRY, MOST, nobody, range, tankOf, type Crew } from '../app/games/whatgoesaround/rules'
-import { Pilot, type Draft } from '../app/games/whatgoesaround/plan'
+import { Pilot, reveal, type Draft } from '../app/games/whatgoesaround/plan'
 import { best, column } from '../app/games/whatgoesaround/trip'
 
 const dice = (s: number) => () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648)
@@ -81,19 +81,169 @@ describe('a war', () => {
     expect(new Set(homes.map(({ places }) => JSON.stringify(places))).size).toBe(1)
   })
 
+  // What everybody else hears: the public view, and what the other player gets for themselves
+  const heard = (game: Orrery) => JSON.stringify([game.view, game.mine(1)])
+  const late = (found: { leave: number; fly: number }, wait: number) => ({ leave: found.leave + wait, arrive: found.leave + wait + found.fly })
+
+  test('an order changes nothing for the others, and neither does calling it off', () => {
+    const { game, home, order, gift } = war(), from = home(0).key
+    gift(0, from, { raider: 3, lander: 2, tug: 1 })
+    const before = heard(game), all = game.pool(0, from)!.crew
+    for (const [crew, boost] of [[{ raider: 1, lander: 0, tug: 0 }, false], [{ raider: 1, lander: 1, tug: 0 }, true], [{ raider: 2, lander: 2, tug: 1 }, false]] as const) {
+      // Whatever can be paid and leaves in half a minute
+      const found = game.view.worlds.filter(({ key }) => key !== from).flatMap(({ key }) => column({ from: { spot: home(0) }, to: { spot: game.world(key)! }, end: 'brake' }, game.at + 30, 40).map(option => ({ ...option, key }))).sort((a, b) => a.total - b.total)[0]!
+      expect(order(0, { send: { from, crew, to: { world: found.key }, leave: found.leave, arrive: found.leave + found.fly, end: 'brake', boost } })).toBe(true)
+      expect(heard(game)).toBe(before)
+    }
+    const mine = game.mine(0)!
+    expect(mine.waits.map(({ crew }) => crew.raider)).toEqual([1, 1, 2])
+    expect(game.free(game.pool(0, from)!)).toEqual({ raider: all.raider - 4, lander: all.lander - 3, tug: 0 })
+    // Their owner sees the same ships in groups.
+    const own = reveal(game.view, mine, 0).fleets.filter(({ who }) => who === 0)
+    expect(own.reduce((sum, { crew }) => sum + crew.raider, 0)).toBe(all.raider)
+    expect(reveal(game.view, game.mine(1), 1)).toBe(game.view)
+    // Ships with an order can't get another one, and nobody else can call it off.
+    expect(order(0, { send: { from, crew: { raider: 1, lander: 0, tug: 0 }, to: { world: 'cinder' }, leave: 30, arrive: 90, end: 'brake' } })).toBe(false)
+    expect(order(1, { cancel: mine.waits[0]!.id })).toBe(false)
+    for (const { id } of mine.waits) {
+      expect(order(0, { cancel: id })).toBe(true)
+      expect(heard(game)).toBe(before)
+    }
+    expect(game.mine(0)!.waits).toEqual([])
+    expect(game.free(game.pool(0, from)!)).toEqual(all)
+  })
+
+  /** Two wars with the same luck. In one of them player 0 gives secret orders. */
+  function twins(seed: number, setup: (one: ReturnType<typeof war>) => void) {
+    const pair = [war(['Ann', 'Bo'], seed), war(['Ann', 'Bo'], seed)] as const
+    for (const one of pair) setup(one)
+    expect(heard(pair[0].game)).toBe(heard(pair[1].game))
+    const same = (seconds: number) => {
+      for (let i = 0; i < seconds * 2; i++) {
+        for (const one of pair) one.run(0.5)
+        expect(heard(pair[0].game)).toBe(heard(pair[1].game))
+      }
+    }
+    return { plans: pair[0], plain: pair[1], same }
+  }
+
+  test('until the burn the war looks the same as one without a plan: through a yard, a fight, losses and a plan called off', () => {
+    for (let seed = 1; seed < 7; seed++) {
+      const { plans, plain, same } = twins(seed, ({ game, home, order, gift }) => {
+        gift(0, home(0).key, { raider: 7, lander: 5, tug: 1 })
+        gift(1, home(0).key, { raider: 5, lander: 1 })
+        game.purses.get(0)!.metal = 900
+        for (let i = 0; i < 3; i++) order(0, { make: 'raider', world: home(0).key })
+      })
+      const { game, home, order, way } = plans, from = home(0).key, found = way(from, home(1).key)
+      const send = (crew: Partial<Crew>, wait: number) => order(0, { send: { from, crew: { ...nobody(), ...crew }, to: { world: home(1).key }, ...late(found, wait), end: 'brake', boost: true } })
+      if (!send({ raider: 4, lander: 2 }, 30) && !send({ raider: 4, lander: 2 }, 0)) throw new Error('no way')
+      send({ raider: 3, lander: 3 }, 0)
+      const first = Math.min(...game.mine(0)!.waits.map(({ since }) => since))
+      same(Math.max(0, Math.min(12, Math.floor(first - game.at - 2))))
+      const [wait] = game.mine(0)!.waits
+      if (wait) order(0, { cancel: wait.id })
+      same(Math.max(0, Math.min(30, Math.floor(first - game.at - 2))))
+      // No ship got lost in the books.
+      const mine = game.mine(0)!, pool = game.pool(0, from)
+      for (const ship of ['raider', 'lander', 'tug'] as const) {
+        expect(mine.waits.reduce((sum, { crew }) => sum + crew[ship], 0)).toBeLessThanOrEqual(pool?.crew[ship] ?? 0)
+      }
+      expect(plain.game.mine(0)!.waits).toEqual([])
+    }
+  })
+
+  test('all your ships may wait to leave, and new ones from the yard still look the same', () => {
+    const { plans, same } = twins(4, ({ game, home, order }) => {
+      game.purses.get(0)!.metal = 900
+      order(0, { make: 'raider', world: home(0).key })
+    })
+    const { game, run, home, order } = plans, from = home(0).key, id = game.pool(0, from)!.id
+    const found = game.view.worlds.filter(({ key }) => key !== from).flatMap(({ key }) => column({ from: { spot: home(0) }, to: { spot: game.world(key)! }, end: 'brake' }, game.at + 45, 40).map(option => ({ ...option, key }))).sort((a, b) => a.total - b.total)[0]!
+    expect(order(0, { send: { from, crew: game.pool(0, from)!.crew, to: { world: found.key }, leave: found.leave, arrive: found.leave + found.fly, end: 'brake' } })).toBe(true)
+    same(43)
+    expect(game.pool(0, from)).toMatchObject({ id, crew: { raider: 2, lander: 1 } })
+    run(4)
+    expect(game.pool(0, from)).toMatchObject({ id, crew: { raider: 1, lander: 0 } })
+    const gone = game.view.fleets.find(({ who, arc }) => who === 0 && arc)!
+    expect(gone).toMatchObject({ crew: { raider: 1, lander: 1 }, near: { world: found.key } })
+    expect(game.mine(0)!.fleets[gone.id]!.was).toBeLessThan(0)
+  })
+
+  test('a plan that fails is only news for its owner', () => {
+    const { plans, same } = twins(2, ({ gift, home }) => void gift(0, home(0).key, { raider: 2 }))
+    const { game, home, order, way } = plans, found = way(home(0).key, 'cinder')
+    expect(order(0, { send: { from: home(0).key, crew: { raider: 2, lander: 0, tug: 0 }, to: { world: 'cinder' }, leave: Math.max(found.leave, game.at + 2), arrive: found.leave + found.fly, end: 'brake' } })).toBe(true)
+    const [group] = game.secrets.get(game.pool(0, home(0).key)!.id)!.groups!
+    group!.next!.total = 99
+    same(Math.ceil(found.leave - game.at) + 3)
+    expect(game.mine(0)!.waits).toEqual([])
+    expect(game.mine(0)!.notes.at(-1)).toMatchObject({ what: 'missed', who: 0 })
+  })
+
+  test('a new course for a fleet that flies, and what somebody learned, are secrets too', () => {
+    const { plans, same } = twins(3, ({ game, run, home, order, gift, way }) => {
+      home(1).who = 1
+      gift(1, home(1).key, {})
+      gift(0, home(0).key, { raider: 2 })
+      const found = way(home(0).key, 'cinder')
+      order(0, { send: { from: home(0).key, crew: { raider: 2, lander: 0, tug: 0 }, to: { world: 'cinder' }, leave: Math.max(found.leave, game.at + 1), arrive: found.leave + found.fly, end: 'brake' } })
+      run(found.leave - game.at + 5)
+    })
+    const { game, order } = plans, fleet = game.view.fleets.find(({ who, arc }) => who === 0 && arc)!
+    game.secret(fleet).tank.fuel = 1e3
+    const purse = game.purses.get(0)!
+    purse.learning = { tech: 'guns', done: game.at + 3 }
+    const ways = game.view.worlds.flatMap(({ key }) => column({ from: { arc: fleet.arc! }, to: { spot: game.world(key)! }, end: 'brake' }, game.at + 12, 20).map(option => ({ ...option, key })))
+    expect(ways.some(({ key, leave, fly }) => order(0, { send: { from: fleet.id, to: { world: key }, leave, arrive: leave + fly, end: 'brake' } }))).toBe(true)
+    expect(game.mine(0)!.fleets[fleet.id]!.next).toBeDefined()
+    same(10)
+    expect(purse.tech.guns).toBe(1)
+    expect(game.mine(0)!.notes.at(-1)).toMatchObject({ what: 'learned', kind: 'guns' })
+  })
+
+  test('nobody sees a dive coming before it burns', () => {
+    let dived = 0
+    for (let seed = 1; seed < 9; seed++) {
+      const { plans, same } = twins(seed, ({ game, run, home, order, gift, way }) => {
+        gift(0, home(0).key, { raider: 4, lander: 1 })
+        gift(1, home(1).key, { raider: 3, lander: 1 })
+        const found = way(home(1).key, home(0).key), crew = { raider: 3, lander: 1, tug: 0 }
+        order(1, { send: { from: home(1).key, crew, to: { world: home(0).key }, leave: found.leave, arrive: found.leave + found.fly, end: 'brake' } })
+        run(found.leave + found.fly - 35 - game.at)
+      })
+      const { game, run, home, order } = plans, enemy = game.view.fleets.find(({ who, near }) => who === 1 && near?.world === home(0).key)
+      const before = heard(game)
+      if (!enemy || !order(0, { strike: enemy.id, world: home(0).key })) continue
+      dived++
+      expect(heard(game)).toBe(before)
+      const [wait] = game.mine(0)!.waits, { burn, meet } = wait!.strike!
+      // It can be called off, and ordered again.
+      expect(order(0, { cancel: wait!.id })).toBe(true)
+      expect(order(0, { strike: enemy.id, world: home(0).key })).toBe(true)
+      same(Math.floor((burn - game.at) * 2) / 2 - 0.5)
+      expect(JSON.stringify(game.view)).not.toContain('"strike"')
+      run(burn - game.at + 0.1)
+      expect(game.view.fleets.find(({ strike }) => strike)).toMatchObject({ who: 0, strike: { enemy: enemy.id } })
+      run(meet - game.at + 0.5)
+      expect(game.view.news.some(({ what, who }) => what === 'salvo' && who === 0)).toBe(true)
+    }
+    expect(dived).toBeGreaterThan(1)
+  })
+
   test('the plan of a fleet stays a secret until it burns', () => {
     const { game, run, home, order, gift, way } = war()
     const from = home(0).key, to = home(1).key
     gift(0, from, { raider: 3 })
     const found = way(from, to)
     expect(order(0, { send: { from, crew: { raider: 3, lander: 0, tug: 0 }, to: { world: to }, leave: game.at + 30, arrive: game.at + 30 + found.fly * 1.2, end: 'brake' } }) || order(0, { send: { from, crew: { raider: 3, lander: 0, tug: 0 }, to: { world: to }, leave: found.leave, arrive: found.leave + found.fly, end: 'brake' } })).toBe(true)
-    const fleet = game.view.fleets.find(({ id }) => (game.mine(0) as OrbitMine).fleets[id]?.next)!
+    const [wait] = game.mine(0)!.waits
     expect(JSON.stringify(game.view)).not.toContain('"next"')
-    expect(fleet.near).toBeUndefined()
-    expect(game.mine(1)!.fleets[fleet.id]).toBeUndefined()
-    run((game.mine(0)!.fleets[fleet.id]!.next!.leave - game.at) + 1)
+    expect(game.fleet(wait!.id)).toBeUndefined()
+    expect(game.mine(1)!.fleets[wait!.id]).toBeUndefined()
+    run((game.mine(0)!.fleets[wait!.id]!.next!.leave - game.at) + 1)
     // Once it coasts, everybody can see where it goes.
-    expect(game.fleet(fleet.id)!.near?.world).toBe(to)
+    expect(game.view.fleets.find(({ who, arc }) => who === 0 && arc)!.near?.world).toBe(to)
     expect(JSON.stringify(game.view)).not.toMatch(/"(tank|course|range)"/)
   })
 
@@ -236,8 +386,7 @@ describe('a war', () => {
     const found = way(from, 'cinder'), had = [purse.metal, purse.fuel]
     expect(order(0, { send: { from, crew, to: { world: 'cinder' }, leave: found.leave + 40, arrive: found.leave + 40 + found.fly, end: 'brake', boost: true } }) || order(0, { send: { from, crew, to: { world: 'cinder' }, leave: Math.max(game.at + 1, found.leave), arrive: found.leave + found.fly, end: 'brake', boost: true } })).toBe(true)
     expect(purse.metal).toBe(had[0]! - boostOf(crew).metal)
-    const fleet = game.view.fleets.find(({ id }) => game.mine(0)!.fleets[id]?.next)!
-    expect(order(0, { cancel: fleet.id })).toBe(true)
+    expect(order(0, { cancel: game.mine(0)!.waits[0]!.id })).toBe(true)
     expect(purse.metal).toBeCloseTo(had[0]!, 5)
     expect(purse.fuel).toBeCloseTo(had[1]!, 5)
   })
@@ -251,14 +400,14 @@ describe('a plan', () => {
       gift(0, from, crew)
       for (const how of ['cheap', 'fast'] as const) {
         const draft: Draft = { from, to: { world: 'cinder' }, crew: { ...nobody(), raider: 1 }, how, leave: 0, arrive: 0, air: false, boost: false, cross: false, tow: false, aside: false }
-        const deal = pilot.deal(draft, game.view, game.mine(0)!, 0, game.at)!
+        const mine = game.mine(0)!, view = reveal(game.view, mine, 0), deal = pilot.deal(draft, view, mine, 0, game.at)!
         expect(deal.trouble).toBeUndefined()
         expect(deal.trip!.total).toBeLessThan(deal.range)
         expect(deal.open.some(([a, b]) => a - 3 <= draft.arrive && b + 3 >= draft.arrive)).toBe(true)
         // A second later it is still the same plan.
         const was = { ...draft }
         if (draft.leave > game.at + 3) {
-          pilot.deal(draft, game.view, game.mine(0)!, 0, game.at + 1)
+          pilot.deal(draft, view, mine, 0, game.at + 1)
           expect(draft).toEqual(was)
         }
         expect(order(0, pilot.order(draft))).toBe(true)

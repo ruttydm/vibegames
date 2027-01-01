@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import CrewLine from '~/games/whatgoesaround/CrewLine.vue'
 import type { Fleet, Goal, News, OrbitMine, OrbitView, World } from '~/games/whatgoesaround/engine'
 import PlanPanel from '~/games/whatgoesaround/PlanPanel.vue'
-import { aim, crewFor, crossing, Pilot, poolOf, type Deal, type Draft } from '~/games/whatgoesaround/plan'
+import { aim, crewFor, crossing, Pilot, poolOf, reveal, type Deal, type Draft } from '~/games/whatgoesaround/plan'
 import { heads, INKS, LEVELS, nobody, PLAYERS, TECH, WILDINK, worldName, type Crew, type Pace, type Tech } from '~/games/whatgoesaround/rules'
 import type { Trip } from '~/games/whatgoesaround/trip'
 import { Chart, type Mark, type Plan } from '~/games/whatgoesaround/view'
@@ -15,7 +15,10 @@ const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, problem, lost, opening, code, create, join, resume, send, serverTime } = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround')
+const { view: told, mine, you, tv, leading, problem, lost, opening, code, create, join, resume, send, serverTime } = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround')
+
+/** What everybody hears, with my own plans in it */
+const view = computed(() => told.value && reveal(told.value, mine.value, you.value))
 
 const asking = ref(false)
 const name = ref('')
@@ -172,12 +175,15 @@ const fleet = computed(() => view.value?.fleets.find(({ id }) => id === chosen.v
 const rock = computed(() => view.value?.rocks.find(({ id }) => id === chosen.value?.rock))
 /** What it is, without the fleets that merged or the rocks that are gone */
 watch([world, fleet, rock], () => {
+  // A group that leaves gets a number that everybody knows.
+  const gone = chosen.value?.fleet, now = !fleet.value && gone !== undefined && gone < 0 && Object.entries(mine.value?.fleets ?? {}).find(([, { was }]) => was === gone)
+  if (now) chosen.value = { fleet: Number(now[0]) }
   if (chosen.value && !world.value && !fleet.value && !rock.value) chosen.value = undefined
 })
 const myWorlds = computed(() => view.value?.worlds.filter(({ who }) => who === you.value) ?? [])
 const myFleets = computed(() => view.value?.fleets.filter(({ who }) => who === you.value) ?? [])
 const ships = computed(() => myFleets.value.reduce((sum, { crew }) => sum + heads(crew), 0) + Object.values(mine.value?.yards ?? {}).reduce((sum, list) => sum + list.length, 0))
-const flying = computed(() => myFleets.value.filter(({ id, arc }) => arc || mine.value?.fleets[id]?.next))
+const flying = computed(() => myFleets.value.filter(({ id, arc, strike }) => arc || strike || mine.value?.fleets[id]?.next))
 const bases = computed(() => view.value && mine.value ? view.value.worlds.flatMap(({ key }) => {
   const pool = poolOf(view.value!, mine.value!, you.value, key)
   return pool && key !== draft.value?.to.world ? [{ key, crew: pool.crew }] : []
@@ -300,7 +306,8 @@ const heading = (other: Fleet) => {
   return near.world ? `Reaches ${worldName(near.world)} in ${clock(near.t - t.value)}` : `Meets ${near.rock !== undefined ? 'a rock' : 'ships'} in ${clock(near.t - t.value)}`
 }
 const course = (id: number) => {
-  const own = mine.value?.fleets[id], next = own?.next ?? own?.course
+  const own = mine.value?.fleets[id], next = own?.next ?? own?.course, dive = myFleets.value.find(other => other.id === id)?.strike
+  if (dive) return dive.burn > t.value ? `Dives in ${clock(dive.burn - t.value)}` : 'Dives'
   if (!next) return 'No orders'
   const to = next.to.world ? worldName(next.to.world) : next.to.rock !== undefined ? 'a rock' : 'a fleet'
   return own!.next ? `To ${to}, leaves in ${clock(own!.next.leave - t.value)}` : `To ${to}, in ${clock(next.settled - t.value)}`
@@ -350,7 +357,7 @@ function report({ what, who: id, world: key, other, count = 0, kind, t: at }: Ne
       void playSfx('orbit.rock')
     }
   } else if (what === 'aside' && (by || tv.value)) say(`${who(id)} pushed a rock away from ${place}`, color)
-  else if (what === 'missed' && by) say(key ? `Your ships at ${place} had too little fuel to leave` : 'Your ships found nothing there', color, true)
+  else if (what === 'missed' && by) say(key ? `Your ships at ${place} had too little fuel to leave` : count ? 'Your fleet had too little fuel for that burn' : 'Your ships found nothing there', color, true)
   else if (what === 'out') say(`${who(id)} ${by ? 'are' : 'is'} out`, color)
 }
 watch(view, (now, before) => {
@@ -361,6 +368,9 @@ watch(view, (now, before) => {
     heard = news.n
     report(news)
   }
+})
+watch(mine, (now, before) => {
+  for (const note of now?.notes ?? []) if (before && note.n > (before.notes.at(-1)?.n ?? 0) && phase.value === 'play') report(note)
 })
 const dangers = computed(() => threats.value.map(({ mark }) => `${mark.fleet ?? ''}/${mark.rock ?? ''}`).join())
 watch(dangers, (now, before) => {
@@ -532,7 +542,7 @@ onBeforeUnmount(() => {
         <section class="how">
           <h3>What goes up</h3>
           <ul>
-            <li><b>Everything follows its orbit.</b> Once a fleet has burned, everybody can see where it goes. Until then it’s your secret.</li>
+            <li><b>Everything follows its orbit.</b> Once a fleet has burned, everybody can see where it goes. Until then nobody sees which ships you picked, or when they leave.</li>
             <li><b>Wait for the window.</b> The same trip costs three times as much on the wrong day. The yellow bars show the price.</li>
             <li><b>Landers take worlds.</b> One for every guard, and one more. Raiders keep them alive.</li>
             <li><b>Rocks come back.</b> A rock that misses stays in orbit, and somebody else can push it.</li>
@@ -621,10 +631,10 @@ onBeforeUnmount(() => {
           </header>
           <p class="big"><CrewLine :crew="fleet.crew" :ink="ink(fleet.who)" /></p>
           <template v-if="fleet.who === you">
-            <p>{{ fleet.at && !secret?.next ? heading(fleet) : course(fleet.id) }}<template v-if="secret">, {{ secret.range.toFixed(2) }} km/s of fuel left</template>.</p>
+            <p>{{ fleet.at && !secret?.next && !fleet.strike ? heading(fleet) : course(fleet.id) }}<template v-if="secret">, {{ secret.range.toFixed(2) }} km/s of fuel left</template>.</p>
             <p v-if="fleet.rock !== undefined" class="dim">They hold a rock.</p>
             <div class="row">
-              <Button v-if="secret?.next" variant="line" icon="mdi:close" @click="order({ cancel: fleet.id })">Call it off</Button>
+              <Button v-if="secret?.next || (fleet.strike && fleet.strike.burn > t)" variant="line" icon="mdi:close" @click="order({ cancel: fleet.id })">Call it off</Button>
               <Button v-if="fleet.rock !== undefined && view.rocks.find(({ id }) => id === fleet!.rock)?.hit" icon="mdi:arrow-decision" @click="order({ aside: fleet.id })">Push it aside</Button>
               <Button v-if="fleet.arc" :variant="fleet.rock === undefined ? 'solid' : 'line'" icon="mdi:sign-direction" @click="aiming = { fleet: fleet.id }">{{ fleet.rock !== undefined ? 'Throw it at a world' : 'Change course' }}</Button>
               <Button v-else-if="fleet.at && !secret?.next && !fleet.air && !fleet.strike" icon="mdi:rocket-launch" @click="aiming = { world: fleet.at }">Send ships</Button>
@@ -634,7 +644,7 @@ onBeforeUnmount(() => {
             <p>{{ heading(fleet) }}</p>
             <template v-if="foe(fleet.who) && plays">
               <template v-if="strike">
-                <p class="dim">Your {{ strike.guns }} {{ strike.guns === 1 ? 'raider' : 'raiders' }} can dive and cut through them with {{ strike.closing.toFixed(1) }} km/s, just before they arrive. They shoot back, but less.</p>
+                <p class="dim">Your {{ strike.guns }} {{ strike.guns === 1 ? 'raider' : 'raiders' }} can dive and cut through them with {{ strike.closing.toFixed(1) }} km/s, just before they arrive. They shoot back, but less. Nobody sees it until your engines burn.</p>
                 <Button icon="mdi:sword-cross" @click="order({ strike: fleet.id, world: fleet.near!.world })">Cross them</Button>
               </template>
               <p v-else-if="threats.some(({ mark }) => mark.fleet === fleet!.id)" class="dim">{{ poolOf(view, mine!, you, fleet.near!.world!)?.crew.raider ? `Your raiders over ${worldName(fleet.near!.world!)} have no way to cross them. The sooner you order it, the more often it works.` : `Raiders over ${worldName(fleet.near!.world!)} could cross them, but you have none there.` }}</p>

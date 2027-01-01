@@ -1,6 +1,6 @@
 import type { Fleet, Goal, OrbitMine, OrbitView } from './engine'
 import { CLOCK } from './orbit'
-import { BOOST, boostOf, dryOf, heads, HEAVY, nobody, range, SLING, tankOf, type Crew, type Tank } from './rules'
+import { BOOST, boostOf, dryOf, heads, HEAVY, nobody, range, SHIPS, SLING, tankOf, type Crew, type Tank } from './rules'
 import { along, best, column, detour, strike, trip, type End, type Option, type Place, type Trip, type Trouble } from './trip'
 import { BODIES, worldAt } from './worlds'
 
@@ -42,6 +42,17 @@ export const STEP = 5, AHEAD = 48
 const SPARE = 0.985
 const SWING = 'bellow'
 
+/** The war as one player knows it: their ships with an order are groups of their own, which the others can't see. */
+export function reveal(view: OrbitView, mine: OrbitMine | undefined, you: number): OrbitView {
+  if (!mine?.waits.length) return view
+  const fleets = view.fleets.flatMap((fleet) => {
+    if (fleet.who !== you || !fleet.at || fleet.air || fleet.strike) return [fleet]
+    const crew = { ...fleet.crew }
+    for (const wait of mine.waits) if (wait.at === fleet.at) for (const ship of SHIPS) crew[ship] -= wait.crew[ship]
+    return heads(crew) ? [{ ...fleet, crew }] : []
+  })
+  return { ...view, fleets: [...fleets, ...mine.waits] }
+}
 export const poolOf = (view: OrbitView, mine: OrbitMine, you: number, key: string) => view.fleets.find(fleet => fleet.who === you && fleet.at === key && !fleet.strike && !fleet.air && !mine.fleets[fleet.id]?.next)
 export const canSwing = ({ from, to }: Draft) => from !== SWING && to.world !== SWING && to.world !== undefined
 
@@ -193,7 +204,8 @@ export function crossing(view: OrbitView, mine: OrbitMine, you: number, enemy: F
   if (!pool?.crew.raider || !secret) return undefined
   const s = along(arc, near.t), w = worldAt(view.worlds.find(({ key }) => key === near.world)!, near.t), { mu, park } = BODIES[near.world]!
   const found = strike(near.world, s.vx - w.vx, s.vy - w.vy, pool.angle + Math.sqrt(mu / park ** 3) * CLOCK * (near.t - pool.since), t + 0.6 - near.t)
-  return found && found.cost < secret.range ? { ...found, guns: pool.crew.raider } : undefined
+  const guns: Crew = { ...nobody(), raider: pool.crew.raider }, reach = range(guns, { fuel: secret.tank.fuel * tankOf(guns) / tankOf(pool.crew) }, mine.tech.engines)
+  return found && found.cost < reach * SPARE ? { ...found, guns: pool.crew.raider } : undefined
 }
 
 /** Who should go, when somebody asks for a journey there */

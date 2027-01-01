@@ -145,7 +145,26 @@ async function orbits() {
     assert.ok(Object.values(built.mine.fleets).every(({ next, course }) => !next && !course))
     const seen = await until(bo, ({ view }) => view.worlds.find(world => world.key === key).places[3])
     assert.ok(Object.keys(seen.mine.fleets).every(id => seen.view.fleets.find(fleet => fleet.id === Number(id)).who !== you))
-    console.log('What Goes Around builds a mine, refuses a trip without fuel and keeps plans secret.')
+    // A trip that is accepted: this test can't work out orbits, so it tries a few with an extra tank until the only lander has an order.
+    const before = seen.view.fleets, pool = before.find(({ who, at }) => who === you && at === key), leave = built.view.clock.t + (built.now - built.view.clock.at) / 1000 + 9
+    for (const [world, fly] of [['nib', 130], ['tuck', 130], ['ochre', 80], ['bellow', 160], ['nib', 200], ['ochre', 100], ['tuck', 200]]) {
+      if (world !== key) ann.send({ send: { from: key, crew: { raider: 0, lander: 1, tug: 0 }, to: { world }, leave, arrive: leave + fly, end: 'brake', boost: true }, serial })
+    }
+    const { mine: { waits: [wait] } } = await until(ann, ({ mine }) => mine.waits.length)
+    assert.deepEqual([wait.crew.lander, wait.since], [1, leave])
+    // The others see all ships in their old place, until the engines burn.
+    const time = ({ view: { clock }, now }) => clock.t + (now - clock.at) / 1000 * clock.rate
+    for (;;) {
+      const next = await bo.read()
+      if (time(next) >= leave) break
+      assert.deepEqual(next.view.fleets, before)
+      assert.deepEqual([next.mine.waits, next.mine.notes], [[], []])
+      assert.ok(!JSON.stringify(next).includes(String(leave)))
+    }
+    const { view: { fleets } } = await until(bo, ({ view }) => view.fleets.some(({ who, arc }) => who === you && arc))
+    assert.equal(fleets.find(({ who, arc }) => who === you && arc).crew.lander, 1)
+    assert.deepEqual(fleets.find(({ id }) => id === pool.id).crew, { ...pool.crew, lander: 0 })
+    console.log('What Goes Around builds a mine, refuses a trip without fuel and shows a plan to nobody before it burns.')
   } finally {
     for (const peer of [ann, bo]) peer.close()
   }

@@ -28,9 +28,10 @@ export interface Fleet {
   near?: Near
   /** The rock it holds */
   rock?: number
-  /** On its way down to a fleet that arrives: burns at `burn`, crosses at `meet`. */
-  strike?: { enemy: number; burn: number; meet: number; speed: number }
+  /** On its way down to a fleet that arrives: burned at `burn`, crosses at `meet`. */
+  strike?: Dive
 }
+export interface Dive { enemy: number; burn: number; meet: number; speed: number }
 export interface Rock { id: number; who: number | null; arc: Arc; hit?: { t: number; key: string } }
 export type What = 'built' | 'ships' | 'learned' | 'left' | 'arrived' | 'fight' | 'salvo' | 'lost' | 'took' | 'captured' | 'thrown' | 'rock' | 'aside' | 'missed' | 'out' | 'landing'
 export interface News { n: number; t: number; what: What; who: number; world?: string; other?: number; count?: number; kind?: Kind | Ship | Tech }
@@ -57,7 +58,7 @@ export interface OrbitView {
 }
 export interface Goal { world?: string; fleet?: number; rock?: number }
 export interface Course extends Trip { to: Goal; end: End; /** The leg it is on */ leg: number; /** Push the rock aside as soon as it is there. */ aside?: boolean }
-export interface Secret { tank: Tank; range: number; course?: Course; next?: Course }
+export interface Secret { tank: Tank; range: number; course?: Course; next?: Course; /** The number it had while it waited */ was?: number }
 export interface OrbitMine {
   metal: number
   fuel: number
@@ -65,20 +66,30 @@ export interface OrbitMine {
   tech: Record<Tech, number>
   learning?: { tech: Tech; done: number }
   fleets: Record<number, Secret>
+  /** Ships with an order that still wait over a world. The others only see them as part of all your ships there. Their numbers are below zero. */
+  waits: Fleet[]
+  /** News for nobody else */
+  notes: News[]
   yards: Record<string, { ship: Ship; done: number }[]>
 }
-interface Purse { metal: number; fuel: number; tech: Record<Tech, number>; learning?: { tech: Tech; done: number }; orders: number; since: number }
+interface Purse { metal: number; fuel: number; tech: Record<Tech, number>; learning?: { tech: Tech; done: number }; orders: number; /** Counts waiting groups and notes, apart from what everybody can count */ own: number; notes: News[] }
+/** Ships with an order that wait for their moment among the other ships of their owner */
+interface Group { id: number; crew: Crew; tank: Tank; /** Where it burns */ angle: number; next?: Course; dive?: Dive & { cost: number } }
 
 const FAR = 1e10
 const round = (value: number, k = 1e3) => Math.round(value * k) / k
 const neat = (arc: Arc): Arc => ({ t: round(arc.t, 1e4), x: round(arc.x), y: round(arc.y), vx: round(arc.vx, 1e7), vy: round(arc.vy, 1e7) })
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
-/** One war round one sun. The server runs it, because what a fleet is going to do is a secret until it burns. */
+/**
+ * One war round one sun. The server runs it, because what a fleet is going to do is a secret until it burns.
+ * Everybody gets `view`, so a plan must never touch it: ships with an order stay in the fleet over their world, and only
+ * `secrets` knows that they are a group. Numbers from `ids` are public too, so a plan takes none.
+ */
 export class Orrery {
   view: OrbitView
   purses = new Map<number, Purse>()
-  secrets = new Map<number, { tank: Tank; course?: Course; next?: Course }>()
+  secrets = new Map<number, { tank: Tank; course?: Course; next?: Course; was?: number; groups?: Group[] }>()
   yards = new Map<string, { ship: Ship; done: number }[]>()
   /** When the next lander goes down, per world */
   private landing = new Map<string, number>()
@@ -135,14 +146,18 @@ export class Orrery {
   mine(id: number): OrbitMine | undefined {
     const purse = this.purses.get(id)
     if (!purse) return undefined
-    const fleets: OrbitMine['fleets'] = {}
+    const fleets: OrbitMine['fleets'] = {}, waits: Fleet[] = []
     for (const fleet of this.view.fleets) {
       if (fleet.who !== id) continue
-      const { tank, course, next } = this.secret(fleet)
-      fleets[fleet.id] = { tank: { ...tank, fuel: round(tank.fuel, 10) }, range: round(this.range(fleet)), course, next }
+      const { tank, course, next, was, groups = [] } = this.secret(fleet)
+      fleets[fleet.id] = { tank: { ...tank, fuel: round(tank.fuel, 10) }, range: round(this.range(fleet)), course, next, was }
+      for (const { id: key, crew, tank, angle, next, dive } of groups) {
+        fleets[key] = { tank: { ...tank, fuel: round(tank.fuel, 10) }, range: round(range(crew, tank, purse.tech.engines)), next }
+        waits.push({ id: key, who: id, crew, at: fleet.at, angle: next ? angle : fleet.angle, since: next ? next.leave : fleet.since, strike: dive && { enemy: dive.enemy, burn: dive.burn, meet: dive.meet, speed: dive.speed } })
+      }
     }
     return {
-      metal: Math.floor(purse.metal), fuel: Math.floor(purse.fuel), income: this.income(id).map(n => round(n, 100)) as [number, number], tech: purse.tech, learning: purse.learning, fleets,
+      metal: Math.floor(purse.metal), fuel: Math.floor(purse.fuel), income: this.income(id).map(n => round(n, 100)) as [number, number], tech: purse.tech, learning: purse.learning, fleets, waits, notes: purse.notes,
       yards: Object.fromEntries([...this.yards].filter(([key]) => this.world(key)?.who === id))
     }
   }
@@ -204,8 +219,9 @@ export class Orrery {
       }
     }
     for (const fleet of this.view.fleets) {
-      const { course, next } = this.secret(fleet)
+      const { course, next, groups } = this.secret(fleet)
       if (next) soon(next.leave, () => this.depart(fleet, next))
+      for (const group of groups ?? []) soon(group.next?.leave ?? group.dive!.burn, () => this.split(fleet, group))
       if (course) {
         const turn = course.turns[course.leg]
         if (turn !== undefined) soon(turn, () => this.swing(fleet, course))
@@ -236,7 +252,7 @@ export class Orrery {
     return this.purses.get(who)?.tech[tech] ?? 0
   }
   range(fleet: Fleet) {
-    return range(fleet.crew, this.secret(fleet).tank, this.tech(fleet.who, 'engines'), fleet.rock === undefined ? 0 : HEAVY)
+    return range(this.free(fleet), this.secret(fleet).tank, this.tech(fleet.who, 'engines'), fleet.rock === undefined ? 0 : HEAVY)
   }
   foes(a: number | null, b: number | null) {
     return a !== b && (a === null || b === null || this.person(a)?.side !== this.person(b)?.side)
@@ -250,9 +266,15 @@ export class Orrery {
     for (const [key, list] of this.yards) if (this.world(key)?.who === who) n += list.length
     return n
   }
-  /** The ships of one player that wait over a world and have no orders */
+  /** The ships of one player that wait over a world, with or without orders */
   pool(who: number, key: string) {
-    return this.view.fleets.find(fleet => fleet.who === who && fleet.at === key && !fleet.strike && !fleet.air && !this.secret(fleet).next)
+    return this.view.fleets.find(fleet => fleet.who === who && fleet.at === key && !fleet.strike && !fleet.air)
+  }
+  /** Those of them without an order. Only their owner may hear about it. */
+  free(fleet: Fleet): Crew {
+    const crew = { ...fleet.crew }
+    for (const group of this.secret(fleet).groups ?? []) for (const ship of SHIPS) crew[ship] -= group.crew[ship]
+    return crew
   }
   income(who: number): [number, number] {
     let metal = 0, fuel = 0
@@ -276,6 +298,12 @@ export class Orrery {
     const { news } = this.view
     news.push({ n: this.ids++, t: round(this.at), what, who, ...more })
     if (news.length > 24) news.shift()
+  }
+  /** News for one player */
+  private note(what: What, who: number, more: Omit<Partial<News>, 'n' | 't' | 'what' | 'who'> = {}) {
+    const purse = this.purses.get(who)
+    if (!purse) return
+    purse.notes = [...purse.notes.slice(-7), { n: ++purse.own, t: round(this.at), what, who, ...more }]
   }
   /** The moment that is being played */
   at = 0
@@ -324,7 +352,7 @@ export class Orrery {
       view.worlds.push({ key, angle: round(angle, 1e6), who, home: who ?? undefined, guards: owner >= 0 ? guards : Math.max(0, guards - 1), places })
     }
     for (const { id } of view.people) {
-      this.purses.set(id, { metal: 130, fuel: 120, tech: { engines: 0, guns: 0, shields: 0 }, orders: 12, since: 0 })
+      this.purses.set(id, { metal: 130, fuel: 120, tech: { engines: 0, guns: 0, shields: 0 }, orders: 12, own: 0, notes: [] })
       const home = view.worlds.find(({ who }) => who === id)!
       this.launch(id, home.key, { raider: 1, lander: 1, tug: 0 }, 1)
       this.captains.set(id, new Captain(this, id))
@@ -372,7 +400,7 @@ export class Orrery {
       purse.orders = Math.min(12, purse.orders + 4)
       if (purse.learning && purse.learning.done <= t) {
         purse.tech[purse.learning.tech]++
-        this.tell('learned', id, { kind: purse.learning.tech })
+        this.note('learned', id, { kind: purse.learning.tech })
         purse.learning = undefined
       }
     }
@@ -416,11 +444,13 @@ export class Orrery {
   private fill(world: World, dt: number) {
     for (const fleet of this.view.fleets) {
       if (fleet.at !== world.key || this.foes(fleet.who, world.who) || fleet.air) continue
-      const { tank } = this.secret(fleet), purse = this.purses.get(fleet.who)!
-      const more = Math.min(tankOf(fleet.crew) - tank.fuel, purse.fuel, PUMP * dt)
-      if (more <= 0) continue
-      tank.fuel += more
-      purse.fuel -= more
+      const { tank, groups = [] } = this.secret(fleet), purse = this.purses.get(fleet.who)!
+      for (const part of [{ crew: this.free(fleet), tank }, ...groups]) {
+        const more = Math.min(tankOf(part.crew) - part.tank.fuel, purse.fuel, PUMP * dt)
+        if (more <= 0) continue
+        part.tank.fuel += more
+        purse.fuel -= more
+      }
     }
   }
   /** Who is above this world and in the mood for a fight */
@@ -511,7 +541,7 @@ export class Orrery {
       const captor = left.filter(({ who, crew }) => crew.raider > 0 && this.foes(who, fleet.who)).sort((a, b) => b.crew.raider - a.crew.raider)[0]
       if (!captor) continue
       this.tell('captured', captor.who, { other: fleet.who, count: heads(fleet.crew), world: world?.key })
-      const fuel = this.secret(fleet).tank.fuel
+      const { tank, groups = [] } = this.secret(fleet), fuel = groups.reduce((sum, { tank }) => sum + tank.fuel + (tank.stage ?? 0), tank.fuel)
       for (const ship of SHIPS) captor.crew[ship] += fleet.crew[ship]
       this.secret(captor).tank.fuel += fuel
       fleet.crew = nobody()
@@ -520,11 +550,21 @@ export class Orrery {
   }
   private lose(fleet: Fleet, ship: Ship) {
     if (!fleet.crew[ship]) return
-    const before = tankOf(fleet.crew), { tank } = this.secret(fleet)
+    // Ships without an order go first, so a plan holds as long as it can.
+    const secret = this.secret(fleet), free = this.free(fleet), group = free[ship] ? undefined : secret.groups?.findLast(({ crew }) => crew[ship] > 0)
+    const was = group?.crew ?? free, { tank } = group ?? secret, left = { ...was, [ship]: was[ship] - 1 }, share = tankOf(left) / tankOf(was)
+    tank.fuel *= share
+    if (tank.stage) tank.stage *= share
+    if (group) {
+      group.crew = left
+      if (!heads(left)) this.ungroup(fleet, group)
+    }
     fleet.crew = { ...fleet.crew, [ship]: fleet.crew[ship] - 1 }
-    tank.fuel *= tankOf(fleet.crew) / before
-    if (tank.stage) tank.stage *= tankOf(fleet.crew) / before
     if (!heads(fleet.crew)) this.forget(fleet)
+  }
+  private ungroup(fleet: Fleet, group: Group) {
+    const secret = this.secret(fleet)
+    secret.groups = secret.groups?.filter(other => other !== group)
   }
   private forget(fleet: Fleet) {
     this.view.fleets = this.view.fleets.filter(other => other !== fleet)
@@ -558,25 +598,44 @@ export class Orrery {
   }
   /** Ships that wait over the same world fly as one fleet. */
   private join(fleet: Fleet) {
-    const other = this.view.fleets.find(other => other !== fleet && other.who === fleet.who && other.at !== undefined && other.at === fleet.at && !other.air && !other.strike && !this.secret(other).next)
-    if (!other || fleet.air || fleet.strike || this.secret(fleet).next) return
+    const other = this.view.fleets.find(other => other !== fleet && other.who === fleet.who && other.at !== undefined && other.at === fleet.at && !other.air && !other.strike)
+    if (!other || fleet.air || fleet.strike) return
     for (const ship of SHIPS) other.crew = { ...other.crew, [ship]: other.crew[ship] + fleet.crew[ship] }
     const mine = this.secret(fleet).tank, theirs = this.secret(other).tank
-    theirs.fuel = Math.min(tankOf(other.crew), theirs.fuel + mine.fuel + (mine.stage ?? 0))
+    theirs.fuel = Math.min(tankOf(this.free(other)), theirs.fuel + mine.fuel + (mine.stage ?? 0))
     this.forget(fleet)
+  }
+  /** The moment of a waiting group: from here on everybody can see it. */
+  private split(pool: Fleet, group: Group) {
+    const { crew, tank, next, dive, angle, id } = group, secret = this.secret(pool)
+    this.at = Math.max(this.at, next?.leave ?? dive!.burn)
+    this.ungroup(pool, group)
+    // It may have lost ships or fuel since the order, and whoever it waits for may have gone elsewhere.
+    const foe = this.fleet(dive?.enemy), comes = !dive || foe?.near?.world === pool.at || foe?.at === pool.at
+    if (!comes || range(crew, tank, this.tech(pool.who, 'engines')) < (next?.total ?? dive!.cost) - 0.002) {
+      secret.tank.fuel = Math.min(tankOf(this.free(pool)), secret.tank.fuel + tank.fuel + (tank.stage ?? 0))
+      this.note('missed', pool.who, { world: comes ? pool.at : undefined })
+      return
+    }
+    const fleet: Fleet = { id: this.ids++, who: pool.who, crew, at: pool.at, angle: next ? angle : pool.angle, since: next?.leave ?? pool.since }
+    this.view.fleets.push(fleet)
+    this.secrets.set(fleet.id, { tank, was: id })
+    pool.crew = { ...pool.crew }
+    for (const ship of SHIPS) pool.crew[ship] -= crew[ship]
+    if (!heads(pool.crew)) this.forget(pool)
+    if (next) return this.depart(fleet, next)
+    const { cost, ...rest } = dive!
+    fleet.strike = rest
+    this.burn(fleet, cost)
   }
   private depart(fleet: Fleet, next: Course) {
     const secret = this.secret(fleet)
     this.at = Math.max(this.at, next.leave)
     secret.next = undefined
     const rock = this.rock(fleet.rock), towing = rock && next.to.world !== undefined && next.end === 'cross'
+    // It may have lost ships or fuel since the order. That it stays is no news for the others.
+    if (range(fleet.crew, secret.tank, this.tech(fleet.who, 'engines'), towing ? HEAVY : 0) < next.total - 0.002) return this.note('missed', fleet.who, { count: 1 })
     if (!towing) fleet.rock = undefined
-    // It may have lost ships or fuel since the order.
-    if (this.range(fleet) < next.total - 0.002) {
-      this.tell('missed', fleet.who, { world: fleet.at })
-      if (fleet.at !== undefined) this.join(fleet)
-      return
-    }
     this.burn(fleet, next.out)
     if (fleet.at !== undefined) this.tell('left', fleet.who, { world: fleet.at, count: heads(fleet.crew) })
     if (towing) return this.tow(fleet, rock, next)
@@ -770,9 +829,9 @@ export class Orrery {
       secret.next = settle(way)
       return true
     }
-    const pool = this.pool(who, order.from), { crew } = order, world = this.world(order.from)
-    if (!pool || !world || !crew || !SHIPS.every(ship => Number.isInteger(crew[ship]) && crew[ship] >= 0 && crew[ship] <= pool.crew[ship]) || !heads(crew) || to.world === order.from) return false
-    const way = plan({ spot: world }), secret = this.secret(pool), share = tankOf(crew) / tankOf(pool.crew)
+    const pool = this.pool(who, order.from), { crew } = order, world = this.world(order.from), free = pool && this.free(pool)
+    if (!pool || !free || !world || !crew || !SHIPS.every(ship => Number.isInteger(crew[ship]) && crew[ship] >= 0 && crew[ship] <= free[ship]) || !heads(crew) || to.world === order.from) return false
+    const way = plan({ spot: world }), secret = this.secret(pool), share = tankOf(crew) / tankOf(free)
     if (typeof way !== 'object') return false
     let tank: Tank = { fuel: secret.tank.fuel * share }
     const boost = order.boost ? boostOf(crew) : undefined
@@ -787,53 +846,53 @@ export class Orrery {
     }
     const course = settle(way), body = BODIES[world.key]!, w = worldAt(world, leave), low = pass(body.mu, body.park, course.legs[0]!.vx - w.vx, course.legs[0]!.vy - w.vy, true)
     secret.tank.fuel -= tank.fuel
-    for (const ship of SHIPS) pool.crew = { ...pool.crew, [ship]: pool.crew[ship] - crew[ship] }
-    if (!heads(pool.crew)) this.forget(pool)
-    // It waits where it has to burn: the angle is right at the moment it leaves.
-    const fleet: Fleet = { id: this.ids++, who, crew: { raider: crew.raider, lander: crew.lander, tug: crew.tug }, at: world.key, angle: round(Math.atan2(low.y, low.x), 1e5), since: course.leave }
-    this.view.fleets.push(fleet)
-    this.secrets.set(fleet.id, { tank, next: course })
-    return fleet.id
+    // For its owner it waits where it has to burn: the angle is right at the moment it leaves.
+    return this.group(pool, { crew: { raider: crew.raider, lander: crew.lander, tug: crew.tug }, tank, angle: round(Math.atan2(low.y, low.x), 1e5), next: course })
+  }
+  private group(pool: Fleet, group: Omit<Group, 'id'>) {
+    const secret = this.secret(pool), id = -++this.purses.get(pool.who)!.own
+    secret.groups = [...secret.groups ?? [], { ...group, id }]
+    return id
   }
   cancel(who: number, id: number) {
     const fleet = this.fleet(id)
-    if (!fleet || fleet.who !== who) return false
-    const secret = this.secret(fleet)
-    if (!secret.next) return false
-    secret.next = undefined
-    if (fleet.at !== undefined) {
-      const stage = secret.tank.stage ?? 0
-      if (stage) {
-        const purse = this.purses.get(who)!
-        purse.fuel += stage
-        purse.metal += boostOf(fleet.crew).metal
-        secret.tank = { fuel: secret.tank.fuel }
-      }
-      this.join(fleet)
+    if (fleet) {
+      const secret = this.secret(fleet)
+      if (fleet.who !== who || !secret.next) return false
+      secret.next = undefined
+      return true
     }
-    return true
+    for (const pool of this.view.fleets) {
+      const secret = this.secret(pool), group = pool.who === who ? secret.groups?.find(group => group.id === id) : undefined
+      if (!group) continue
+      const { fuel, stage = 0 } = group.tank, purse = this.purses.get(who)!
+      if (stage) {
+        purse.fuel += stage
+        purse.metal += boostOf(group.crew).metal
+      }
+      this.ungroup(pool, group)
+      secret.tank.fuel = Math.min(tankOf(this.free(pool)), secret.tank.fuel + fuel)
+      return true
+    }
+    return false
   }
   /** What the ships over a world can do to a fleet that arrives there */
   strikeAt(who: number, key: string, enemy: number) {
     const pool = this.pool(who, key), foe = this.fleet(enemy), course = foe?.arc && foe.near?.world === key ? foe : undefined
-    if (!pool?.crew.raider || !course || !this.foes(who, foe!.who)) return undefined
+    if (!pool || !this.free(pool).raider || !course || !this.foes(who, foe!.who)) return undefined
     const t = course.near!.t, s = along(course.arc!, t), w = worldAt(this.world(key)!, t), { mu, park } = BODIES[key]!
     const found = strike(key, s.vx - w.vx, s.vy - w.vy, pool.angle + Math.sqrt(mu / park ** 3) * CLOCK * (t - pool.since), this.at + 0.1 - t)
     return found && { ...found, t, pool }
   }
   strike(who: number, key: string, enemy: number) {
     const found = this.strikeAt(who, key, enemy)
-    if (!found || found.cost > this.range(found.pool)) return false
+    if (!found) return false
     const { pool, t } = found
-    // Only the guns go; the others keep their place.
-    const guns: Crew = { ...nobody(), raider: pool.crew.raider }, share = tankOf(guns) / tankOf(pool.crew), secret = this.secret(pool)
-    const fleet: Fleet = { ...pool, id: this.ids++, crew: guns, strike: { enemy, burn: round(t + found.burn), meet: round(t + found.meet), speed: round(found.closing) } }
-    this.secrets.set(fleet.id, { tank: { fuel: secret.tank.fuel * share } })
-    secret.tank.fuel *= 1 - share
-    pool.crew = { ...pool.crew, raider: 0 }
-    if (!heads(pool.crew)) this.forget(pool)
-    this.view.fleets.push(fleet)
-    this.burn(fleet, found.cost)
+    // Only the guns go; the others keep their place. Nobody sees it coming before they burn.
+    const free = this.free(pool), guns: Crew = { ...nobody(), raider: free.raider }, { tank } = this.secret(pool), fuel = tank.fuel * tankOf(guns) / tankOf(free)
+    if (found.cost > range(guns, { fuel }, this.tech(who, 'engines'))) return false
+    tank.fuel -= fuel
+    this.group(pool, { crew: guns, tank: { fuel }, angle: pool.angle, dive: { enemy, burn: round(t + found.burn), meet: round(t + found.meet), speed: round(found.closing), cost: found.cost } })
     return true
   }
   throw(who: number, key: string, to: string, arrive: number) {

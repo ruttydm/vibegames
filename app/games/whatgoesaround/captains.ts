@@ -1,4 +1,4 @@
-import type { Course, Fleet, Goal, Orrery, World } from './engine'
+import type { Fleet, Goal, Orrery, World } from './engine'
 import { boostOf, BUILD, heads, MOST, nobody, range, SHIP, SLING, tankOf, TECH, THROW, type Crew, type Kind, type Ship } from './rules'
 import { best, column, type End, type Option, type Place } from './trip'
 import { BODIES } from './worlds'
@@ -41,6 +41,11 @@ export class Captain {
   }
   private purse() {
     return this.war.purses.get(this.id)!
+  }
+  /** Ships of mine that wait over a world and have no orders yet */
+  private pool(key: string) {
+    const { war } = this, fleet = war.pool(this.id, key), crew = fleet && war.free(fleet)
+    return crew && heads(crew) ? { crew, fuel: war.secret(fleet).tank.fuel } : undefined
   }
   private foe = (who: number | null) => who !== null && this.war.foes(who, this.id)
   private fleets() {
@@ -117,9 +122,9 @@ export class Captain {
     return best(all, budget, quick)
   }
   private go(world: World, crew: Crew, to: Goal, t: number, quick: boolean, until = Infinity, aside = false) {
-    const { war, id } = this, pool = war.pool(id, world.key), target = war.place(to), purse = this.purse()
+    const { war, id } = this, pool = this.pool(world.key), target = war.place(to), purse = this.purse()
     if (!pool || !target || !heads(crew)) return false
-    const fuel = war.secret(pool).tank.fuel * tankOf(crew) / tankOf(pool.crew), level = purse.tech.engines, plain = range(crew, { fuel }, level), extra = boostOf(crew)
+    const fuel = pool.fuel * tankOf(crew) / tankOf(pool.crew), level = purse.tech.engines, plain = range(crew, { fuel }, level), extra = boostOf(crew)
     const full = range(crew, { fuel, stage: extra.fuel, shell: extra.fuel * 0.12 }, level) * 0.98, rich = quick && purse.fuel > extra.fuel + 300 && purse.metal > extra.metal + 200
     const end: End = to.world === undefined ? 'meet' : BODIES[to.world]!.air && level + (war.view.level === 'easy' ? 0 : 1) ? 'air' : 'brake'
     let way = rich ? undefined : this.search({ spot: world }, target, end, plain * 0.98, quick, t, until), boost = false
@@ -132,18 +137,24 @@ export class Captain {
   /** Worlds that own ships are on their way to */
   private aims() {
     const aims = new Map<string, Crew>()
-    for (const fleet of this.fleets()) {
-      const { course, next } = this.war.secret(fleet), key = ((next ?? course) as Course | undefined)?.to.world
-      if (!key) continue
-      const sum = aims.get(key) ?? nobody()
-      aims.set(key, { raider: sum.raider + fleet.crew.raider, lander: sum.lander + fleet.crew.lander, tug: sum.tug + fleet.crew.tug })
+    for (const { crew, to } of this.trips()) {
+      if (!to?.world) continue
+      const sum = aims.get(to.world) ?? nobody()
+      aims.set(to.world, { raider: sum.raider + crew.raider, lander: sum.lander + crew.lander, tug: sum.tug + crew.tug })
     }
     return aims
   }
+  /** Everybody of mine with an order, also those who still wait for their moment */
+  private trips(): { crew: Crew; to?: Goal; rock?: number }[] {
+    return this.fleets().flatMap((fleet) => {
+      const { course, next, groups = [] } = this.war.secret(fleet)
+      return [{ crew: fleet.crew, to: (next ?? course)?.to, rock: fleet.rock }, ...groups.map(({ crew, next }) => ({ crew, to: next?.to }))]
+    })
+  }
   private settle(mine: World[], t: number) {
     if (t < this.settling) return false
-    const { war, id } = this, aims = this.aims()
-    const bases = mine.map(world => ({ world, pool: war.pool(id, world.key) })).filter(({ pool }) => pool?.crew.lander).sort((a, b) => b.pool!.crew.lander - a.pool!.crew.lander)
+    const { war } = this, aims = this.aims()
+    const bases = mine.map(world => ({ world, pool: this.pool(world.key) })).filter(({ pool }) => pool?.crew.lander).sort((a, b) => b.pool!.crew.lander - a.pool!.crew.lander)
     if (!bases.length) return false
     this.settling = t + 6
     const wild = war.view.worlds.filter(({ who, key }) => who === null && !aims.has(key) && !this.danger(key, t).some(({ crew }) => crew.raider > 1))
@@ -163,7 +174,7 @@ export class Captain {
     // With all the ships it can have, waiting brings nothing.
     const nerve = NERVE[war.view.level] * (full ? 0.7 : 1)
     for (const world of mine) {
-      const pool = war.pool(id, world.key)
+      const pool = this.pool(world.key)
       if (!pool?.crew.raider || !pool.crew.lander) continue
       const stay = this.danger(world.key, t).reduce((sum, { crew }) => sum + crew.raider, 0) + (mine.length > 1 || pool.crew.raider > 6 ? 0 : 1)
       const guns = pool.crew.raider - stay
@@ -187,10 +198,9 @@ export class Captain {
   }
   /** Bring what is left all over the place to where most of the ships are. */
   private gather(mine: World[], t: number) {
-    const { war, id } = this
     if (t < this.throwing || mine.length < 2) return
     this.throwing = t + 30
-    const pools = mine.map(world => ({ world, pool: war.pool(id, world.key) })).filter(({ pool }) => pool).sort((a, b) => heads(b.pool!.crew) - heads(a.pool!.crew))
+    const pools = mine.map(world => ({ world, pool: this.pool(world.key) })).filter(({ pool }) => pool).sort((a, b) => heads(b.pool!.crew) - heads(a.pool!.crew))
     const main = pools[0], from = pools.slice(1).find(({ world, pool }) => heads(pool!.crew) > 1 && heads(pool!.crew) < heads(main!.pool!.crew) * 0.7 && !this.danger(world.key, t).length)
     if (main && from) this.go(from.world, { ...from.pool!.crew, tug: 0 }, { world: main.world.key }, t, false)
   }
@@ -198,21 +208,18 @@ export class Captain {
     const { war, id } = this
     for (const world of mine) {
       for (const fleet of this.danger(world.key, t)) {
-        const left = (fleet.near?.t ?? t) - t, pool = war.pool(id, world.key)
+        const left = (fleet.near?.t ?? t) - t, pool = this.pool(world.key)
         if (fleet.arc && left < 25 && left > 5 && war.view.level !== 'easy' && pool?.crew.raider && (fleet.crew.lander > 0 || fleet.crew.raider > pool.crew.raider)) war.strike(id, world.key, fleet.id)
         else if (left > 20 && fleet.crew.raider > (pool?.crew.raider ?? 0)) {
-          const helper = mine.map(other => ({ other, pool: war.pool(id, other.key) })).filter(({ other, pool }) => other !== world && (pool?.crew.raider ?? 0) > 1).sort((a, b) => b.pool!.crew.raider - a.pool!.crew.raider)[0]
+          const helper = mine.map(other => ({ other, pool: this.pool(other.key) })).filter(({ other, pool }) => other !== world && (pool?.crew.raider ?? 0) > 1).sort((a, b) => b.pool!.crew.raider - a.pool!.crew.raider)[0]
           if (helper && war.random() < 0.5) this.go(helper.other, { raider: helper.pool!.crew.raider, lander: 0, tug: 0 }, { world: world.key }, t, true, fleet.near!.t + 15)
         }
       }
     }
     if (war.view.level === 'easy') return
     for (const rock of war.view.rocks) {
-      if (!rock.hit || war.world(rock.hit.key)?.who !== id || rock.hit.t - t < 25 || this.fleets().some((fleet) => {
-        const { course, next } = war.secret(fleet)
-        return fleet.rock === rock.id || (next ?? course)?.to.rock === rock.id
-      })) continue
-      const base = mine.find(world => war.pool(id, world.key)?.crew.tug)
+      if (!rock.hit || war.world(rock.hit.key)?.who !== id || rock.hit.t - t < 25 || this.trips().some(({ to, rock: held }) => held === rock.id || to?.rock === rock.id)) continue
+      const base = mine.find(world => this.pool(world.key)?.crew.tug)
       if (base) this.go(base, { raider: 0, lander: 0, tug: 1 }, { rock: rock.id }, t, true, rock.hit.t - 10, true)
     }
   }
