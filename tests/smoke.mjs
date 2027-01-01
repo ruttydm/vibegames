@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'peelout', 'poker', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,13 +22,29 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'an
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'onemorerule', 'peelout']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
-assert.ok(picker.includes('/games/pivot?play=1&amp;tv=1'), 'pivot')
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
 assert.ok(picker.includes('/games/party/thumbnail.svg'))
 assert.match(await get('/night'), /game night/i)
+
+// Star ratings. Only a server with the test database gets a real one; anywhere else we look and send things it must refuse.
+const rate = (body, type = 'application/json') => fetch(new URL('/api/rating', base), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+const stars = { game: 'snake', player: crypto.randomUUID(), stars: 4, kind: 'solo', people: 1 }
+let { open } = JSON.parse(await get('/api/rating'))
+assert.equal(typeof open, 'boolean')
+for (const [body, type, status] of [[{ ...stars, stars: 6 }, undefined, 400], [{ ...stars, game: 'nope' }, undefined, 400], ['{', undefined, 400], [stars, 'text/plain', 415], [{ ...stars, feedback: 'a'.repeat(5000) }, undefined, 413]]) assert.equal((await rate(body, type)).status, status)
+if (process.env.DATABASE_URL) {
+  for (let i = 0; !open && i < 20; i++) {
+    await new Promise(resolve => setTimeout(resolve, 250))
+    open = JSON.parse(await get('/api/rating')).open
+  }
+  assert.ok(open, 'the database does not answer')
+  assert.equal((await rate(stars)).status, 200)
+  assert.equal((await rate({ ...stars, stars: 5, feedback: 'More apples' })).status, 200)
+}
+console.log(`Star ratings are ${open ? 'open' : 'closed, and the games don’t mind'}.`)
 
 async function partyClient() {
   const socket = new WebSocket(endpoint)
@@ -80,6 +96,97 @@ async function simulationPeer(path) {
     }
   }
 }
+
+/** A street starts after eleven seconds of reading, so the other games are checked meanwhile. */
+async function throwJunk() {
+  const avenue = await simulationPeer('/mess'), upstairs = await simulationPeer('/mess'), downstairs = await simulationPeer('/mess')
+  try {
+    avenue.send({ create: true, tv: true })
+    const { view: { code } } = await avenue.read()
+    assert.match(code, /^MESS-[A-Z0-9]{4}$/)
+    upstairs.send({ join: code, name: 'Ann' })
+    const { you } = await upstairs.read()
+    downstairs.send({ join: code, name: 'Bo' })
+    let news = await downstairs.read()
+    downstairs.send({ shift: -1, serial: news.view.serial })
+    const until = async (peer, test) => {
+      for (;;) {
+        const message = await peer.read()
+        if (test(message)) return message
+      }
+    }
+    news = await until(avenue, ({ view }) => view.people[0]?.name === 'Bo')
+    avenue.send({ start: true, serial: news.view.serial })
+    news = await until(upstairs, ({ view, mine }) => view.phase === 'play' && mine.items.length > 0)
+    // Ann lives in the middle of three now: straight up comes straight back down.
+    const { id } = news.mine.items[0]
+    upstairs.send({ throw: id, x: 0.5, vx: 0, vy: 4, at: news.now, serial: news.view.serial })
+    news = await until(avenue, ({ view }) => view.flights.some(flight => flight.id === id && flight.from === you))
+    assert.equal(news.view.flights.find(flight => flight.id === id).to, you)
+    await until(upstairs, ({ mine }) => !mine.items.some(item => item.id === id))
+    await until(upstairs, ({ mine }) => mine.items.some(item => item.id === id))
+    console.log('Not My Mess throws junk from a phone through the TV and back.')
+  } finally {
+    for (const peer of [avenue, upstairs, downstairs]) peer.close()
+  }
+}
+const street = throwJunk()
+
+// What Goes Around: a plan is a secret, and the server checks every trip by itself.
+async function orbits() {
+  const ann = await simulationPeer('/orbit'), bo = await simulationPeer('/orbit')
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (test(message)) return message
+    }
+  }
+  try {
+    ann.send({ create: true, name: 'Ann' })
+    const { view: { code } } = await ann.read()
+    assert.match(code, /^ORB-[A-Z0-9]{4}$/)
+    bo.send({ join: code, name: 'Bo' })
+    await until(ann, ({ view }) => view.people.length === 2)
+    ann.send({ start: true, serial: 0 })
+    const { view, mine, you } = await until(ann, ({ view }) => view.phase === 'play')
+    const { view: { serial } } = await until(bo, ({ view }) => view.phase === 'play')
+    const { key, places } = view.worlds.find(({ who }) => who === you)
+    assert.equal(places.filter(Boolean).length, 3)
+    // A trip that nobody can pay, and a yard that belongs to somebody else
+    const other = view.worlds.find(({ who }) => who !== you && who !== null).key
+    ann.send({ send: { from: key, crew: { raider: 1, lander: 1, tug: 0 }, to: { world: other }, leave: 1.5, arrive: 7, end: 'brake' }, serial })
+    ann.send({ make: 'raider', world: other, serial })
+    ann.send({ build: 'mine', world: key, spot: 3, serial })
+    const built = await until(ann, ({ view }) => view.worlds.find(world => world.key === key).places[3])
+    assert.ok(built.mine.metal < mine.metal)
+    assert.ok(Object.values(built.mine.fleets).every(({ next, course }) => !next && !course))
+    const seen = await until(bo, ({ view }) => view.worlds.find(world => world.key === key).places[3])
+    assert.ok(Object.keys(seen.mine.fleets).every(id => seen.view.fleets.find(fleet => fleet.id === Number(id)).who !== you))
+    // A trip that is accepted: this test can't work out orbits, so it tries a few with an extra tank until the only lander has an order.
+    const before = seen.view.fleets, pool = before.find(({ who, at }) => who === you && at === key), leave = built.view.clock.t + (built.now - built.view.clock.at) / 1000 + 9
+    for (const [world, fly] of [['nib', 130], ['tuck', 130], ['ochre', 80], ['bellow', 160], ['nib', 200], ['ochre', 100], ['tuck', 200]]) {
+      if (world !== key) ann.send({ send: { from: key, crew: { raider: 0, lander: 1, tug: 0 }, to: { world }, leave, arrive: leave + fly, end: 'brake', boost: true }, serial })
+    }
+    const { mine: { waits: [wait] } } = await until(ann, ({ mine }) => mine.waits.length)
+    assert.deepEqual([wait.crew.lander, wait.since], [1, leave])
+    // The others see all ships in their old place, until the engines burn.
+    const time = ({ view: { clock }, now }) => clock.t + (now - clock.at) / 1000 * clock.rate
+    for (;;) {
+      const next = await bo.read()
+      if (time(next) >= leave) break
+      assert.deepEqual(next.view.fleets, before)
+      assert.deepEqual([next.mine.waits, next.mine.notes], [[], []])
+      assert.ok(!JSON.stringify(next).includes(String(leave)))
+    }
+    const { view: { fleets } } = await until(bo, ({ view }) => view.fleets.some(({ who, arc }) => who === you && arc))
+    assert.equal(fleets.find(({ who, arc }) => who === you && arc).crew.lander, 1)
+    assert.deepEqual(fleets.find(({ id }) => id === pool.id).crew, { ...pool.crew, lander: 0 })
+    console.log('What Goes Around builds a mine, refuses a trip without fuel and shows a plan to nobody before it burns.')
+  } finally {
+    for (const peer of [ann, bo]) peer.close()
+  }
+}
+const system = orbits()
 
 // A game night: one code, a vote, a game on the TV, and everybody back for the next one.
 async function gameNight() {
@@ -249,45 +356,103 @@ try {
   chaser.close()
 }
 
-const first = JSON.parse(await get('/api/next'))
-assert.equal(first.people, 0)
-assert.equal(first.starts, null)
-const crowd = await Promise.all(Array.from({ length: 33 }, () => simulationPeer('/battle')))
-try {
-  const [ann, bo] = crowd
-  const { game } = first, seats = { liquidwar: 32, snake: 16, waterloo: 8, mudcrowns: 8 }[game]
-  ann.send({ game, join: 'PUBLIC', name: 'Ann' })
-  const { room } = await ann.read()
-  assert.ok(room.open.starts > 0 && room.open.about === first.about && room.open.name === first.name)
-  // Nobody is the host, so nobody can change the match or start it early.
-  ann.send({ start: true })
-  ann.send({ setup: { ...room.setup, bots: 1 } })
-  bo.send({ game, join: room.code, name: 'Bo' })
-  const { room: joined } = await bo.read()
-  assert.deepEqual(joined.setup, room.setup)
-  assert.equal(joined.people.length, 2)
-  assert.equal(joined.running, false)
-  assert.equal(JSON.parse(await get('/api/next')).people, 2)
-  // A full room doesn't wait for the clock.
-  for (const peer of crowd.slice(2, seats)) peer.send({ game, join: 'PUBLIC', name: 'Extra' })
+// The newest order always gets through, and whoever drops out of a round for two keeps their seat.
+{
+  const [ann, bo, cy, back] = await Promise.all(Array.from({ length: 4 }, () => simulationPeer('/battle')))
   const until = async (peer, key) => {
     for (;;) {
       const message = await peer.read()
       if (key in message) return message[key]
     }
   }
+  try {
+    ann.send({ game: 'treadlightly', create: true, name: 'Ann', setup: { bots: 0, skill: 0 } })
+    const { code } = await until(ann, 'room')
+    assert.match(code, /^SAND-[A-Z0-9]{4}$/)
+    bo.send({ game: 'treadlightly', join: code, name: 'Bo' })
+    await until(bo, 'room')
+    ann.send({ start: true })
+    const { key } = await until(ann, 'start')
+    await until(bo, 'start')
+    for (const order of [1, 2, 3, 4, 12, 0]) ann.send({ order })
+    assert.deepEqual((await until(bo, 'beat')).orders, [[0, 1], [0, 2], [0, 3], [0, 0]])
+    ann.close()
+    while (!(await until(bo, 'beat')).hands) { /* wait until she is gone */ }
+    cy.send({ game: 'treadlightly', join: code, name: 'Cy' })
+    assert.deepEqual(await cy.read(), { error: 'full' })
+    back.send({ game: 'treadlightly', join: code, back: key })
+    assert.equal((await until(back, 'start')).team, 0)
+    bo.send({ done: true })
+    while ((await until(bo, 'room')).running) { /* the end */ }
+    bo.send({ start: true })
+    assert.deepEqual((await until(bo, 'start')).names, ['Bo', 'Ann'])
+    console.log('Tread Lightly keeps the last order, and the seat of a dropped player.')
+  } finally {
+    for (const peer of [ann, bo, cy, back]) peer.close()
+  }
+}
+
+/** Someone alone joins whatever starts soonest. It goes ahead, and a stranger who comes later gets in too. */
+async function publicMatch() {
+  const ROUTES = { poker: '/poker', auldlangsea: '/sea', onemorerule: '/rule', notmymess: '/mess', escargo: '/snail', whatgoesaround: '/orbit' }
+  const { matches, games } = JSON.parse(await get('/api/matches'))
+  assert.ok(matches.length >= 3 && matches.every(({ game, people, size }) => games.includes(game) && people >= 0 && size > 1))
+  assert.ok(!JSON.stringify(matches).includes('code'))
+  // The crowd below counts heads in the Waterloo match, so stay out of that one.
+  const { game, name } = matches.find(({ game, starts }) => starts !== null && game !== 'waterloo'), path = ROUTES[game] ?? '/battle'
+  const [ann, bo] = await Promise.all([simulationPeer(path), simulationPeer(path)])
+  const until = async (peer, good) => {
+    for (;;) {
+      const message = await peer.read()
+      assert.ok(!message.error, message.error)
+      if (good(message)) return message
+    }
+  }
+  try {
+    ann.send({ game, join: 'PUBLIC', name: 'Smoke' })
+    const { room, open = room.open } = await until(ann, ({ room, view }) => room || view)
+    assert.ok(open.starts > 0 && open.starts <= 30000 && open.name === name, JSON.stringify(open))
+    await until(ann, ({ start, view }) => start || (view && view.phase !== 'lobby'))
+    bo.send({ game, join: 'PUBLIC', name: 'Later' })
+    const late = await until(bo, ({ start, room, view }) => start || view || room?.open.starts)
+    console.log(`A public match of ${game} started on the clock, and a stranger ${late.start?.late || (late.view && late.view.phase !== 'lobby') ? 'dropped in' : 'got the next one'}.`)
+  } finally {
+    ann.close()
+    bo.close()
+  }
+}
+const alone = publicMatch()
+
+const crowd = await Promise.all(Array.from({ length: 9 }, () => simulationPeer('/battle')))
+try {
+  const [ann, bo] = crowd, game = 'waterloo', seats = 8
+  const until = async (peer, key) => {
+    for (;;) {
+      const message = await peer.read()
+      if (key in message) return message[key]
+    }
+  }
+  ann.send({ game, join: 'PUBLIC', name: 'Ann', fresh: true })
+  const { room } = await ann.read()
+  assert.ok(room.open.starts > 0 && room.open.name && room.open.size > 1)
+  // Nobody is the host, so nobody can change the match or start it early.
+  ann.send({ start: true })
+  ann.send({ setup: { ...room.setup, bots: 1 } })
+  bo.send({ game, join: room.code, name: 'Bo' })
+  const { room: joined } = await bo.read()
+  assert.deepEqual(joined.setup, room.setup)
+  assert.equal(joined.people.length, room.people.length + 1)
+  assert.equal(joined.running, false)
+  // A full room doesn't wait for the clock.
+  for (const peer of crowd.slice(2, seats)) peer.send({ game, join: 'PUBLIC', name: 'Extra' })
   assert.equal((await until(ann, 'start')).people, seats)
   await until(bo, 'start')
   const { key, team } = await until(crowd[2], 'start')
-  // The next battle is another game, and the server says which.
+  // With people in every place, a link to this match leads to the next one.
   const late = crowd[seats]
   late.send({ game, join: room.code, name: 'Late' })
-  const { moved } = await late.read()
-  assert.ok(moved && moved !== game)
-  late.send({ game: moved, join: 'PUBLIC', name: 'Late' })
-  const { room: following } = await late.read()
+  const following = await until(late, 'room')
   assert.notEqual(following.code, room.code)
-  assert.equal(following.people.length, 1)
   // One player saying it's over doesn't end it for the others.
   ann.send({ done: true })
   const change = async () => {
@@ -380,12 +545,15 @@ async function playOnTv(game, setup, order) {
 }
 await Promise.all([
   playOnTv('asteroids', { bots: 0 }, 12),
+  playOnTv('heavystarch', { bots: 0, skill: 1, chapter: 0 }, 17),
   playOnTv('snake', { bots: 0, field: 'meadow' }, 3),
   playOnTv('waterloo', { bots: 0, field: 'ridge', skill: 1, together: false }),
   playOnTv('mudcrowns', { map: 'meadow', bots: 0, skill: 1, pact: 0 }, [8, 1]),
+  playOnTv('overthetop', { ground: 'meadow', bots: 0, skill: 1, together: false }, [2, 13]),
+  playOnTv('treadlightly', { bots: 0, skill: 0 }, 12),
   playOnTv('liquidwar', { map: 'world1', bots: 0, rules: { attack: 8, defense: 8, health: 8, influence: 8, army: 16, speed: 1 } }, [40, 60])
 ])
-console.log('Two phones and a spectator TV synchronized in all five battle games and started a rematch.')
+console.log('Two phones and a spectator TV synchronized in all eight battle games and started a rematch.')
 
 // A laptop plays and gets a TV halfway: the TV catches up, comes back after a drop, and can't look into public battles.
 {
@@ -423,7 +591,7 @@ console.log('Two phones and a spectator TV synchronized in all five battle games
   }
   const [player, spy] = await Promise.all([simulationPeer('/battle'), simulationPeer('/battle')])
   try {
-    const { game } = JSON.parse(await get('/api/next'))
+    const game = 'snake'
     player.send({ game, join: 'PUBLIC', name: 'Ann' })
     const { code } = await until(player, 'room')
     spy.send({ game, join: code, tv: true })
@@ -537,6 +705,43 @@ try {
   for (const peer of [wall, pupil, classmate, returned]) peer.close()
 }
 
+const easel = await simulationPeer('/gut'), hunch = await simulationPeer('/gut'), doubt = await simulationPeer('/gut')
+const reopened = await simulationPeer('/gut')
+try {
+  easel.send({ create: true, tv: true })
+  const { view: { code } } = await easel.read()
+  assert.match(code, /^GUT-[A-Z0-9]{4}$/)
+  hunch.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await hunch.read()
+  doubt.send({ join: code, name: 'Bo' })
+  let news = await doubt.read()
+  const until = async (peer, phase) => {
+    for (;;) {
+      const message = await peer.read()
+      if (message.view.phase === phase) return message
+    }
+  }
+  easel.send({ start: true, serial: news.view.serial })
+  news = await until(easel, 'card')
+  easel.send({ skip: true, serial: news.view.serial })
+  news = await until(easel, 'look')
+  assert.equal(news.view.picture.t, 'scene')
+  // The picture is gone when the question comes, and the answer is not there yet.
+  news = await until(doubt, 'ask')
+  assert.equal(news.view.picture, undefined)
+  assert.equal(news.view.result, undefined)
+  hunch.close()
+  reopened.send({ join: code, back: ticket })
+  assert.equal((await reopened.read()).you, you)
+  for (const peer of [reopened, doubt]) peer.send({ answer: 1, serial: news.view.serial })
+  news = await until(doubt, 'reveal')
+  assert.deepEqual(news.view.result.picks, { 0: 1, 1: 1 })
+  assert.ok(news.view.result.truth)
+  console.log('Gut Feeling hides the picture and the answer, and takes a dropped player back.')
+} finally {
+  for (const peer of [easel, hunch, doubt, reopened]) peer.close()
+}
+
 const gallery = await simulationPeer('/rule'), white = await simulationPeer('/rule'), black = await simulationPeer('/rule')
 const reseated = await simulationPeer('/rule')
 try {
@@ -573,6 +778,45 @@ try {
   console.log('One More Rule plays a round in a TV room and takes a dropped player back.')
 } finally {
   for (const peer of [gallery, white, black, reseated]) peer.close()
+}
+
+const lawn = await simulationPeer('/snail'), red = await simulationPeer('/snail'), blue = await simulationPeer('/snail')
+const recrawled = await simulationPeer('/snail')
+try {
+  lawn.send({ create: true, tv: true })
+  const { view: { code } } = await lawn.read()
+  assert.match(code, /^SLOW-[A-Z0-9]{4}$/)
+  red.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await red.read()
+  blue.send({ join: code, name: 'Bo' })
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (test(message.view)) return message.view
+    }
+  }
+  let { view } = await blue.read()
+  lawn.send({ bots: 0, serial: view.serial })
+  lawn.send({ start: true, serial: view.serial })
+  view = await until(blue, ({ phase }) => phase === 'turn')
+  await until(red, ({ phase }) => phase === 'turn')
+  const mover = () => view.race.snails[view.race.turn]
+  const peers = { [you]: red, [1 - you]: blue }, first = mover().id
+  assert.equal(view.race.snails.length, 2)
+  // The first snail starts at the bottom: column 5, row 9. The second puts a fence in front of it.
+  peers[first].send({ to: 67, serial: view.serial })
+  view = await until(peers[1 - first], ({ race }) => race.turn === 1)
+  assert.equal(view.race.snails[0].cell, 67)
+  peers[1 - first].send({ slot: 104, serial: view.serial })
+  view = await until(peers[first], ({ race }) => race.fences.length === 1)
+  assert.equal(mover().id, first)
+  red.close()
+  await until(blue, ({ people }) => !people[0].online)
+  recrawled.send({ join: code, back: ticket })
+  assert.equal((await recrawled.read()).you, you)
+  console.log('Escargo! crawls, puts up a fence in a TV room and takes a dropped player back.')
+} finally {
+  for (const peer of [lawn, red, blue, recrawled]) peer.close()
 }
 
 const felt = await simulationPeer('/poker'), dealer = await simulationPeer('/poker'), caller = await simulationPeer('/poker')
@@ -621,3 +865,6 @@ try {
 }
 
 await evening
+await alone
+await street
+await system

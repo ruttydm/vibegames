@@ -77,4 +77,40 @@ h2 {
 .shows4 .figures {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* A phone on its side: the pictures stand next to the words. */
+@container (min-width: 600px) and (max-height: 440px) {
+  .rule:not(.shows0) {
+    grid-template-columns: 56px minmax(0, 1fr) 190px;
+    grid-template-rows: auto auto 1fr auto;
+  }
+  .sign {
+    width: 56px;
+    height: 56px;
+  }
+  .sign .piece {
+    width: 44px;
+    height: 44px;
+  }
+  .rule:not(.shows0) .text,
+  .rule:not(.shows0) > :deep(.foot) {
+    grid-column: 1 / 3;
+  }
+  .text {
+    align-self: start;
+    line-height: 1.25;
+  }
+  .rule .figures {
+    grid-area: 1 / 3 / 5 / 4;
+    grid-template-columns: minmax(0, 1fr);
+    align-self: center;
+    margin-top: 0;
+  }
+  .shows2 .figures {
+    grid-template-columns: 110px;
+    justify-content: center;
+  }
+  .shows4 .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 </style>

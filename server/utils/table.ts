@@ -1,15 +1,24 @@
 import type { Peer } from 'crossws'
+import { PUBLIC } from '../../app/utils/matches'
+import type { Match, Offer } from './matches'
+import { guestName, publicName } from './names'
+import { matches } from './publicGames'
+import { roomCode } from './roomCode'
 
 /** A game the server runs itself, because the players have secrets. */
 export interface TableGame {
   view: { code: string; phase: string; serial: number; end: number; paused: number | null }
   /** Move on when the clock has run out; true when something changed. */
   tick: (now: number) => boolean
+  /** When something happens before `end`. Such a game also takes a message that arrives in the same moment. */
+  wake?: () => number
   /** What only this player may see */
   mine: (id: number) => unknown
   /** A new player's number, or why there is no place */
   add: (name: string) => number | 'full' | 'sailing' | 'late'
   remove: (id: number) => void
+  /** Is this player still in the game? A lobby may let people go who lost their connection. */
+  has: (id: number) => boolean
   /** This player left for good. */
   leave: (id: number) => void
   online: (id: number, on: boolean) => void
@@ -17,8 +26,22 @@ export interface TableGame {
   /** Carry out a message; true when everyone should hear about it. */
   command: (id: number, leads: boolean, data: Record<string, unknown>, now: number) => boolean
 }
+/** What a game needs for public matches, next to its line in publicGames.ts. Nobody leads there, so the game must move on by its own clock. */
+export interface PublicTable<G> {
+  slug: string
+  /** Give the empty places to computer players, and begin. */
+  begin: (game: G, offer: Offer, now: number) => void
+  /** The result is on the table. Without this, that's the phase `final`. */
+  over?: (game: G) => boolean
+  /** A newcomer can sit down while the game is on. */
+  spot: (game: G) => boolean
+  /** Sit down in a computer's place, when `add` doesn't do that itself */
+  take?: (game: G, name: string) => number | 'full'
+  /** Still in the game, not beaten */
+  playing?: (game: G, id: number) => boolean
+}
 interface Seat { id: number; ticket: string; peer?: Peer }
-interface Room<G> { game: G; tv?: Seat; seats: Seat[]; timer?: ReturnType<typeof setTimeout>; idle?: ReturnType<typeof setTimeout>; held?: boolean }
+interface Room<G> { game: G; tv?: Seat; seats: Seat[]; timer?: ReturnType<typeof setTimeout>; idle?: ReturnType<typeof setTimeout>; held?: boolean; open?: Match }
 
 const IDLE = 15 * 60000
 export const TV = -1
@@ -26,13 +49,13 @@ const tell = (peer: Peer, message: object) => void peer.send(JSON.stringify(mess
 export const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
 
 /** Rooms with a TV that watches, a seat per player, and a ticket to get your seat back. */
-export function defineTable<G extends TableGame>(prefix: string, make: (code: string, hello: { tv: boolean; solo: boolean }) => G, opened?: (game: G, solo: boolean) => void) {
+export function defineTable<G extends TableGame>(prefix: string, make: (code: string, hello: { tv: boolean; solo: boolean }) => G, opened?: (game: G, solo: boolean) => void, stage?: PublicTable<G>) {
   const rooms = new Map<string, Room<G>>()
   const joined = new Map<Peer, { room: Room<G>; seat: Seat }>()
   const everyone = (room: Room<G>) => room.tv ? [room.tv, ...room.seats] : room.seats
   const watched = (room: Room<G>) => everyone(room).some(({ peer }) => peer)
-  /** The TV leads, and so does the first player at the table. */
-  const leader = (room: Room<G>) => (room.seats.find(seat => seat.peer) ?? room.seats[0])?.id ?? TV
+  /** The TV leads, and so does the first player at the table. In public nobody does. */
+  const leader = (room: Room<G>) => room.open ? TV : (room.seats.find(seat => seat.peer) ?? room.seats[0])?.id ?? TV
 
   function publish(room: Room<G>) {
     clearTimeout(room.timer)
@@ -41,11 +64,12 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     const { game } = room, now = Date.now()
     game.tick(now)
     const lead = leader(room)
+    const open = room.open && { name: room.open.offer.name, about: room.open.offer.about, size: room.open.offer.size, starts: Math.max(0, room.open.at - matches.clock.now()) }
     for (const { id, peer, ticket } of everyone(room)) {
-      if (peer) tell(peer, { view: game.view, mine: game.mine(id), you: id, lead, ticket, now })
+      if (peer) tell(peer, { view: game.view, mine: game.mine(id), you: id, lead, ticket, now, open, people: room.seats.filter(({ peer }) => peer).length })
     }
     const { end, paused } = game.view
-    if (end && paused === null) room.timer = setTimeout(publish, Math.max(20, end - now + 5), room)
+    if (end && paused === null) room.timer = setTimeout(publish, Math.max(20, (game.wake?.() ?? end) - now + 5), room)
   }
 
   /** Nobody is looking: hold the game, and clear the table later. */
@@ -64,9 +88,40 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     joined.delete(peer)
     const { room, seat } = link
     seat.peer = undefined
+    // A public match doesn't keep a place for somebody who left before it began.
+    if (room.open && !room.open.begun) return stand(room, seat)
     room.game.online(seat.id, false)
     if (watched(room)) publish(room)
     else hold(room)
+  }
+
+  /** Give a place up for good. */
+  function stand(room: Room<G>, seat: Seat) {
+    room.seats = room.seats.filter(other => other !== seat)
+    room.game.leave(seat.id)
+    if (room.open) matches.left(room.open)
+    publish(room)
+    // Only a screen that lost its connection can still come back.
+    if (!everyone(room).length) rooms.delete(room.game.view.code)
+    else if (!watched(room)) hold(room)
+  }
+
+  /** The room behind a public match; the first one in opens it. */
+  function publicRoom(match: Match) {
+    if (match.room) return rooms.get(match.room.code)!
+    const code = roomCode(prefix, rooms), room: Room<G> = { game: make(code, { tv: false, solo: false }), seats: [], open: match }, { game } = room
+    rooms.set(code, room)
+    match.room = {
+      code,
+      people: () => room.seats.filter(({ id, peer }) => peer && (!match.begun || !stage!.playing || stage!.playing(game, id))).length,
+      begin() {
+        stage!.begin(game, match.offer, Date.now())
+        publish(room)
+      },
+      over: () => (stage!.over ? stage!.over(game) : game.view.phase === 'final') || !rooms.has(code),
+      spot: () => stage!.spot(game)
+    }
+    return room
   }
 
   function sit(peer: Peer, room: Room<G>, seat: Seat) {
@@ -95,17 +150,29 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
       opened?.(room.game, solo)
       return sit(peer, room, seat)
     }
-    const room = rooms.get(String(data.join))
-    if (!room) return tell(peer, { error: 'missing' })
-    if (typeof data.back === 'string') {
+    let room = rooms.get(String(data.join))
+    if (room && typeof data.back === 'string') {
       const seat = everyone(room).find(({ ticket }) => ticket === data.back)
-      if (seat) return sit(peer, room, seat)
+      if (seat && (seat.id === TV || room.game.has(seat.id))) return sit(peer, room, seat)
+      // Their place is gone, and somebody else may have the number by now: come in as a new player.
+      room.seats = room.seats.filter(other => other !== seat)
     }
-    const id = room.game.add(guestName(data.name))
+    if (stage && (data.join === PUBLIC || room?.open)) {
+      // A link to a match that is over leads to the next one.
+      const match = room?.open && matches.takes(room.open) ? room.open : matches.seek(stage.slug, data.fresh === true)
+      if (!match) return tell(peer, { moved: matches.board().matches[0]!.game })
+      room = publicRoom(match)
+    }
+    if (!room) return tell(peer, { error: 'missing' })
+    const { game, open } = room, id = open?.begun && stage!.take ? stage!.take(game, publicName(data.name)) : game.add((open ? publicName : guestName)(data.name))
     if (typeof id === 'string') return tell(peer, { error: id })
     const seat = { id, ticket: crypto.randomUUID() }
-    room.seats.push(seat)
+    room.seats = [...room.seats.filter(other => other.id !== id), seat]
     sit(peer, room, seat)
+    if (open) {
+      matches.arrived(open)
+      publish(room)
+    }
   }
 
   return defineWebSocketHandler({
@@ -124,18 +191,15 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
       const link = joined.get(peer)
       if (!link) return enter(peer, data)
       const { room, seat } = link, { game } = room, { view } = game, now = Date.now()
-      if (game.tick(now)) return publish(room)
+      if (game.tick(now)) {
+        publish(room)
+        if (!game.wake) return
+      }
       // A tap that belongs to a moment that has passed
       if (data.serial !== view.serial) return
       if (data.leave === true && seat.id !== TV) {
         joined.delete(peer)
-        room.seats = room.seats.filter(other => other !== seat)
-        game.leave(seat.id)
-        publish(room)
-        // Only a screen that lost its connection can still come back.
-        if (!everyone(room).length) rooms.delete(view.code)
-        else if (!watched(room)) hold(room)
-        return
+        return stand(room, seat)
       }
       const leads = seat.id === TV || seat.id === leader(room)
       if (Number.isInteger(data.remove)) {

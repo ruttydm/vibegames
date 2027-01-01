@@ -1,11 +1,18 @@
 import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
+import { gutSfx } from '~/games/gutfeeling/audio'
+import { starchSfx } from '~/games/heavystarch/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
 import { peelSfx } from '~/games/peelout/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
+import { messSfx } from '~/games/notmymess/audio'
+import { snailSfx } from '~/games/escargo/audio'
 import { ruleSfx } from '~/games/onemorerule/audio'
+import { topSfx } from '~/games/overthetop/audio'
 import { pokerSfx } from '~/games/poker/audio'
+import { sandSfx } from '~/games/treadlightly/audio'
+import { orbitSfx } from '~/games/whatgoesaround/audio'
 import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
 import {
   playSnakeEat,
@@ -223,13 +230,20 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Mud & Crowns, One More Rule, Matchstick Poker, Peel Out, Liquid War and Lunar
+  // Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War and Lunar
   ...seaSfx,
   ...sparkSfx,
   ...pokerSfx,
+  ...sandSfx,
+  ...gutSfx,
+  ...starchSfx,
   ...mudSfx,
   ...peelSfx,
+  ...messSfx,
+  ...orbitSfx,
+  ...topSfx,
   ...ruleSfx,
+  ...snailSfx,
   ...liquidWarSfx,
   'lunar.touchdown': playTouchdown,
   'lunar.thud': playThud,

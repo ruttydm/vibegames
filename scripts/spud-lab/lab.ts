@@ -7,7 +7,7 @@ export interface LabScene {
   camera: PerspectiveCamera
   sun?: DirectionalLight
   look?: Partial<Look>
-  ready?: (renderer: WebGPURenderer) => void
+  ready?: (renderer: WebGPURenderer, stage: Stage) => void
   update?: (dt: number, t: number) => void
   /** A game with a view of its own: it makes the stage and draws */
   own?: { ready: () => Promise<Stage>; draw: (dt: number, ms: number) => void }
@@ -30,7 +30,7 @@ export async function lab(scenes: Record<string, () => LabScene | Promise<LabSce
   addEventListener('unhandledrejection', e => fail(e.reason))
   const canvas = document.querySelector('canvas')!, it = await scenes[name]!()
   const stage = it.own ? await it.own.ready() : await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.sun, look: it.look, tier: (query.get('tier') ?? (shot ? 'high' : undefined)) as Tier | undefined })
-  it.ready?.(stage.renderer)
+  it.ready?.(stage.renderer, stage)
   stage.renderer.info.autoReset = false
   const frames = Number(query.get('frames') ?? 60), started = performance.now()
   const took: number[] = []

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 -10 460 190" preserveAspectRatio="xMaxYMax" role="img" aria-label="Two snails race neck and neck past a fence of matches. One match is on fire">
+<path fill="#d3e97a" d="M0 0h320v180H0z"/>
+<path d="M-760 96h1100v110h-1100z" fill="#a9cf4e"/>
+<path d="M-760 118H70" stroke="#fdfaf0" stroke-width="15" stroke-linecap="round" opacity=".8"/><path d="M-760 166H140" stroke="#fdfaf0" stroke-width="18" stroke-linecap="round" opacity=".8"/>
+<g transform="translate(262 44) rotate(4)" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"><path d="M-5 0H5V72H-5Z" fill="#eec88c"/><ellipse rx="10" ry="13" fill="#2f6fd0"/></g><g transform="translate(284 42) rotate(-3)" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"><path d="M-5 0H5V72H-5Z" fill="#eec88c"/><ellipse rx="10" ry="13" fill="#151a2e"/><path d="M0-48C17-24 21-10 13 6Q0 16-13 6C-21-10-9-20 0-48Z" fill="#ffcf21"/><path d="M0-22C8-10 9-2 5 5Q0 9-5 5C-9-2-4-8 0-22Z" fill="#d92b1e" stroke="none"/></g><g transform="translate(305 46) rotate(5)" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"><path d="M-5 0H5V72H-5Z" fill="#eec88c"/><ellipse rx="10" ry="13" fill="#2f6fd0"/></g>
+<g transform="translate(92 101) scale(0.8) rotate(-3)" stroke="#151a2e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40-16L52-44M56-14L74-38" stroke-width="10"/><path d="M40-16L52-44M56-14L74-38" stroke="#f0d3a8" stroke-width="4"/>
+<path d="M-66 20Q-40 2-10 6T34-6Q40-24 56-20Q72-16 68 4Q64 20 44 20Z" fill="#f0d3a8"/>
+<circle cx="-8" cy="-18" r="34" fill="#2f6fd0"/><path d="M-8-16Q-2-24 4-14Q6 0-10 0Q-28-4-26-22Q-20-42 2-40Q20-34 20-16" fill="none" stroke-width="5"/>
+<g fill="#fdfaf0"><circle cx="53" cy="-47" r="8"/><circle cx="76" cy="-41" r="8"/></g><g fill="#151a2e" stroke="none"><circle cx="56" cy="-47" r="3.500"/><circle cx="79" cy="-41" r="3.500"/></g><path d="M52 4q7 5 12-2" fill="none"/></g>
+<g transform="translate(178 146) scale(1.08) rotate(-5)" stroke="#151a2e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40-16L52-44M56-14L74-38" stroke-width="10"/><path d="M40-16L52-44M56-14L74-38" stroke="#f0d3a8" stroke-width="4"/>
+<path d="M-66 20Q-40 2-10 6T34-6Q40-24 56-20Q72-16 68 4Q64 20 44 20Z" fill="#f0d3a8"/>
+<circle cx="-8" cy="-18" r="34" fill="#d92b1e"/><path d="M-8-16Q-2-24 4-14Q6 0-10 0Q-28-4-26-22Q-20-42 2-40Q20-34 20-16" fill="none" stroke-width="5"/>
+<g fill="#fdfaf0"><circle cx="53" cy="-47" r="8"/><circle cx="76" cy="-41" r="8"/></g><g fill="#151a2e" stroke="none"><circle cx="56" cy="-47" r="3.500"/><circle cx="79" cy="-41" r="3.500"/></g><path d="M52 4q7 5 12-2" fill="none"/></g>
+</svg>

@@ -1,15 +1,22 @@
 import { createColonySong } from '~/games/antcolony/audio'
 import { createSeaSong, createSyneSong } from '~/games/auldlangsea/audio'
 import { createSparkSong } from '~/games/brightspark/audio'
+import { starchSongs } from '~/games/heavystarch/audio'
 import { createPokerSong } from '~/games/poker/audio'
 import { getAudioEngine } from '../engine'
+import { createSnailSong, createSnailSprint } from '~/games/escargo/audio'
+import { createGutSong } from '~/games/gutfeeling/audio'
 import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
 import { createMudSong } from '~/games/mudcrowns/audio'
+import { createMessSong } from '~/games/notmymess/audio'
 import { peelSongs } from '~/games/peelout/audio'
 import { createRuleMess, createRuleSong } from '~/games/onemorerule/audio'
+import { createTopSong } from '~/games/overthetop/audio'
 import { createSnakeSong } from '~/games/snake/audio'
+import { createSandSong } from '~/games/treadlightly/audio'
 import { createNapoleonicMarch } from '~/games/waterloo/audio'
+import { createOrbitSong } from '~/games/whatgoesaround/audio'
 
 /**
  * Song Registry
@@ -22,15 +29,23 @@ const songs = {
   auldlangsea: createSeaSong,
   auldlangsyne: createSyneSong,
   brightspark: createSparkSong,
+  ...starchSongs,
   poker: createPokerSong,
+  escargo: createSnailSong,
+  escargosprint: createSnailSprint,
+  gutfeeling: createGutSong,
   liquidwar: createLiquidWarSong,
   lunar: createLunarSong,
   mudcrowns: createMudSong,
+  notmymess: createMessSong,
   ...peelSongs,
   onemorerule: createRuleSong,
   onemorerulemess: createRuleMess,
+  overthetop: createTopSong,
   snake: createSnakeSong,
+  treadlightly: createSandSong,
   waterloo: createNapoleonicMarch,
+  whatgoesaround: createOrbitSong,
 } as const
 
 export type SongId = keyof typeof songs

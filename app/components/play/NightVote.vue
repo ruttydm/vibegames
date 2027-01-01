@@ -8,7 +8,7 @@ const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const rows = computed(() => games.map((game) => {
   const voters = here.value.filter(guest => guest.vote === game.slug), why = misfit(game, here.value.length, !!night.value?.tv)
   // The remote may pick a game before everybody is in.
-  return { game, voters, why, shut: tv.value ? !night.value || here.value.length > (game.maxPlayers ?? 1) : !!why, mine: me.value?.vote === game.slug, last: night.value?.played.at(-1) === game.slug }
+  return { game, voters, why, shut: tv.value ? !night.value || (!game.sharedScreen && here.value.length > (game.maxPlayers ?? 1)) : !!why, mine: me.value?.vote === game.slug, last: night.value?.played.at(-1) === game.slug }
 }))
 const most = computed(() => Math.max(0, ...rows.value.map(({ voters }) => voters.length)))
 const grid = ref<HTMLElement>()
@@ -40,7 +40,7 @@ onMounted(() => tv.value && grid.value?.querySelector('button')?.focus({ prevent
       <img :src="game.thumbnail" alt="" width="320" height="180">
       <span class="name">
         <strong>{{ game.label }}</strong>
-        <small>{{ why || (last ? 'Just played' : `Up to ${game.maxPlayers}`) }}</small>
+        <small>{{ why || (last ? 'Just played' : game.sharedScreen ? 'On the TV' : `Up to ${game.maxPlayers}`) }}</small>
       </span>
       <span v-if="voters.length" class="votes"><b><span class="sr-only">Votes: </span>{{ voters.length }}</b><span v-if="tv" class="who">{{ voters.map(({ name }) => name).join(', ') }}</span></span>
     </button>

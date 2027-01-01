@@ -12,6 +12,7 @@ class SeaTable {
   tick = (now: number) => this.sea.tick(now)
   mine = (id: number) => this.sea.mine(id)
   remove = (id: number) => this.sea.remove(id)
+  has = (id: number) => this.sea.captain(id)?.bot === false
   pause = (now: number, on: boolean) => this.sea.pause(now, on)
   add(name: string) {
     const id = this.sea.add(name)
@@ -51,4 +52,12 @@ class SeaTable {
 
 export default defineTable('SEA', (code, { tv }) => new SeaTable(code, tv), ({ sea }, solo) => {
   if (solo) for (let i = 0; i < 3; i++) sea.addBot()
+}, {
+  slug: 'auldlangsea',
+  begin({ sea }, { size, setup }, now) {
+    sea.view.rounds = setup as number
+    while (sea.view.captains.length < size) sea.addBot()
+    sea.start(now)
+  },
+  spot: ({ view }) => view.captains.some(({ bot }) => bot)
 })

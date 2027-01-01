@@ -36,7 +36,7 @@ export const CARDS: Record<CardId, Card> = {
   around: { title: 'Round the back', text: 'The left and the right edge are joined. Go off on one side and you come back on the other.', short: 'Left and right edge are joined', icon: 'mdi:earth' },
   doors: { title: 'The tunnel', text: 'The marked squares become the two ends of a tunnel. Step in at one end and you come out at the other, unless someone is standing there.', short: 'In at one end, out at the other', icon: 'mdi:tunnel' },
   belt: { title: 'The belt', text: 'The two middle rows are on a belt. After every round, the upper one moves a square to the right and the lower one a square to the left. What falls off comes back on the other side.', short: 'Middle rows move one square each round', icon: 'mdi:swap-horizontal' },
-  cow: { title: 'A cow', text: 'A cow wanders onto the board. Nobody can take her or pass through her. After every round she walks one square down, and starts again at the top. If someone is in her way, she waits.', short: 'Walks one down each round', piece: 'cow' },
+  cow: { title: 'A cow', text: 'A cow wanders onto the board. Nobody can take her or pass through her. After every round she walks one square towards White’s side, and then starts again at Black’s. If someone is in her way, she waits.', short: 'Walks one towards White each round', piece: 'cow' },
   // Manners
   encore: { title: 'No encores', text: 'You can’t move the same piece twice in a row.', short: 'Never the same piece twice in a row', icon: 'mdi:repeat-off' },
   copy: { title: 'Copycats', text: 'A piece that takes another turns into what it took. Kings stay kings.', short: 'You become what you take', icon: 'mdi:content-copy' },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Message over a game board: ready, paused, finished. */
+/** Message over a game board: ready, paused, or `over`: finished, with the way on and the stars. */
 defineProps<{ title: string; over?: boolean }>()
 const el = ref<HTMLElement>()
 onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({ focusVisible: false } as FocusOptions))
@@ -11,6 +11,7 @@ onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({
       <h2>{{ title }}</h2>
       <slot />
       <div class="actions"><slot name="actions" /><NightNext v-if="over" big /></div>
+      <RateGame v-if="over" center />
     </div>
   </div>
 </template>
@@ -21,11 +22,13 @@ onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({
   inset: 0;
   z-index: 3;
   display: grid;
-  place-items: center;
+  place-items: safe center;
+  overflow-y: auto;
   padding: 12px;
   background: #10131fb8;
   text-align: center;
   color: var(--color-stage-text);
+  --star: var(--color-sulphur);
 }
 .card {
   max-width: 460px;

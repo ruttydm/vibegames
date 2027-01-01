@@ -5,22 +5,18 @@ import { roomPath } from '~/utils/rooms'
 /** The TV of a game night: one code for the evening, who is in, and the vote. */
 const route = useRoute()
 const { night, tv, active, problem, left, ticket, host, leave } = useNight()
-const { windowed, fill } = useBigScreen()
-const full = ref(false)
+const { guide, fill, dismiss } = useBigScreen()
 const qr = ref(''), address = ref('')
 const game = computed(() => useGames().getGameBySlug(night.value?.game ?? ''))
 const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const word = computed(() => {
   if (!night.value) return problem.value || 'Opening your game night…'
   if (night.value.phase === 'next') return 'This one won. Get ready…'
-  if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : 'Opening the room…'
+  if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : game.value?.sharedScreen ? 'Playing on this TV.' : 'Opening the room…'
   return left.value ? `Counting the votes in ${left.value}` : here.value.length ? 'Vote on your phone, or pick one here.' : 'Scan the code once. You stay together for every game.'
 })
-const sync = () => {
-  full.value = !!document.fullscreenElement
-}
 usePageTheme('drawer')
-useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones, or play PIVOT! with a shared mic.')
+useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones and go from game to game together.')
 
 onMounted(() => {
   const code = typeof route.query.join === 'string' ? route.query.join.toUpperCase() : undefined
@@ -28,10 +24,7 @@ onMounted(() => {
   if (active.value && !tv.value) return navigateTo(`/night/${night.value?.code ?? ''}`, { replace: true })
   if (!active.value || (code && night.value?.code !== code)) host(code)
   address.value = location.host + '/multiplayer'
-  sync()
-  document.addEventListener('fullscreenchange', sync)
 })
-onBeforeUnmount(() => document.removeEventListener('fullscreenchange', sync))
 watch(() => night.value?.code, async (code) => {
   if (code) qr.value = await QRCode.toDataURL(location.origin + ticket(code).path, { width: 480, margin: 3 })
 }, { immediate: import.meta.client })
@@ -40,7 +33,7 @@ watch(() => night.value?.code, async (code) => {
 const code = ref(''), wrong = ref(false)
 function change() {
   const path = roomPath(code.value)
-  wrong.value = !path || !/^\/night\/|\/(asteroids|snake|liquidwar|waterloo|mudcrowns|peelout)\?/.test(path)
+  wrong.value = !path || !/^\/night\/|\/(asteroids|heavystarch|snake|liquidwar|waterloo|mudcrowns|overthetop|peelout|treadlightly)\?/.test(path)
   if (wrong.value) return
   if (path!.startsWith('/night/')) host(code.value.trim().toUpperCase())
   else {
@@ -53,7 +46,7 @@ function change() {
 
 <template>
   <div class="evening">
-    <TvGuide v-if="windowed && !full" @full="fill" />
+    <TvGuide v-if="guide" @full="fill" @hide="dismiss" />
     <div class="picker">
       <aside>
         <div class="ticket">
@@ -71,12 +64,7 @@ function change() {
           <h1>{{ game?.title ?? 'What’s next?' }}</h1>
           <NuxtLink to="/" @click="leave">Exit <Icon name="mdi:close" /></NuxtLink>
         </header>
-        <p role="status">
-          {{ word }}
-          <NuxtLink v-if="!game && !here.length" to="/games/pivot?play=1&tv=1" @click="leave">
-            <Icon name="mdi:microphone" /> <u>Play PIVOT!</u> Two players, one shared mic, no phones.
-          </NuxtLink>
-        </p>
+        <p role="status">{{ word }}</p>
         <div v-if="game" class="winner">
           <img :src="game.thumbnail" alt="" width="320" height="180">
           <NightNext big />
@@ -86,7 +74,7 @@ function change() {
           <label for="watch">Already playing? Type that code</label>
           <input id="watch" v-model="code" class="text-field" maxlength="12" placeholder="PLAY-7Q2B" autocomplete="off" autocapitalize="characters" spellcheck="false" :aria-invalid="wrong" :aria-describedby="wrong ? 'watch-error' : undefined" @input="wrong = false">
           <Button type="submit" variant="line" icon="mdi:television-play">Show it</Button>
-          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room of Snake, Liquid War, Waterloo, Mud & Crowns, Peel Out or Asteroids.</p>
+          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room of Snake, Liquid War, Waterloo, Mud & Crowns, Heavy Starch, Peel Out or Asteroids.</p>
         </form>
       </section>
     </div>

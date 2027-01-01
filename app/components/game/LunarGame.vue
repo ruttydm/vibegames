@@ -21,6 +21,7 @@ const link = useGameRoom<FromMoon>('/moonroom', (message) => {
   if ('room' in message) {
     const moved = !!room.value && room.value.body !== message.room.body
     room.value = message.room
+    useRatings().met(message.room.people.length)
     if (made) opened('lunar', message.room.code, tv)
     bodyId.value = message.room.body
     for (const id of others.keys()) if (!message.room.people.some(p => p.id === id)) others.delete(id)

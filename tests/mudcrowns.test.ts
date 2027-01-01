@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { PUBLIC } from '../app/games/battle'
+import { PUBLIC } from '../app/utils/matches'
 import { BUILD, CANCEL, FENCE, Feud, gap, GATHER, GATHERING, HOME, JOB, MARCH, MEET, REST, sides, TARGET, TRAIN, type Building, type Order, type Unit } from '../app/games/mudcrowns/engine'
 import { flood, GRASS, growLand, MAPS } from '../app/games/mudcrowns/land'
 import { place } from '../app/games/mudcrowns/lords'

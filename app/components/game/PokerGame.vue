@@ -17,7 +17,7 @@ const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, problem, lost, opening, code, create, join, resume, send } = useTable<PokerView, PokerMine>('/poker', 'poker', heard)
+const { view, mine, you, tv, leading, left, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<PokerView, PokerMine>('/poker', 'poker', heard)
 
 const asking = ref(false)
 const name = ref('')
@@ -78,8 +78,8 @@ function enter() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value) return enter()
+  // Tonight's guests said who they are at the door, and a public match doesn't wait.
+  if (active.value || code.value === PUBLIC) return enter()
   asking.value = true
 }
 onMounted(() => {
@@ -210,6 +210,7 @@ watch(seconds, (now) => {
     </div>
 
     <!-- Before the game -->
+    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="poker" title="Matchstick Poker" :open="stage" :left="wait" :people="view.players" :you="you" :inks="view.players.map(({ id }) => chair(id).ink)" rule="Everyone gets a box of 100 matches, and they are never worth money." />
     <div v-else-if="phase === 'lobby'" class="lobby" :class="{ tv, solo: view.solo }" data-on="paper">
       <div class="inner">
         <div v-if="!view.solo" class="ticket" :class="{ late: !tv }">
@@ -260,9 +261,10 @@ watch(seconds, (now) => {
           <p v-else>{{ signed(net(ranked[0]!, view)) }} matches after {{ played }}.</p>
           <div class="row">
             <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Another evening</Button>
-            <NightNext big />
+            <NightNext big /><NextUp v-if="stage" />
             <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
           </div>
+          <RateGame />
         </div>
         <ol class="people">
           <li v-for="player in ranked" :key="player.id" :data-on="chair(player.id).on" :style="{ background: chair(player.id).ink }"><span>{{ player.place }}</span><b>{{ player.id === you ? 'You' : player.name }}</b><small v-if="view.format === 'friendly' && player.boxes > 1">{{ player.boxes }} boxes</small><PokerMatches :n="view.format === 'friendly' ? signed(net(player, view)) : player.stack" /></li>
@@ -322,6 +324,7 @@ watch(seconds, (now) => {
               <button class="move raise" :disabled="!!tossing && picked.length !== tossing" @click="change">{{ tossing ? 'Throw away' : picked.length ? `Change ${picked.length}` : 'Keep them all' }}</button>
             </div>
           </template>
+          <template v-else-if="stage && me.place !== undefined && !me.stack"><NextUp /><RateGame /></template>
           <button v-else-if="me.away" class="move raise back" @click="send({ back: true })">I’m back</button>
           <button v-else-if="phase === 'show' && leading" class="move" @click="send({ skip: true })">Next hand</button>
           <label v-else-if="me.state === 'in' && ['bet', 'deal', 'draw', 'settle'].includes(phase!) && !myTurn" class="early"><input v-model="early" type="checkbox"> Check or fold when it’s my turn</label>
@@ -385,6 +388,7 @@ watch(seconds, (now) => {
 /* ---- Before the game */
 .lobby,
 .final {
+  --star: var(--color-sulphur);
   display: grid;
   height: 100%;
   overflow-y: auto;

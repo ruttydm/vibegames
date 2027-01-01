@@ -24,6 +24,9 @@ const {
   act,
 } = usePartyGame(code, !!props.host)
 const { active, ticket, opened } = useNight()
+const { look, met } = useRatings()
+onMounted(look)
+watch(() => s.value?.guests.length, (guests) => met(guests ?? 1))
 const { playerName, initPlayer } = usePlayer()
 const pass = computed(() => ticket(code))
 const name = ref('')
@@ -283,7 +286,10 @@ function release() {
         </div>
         <p v-if="card && s.entries[0]">“{{ card.prompt.replace('___', () => s!.entries[0]!.value) }}”</p>
         <button v-if="host" class="hot" @click="act('back')">Play again</button>
-        <p v-else>Cheers! Look up for the next show.</p>
+        <template v-else>
+          <p>Cheers! Look up for the next show.</p>
+          <RateGame game="party" center />
+        </template>
       </main>
       <main v-else-if="card" :key="'round-' + s.serial" class="center round">
         <div class="kicker">

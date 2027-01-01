@@ -136,7 +136,7 @@ let usePlayerName = () => ''
 function target({ game, room }: NightView) {
   const path = room && roomPath(room)
   if (!path || !tv.value) return path
-  return ['snake', 'liquidwar', 'waterloo', 'mudcrowns', 'asteroids', 'peelout'].includes(game!) ? path + '&tv=1' : undefined
+  return ['snake', 'liquidwar', 'waterloo', 'mudcrowns', 'overthetop', 'asteroids', 'treadlightly', 'heavystarch', 'peelout'].includes(game!) ? path + '&tv=1' : undefined
 }
 async function follow() {
   const now = night.value
@@ -151,6 +151,14 @@ async function follow() {
   // Whoever went to look at something else isn't dragged along.
   if (!inGame && path !== home.value) return
   if (!now.room) {
+    const game = useGames().getGameBySlug(now.game ?? '')
+    if (game?.sharedScreen) {
+      if (!tv.value || made === now.serial) return
+      made = now.serial
+      attached = true
+      await router.replace(`/games/${now.game}?play=1&tv=1`)
+      return
+    }
     if (now.maker !== you.value || made === now.serial) return
     made = now.serial
     attached = true
@@ -202,7 +210,7 @@ export function useNight() {
     if (!old) return
     seat.value = old
     const { pathname, search } = location, query = new URLSearchParams(search)
-    attached = isGame(pathname) && (query.has('join') || query.has('create') || pathname.startsWith('/party/'))
+    attached = isGame(pathname) && (query.has('join') || query.has('create') || (old.tv && query.has('play')) || pathname.startsWith('/party/'))
     back()
   }
   /** A TV starts an evening, or takes the place of the TV in one. */

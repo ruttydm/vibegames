@@ -7,7 +7,7 @@ function normalize(text: string) {
 }
 
 const variants: Record<string, string[]> = {
-  'ship it': ['shit', 'shit it', 'shipit', 'chip it', 'shippit'],
+  'ship it': ['ship this', 'shit', 'shit it', 'shipit', 'chip it', 'shippit'],
   'ice cream': ['icecream'],
   'volcanos': ['volcanoes', 'volcano'],
   'grandmas': ['grandma', 'grand mothers', 'grandmothers'],
@@ -22,34 +22,54 @@ const shout: Record<string, string[]> = {
 const filler = /^(?:(?:uh+|um+|okay|ok|hey|please|alright) )+/
 const pick = /^(?:lets |i want to |i wanna |we want to |ill |well )?(?:attack|take|pick|choose|go for|go with|target|launch on|go to) (?:the )?/
 
+// Look only near the move. A question earlier in a continuous transcript
+// shouldn't block a later shout. Allow room for Vosk's unknown tokens.
+const discussion = /\b(?:dont|not|never|should|shouldnt|would|could|can|want|think|say|said|or) (?:\w+ ){0,3}$/
+
 export function matcher(grammar: Grammar) {
   const commands = grammar.commands.map(command => {
     const key = normalize(command.say)
     const market = command.id.startsWith('market:')
     const phrases = [key, ...(command.aliases ?? []).map(normalize), ...(variants[key] ?? [])]
     if (market && key.endsWith('s')) phrases.push(key.slice(0, -1))
-    return { key, market, phrases: phrases.filter(Boolean), id: command.id }
+    const shouts = grammar.mode === 'command' && grammar.urgent ? shout[key] : undefined
+    const spot = market || key === 'push' || key === 'ship it' ? [key] : []
+    if (shouts) spot.push(...phrases, ...shouts)
+    return { market, phrases: phrases.filter(Boolean), spot, urgent: !!shouts, id: command.id }
   })
   return (transcript: string, final: boolean) => {
     const input = normalize(transcript)
-    // Only the two countdown actions can interrupt a longer utterance.
-    if (grammar.mode === 'command' && grammar.urgent) {
-      for (const { id, key, phrases } of commands) {
-        if (shout[key] && [...phrases, ...shout[key]].some(p => (' ' + input + ' ').includes(' ' + p + ' '))) {
-          return { id, delay: 0 }
-        }
-      }
-    }
     const text = input.replace(filler, '').replace(/ please$/, '')
-    for (const { key, market, phrases, id } of commands) {
-      const phrase = market ? text.replace(pick, '') : text
-      if (!phrases.includes(phrase)) continue
-      // Only accelerate strong, distinctive phrases. Short conversational
-      // aliases and potential startup names need the entire utterance.
-      if (final) return { id, delay: 0 }
-      if (grammar.mode === 'command' && (phrase === 'push' || (key === 'ship it' && phrase === key))) {
-        return { id, delay: 260 }
+    // Conversational aliases, menus and startup names still need a final.
+    if (final) {
+      const exact = commands.find(c => c.phrases.includes(c.market ? text.replace(pick, '') : text))
+      if (exact) return { id: exact.id, delay: 0 }
+    }
+    if (grammar.mode === 'dictation') return
+
+    const padded = ' ' + input + ' '
+    let hit: { id: string; delay: number } | undefined
+    for (const { id, spot, market, urgent } of commands) {
+      for (const phrase of spot) {
+        const at = padded.lastIndexOf(' ' + phrase + ' ')
+        if (at < 0) continue
+        const before = input.slice(0, at)
+        const after = input.slice(at + phrase.length + 1)
+        // Don't choose between competing moves in a single breath.
+        if (hit && hit.id !== id) return
+        if (discussion.test(before) && !(market && before.replace(pick, '') === '')) return
+        if (/^(?:it )?or\b/.test(after)) return
+        // Vosk often revises a guess every ~240 ms. Keep clear moves fast,
+        // but allow another revision for a noisy "push" or a market choice.
+        let delay = 280
+        if (market) delay = phrase.includes(' ') ? 400 : 760
+        else if (phrase === 'push' && input !== 'push') delay = 520
+        // A fleeting "prove" is common in chatter. The full shout can
+        // still interrupt immediately while the countdown runs.
+        hit = { id, delay: final || (urgent && phrase !== 'prove') ? 0 : delay }
+        break
       }
     }
+    return hit
   }
 }

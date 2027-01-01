@@ -1,9 +1,12 @@
 import { createVoice } from '../app/games/pivot/voice/index'
-import { describe, expect, it, mock } from 'bun:test'
+import { PIVOT_CRASH_MS, PIVOT_DARE_MS, PIVOT_GRACE_MS, PivotRoom } from '../app/games/pivot/room'
+import { describe, expect, it, jest, mock } from 'bun:test'
 import { HOME, NEIGHBOURS } from '../app/games/pivot/engine/board'
 import { RULES, apply, canDo, chain, crashRisk, newGame, targets, type Action, type Card, type State } from '../app/games/pivot/engine/engine'
 import { MARKETS, mashup } from '../app/games/pivot/engine/markets'
 import { PRACTICE, practiceGame } from '../app/games/pivot/engine/practice'
+import { commandExpander } from '../app/games/pivot/voice/level'
+import { vocabulary } from '../app/games/pivot/voice/local'
 import { matcher } from '../app/games/pivot/voice/match'
 import { resultStream } from '../app/games/pivot/voice/results'
 import type { Grammar } from '../app/games/pivot/voice/types'
@@ -216,6 +219,92 @@ describe('PIVOT! voice matching', () => {
     expect(matcher(urgent)('please help me', true)).toBeUndefined()
   })
 
+  it('keeps attack in market selection and out of the card vocabulary', () => {
+    const cards: Grammar = { mode: 'command', commands: play.commands.slice(0, 2) }
+    const phrases = JSON.parse(vocabulary(cards)!) as string[]
+    expect(phrases).toContain('[unk]')
+    expect(phrases).toContain('push it')
+    expect(phrases.some(p => p.includes('attack'))).toBe(false)
+    expect(vocabulary(play)).toContain('attack')
+    expect(vocabulary({ ...cards, mode: 'dictation' })).toBeUndefined()
+    expect(matcher(cards)('attack it', true)).toBeUndefined()
+  })
+
+  it('spots moves in chatter without acting on a question, veto or choice', () => {
+    const match = matcher(play)
+    expect(match('[unk] push it [unk]', false)?.id).toBe('push')
+    expect(match('okay here we go ship it now', false)?.id).toBe('ship')
+    expect(match('[unk] attack pizza [unk]', false)?.id).toBe('market:pizza')
+    expect(match('something [unk] ice cream [unk]', true)?.id).toBe('market:icecream')
+    for (const text of [
+      'do not push it', 'should we [unk] ship it', 'push it or ship it', 'do you think we push it',
+      'pizza or', 'pizza [unk] grandmas', 'do you want pizza', 'more please [unk]',
+      'pushy', 'spaceship it', 'please stop talking'
+    ]) {
+      expect(match(text, false)).toBeUndefined()
+      expect(match(text, true)).toBeUndefined()
+    }
+    expect(matcher(urgent)("don't pivot", false)).toBeUndefined()
+  })
+
+  it('keeps a stable move through revisions, once, and cancels stale guesses', () => {
+    jest.useFakeTimers()
+    try {
+      const emit = mock(() => {})
+      const stream = resultStream(play, emit)
+      stream.update('[unk] push', false)
+      jest.advanceTimersByTime(200)
+      stream.update('[unk] push it now', false)
+      jest.advanceTimersByTime(350)
+      expect(emit.mock.calls.at(-1)).toEqual(['command', { id: 'push', transcript: '[unk] push it now' }])
+      stream.update('push it', true)
+      stream.update('pizza', false)
+      jest.advanceTimersByTime(400)
+      stream.update('pizza or grandmas', false)
+      jest.advanceTimersByTime(800)
+      stream.update('ship it', false)
+      stream.update('', false)
+      jest.advanceTimersByTime(800)
+      stream.update('push', false)
+      stream.close()
+      jest.advanceTimersByTime(800)
+      expect(emit.mock.calls.filter(([key]) => key === 'command')).toHaveLength(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('attenuates continuous chatter and opens for a louder command', () => {
+    const expand = commandExpander()
+    const block = (level: number) => {
+      const samples = new Float32Array(512).fill(level)
+      const foreground = expand(samples, level)
+      return { output: samples[511]!, foreground }
+    }
+    expect(block(0.03).foreground).toBe(true)
+    for (let i = 0; i < 60; i++) block(0.03)
+    const chatter = block(0.03)
+    expect(chatter.output).toBeLessThan(0.015)
+    expect(chatter.foreground).toBe(false)
+    const louder = block(0.15)
+    expect(louder.output).toBeCloseTo(0.15)
+    expect(louder.foreground).toBe(true)
+    expect(block(0).output).toBe(0)
+  })
+
+  it('ignores background guesses and fleeting challenges during a countdown', () => {
+    const emit = mock(() => {})
+    const stream = resultStream({ mode: 'command', urgent: true, commands: [{ id: 'prove', say: 'PROVE IT!' }] }, emit)
+    stream.update('[unk] prove it', false, false)
+    stream.update('[unk] prove it', true, false)
+    stream.update('prove', false)
+    stream.update('[unk]', false)
+    expect(emit.mock.calls.filter(([key]) => key === 'command')).toHaveLength(0)
+    stream.update('prove it', false)
+    expect(emit.mock.calls.at(-1)).toEqual(['command', { id: 'prove', transcript: 'prove it' }])
+    stream.close()
+  })
+
   it('dictates finals while keeping command priority', () => {
     const emit = mock(() => {})
     const stream = resultStream({ ...play, mode: 'dictation' }, emit)
@@ -277,4 +366,141 @@ it('stops failed model workers and falls back to taps after three retries', asyn
       else Reflect.deleteProperty(globalThis, key)
     }
   }
+})
+
+describe('PIVOT! room', () => {
+  it('allows a TV room to start with 0 phones and accepts voice/TV actions for both sides', () => {
+    const room = new PivotRoom('PIV-TEST', true, false, () => 0.1)
+    expect(room.command(-1, true, { start: true }, 1000)).toBe(true)
+    expect(room.view.phase).toBe('play')
+    expect(room.view.state?.seed).toBe(0)
+    const open = targets(room.view.state!)
+    expect(room.command(-1, true, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(true)
+    expect(room.view.state?.phase).toBe('push')
+    expect(room.view.last?.events).toEqual([{ type: 'picked', tile: open[0]! }])
+  })
+
+  it('requires two founders without a TV, seats spectators, and enforces turn authority', () => {
+    const room = new PivotRoom('PIV-DUEL', false, false, () => 0.1)
+    const red = room.add('Alice') as number
+    expect(room.command(red, true, { start: true }, 1000)).toBe(false)
+    const blue = room.add('Bob') as number
+    const spec = room.add('Charlie') as number
+    expect(room.view.people.find(p => p.id === spec)?.side).toBeNull()
+    expect(room.command(red, true, { startup: 'Turbo Toast' }, 1000)).toBe(true)
+    expect(room.view.names[0]).toBe('TURBO TOAST')
+    expect(room.command(blue, false, { random: 1 }, 1000)).toBe(true)
+    expect(room.command(red, true, { start: true }, 1000)).toBe(true)
+    expect(room.view.state?.active).toBe(0)
+
+    const open = targets(room.view.state!)
+    // Blue and spectator cannot act on Red's turn
+    expect(room.command(blue, false, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(false)
+    expect(room.command(spec, false, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(false)
+    // Red picks and pushes until drawn > 0 (or re-runs on safe seed)
+    expect(room.command(red, true, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(true)
+    expect(room.command(red, true, { action: { type: 'push' } }, 1200)).toBe(true)
+    expect(room.view.state?.phase).toBe('push')
+    // Shipping opens a dare fuse for Blue
+    expect(room.command(red, true, { action: { type: 'ship' } }, 1300)).toBe(true)
+    expect(room.view.state?.phase).toBe('dare')
+    expect(room.view.end).toBe(1300 + PIVOT_DARE_MS + PIVOT_GRACE_MS)
+    // Red cannot dare themselves
+    expect(room.command(red, true, { action: { type: 'prove' } }, 1400)).toBe(false)
+    // Pausing freezes the deadline and resuming shifts it forward
+    expect(room.command(red, true, { pause: true }, 2300)).toBe(true)
+    expect(room.view.paused).toBe(1300 + PIVOT_DARE_MS + PIVOT_GRACE_MS - 2300)
+    expect(room.tick(10000)).toBe(false)
+    expect(room.command(red, true, { pause: false }, 5000)).toBe(true)
+    expect(room.view.end).toBe(5000 + (1300 + PIVOT_DARE_MS + PIVOT_GRACE_MS - 2300))
+    // Letting the fuse expire auto-lands and advances to Blue's turn
+    expect(room.tick(room.view.end)).toBe(true)
+    expect(room.view.state?.active).toBe(1)
+    expect(room.view.state?.phase).toBe('pick')
+  })
+
+  it('sanitizes deck order and supports rematch and returning to lobby', () => {
+    const room = new PivotRoom('PIV-SAFE', true, false, () => 0.25)
+    const p1 = room.add('Founder 1') as number
+    const p2 = room.add('Founder 2') as number
+    // TV can rename either startup via { startup, side }
+    expect(room.command(-1, true, { startup: 'Alpha Labs', side: 0 }, 500)).toBe(true)
+    expect(room.command(-1, true, { startup: 'Beta Corp', side: 1 }, 500)).toBe(true)
+    expect(room.view.names).toEqual(['ALPHA LABS', 'BETA CORP'])
+    expect(room.command(-1, true, { start: true }, 1000)).toBe(true)
+    const deck = room.view.state!.deck
+    // Canonically sorted so crash cards sit at the end and shuffle order is never exposed
+    expect(deck.at(-1)).toBe('crash')
+    expect(deck[0]).toBe(1)
+    expect(room.command(-1, true, { rematch: true }, 2000)).toBe(true)
+    expect(room.view.step).toBe(0)
+    // Mark p2 offline before returning to lobby: seat vacates and custom name resets, but person stays for ticket reconnect
+    room.online(p2, false)
+    expect(room.command(-1, true, { lobby: true }, 3000)).toBe(true)
+    expect(room.view.phase).toBe('lobby')
+    expect(room.view.state).toBeUndefined()
+    expect(room.view.people.find(p => p.id === p2)).toMatchObject({ online: false, side: null })
+    expect(room.view.names[1]).toBe('BLUE')
+    expect(room.view.people.find(p => p.id === p1)?.side).toBe(0)
+  })
+
+  it('handles mid-game leave, spectator claiming open seat, offline start guard, and invalid payloads', () => {
+    const room = new PivotRoom('PIV-EDGE', false, false, () => 0.1)
+    const red = room.add('Alice') as number
+    const blue = room.add('Bob') as number
+    const spec = room.add('Cara') as number
+    // Offline seated founder prevents non-TV start
+    room.online(blue, false)
+    expect(room.command(red, true, { start: true }, 1000)).toBe(false)
+    room.online(blue, true)
+    // Seat switch and custom name reset when vacating in lobby
+    expect(room.command(red, true, { startup: 'Custom Co' }, 1000)).toBe(true)
+    expect(room.command(red, true, { side: null }, 1000)).toBe(true)
+    expect(room.view.names[0]).toBe('RED')
+    expect(room.command(red, true, { side: 0 }, 1000)).toBe(true)
+    // Pause outside play is rejected
+    expect(room.command(red, true, { pause: true }, 1000)).toBe(false)
+    expect(room.command(red, true, { start: true }, 1000)).toBe(true)
+
+    // Non-leader cannot pause, rematch, or return to lobby
+    expect(room.command(blue, false, { pause: true }, 1100)).toBe(false)
+    expect(room.command(blue, false, { rematch: true }, 1100)).toBe(false)
+    expect(room.command(blue, false, { lobby: true }, 1100)).toBe(false)
+
+    // Malformed actions (forged timeout, bad tiles) are rejected
+    expect(room.command(red, true, { action: { type: 'timeout' } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: -1 } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: 18 } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: 1.5 } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: Number.NaN } }, 1100)).toBe(false)
+
+    // Mid-game leave frees the seat so a spectator can step in
+    room.leave(blue)
+    expect(room.view.people.find(p => p.id === blue)).toBeUndefined()
+    expect(room.command(spec, false, { side: 1 }, 1200)).toBe(true)
+    expect(room.view.people.find(p => p.id === spec)?.side).toBe(1)
+  })
+
+  it('computes crash fuseAt delay and handles pivot -> repick and timeout -> bust', () => {
+    const room = new PivotRoom('PIV-CRASH', true, false, () => 0.1)
+    expect(room.command(-1, true, { start: true }, 1000)).toBe(true)
+    const open = targets(room.view.state!)
+    expect(room.command(-1, true, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(true)
+    // Push until a crash card appears
+    let t = 1200
+    while (room.view.state!.phase === 'push') {
+      expect(room.command(-1, true, { action: { type: 'push' } }, t)).toBe(true)
+      t += 100
+    }
+    expect(room.view.state!.phase).toBe('crash')
+    expect(room.view.fuseMs).toBe(PIVOT_CRASH_MS)
+    expect(room.view.fuseAt).toBeGreaterThan(t - 100)
+    expect(room.view.end).toBe(room.view.fuseAt + PIVOT_CRASH_MS + PIVOT_GRACE_MS)
+    // Pivoting enters repick, then picking another tile lands and advances turn
+    expect(room.command(-1, true, { action: { type: 'pivot' } }, room.view.fuseAt + 100)).toBe(true)
+    expect(room.view.state!.phase).toBe('repick')
+    const alt = targets(room.view.state!)[0]!
+    expect(room.command(-1, true, { action: { type: 'pick', tile: alt } }, room.view.fuseAt + 200)).toBe(true)
+    expect(room.view.state!.phase).toBe('pick')
+  })
 })

@@ -427,6 +427,7 @@ function rate(n: number) {
   if (!online.value && !replay.value) send({ op: 'speed', speed: n })
 }
 const { opened, ticket } = useNight()
+const { met } = useRatings()
 function connect(create?: 'Arena' | 'Sandbox') {
   if (socket) return
   connecting.value = true
@@ -452,6 +453,7 @@ function connect(create?: 'Arena' | 'Sandbox') {
     }
     if (typeof m.count === 'number') {
       count.value = m.count
+      met(m.count)
       if (tv && !count.value) online.value = false
     }
     if (m.start) {

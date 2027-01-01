@@ -15,7 +15,7 @@ const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { sea, mine, you, tv, leading, waters, captains, revealed, seconds, problem, now, lost, opening, code, create, join, resume, send, order, reply, pearl } = useSea()
+const { sea, mine, you, tv, leading, waters, captains, revealed, seconds, problem, now, lost, opening, open: stage, wait, code, create, join, resume, send, order, reply, pearl } = useSea()
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!sea.value && (tv.value || !sea.value.tv))
@@ -32,8 +32,8 @@ function board() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value) return board()
+  // Tonight's guests said who they are at the door, and a public match doesn't wait.
+  if (active.value || code.value === PUBLIC) return board()
   asking.value = true
 }
 onMounted(() => {
@@ -141,6 +141,7 @@ const realClock = computed(() => {
     </div>
 
     <!-- In the harbour -->
+    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="auldlangsea" title="Auld Lang Sea" :open="stage" :left="wait" :people="sea.captains" :you="you" :inks="sea.captains.map(({ id }) => look(id).ink)" rule="Raid islands with a hand of poker. The richest captain at midnight wins." />
     <div v-else-if="phase === 'lobby'" class="harbour" :class="{ tv }" data-on="paper">
       <div class="ticket" data-on="ink">
         <h2>{{ tv ? 'Scan to come aboard' : 'Bring your friends' }}</h2>
@@ -208,7 +209,7 @@ const realClock = computed(() => {
         <div class="row foot">
           <template v-if="phase === 'final'">
             <Button icon="mdi:replay" @click="send({ again: true })">Play again</Button>
-            <NightNext big />
+            <NightNext big /><NextUp v-if="stage" />
           </template>
           <template v-else>
             <Button variant="line" icon="mdi:pause" @click="send({ pause: true })">Pause</Button>
@@ -243,9 +244,10 @@ const realClock = computed(() => {
         </ol>
         <div class="row">
           <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
-          <NightNext big />
+          <NightNext big /><NextUp v-if="stage" />
           <Button variant="line" @click="emit('exit')">Leave</Button>
         </div>
+        <RateGame center />
       </div>
     </div>
 
@@ -507,6 +509,7 @@ const realClock = computed(() => {
   padding: 2cqh 2cqw;
 }
 .final {
+  --star: var(--color-sulphur);
   gap: 14px;
   justify-items: stretch;
   padding: 22px 16px max(16px, env(safe-area-inset-bottom));

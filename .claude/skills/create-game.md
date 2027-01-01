@@ -291,7 +291,7 @@ onUnmounted(() => {
     <div class="board">
       <canvas ref="canvasRef" :width="config.width" :height="config.height" role="img" aria-label="Your Game board" />
 
-      <PlayCard v-if="gameState?.gameOver" title="Game over">
+      <PlayCard v-if="gameState?.gameOver" over title="Game over">
         <p>You scored {{ gameState.score }}.</p>
         <template #actions>
           <Button icon="mdi:replay" @click="restartGame">Play again</Button>
@@ -334,7 +334,7 @@ canvas {
 
 ## Step 5: Draw the label
 
-Add the game to `scripts/labels.mjs` and run `node scripts/labels.mjs`. It writes two files:
+Add the game to `scripts/labels.mjs` and run `bun scripts/labels.mjs`. It writes two files:
 
 - `thumbnail.svg`, 320x180: one big, funny, recognisable subject in flat inks. The background equals `ground`.
   An ink copy of the main shape, printed about 6 units lower, gives it weight.
@@ -372,6 +372,7 @@ teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
 - [ ] Score emits correctly
 - [ ] Pause/resume works
 - [ ] Restart works
+- [ ] The stars show on the result: `over` on the last `PlayCard`, or `<RateGame />` on a last screen of your own
 - [ ] Playable by touch on a phone, upright and sideways
 - [ ] Audio: useAudio composable integrated
 - [ ] Audio: Countdown sounds play (countdown.beep, countdown.go)
@@ -387,7 +388,7 @@ Two ways, both with an example in the repository:
 
 1. **In step** (Snake, Liquid War): the server sends a seed and everybody's orders, and every browser runs the same battle.
    Use whole numbers and a seeded random in the engine. Describe the game in `app/games/[slug]/room.ts` (`BattleGame`), add it
-   to `GAMES` in `server/routes/battle.ts` (and to `ROTATION` for public battles), and use `useBattle()` with `BattleLobby` and
+   to `GAMES` in `server/routes/battle.ts` (for public matches, see "A public game needs" in CLAUDE.md), and use `useBattle()` with `BattleLobby` and
    `BattleNotes` in the component. Rooms, rejoining and the computer taking over then work by themselves.
 2. **Reported positions** (Lunar): each browser runs its own player and tells the others where it is. See `server/routes/moonroom.ts`.
 
