@@ -5,7 +5,7 @@ import { PICTURES, findSvg, hole, paint, pictureOf, rarity } from '../app/finds'
 
 const finds = PICTURES.flatMap(picture => picture.finds.map(find => ({ ...find, picture })))
 /** Games that have no picture of their own. Their boxes come from the picture on your table. */
-const TABLE = ['liquidwar', 'waterloo', 'evosim', 'brightspark', 'gutfeeling', 'pivot', 'party']
+const TABLE = ['liquidwar', 'waterloo', 'evosim', 'brightspark', 'gutfeeling', 'pivot', 'promptwars', 'party']
 
 test('ten pictures of twelve finds: six common, four uncommon and two rare', () => {
   expect(PICTURES).toHaveLength(10)
