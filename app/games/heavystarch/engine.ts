@@ -198,7 +198,7 @@ export class HeavyStarch {
   }
   /** From the clamp on the two halves share one boiler, one hull and one shield. */
   get giant() {
-    return this.phase === 'boss' || this.phase === 'down' || (this.phase === 'scene' && (this.scene.startsWith('boss') || this.scene === 'clamp' || this.scene === 'epilogue'))
+    return this.phase === 'boss' || this.phase === 'over' || this.phase === 'down' || (this.phase === 'scene' && (this.scene.startsWith('boss') || this.scene === 'clamp' || this.scene === 'epilogue'))
   }
   core(team: number) {
     return this.giant ? this.machines[0] : this.machines[team]!

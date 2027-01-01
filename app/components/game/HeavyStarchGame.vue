@@ -413,7 +413,7 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
     </div>
   </div>
 
-  <div v-else class="match" :class="{ blue: team }">
+  <div v-else class="match" :class="{ blue: team, far: tv }">
     <canvas v-show="!tv" ref="house" :class="{ away: above === 'full' }" role="img" :aria-label="`The inside of ${BROTHERS[team]}’s machine`" />
     <div v-show="tv || !shared" class="land" :class="{ corner: !tv && above === 'corner', look: !tv && above === 'corner' && words?.look }">
       <canvas ref="land" role="img" aria-label="The two machines outside" />
@@ -436,7 +436,7 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
       </template>
     </PlayCard>
     <PlayCard v-if="phase === 'over' && result" over :title="result.title">
-      <p>{{ result.text }}</p>
+      <p v-if="!tv">{{ result.text }}</p>
       <ul v-if="result.awards.length" class="awards">
         <li v-for="award in result.awards" :key="award.name"><b>{{ award.name }}</b><span>{{ award.who }}, {{ award.what }}</span></li>
       </ul>
@@ -631,6 +631,24 @@ canvas {
   padding: 1px 8px;
   border-radius: 4px;
   color: #fff;
+}
+/* The TV is read from the couch. */
+.far :deep(.card) {
+  max-width: 94vw;
+}
+.far :deep(h2) {
+  font-size: 12vh;
+}
+.far :deep(.card p),
+.far .awards {
+  font-size: 5.2vh;
+  line-height: 1.25;
+}
+.far .awards li {
+  gap: 1.2em;
+}
+.far :deep(.actions) {
+  zoom: 1.9;
 }
 .awards {
   display: grid;
