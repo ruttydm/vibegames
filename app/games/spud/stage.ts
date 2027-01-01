@@ -207,7 +207,14 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
       u.flashColor.value.set(color)
     },
     /** Compile the shaders before the first frame, so play doesn't start with a hitch. */
-    ready: () => renderer.compileAsync(scene, camera),
+    async ready() {
+      await renderer.compileAsync(scene, camera)
+      // The effects and the shadows have shaders of their own, and only a real frame builds those.
+      if (width) {
+        apply()
+        pipeline.render()
+      }
+    },
     render(ms = 16) {
       size()
       judge(ms)
