@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, SphereGeometry, SpriteNodeMaterial, Vector3, type Node, type WebGPURenderer } from 'three/webgpu'
+import { Box3, BufferAttribute, BufferGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, Sphere, SphereGeometry, SpriteNodeMaterial, Vector3, type Node, type WebGPURenderer } from 'three/webgpu'
 import { attribute, cross, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, positionGeometry, positionView, positionWorld, smoothstep, texture, time, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { glow, ink, moved, skin, soil as loam } from '../spud/materials'
 import { dice, lump, type Potato } from '../spud/potato'
@@ -20,22 +20,25 @@ type V3 = Node<'vec3'>
 const BORE = 3.7
 /** Where everyone walks, in the middle of a tunnel */
 const LANE = -1.75
-/** Soil beside and below the field */
-const MARGIN = 16
+/** Soil beside the field: enough for a picture three and a half times as wide as it is high */
+const MARGIN = 40
+/** It gets dark this far from the field */
+const DUSK = 16
+/** Columns of soil that are drawn, or left out, together */
+const SLICE = 72
 
 /** The soil as a face you look at: layers, pebbles and roots, and tunnels that carve away from a picture of distances. */
 function face(field: Field, wide: number, lid: (x: number) => number) {
-  const cols = Math.round((wide + MARGIN * 2) * 6), rows = 250, g = new BufferGeometry(), at = new Float32Array((cols + 1) * (rows + 1) * 3), deep = new Float32Array((cols + 1) * (rows + 1)), index: number[] = []
+  const cols = Math.round((wide + MARGIN * 2) * 6), rows = 250, g = new BufferGeometry(), at = new Float32Array((cols + 1) * (rows + 1) * 3), deep = new Float32Array((cols + 1) * (rows + 1)), slices: number[][] = []
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
     const n = j * (cols + 1) + i, x = i / cols * (wide + MARGIN * 2) - MARGIN, top = lid(Math.max(0, Math.min(wide, x))) + .12, y = top + (DEEP + 12 - top) * (j / rows) ** 1.12
     at.set([x, -y, 0], n * 3)
     deep[n] = y - top
-    if (i < cols && j < rows) index.push(n, n + cols + 1, n + 1, n + 1, n + cols + 1, n + cols + 2)
+    if (i < cols && j < rows) (slices[Math.floor(i / SLICE)] ??= []).push(n, n + cols + 1, n + 1, n + 1, n + cols + 1, n + cols + 2)
   }
   g.setAttribute('position', new BufferAttribute(at, 3))
   g.setAttribute('normal', new BufferAttribute(new Float32Array(at.length).map((_, i) => i % 3 === 2 ? 1 : 0), 3))
   g.setAttribute('deep', new BufferAttribute(deep, 1))
-  g.setIndex(index)
 
   const zone = uniform(new Color(0, 0, 0)), seam = uniform(0), dusk = uniform(1)
   const p = positionGeometry as unknown as V3, q = vec3(p.xy, 0) as unknown as V3
@@ -83,7 +86,7 @@ function face(field: Field, wide: number, lid: (x: number) => number) {
   tone = mix(tone, ink('#ff9a3a'), block.mul(hatch.mul(.2).add(.1)).mul(inside.oneMinus())) as never
   const wet = look(p.xy as never).g as unknown as F
   tone = mix(tone, tone.mul(vec3(.45, .6, .8)), wet.mul(.7)) as never
-  m.colorNode = tone.mul(mix(float(1), float(.45), smoothstep(-1, -MARGIN, p.x).add(smoothstep(wide + 1, wide + MARGIN, p.x)))) as never
+  m.colorNode = tone.mul(mix(float(1), float(.45), smoothstep(-1, -DUSK, p.x).add(smoothstep(wide + 1, wide + DUSK, p.x)))) as never
   // A damp shine, more so in the deep
   m.roughnessNode = mix(float(.95), float(.5), smoothstep(.1, .5, mid).mul(smoothstep(8, 30, down)).mul(.7).add(pebble.mul(.5)).add(wet.mul(.6)).clamp(0, 1)) as never
   m.emissiveNode = ink('#ff8a2a').mul(rim.mul(.55).add(block.mul(.02))).add(ink('#ffb25a').mul(seam).mul(smoothstep(1.6, 0, p.x.sub(SEAM).abs())).mul(smoothstep(9, 3, p.y.add(28).abs())).mul(.8)).mul(dusk) as never
@@ -91,10 +94,19 @@ function face(field: Field, wide: number, lid: (x: number) => number) {
   // The normal comes from the same height for each pixel, not from the coarse mesh.
   const flat = positionView.sub(vec3(0, 0, 0)), rise = depth.sub(varying(bore(d).negate() as never) as unknown as F), here = flat.add(vec3(0, 0, rise)) as unknown as V3
   m.normalNode = cross(here.dFdx(), here.dFdy()).normalize() as never
-  const o = new Mesh(g, m)
-  o.castShadow = o.receiveShadow = true
-  o.frustumCulled = false
-  return { mesh: o, zone, seam, inside, dusk }
+  // In slices, so the soil beside the picture costs nothing. Tunnels go further back than the flat mesh knows.
+  const soil = new Group(), tall = DEEP + 12
+  slices.forEach((index, i) => {
+    const part = new BufferGeometry(), from = i * SLICE / 6 - MARGIN, to = Math.min(cols, (i + 1) * SLICE) / 6 - MARGIN
+    for (const key of ['position', 'normal', 'deep']) part.setAttribute(key, g.attributes[key]!)
+    part.setIndex(index)
+    part.boundingBox = new Box3(new Vector3(from, -tall, -BORE - 1), new Vector3(to, 3, 1))
+    part.boundingSphere = part.boundingBox.getBoundingSphere(new Sphere())
+    const o = new Mesh(part, m)
+    o.castShadow = o.receiveShadow = true
+    soil.add(o)
+  })
+  return { mesh: soil, zone, seam, inside, dusk }
 }
 
 /** Water in the pockets and through the tunnels, in one sheet */
@@ -242,7 +254,8 @@ export class Under {
       const x = roll(-MARGIN, wide + MARGIN), z = roll(from, to)
       return [x, -lid(x) - .12 - Math.max(0, -z - 4) * .12, z]
     } })
-    scene.add(blades(wide * 34, -.25, .12, 1), blades(wide * 80, -9, -.2, 1.15))
+    const long = wide + MARGIN * 2
+    scene.add(blades(Math.round(long * 24), -.25, .12, 1), blades(Math.round(long * 56), -9, -.2, 1.15))
   }
   private lights(wide: number) {
     const { scene, sun } = this

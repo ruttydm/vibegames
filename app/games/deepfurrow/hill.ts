@@ -52,7 +52,9 @@ export class Hill {
   private leaves = new Map<number, Leaves>()
   private wilting: Leaves[] = []
   private holes = new Map<number, Group>()
-  private rings: { o: Mesh; age: number; size: number; m: { value: number } }[] = []
+  private rings: { o: Mesh; age: number; size: number; fade: { value: number }; tone: { value: Color } }[] = []
+  /** The dark of every burrow */
+  private pit = new MeshBasicNodeMaterial({ color: '#0e0806' })
   private press: DataTexture
   private flat = new Float32Array(PW * PH)
   private bytes = new Uint8Array(PW * PH)
@@ -87,6 +89,8 @@ export class Hill {
   sky?: [Weather, Weather, number]
   private snow = uniform(0)
   private lawns: InstancedMesh[] = []
+  /** Tall dry stalks: all that is left in winter */
+  private stalks!: InstancedMesh
   private flakes?: InstancedMesh
   readonly reduced: boolean
 
@@ -205,17 +209,29 @@ export class Hill {
     const press = (at: Node<'vec2'>) => this.flatAt(at).max(act < 2 ? smoothstep(-.15, .12, float(1).sub(vec2(at.x.sub(wide / 2).div(9.6), at.y.add(.6).div(6)).length())) : float(0) as never).max(this.dips(at.x as never)) as unknown as F
     const drop = (at: Node<'vec2'>) => this.dropAt(at)
     const patchy = dice(4), bald = Array.from({ length: 26 }, () => [patchy(-4, wide + 4), patchy(-12, 9), patchy(1, 2.6)] as const)
-    const lawn = (count: number, seed: number, height: number, tone: string, tip: string, z0: number, z1: number) => grass({ count, seed, height, tone, tip, press, drop, place: (roll) => {
-      const x = roll(-16, wide + 16), z = roll(z0, z1)
+    const blades = (count: number, seed: number, height: number, tone: string, tip: string, z0: number, z1: number, x0 = -16, x1 = wide + 16) => grass({ count, seed, height, tone, tip, press, drop, place: (roll) => {
+      const x = roll(x0, x1), z = roll(z0, z1)
       return bald.some(([a, b, r]) => (a - x) ** 2 + (b - z) ** 2 < r * r * roll(.5, 1.2)) ? undefined : [x, this.high(x, z) - .03, z]
     } })
+    // In strips, so grass beside the picture costs nothing.
+    const strips = Math.ceil((wide + 32) / 36), lawn = (dense: number, seed: number, height: number, z0: number, z1: number) => Array.from({ length: strips }, (_, i) => {
+      const at = (n: number) => -16 + (wide + 32) * n / strips
+      return blades(Math.round(wide * dense / strips), seed * 10 + i, height, tone!, tip!, z0, z1, at(i), at(i + 1))
+    })
     const [tone, tip] = act === 2 ? ['#7f7a2c', '#e6c85a'] : act === 3 || act === 5 ? ['#5a6a2c', '#d0b85a'] : act === 4 ? ['#2f5a4a', '#8fc49a'] : ['#477a26', '#c6e05a']
-    this.lawns.push(lawn(wide * 560, 2, .95, tone!, tip!, -6, 10), lawn(wide * 340, 6, 1.3, tone!, tip!, 9, 24), lawn(wide * 520, 3, 1.25, tone!, tip!, -22, -5), lawn(wide * 30, 5, 2.3, '#8a7a3a', '#f0d890', -20, -6))
+    this.stalks = blades(wide * 30, 5, 2.3, '#8a7a3a', '#f0d890', -20, -6)
+    this.lawns.push(...lawn(560, 2, .95, -6, 10), ...lawn(340, 6, 1.3, 9, 24), ...lawn(520, 3, 1.25, -22, -5))
+    for (const o of this.lawns) o.userData.full = o.count
     // Flowers, so the eye has something small to rest on
     for (const [shade, seed] of [['#fff4d8', 7], ['#ff9ab0', 8], ['#ffd84a', 9]] as const) this.lawns.push(this.flowers(shade, seed, wide * 3))
-    scene.add(...this.lawns)
+    scene.add(...this.lawns, this.stalks)
+    this.hoops()
     this.distance()
     void act
+  }
+  /** Fewer blades for a computer that can't keep up */
+  thin(part: number) {
+    for (const o of this.lawns) if (o.userData.full) o.count = Math.round(o.userData.full * part)
   }
   private flatAt(at: Node<'vec2'>) {
     return texture(this.press, vec2(at.x.add(PX).div(this.wide + PX * 2), at.y.add(PZ).div(PD)) as never).r as unknown as F
@@ -429,7 +445,7 @@ export class Hill {
     if (this.flakes) return
     this.snow.value = 1
     this.puffs.update(99, this.camera)
-    this.lawns.forEach((o, i) => void (o.visible = i === 3))
+    for (const o of this.lawns) o.visible = false
     this.sky = [SKIES.winter!, SKIES.winter!, 0]
     const roll = dice(6), count = 900, root = new Float32Array(count * 4), m = new SpriteNodeMaterial({ transparent: true, depthWrite: false })
     for (let i = 0; i < count; i++) root.set([roll(), roll(), roll(), roll(.5, 1.2)], i * 4)
@@ -445,15 +461,24 @@ export class Hill {
 
   // ---------------------------------------------------------------- what happens
 
-  /** A ring of dust over the grass */
+  /** A few rings of dust that take turns: a new one each time would be a new shader each time. */
+  private hoops() {
+    for (let i = 0; i < 8; i++) {
+      const fade = uniform(1), tone = ink('#fff0c8'), m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), r = uv().sub(.5).length().mul(2)
+      m.colorNode = vec4(tone as never, smoothstep(1, .9, r).mul(smoothstep(.62, .9, r)).mul(fade).mul(.8)) as never
+      const o = new Mesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m)
+      o.renderOrder = 3
+      o.visible = false
+      this.scene.add(o)
+      this.rings.push({ o, age: 1, size: 1, fade: fade as unknown as { value: number }, tone: tone as unknown as { value: Color } })
+    }
+  }
   private ring(x: number, z: number, size: number, tone = '#fff0c8') {
-    const own = uniform(1), m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), r = uv().sub(.5).length().mul(2)
-    m.colorNode = vec4(ink(tone) as never, smoothstep(1, .9, r).mul(smoothstep(.62, .9, r)).mul(own).mul(.8)) as never
-    const o = new Mesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m)
-    o.position.set(x, this.high(x, z) + .5, z)
-    o.renderOrder = 3
-    this.scene.add(o)
-    this.rings.push({ o, age: 0, size, m: own as unknown as { value: number } })
+    const ring = this.rings.reduce((a, b) => b.age > a.age ? b : a)
+    Object.assign(ring, { age: 0, size })
+    ring.tone.value.set(tone)
+    ring.o.visible = true
+    ring.o.position.set(x, this.high(x, z) + .5, z)
   }
   /** The ground breaks open. */
   burst(x: number, power = 1, tone?: string) {
@@ -546,17 +571,13 @@ export class Hill {
     this.goals(dt, t)
     this.engine(dt, t, part)
     for (let i = 0; i < 2; i++) this.cheer[i] = Math.max(0, this.cheer[i]! - dt)
-    this.rings = this.rings.filter((ring) => {
+    for (const ring of this.rings) {
       ring.age += dt
       const k = Math.min(1, ring.age / .55), e = 1 - (1 - k) ** 3
       ring.o.scale.set(ring.size * e, 1, ring.size * e * .7)
-      ring.m.value = 1 - k
-      if (k < 1) return true
-      ring.o.removeFromParent()
-      ring.o.geometry.dispose()
-      ;(ring.o.material as MeshBasicNodeMaterial).dispose()
-      return false
-    })
+      ring.fade.value = 1 - k
+      ring.o.visible = k < 1
+    }
     const floor = (x: number, z: number) => this.high(x, z)
     this.bits.update(dt, floor)
     this.drops.update(dt, floor)
@@ -682,8 +703,8 @@ export class Hill {
     })
     for (const exit of f.exits) {
       if (!exit.used || this.holes.has(exit.id)) continue
-      const o = new Group(), dark = new MeshBasicNodeMaterial({ color: '#0e0806' }), dirt = this.bits.material as MeshStandardNodeMaterial, roll = dice(exit.id)
-      mesh(o, new RingGeometry(0, 1.25, 26).rotateX(-Math.PI / 2), dark, 0, .18, 0, undefined, [1, 1, .72]).castShadow = false
+      const o = new Group(), dirt = this.bits.material as MeshStandardNodeMaterial, roll = dice(exit.id)
+      mesh(o, new RingGeometry(0, 1.25, 26).rotateX(-Math.PI / 2), this.pit, 0, .18, 0, undefined, [1, 1, .72]).castShadow = false
       for (let i = 0; i < 15; i++) {
         const a = i / 15 * 6.283
         mesh(o, lump({ size: [1, .7, .9], detail: 9, eyes: 0, lumps: .5, seed: i }), dirt, Math.cos(a) * 1.55, .12, Math.sin(a) * 1.15, [0, roll(0, 6), 0], roll(.42, .72))

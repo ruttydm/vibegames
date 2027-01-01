@@ -86,7 +86,7 @@ const TAKES: Record<SceneId, Take[]> = {
       })
     } },
     { on: 'hill', ...talk(43, 1, 12), cast: [{ x: 37.5, yaw: .7, mood: 'shock' }, { x: 43, yaw: -.3, mood: 'scared', pose: 'fall' }], also: house => wake(house, 1, 1) },
-    { on: 'hill', from: [33, 0, 17, 36, -1.6, 0], to: [35, -.5, 13, 37, -1.6, 0], cast: [{ x: 35, yaw: .6, mood: 'brave', pose: 'push' }, { x: 39, yaw: -.7, mood: 'brave' }], also: house => wake(house, 1, 1) },
+    { on: 'hill', from: [34, 0, 27, 36.4, -1.2, 5], to: [35.4, -.3, 23, 36.6, -1.2, 5], cast: [{ x: 33.6, z: 7, yaw: .6, mood: 'brave', pose: 'push' }, { x: 39.6, z: 7, yaw: -.7, mood: 'brave' }], also: house => wake(house, 1, 1) },
     { on: 'hill', from: [36, 2, 34, 36, -1, 0], to: [36, 0, 24, 36, 0, -6], cast: [{ x: 32.4, z: 7, yaw: .3, mood: 'scared', pose: 'fall' }, { x: 39.6, z: 7, yaw: -.3, mood: 'scared', pose: 'fall' }], also: house => wake(house, 1, 1) }
   ],
   act4: [
@@ -297,6 +297,7 @@ export class Theatre {
     this.build()
     if (this.busy) return
     now = { hill: this.hill }
+    this.hill!.thin(stage.tier === 'medium' ? .7 : stage.tier === 'low' ? .45 : 1)
     const shot = Theatre.shot(f), take = shot && TAKES[shot.scene][shot.n], hill = this.hill!, aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight)
     hill.acting = !!take
     this.bugs = []
