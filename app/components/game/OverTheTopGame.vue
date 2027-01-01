@@ -6,7 +6,7 @@ import { BUILD, CHARGING, DIG, FIRE, INVENT, LEAVE, RAZE, sides, STRING, TRAIN, 
 import { icon, outlook } from '~/games/overthetop/icons'
 import { ARMIES, describe, ending, farShot, paper, prize, suggest, telegramFor } from '~/games/overthetop/papers'
 import { GENERALS, GENERALS_MOST, type Setup } from '~/games/overthetop/room'
-import { BARRAGE, BOMBS, CURTAIN, dark, GASSING, GROUNDS, HELMETS, IDEAS, KINDS, LANDSHIP, MINE, MONTH, monthName, POWERS, PURSE, RAID, RATE, SHELLING, TANKS, WILL, WIRE, WIRE_COST } from '~/games/overthetop/rules'
+import { BARRAGE, BOMBS, CURTAIN, dark, GASSING, GROUNDS, HELMETS, HIGHEST, IDEAS, KINDS, LANDSHIP, MINE, MONTH, monthName, POWERS, PURSE, RAID, RATE, SHELLING, TANKS, WILL, WIRE, WIRE_COST } from '~/games/overthetop/rules'
 import { Teller, type Chapter } from '~/games/overthetop/teller'
 import TopIdeas from '~/games/overthetop/TopIdeas.vue'
 import TopTown from '~/games/overthetop/TopTown.vue'
@@ -73,7 +73,7 @@ function read() {
     guns: GUNS.filter(({ id }) => POWERS[id]!.idea === undefined || army.ideas[POWERS[id]!.idea!]).map(g => ({ ...g, cost: POWERS[g.id]!.cost, wait: Math.min(1, player.wait[g.id]! / w.powerWait(side, g.id)), at: at(g.id), can: w.canFire(side, g.id, at(g.id)) })),
     spade, canDig, digCost: spade >= 0 ? w.digCost(spade) : 0, deeper: spade >= 0 && (w.trenches[spade]?.level ?? 0) > 0,
     wireAt, canWire: w.canWire(side, wireAt), knowsWire: army.ideas[WIRE]!, aim, front,
-    site: site && { slot, kind: site.kind, next: site.level + 1, cost: w.siteCost(side, slot, site.kind), can: w.canBuild(side, slot, site.kind) && w.builders(side) > 0, busy: site.work > 0 },
+    site: site && { slot, kind: site.kind, cost: w.siteCost(side, slot, site.kind), can: w.canBuild(side, slot, site.kind) && w.builders(side) > 0, state: site.work > 0 ? 'Building' : site.level >= HIGHEST ? 'Top level' : w.builders(side) > 0 ? `Level ${site.level + 1}` : 'No builders' },
     // Only worked out while the list is open
     town: shelf.value === 'town' ? town(w, side, slot) : undefined, earns: w.makes(side) / w.crew(side), loan: w.loan(side) / w.crew(side), crews: w.builders(side), free: slot >= 0 && !w.sites[slot] && w.hasPlace(side, slot), going: w.sites.filter(s => s?.side === side && s.work).length,
     canLeave: front !== w.home(side),
@@ -343,7 +343,7 @@ function whistle() {
   command([WHISTLE])
 }
 function leave() {
-  if (desk.value?.canLeave && command([LEAVE])) telegram('We fell back to the next trench.', false)
+  if (desk.value?.canLeave && command([LEAVE])) telegram('We fell back to the next trench. The men don’t like it.', false)
 }
 function invent(id: number) {
   if (command([INVENT, id], 'overthetop.pick') && !online.value) shelf.value = ''
@@ -573,7 +573,7 @@ const ink = (i: number) => COATS[sides(Math.max(total.value, open.value ? setup.
         </div>
         <div class="row works" role="group" aria-label="Dig and fire">
           <template v-if="desk.site">
-            <button class="push gold" :disabled="!desk.site.can || desk.money < desk.site.cost" title="Make this building bigger (U)" @click="upgrade"><img :src="icon('up')" alt="" width="36" height="36"><span class="name">{{ desk.site.busy ? 'Building' : desk.site.can ? `Level ${desk.site.next}` : 'Top level' }}</span><span class="cost">{{ desk.site.can ? desk.site.cost : '–' }}</span></button>
+            <button class="push gold" :disabled="!desk.site.can || desk.money < desk.site.cost" title="Make this building bigger (U)" @click="upgrade"><img :src="icon('up')" alt="" width="36" height="36"><span class="name">{{ desk.site.state }}</span><span class="cost">{{ desk.site.can ? desk.site.cost : '–' }}</span></button>
             <button class="push" title="Pull it down. You get a third back" @click="raze"><img :src="icon('raze')" alt="" width="36" height="36"><span class="name">Pull down</span></button>
           </template>
           <button class="push" :disabled="!desk.canDig || desk.money < desk.digCost" title="Dig where the mark is, or where you tapped (D)" @click="dig"><img :src="icon('dig')" alt="" width="36" height="36"><span class="name">{{ desk.deeper ? 'Deeper' : 'Dig' }}</span><span class="cost">{{ desk.canDig ? desk.digCost : '–' }}</span></button>
@@ -581,7 +581,7 @@ const ink = (i: number) => COATS[sides(Math.max(total.value, open.value ? setup.
           <button v-for="gun in desk.guns" :key="gun.id" class="push" :class="{ bad: gun.id === GASSING && desk.wind <= 0 }" :disabled="!gun.can || gun.wait > 0 || desk.money < gun.cost" :title="`${POWERS[gun.id]!.name} (${gun.key})${gun.id === GASSING ? desk.wind > 0 ? ', the wind is right' : ', the wind is wrong' : ''}`" @click="fire(gun.id)">
             <img :src="icon(gun.icon)" alt="" width="36" height="36"><span class="name">{{ gun.name }}</span><span class="cost">{{ gun.cost }}</span><i v-if="gun.wait > 0" class="wait" :style="{ width: gun.wait * 100 + '%' }" />
           </button>
-          <button class="push" :disabled="!desk.canLeave" title="Blow up the front trench and go back to the next one (F)" @click="leave"><img :src="icon('back')" alt="" width="36" height="36"><span class="name">Fall back</span></button>
+          <button class="push" :disabled="!desk.canLeave" title="Leave the front trench and go back to the next one. It costs heart (F)" @click="leave"><img :src="icon('back')" alt="" width="36" height="36"><span class="name">Fall back</span></button>
         </div>
       </div>
       <div class="main">

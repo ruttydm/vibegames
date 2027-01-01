@@ -1,0 +1,85 @@
+{
+  "narrator": {
+    "voice": "A countrywoman in her late sixties telling an old farm tale, female, low warm slightly husky voice, soft Irish accent, wry and unhurried, close to the microphone, clear words.",
+    "pitch": 175,
+    "takes": {
+      "tale": [
+        "Telling a favourite story by the stove, amused.",
+        "Now, there was a hill once, no bigger than a church, and two families who would not share one inch of it."
+      ],
+      "hush": [
+        "Hushed and ominous, almost whispering, something is out there in the dark.",
+        "And then, one evening, the barn doors opened by themselves. Nobody had touched them in twenty years."
+      ],
+      "call": [
+        "Calling a village race from the fence, loud, thrilled and urgent, punchy.",
+        "Here they come, over the top! Would you look at that! Get down, get down, the lot of you!"
+      ]
+    },
+    "moods": {
+      "scared": "hush",
+      "shock": "hush",
+      "sleepy": "hush",
+      "call": "call"
+    }
+  },
+  "marrow": {
+    "voice": "A big heavy old male general with a rumbling low bass voice, proper British accent, pompous, clear words.",
+    "pitch": 115,
+    "takes": {
+      "proud": [
+        "Calm, smug, speaking low and slowly.",
+        "Chin up, chests out! My grandfather held this very hill, and his grandfather before him. We do not do mud."
+      ],
+      "heated": [
+        "Angry, growling orders in a low booming voice.",
+        "How dare they! Every spade on that flank, at once! I will not be outdug by a clan that talks to worms!"
+      ],
+      "soft": [
+        "Quiet, low and humbled, admitting something.",
+        "All those winters, and I never once asked what your people were called. I do think I am sorry for that."
+      ]
+    },
+    "moods": {
+      "angry": "heated",
+      "sad": "soft"
+    }
+  },
+  "bramble": {
+    "voice": "A woman of forty, female, husky low alto voice with a rasp, Scottish accent, a superstitious scout, lively acting, clear words.",
+    "pitch": 205,
+    "takes": {
+      "sly": [
+        "Dry, sly and cheeky, grinning.",
+        "Oh, the worms told me all about you, General. They say you snore, and your left flank is wide open."
+      ],
+      "alarm": [
+        "Alarmed, a low urgent warning to everybody, fast.",
+        "Get down! Something big is moving up there, I can feel it in the roots! Everybody hold on to something!"
+      ]
+    },
+    "moods": {
+      "angry": "alarm",
+      "scared": "alarm",
+      "shock": "alarm"
+    }
+  },
+  "thresher": {
+    "voice": "A relentlessly cheerful nineteen fifties radio presenter, male, light bright tenor, American, chipper and polite like a children's programme, singsong, clear words.",
+    "pitch": 150,
+    "takes": {
+      "chipper": [
+        "Beaming, wholesome, reading safety tips to children.",
+        "Good evening, friends! It is a lovely night for a harvest. Please keep your arms and legs inside the soil!"
+      ],
+      "fading": [
+        "Slowing down, sleepy and low, still friendly.",
+        "Oh dear. Oh my. I do feel a little heavy, friends. I think... I will just rest... here... a while."
+      ]
+    },
+    "moods": {
+      "sleepy": "fading"
+    },
+    "effect": "highpass=f=380,lowpass=f=3400,equalizer=f=1400:t=q:w=1.1:g=5,acrusher=bits=10:mode=log:mix=.25,tremolo=f=6.5:d=.12"
+  }
+}

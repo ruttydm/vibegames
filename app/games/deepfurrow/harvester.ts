@@ -15,6 +15,8 @@ export class Harvester extends Group {
   private beams: Mesh[] = []
   private bulk = new Group()
   private clock = 0
+  /** It talks: the jaw goes up and down */
+  talk = false
   private mood = 0
   private eye = uniform(3)
   private fire = uniform(.6)
@@ -187,7 +189,7 @@ export class Harvester extends Group {
       // Angry brows slope to the nose; a stalled one looks surprised.
       lid.rotation.set(s * this.mood * .5, 0, -.35 + this.mood * -.42 + dead * -1.5)
     }
-    this.jaw.position.y = 5.6 + (rage ? 1.35 + Math.sin(t * 24) * .08 : 0) + Math.sin(t * 9) * .05 * alive
+    this.jaw.position.y = 5.6 + (rage ? 1.35 + Math.sin(t * 24) * .08 : 0) + (Math.sin(t * 9) * .05 + (this.talk ? Math.max(0, .45 + .55 * Math.sin(t * 19) * Math.sin(t * 7.3)) : 0)) * alive
     this.fire.value = (rage ? 2.6 + Math.sin(t * 17) * .5 : stalled ? .25 : .75 + Math.sin(t * 7) * .12) * alive + dead * .55
     this.eye.value = (stalled ? .5 + Math.max(0, Math.sin(t * 21)) * 1.4 : 3.4) * alive + dead * .35
     this.cone.value = night * alive * (stalled ? .25 : 1)
