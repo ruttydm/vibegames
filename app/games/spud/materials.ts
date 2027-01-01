@@ -4,7 +4,7 @@ import { cross, dot, float, Fn, mix, mx_fractal_noise_float, mx_noise_float, mx_
 /** Any kind of colour as a shader colour. Not a constant: then a red and a blue pot share one shader, and a scene starts many times sooner. */
 export const ink = (tone: ColorRepresentation) => uniform(new Color(tone))
 /** The same for a number that differs from one material to the next */
-const num = (n: number) => uniform(n) as unknown as Node<'float'>
+export const num = (n: number) => uniform(n) as unknown as Node<'float'>
 
 type F = Node<'float'>
 type V3 = Node<'vec3'>

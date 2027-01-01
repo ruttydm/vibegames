@@ -64,7 +64,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   renderer.shadowMap.type = PCFShadowMap
   renderer.toneMapping = NeutralToneMapping
   await renderer.init()
-  const native = 'isWebGPUBackend' in renderer.backend
+  const native = 'isWebGPUBackend' in renderer.backend, { device } = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone: () => Promise<void> } } }
   let tier: Tier = fixed ?? (native ? 'high' : 'medium')
   // Everything in Look that is a plain number or colour in the shader
   const u = {
@@ -73,7 +73,8 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   }
   /** Everything after the scene itself: the passes and the grade. Scenes share it, so a cut costs nothing. */
   interface Chain { pipeline: RenderPipeline; owned: { dispose?: () => void }[]; passes: { scene: Object3D; compileAsync: (renderer: WebGPURenderer) => Promise<void> }[]; contact?: { value: number } }
-  let chains = new Map<string, Chain>(), chain!: Chain
+  const chains = new Map<string, Chain>()
+  let chain!: Chain
   /** The passes look through this one; before each frame it takes the place of the scene's own camera. */
   const lens = new PerspectiveCamera()
 
@@ -81,14 +82,18 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   function build() {
     const shafts = look.rays > 0 && sun?.castShadow ? sun : undefined, soft = look.blur > 0, key = `${shafts?.uuid}/${soft}`
     chain = chains.get(key) ?? link(shafts, soft)
+    chains.delete(key)
     chains.set(key, chain)
+    // The sun of an old scene won't come back.
+    for (const [old, one] of chains) if (chains.size > 2) free(one, old)
+  }
+  function free({ owned, pipeline }: Chain, key: string) {
+    for (const node of owned) node.dispose?.()
+    pipeline.dispose()
+    chains.delete(key)
   }
   function drop() {
-    for (const { owned, pipeline } of chains.values()) {
-      for (const node of owned) node.dispose?.()
-      pipeline.dispose()
-    }
-    chains = new Map()
+    for (const [key, one] of chains) free(one, key)
   }
   function link(rays: DirectionalLight | undefined, soft: boolean): Chain {
     const pipeline = new RenderPipeline(renderer), owned: Chain['owned'] = [], passes: Chain['passes'] = []
@@ -224,6 +229,19 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     size()
   }
 
+  /** Show what is hidden or off screen for a moment. Lamps stay as they are: their number is part of every shader. */
+  function reveal() {
+    const hidden: [Object3D, boolean, boolean][] = []
+    scene.traverse((o) => {
+      if ('isLight' in o || (o.visible && !o.frustumCulled)) return
+      hidden.push([o, o.visible, o.frustumCulled])
+      o.visible = true
+      o.frustumCulled = false
+    })
+    return () => {
+      for (const [o, visible, frustumCulled] of hidden) Object.assign(o, { visible, frustumCulled })
+    }
+  }
   function aim() {
     size()
     apply()
@@ -252,20 +270,22 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     },
     /** Draw everything once, also what is hidden or off screen, and wait until the graphics card is done. Otherwise the first puff or spike stops the game for a moment. */
     async warm() {
-      const hidden: [Object3D, boolean, boolean][] = []
-      scene.traverse((o) => {
-        if ('isLight' in o || (o.visible && !o.frustumCulled)) return
-        hidden.push([o, o.visible, o.frustumCulled])
-        o.visible = true
-        o.frustumCulled = false
-      })
-      // Side by side first, and then what is left: the shadows.
-      aim()
-      await Promise.all(chain.passes.map(pass => pass.compileAsync(renderer)))
+      const hide = reveal()
       draw()
-      for (const [o, visible, culled] of hidden) Object.assign(o, { visible, frustumCulled: culled })
-      await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone: () => Promise<void> } } }).device?.queue.onSubmittedWorkDone()
+      hide()
+      await device?.queue.onSubmittedWorkDone()
       frames = 0
+    },
+    /**
+     * Let the computer make the shaders in the background, for instance while people are still in a lobby. It keeps them, so the real stage starts at once.
+     * Don't count on it: with three screens on one computer Chrome sometimes never finishes.
+     */
+    async rehearse() {
+      renderer.setSize(480, 270, false)
+      aim()
+      const hide = reveal(), all = Promise.all(chain.passes.map(pass => pass.compileAsync(renderer)))
+      hide()
+      await all
     },
     render(ms = 16) {
       judge(ms)
