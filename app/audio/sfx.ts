@@ -11,6 +11,7 @@ import { snailSfx } from '~/games/escargo/audio'
 import { ruleSfx } from '~/games/onemorerule/audio'
 import { topSfx } from '~/games/overthetop/audio'
 import { pokerSfx } from '~/games/poker/audio'
+import { promptWarsSfx } from '~/games/promptwars/audio'
 import { sandSfx } from '~/games/treadlightly/audio'
 import { orbitSfx } from '~/games/whatgoesaround/audio'
 import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
@@ -235,6 +236,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...sparkSfx,
   ...furrowSfx,
   ...pokerSfx,
+  ...promptWarsSfx,
   ...sandSfx,
   ...gutSfx,
   ...starchSfx,

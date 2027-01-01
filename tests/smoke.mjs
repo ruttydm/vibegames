@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -888,6 +888,57 @@ try {
   console.log('Matchstick Poker keeps every hand secret, follows the turns and takes a dropped player back.')
 } finally {
   for (const peer of [felt, dealer, caller, seated]) peer.close()
+}
+
+// Prompt Wars: a war that an agent commands, over the command line API and over MCP.
+const general2 = await simulationPeer('/war'), snoop = await simulationPeer('/war')
+try {
+  general2.send({ create: 'duel', level: 1, name: 'Ann' })
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (test(message)) return message
+    }
+  }
+  const { token, room: { code } } = await until(general2, message => message.token)
+  assert.match(code, /^WAR-[A-Z0-9]{4}$/)
+  snoop.send({ join: code, name: 'Bo' })
+  const { token: other } = await until(snoop, message => message.token)
+  assert.notEqual(other, token)
+  const say = (what, fields = {}, key = token) => fetch(new URL('/pw/' + what, base), { method: 'POST', body: new URLSearchParams(fields), headers: { authorization: 'Bearer ' + key }, signal })
+  const script = await (await fetch(new URL('/pw', base), { signal })).text()
+  assert.match(script, /^#!\/bin\/sh/)
+  assert.equal((await say('report', {}, token.slice(0, -4) + 'aaaa')).status, 401)
+  // No model, no army.
+  assert.notEqual((await say('report')).status, 200)
+  const welcome = await say('join', { model: 'Smoke Test 1' })
+  assert.equal(welcome.status, 200)
+  assert.match(await welcome.text(), /You command the army of France/)
+  await until(snoop, ({ room }) => room?.seats[0].model === 'Smoke Test 1')
+  const map = await say('map')
+  assert.equal(map.headers.get('content-type'), 'image/png')
+  assert.ok((await map.arrayBuffer()).byteLength > 50_000)
+  const rpc = async (method, params) => {
+    const response = await fetch(new URL('/mcp', base), { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream' }, signal })
+    const text = await response.text()
+    return JSON.parse(text.startsWith('{') ? text : text.match(/^data: (.*)$/m)[1]).result
+  }
+  const { tools } = await rpc('tools/list', {})
+  assert.ok(tools.some(({ name }) => name === 'orders'))
+  const joined = await rpc('tools/call', { name: 'join', arguments: { token: other, model: 'Smoke Test 2' } })
+  assert.match(joined.content[0].text, /You command the army of/)
+  general2.send({ start: true })
+  await until(general2, ({ room }) => room?.phase === 'war')
+  const orders = await rpc('tools/call', { name: 'orders', arguments: { token, orders: [{ to: 'corps I', do: 'move', path: ['F5', 'H6', 'J7'], group: 'columns' }] } })
+  assert.match(orders.content[0].text, /1 of 1 orders given/)
+  // What one side orders stays away from the other.
+  await until(general2, ({ entry }) => entry?.who === 'agent')
+  const theirs = await (await say('report', { what: 'all' }, other)).text()
+  assert.ok(!/France.*move|J7/.test(theirs.split('NEWS')[0].split('TOWNS')[0]))
+  console.log('An agent joins Prompt Wars by command line and MCP, sees the map, gives orders, and keeps them secret.')
+} finally {
+  general2.close()
+  snoop.close()
 }
 
 await evening
