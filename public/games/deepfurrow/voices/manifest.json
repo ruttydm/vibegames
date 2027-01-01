@@ -281,7 +281,7 @@
   },
   "narrator: One root, and one warm winter": {
     "file": "narrator-f8f2afa04c.mp3",
-    "seconds": 2.588
+    "seconds": 2.045
   },
   "narrator: That is all there is to it": {
     "file": "narrator-334b3de214.mp3",
@@ -359,6 +359,10 @@
     "file": "narrator-cfa3321d5c.mp3",
     "seconds": 1.298
   },
+  "narrator: Look at them go!": {
+    "file": "narrator-81ab753dee.mp3",
+    "seconds": 1.058
+  },
   "narrator: Oh, what an ambush!": {
     "file": "narrator-731f3c8118.mp3",
     "seconds": 1.379
@@ -378,6 +382,14 @@
   "narrator: And there goes a sprout!": {
     "file": "narrator-957a7fdb12.mp3",
     "seconds": 1.362
+  },
+  "narrator: Flat as a pancake, folks!": {
+    "file": "narrator-372edb1a1e.mp3",
+    "seconds": 1.584
+  },
+  "narrator: Oh, that one never had a chance!": {
+    "file": "narrator-1beac96871.mp3",
+    "seconds": 1.998
   },
   "narrator: Ha! That one was a fake!": {
     "file": "narrator-0665aa603f.mp3",
@@ -402,6 +414,10 @@
   "narrator: They flooded the whole thing!": {
     "file": "narrator-131666d705.mp3",
     "seconds": 1.307
+  },
+  "narrator: Somebody is getting wet feet!": {
+    "file": "narrator-028c95bb50.mp3",
+    "seconds": 1.754
   },
   "narrator: Look who came up to fight!": {
     "file": "narrator-3c96daaad4.mp3",

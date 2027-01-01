@@ -250,6 +250,7 @@ const names = { narrator: '', marrow: 'Marrow', bramble: 'Bramble', thresher: 'T
   right: 2cqw;
   font-size: min(7cqh, 4.6cqw);
   color: #fff6dc;
+  text-wrap: balance;
   animation: shout 2.4s both;
 }
 .shout.loud {
