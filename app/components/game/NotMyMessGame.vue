@@ -10,7 +10,7 @@ import { drawStreet, place } from '~/games/notmymess/street'
 
 const emit = defineEmits<{ exit: [] }>()
 const route = useRoute()
-const { playerName, initPlayer, setPlayerName } = usePlayer()
+const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
@@ -52,7 +52,7 @@ function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
   // Tonight's guests said who they are at the door, and a public match doesn't wait.
-  if (active.value || code.value === PUBLIC) return enter()
+  if (active.value || known.value || code.value === PUBLIC) return enter()
   asking.value = true
 }
 

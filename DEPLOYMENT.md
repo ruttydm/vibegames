@@ -12,10 +12,13 @@ minute and when it stops, and opens it again when somebody comes back. That fold
 moves to the next allocation with a release, but it is not a backup: after a lost host the wars are gone, and the
 game starts without them. The server keeps the newest 80 wars, for at most 30 days, so the folder stays below its 300 MB.
 
-Star ratings are the only thing that is kept for good. They live in the database `vibegames` of the shared PostgreSQL, whose
-password is `DB_PASSWORD` in the Nomad Variable `nomad/jobs/vibegames-production`. The site makes its own table when it
-starts. Without the variable, or while the database is away, the site runs and no stars show; it looks again every 30
-seconds. It uses one connection of the two that the role may have; the other one is for the ranking.
+Star ratings and accounts are kept for good. They live in the database `vibegames` of the shared PostgreSQL, whose
+password is `DB_PASSWORD` in the Nomad Variable `nomad/jobs/vibegames-production`. The site makes its own tables when it
+starts. Without the variable, or while the database is away, the site runs, no stars show and everybody plays as a guest; it
+looks again every 30 seconds. It uses one connection of the two that the role may have; the other one is for the ranking.
+
+An account is a username and a password, without an email address, so nobody can prove that an account is theirs. Don't reset a
+password for somebody who asks. Players delete their own account on `/me`; copies stay in the backups until those are replaced.
 
 ## Release
 
@@ -45,6 +48,7 @@ ginger-nomad --operator job revert -namespace=apps vibegames-production <version
 - `https://games.gingermedia.biz/up` answers `ok`. The external monitor watches it.
 - `node tests/smoke.mjs https://games.gingermedia.biz` plays through the pages and every kind of room.
 - `https://games.gingermedia.biz/api/rating` answers `{"open":true}` when stars can be saved.
+- `https://games.gingermedia.biz/api/me` answers `{"open":true}` when people can log in.
 - Logs: `ginger-nomad --operator alloc logs -namespace=apps <alloc> web`
 
 ## Which games are best

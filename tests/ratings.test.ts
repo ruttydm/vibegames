@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:net'
 import postgres from 'postgres'
 import { kindOf } from '../app/utils/ratings'
 import { quoted, rank, report } from '../scripts/ratings.mjs'
+import { Database } from '../server/utils/database'
 import { Limit, Ratings, addressKey, plain, readRating, type Rating } from '../server/utils/ratings'
 
 const one = '11111111-1111-4111-8111-111111111111', two = '22222222-2222-4222-8222-222222222222'
@@ -67,12 +68,12 @@ describe('without a database', () => {
   afterAll(() => void silent.close())
   test('missing, refused, nonsense or silent: closed, quick and no crash', async () => {
     for (const url of [undefined, '', 'nonsense', 'postgres://a:b@127.0.0.1:1/x', `postgres://a:b@127.0.0.1:${port}/x`]) {
-      const ratings = new Ratings(url, { patience: 300 }), from = Date.now()
-      await ratings.start()
+      const database = new Database(url, { patience: 300 }), ratings = new Ratings(database), from = Date.now()
+      await database.start()
       expect(ratings.open).toBe(false)
       expect(await ratings.save(good)).toBe(false)
       expect(Date.now() - from).toBeLessThan(1500)
-      await ratings.stop()
+      await database.stop()
     }
   })
 })
@@ -81,15 +82,16 @@ describe('without a database', () => {
 const url = process.env.DATABASE_URL
 describe.skipIf(!url)('with a database', () => {
   const schema = 'test_' + crypto.randomUUID().slice(0, 8)
-  let sql: postgres.Sql, ratings: Ratings
+  let sql: postgres.Sql, database: Database, ratings: Ratings
   beforeAll(async () => {
     sql = postgres(url!, { max: 1, onnotice: () => {}, connection: { search_path: schema } })
     await sql`create schema ${sql(schema)}`
-    ratings = new Ratings(url, { schema, version: 'abc1234', pause: 100 })
-    await ratings.start()
+    database = new Database(url, { schema, pause: 100 })
+    ratings = new Ratings(database, 'abc1234')
+    await database.start()
   })
   afterAll(async () => {
-    await ratings.stop()
+    await database.stop()
     await sql`drop schema ${sql(schema)} cascade`
     await sql.end()
   })
@@ -119,19 +121,19 @@ describe.skipIf(!url)('with a database', () => {
     await sql`delete from ratings where game = 'lunar'`
   })
   test('starting again changes nothing, and two at once is fine', async () => {
-    const more = [new Ratings(url, { schema }), new Ratings(url, { schema })]
+    const more = [new Database(url, { schema }), new Database(url, { schema })]
     await Promise.all(more.map(other => other.start()))
     expect(more.every(({ open }) => open)).toBe(true)
     await Promise.all(more.map(other => other.stop()))
-    expect((await sql`select name from migrations`).map(({ name }) => name)).toEqual(['001_ratings'])
+    expect((await sql`select name from migrations`).map(({ name }) => name)).toEqual(['001_ratings', '002_accounts'])
   })
   test('a stuck table drops the rating in time, closes, and opens again by itself', async () => {
-    const hasty = new Ratings(url, { schema, patience: 400, pause: 200 })
+    const hasty = new Database(url, { schema, patience: 400, pause: 200 }), rushed = new Ratings(hasty)
     await hasty.start()
     await sql.begin(async (sql) => {
       await sql`lock table ratings`
       const from = Date.now()
-      expect(await hasty.save({ ...good, stars: 5 })).toBe(false)
+      expect(await rushed.save({ ...good, stars: 5 })).toBe(false)
       expect(Date.now() - from).toBeLessThan(1000)
       expect(hasty.open).toBe(false)
     })

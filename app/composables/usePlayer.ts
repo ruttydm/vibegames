@@ -1,4 +1,4 @@
-import { readonly } from 'vue'
+import type { Me } from '~/utils/accounts'
 
 // Fun arcade-themed adjectives and nouns for random names
 const adjectives = [
@@ -19,58 +19,48 @@ function generateRandomName(): string {
 }
 
 const STORAGE_KEY = 'vibegames_player_name'
+const ACCOUNT = 'vibegames.account'
 
+/** What this player is called: the name of their account, or the one they typed for tonight. */
 export function usePlayer() {
-  const playerName = useState<string>('playerName', () => '')
-  const isEditingName = useState<boolean>('isEditingName', () => false)
+  const guestName = useState<string>('playerName', () => '')
+  /** Set while this browser is logged in. useAccount() keeps it right. */
+  const account = useState<Me | undefined>('account', () => undefined)
+  const playerName = computed(() => account.value?.name ?? guestName.value)
+  const known = computed(() => !!account.value)
 
-  // Initialize player name from session storage or generate a new one
-  const initPlayer = () => {
-    if (import.meta.client) {
-      const stored = sessionStorage.getItem(STORAGE_KEY)
-      if (stored) {
-        playerName.value = stored
-      } else {
-        const newName = generateRandomName()
-        playerName.value = newName
-        sessionStorage.setItem(STORAGE_KEY, newName)
-      }
+  function setAccount(me?: Me) {
+    account.value = me
+    try {
+      if (me) localStorage.setItem(ACCOUNT, JSON.stringify(me))
+      else localStorage.removeItem(ACCOUNT)
+    } catch {
+      // Storage is blocked; then the name comes back with the next answer of the server.
     }
   }
+  const initPlayer = () => {
+    if (!import.meta.client) return
+    try {
+      // The name is there at once, also when the server can't say who we are right now.
+      account.value ??= JSON.parse(localStorage.getItem(ACCOUNT) ?? 'null') ?? undefined
+      guestName.value ||= sessionStorage.getItem(STORAGE_KEY) ?? ''
+    } catch {
+      // Storage is blocked; a random name will do.
+    }
+    if (!guestName.value) setPlayerName(generateRandomName())
+  }
 
-  // Update the player name
+  /** Only for guests: an account has one name. */
   const setPlayerName = (name: string) => {
     const trimmed = name.trim()
-    if (trimmed.length > 0 && trimmed.length <= 20) {
-      playerName.value = trimmed
-      if (import.meta.client) {
-        sessionStorage.setItem(STORAGE_KEY, trimmed)
-      }
+    if (known.value || !trimmed.length || trimmed.length > 20) return
+    guestName.value = trimmed
+    try {
+      sessionStorage.setItem(STORAGE_KEY, trimmed)
+    } catch {
+      // Then it lasts as long as this page.
     }
   }
 
-  // Generate a new random name
-  const randomizeName = () => {
-    const newName = generateRandomName()
-    setPlayerName(newName)
-  }
-
-  // Toggle edit mode
-  const toggleEdit = () => {
-    isEditingName.value = !isEditingName.value
-  }
-
-  const closeEdit = () => {
-    isEditingName.value = false
-  }
-
-  return {
-    playerName: readonly(playerName),
-    isEditingName: readonly(isEditingName),
-    initPlayer,
-    setPlayerName,
-    randomizeName,
-    toggleEdit,
-    closeEdit
-  }
+  return { playerName, /** Logged in, so nobody has to ask for a name. */ known, account: readonly(account), setAccount, initPlayer, setPlayerName, randomizeName: () => setPlayerName(generateRandomName()) }
 }

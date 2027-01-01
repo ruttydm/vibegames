@@ -46,6 +46,31 @@ if (process.env.DATABASE_URL) {
 }
 console.log(`Star ratings are ${open ? 'open' : 'closed, and the games don’t mind'}.`)
 
+// Accounts. Only a server with the test database gets a real one, and it is deleted again.
+const account = (deed, body, cookie = '', type = 'application/json') => fetch(new URL('/api/account/' + deed, base), { method: 'POST', signal, headers: { 'content-type': type, cookie }, body: JSON.stringify(body) })
+const me = async cookie => (await (await fetch(new URL('/api/me', base), { signal, headers: { cookie } })).json())
+assert.match(await get('/me'), /Your page/)
+assert.equal((await me('')).me, undefined)
+assert.equal((await account('new', {}, '', 'text/plain')).status, 415)
+assert.equal((await account('nothing', {})).status, 404)
+assert.ok([401, 503].includes((await account('delete', { password: 'nine lives' })).status))
+if (process.env.DATABASE_URL) {
+  const name = 'Smoke' + crypto.randomUUID().slice(0, 8), password = 'nine lives of a teapot', enter = async (deed, secret) => {
+    const response = await account(deed, { name, password: secret }), [cookie] = response.headers.getSetCookie()
+    return { status: response.status, cookie, token: cookie?.split(';')[0] }
+  }
+  const made = await enter('new', password)
+  assert.equal(made.status, 200)
+  assert.match(made.cookie, /^__Host-player=.{43};.*Path=\/.*HttpOnly.*Secure.*SameSite=Lax/i)
+  assert.equal((await me(made.token)).me.name, name)
+  assert.deepEqual([(await enter('new', password)).status, (await enter('login', 'wrong words')).status], [409, 403])
+  const second = await enter('login', password)
+  assert.equal((await account('password', { password: 'ten lives of a teapot' }, second.token)).status, 200)
+  assert.deepEqual([(await me(made.token)).me, (await me(second.token)).me.name], [undefined, name])
+  assert.deepEqual([(await account('delete', { password }, second.token)).status, (await account('delete', { password: 'ten lives of a teapot' }, second.token)).status], [403, 200])
+  assert.equal((await me(second.token)).me, undefined)
+}
+
 async function partyClient() {
   const socket = new WebSocket(endpoint)
   await once(socket, 'open', { signal })

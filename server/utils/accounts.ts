@@ -1,0 +1,134 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { NAME, checkPassword, type Me, type Refusal } from '../../app/utils/accounts'
+import { database, type Database } from './database'
+import { publicName } from './names'
+import { fits, lock } from './passwords'
+import { Limit } from './ratings'
+
+/** Somebody who is logged in. Every screen of theirs shares this one object. */
+export interface Account { id: number; name: string; /** Deleted: nothing may be saved for them any more. */ gone?: boolean }
+
+export const COOKIE = '__Host-player'
+const TOKEN = /^[\w-]{43}$/
+const OURS = ['player', 'computer', 'admin', 'administrator', 'moderator', 'vibegames', 'system', 'support', 'guest', 'gast']
+/** Logged-in browsers we remember, so a room knows who comes in without asking the database. */
+const SEATS = 4000
+const key = (token: string) => createHash('sha256').update(token).digest()
+
+/** A name everybody may see, with nothing in it to trip over. */
+export const goodName = (name: unknown): name is string => typeof name === 'string' && NAME.test(name) && publicName(name) === name && !OURS.includes(name.toLowerCase())
+
+/** The token in a Cookie header */
+export function tokenIn(header: string | null | undefined) {
+  const token = header?.split(/;\s*/).find(part => part.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1)
+  return token && TOKEN.test(token) ? token : undefined
+}
+
+/** Accounts of a name and a password. Nobody needs one to play, and without the database everybody is a guest. */
+export class Accounts {
+  private seats = new Map<string, Account>()
+  private people = new Map<number, Account>()
+  constructor(private database: Database) {}
+  get open() {
+    return this.database.open
+  }
+
+  async create(name: unknown, password: unknown): Promise<{ token: string; account: Account } | Refusal> {
+    if (!goodName(name)) return 'name'
+    const wrong = checkPassword(name, password)
+    if (wrong) return wrong
+    if (!this.open) return 'closed'
+    const taken = await this.database.ask(sql => sql`select 1 from accounts where lower(name) = ${name.toLowerCase()}`)
+    if (!taken) return 'closed'
+    if (taken.length) return 'taken'
+    const locked = await lock(password as string)
+    if (!locked) return 'busy'
+    const rows = await this.database.ask(sql => sql`insert into accounts (name, password) values (${name}, ${locked}) on conflict do nothing returning id, name`)
+    if (!rows) return 'closed'
+    return rows[0] ? this.enter(rows[0] as unknown as Account) : 'taken'
+  }
+  async login(name: unknown, password: unknown): Promise<{ token: string; account: Account } | Refusal> {
+    if (typeof name !== 'string' || typeof password !== 'string' || password.length > 1000) return 'wrong'
+    const rows = await this.database.ask(sql => sql`select id, name, password from accounts where lower(name) = ${name.trim().slice(0, 40).toLowerCase()}`)
+    if (!rows) return 'closed'
+    const right = await fits(password, rows[0]?.password)
+    if (right === undefined) return 'busy'
+    return right && rows[0] ? this.enter({ id: rows[0].id, name: rows[0].name }) : 'wrong'
+  }
+  /** Who a browser belongs to. `undefined` when it isn't logged in, or when we can't know now. */
+  async find(token: string | undefined): Promise<Account | undefined> {
+    if (!token) return
+    const known = this.peek(token)
+    if (known) return known
+    const rows = await this.database.ask(sql => sql`
+      with seen as (update sessions set used = current_date where token = ${key(token)} and used < current_date)
+      select id, name from sessions join accounts on accounts.id = account where token = ${key(token)}`)
+    return rows?.[0] && this.remember(token, rows[0] as unknown as Account)
+  }
+  /** The same from memory, for a room that can't wait. */
+  peek(token: string | undefined) {
+    return token ? this.seats.get(key(token).toString('hex')) : undefined
+  }
+  async logout(token: string) {
+    this.seats.delete(key(token).toString('hex'))
+    return !!await this.database.ask(sql => sql`delete from sessions where token = ${key(token)}`)
+  }
+  /** A new password. Every other browser has to log in again. */
+  async change(token: string, account: Account, password: unknown): Promise<Refusal | undefined> {
+    const wrong = checkPassword(account.name, password)
+    if (wrong) return wrong
+    const locked = await lock(password as string)
+    if (!locked) return 'busy'
+    const done = await this.database.ask(sql => sql.begin(async (sql) => {
+      await sql`update accounts set password = ${locked} where id = ${account.id}`
+      await sql`delete from sessions where account = ${account.id} and token <> ${key(token)}`
+      return true
+    }))
+    if (!done) return 'closed'
+    this.leave(account, key(token).toString('hex'))
+  }
+  /** Everything about somebody goes, at once. */
+  async remove(account: Account, password: unknown): Promise<Refusal | undefined> {
+    if (typeof password !== 'string' || password.length > 1000) return 'wrong'
+    const rows = await this.database.ask(sql => sql`select password from accounts where id = ${account.id}`)
+    if (!rows) return 'closed'
+    const right = await fits(password, rows[0]?.password)
+    if (right === undefined) return 'busy'
+    if (!right) return 'wrong'
+    if (!await this.database.ask(sql => sql`delete from accounts where id = ${account.id}`)) return 'closed'
+    account.gone = true
+    this.people.delete(account.id)
+    this.leave(account)
+  }
+  /** Browsers that nobody used for over a year. */
+  sweep() {
+    return this.database.ask(sql => sql`delete from sessions where used < current_date - 400`)
+  }
+  me = ({ name }: Account): Me => ({ name })
+
+  private async enter(row: Account) {
+    const token = randomBytes(32).toString('base64url')
+    if (!await this.database.ask(sql => sql`insert into sessions (token, account) values (${key(token)}, ${row.id})`)) return 'closed' as const
+    return { token, account: this.remember(token, row) }
+  }
+  private remember(token: string, row: Account) {
+    const account = this.people.get(row.id) ?? { ...row }
+    this.people.set(row.id, account)
+    this.seats.set(key(token).toString('hex'), account)
+    if (this.seats.size > SEATS) {
+      this.seats.delete(this.seats.keys().next().value!)
+      const here = new Set(this.seats.values())
+      for (const [id, other] of this.people) if (!here.has(other)) this.people.delete(id)
+    }
+    return account
+  }
+  private leave(account: Account, except?: string) {
+    for (const [seat, other] of this.seats) if (other === account && seat !== except) this.seats.delete(seat)
+  }
+}
+
+export const accounts = new Accounts(database)
+/** Guessing a password: so many tries for one name from one address, and for one address. A party logs in behind one address too. */
+export const tries = new Limit(6, 2000, 10 * 60000)
+export const doors = new Limit(30, 2000, 10 * 60000)
+export const births = new Limit(20, 300, 60 * 60000)

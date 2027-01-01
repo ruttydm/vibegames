@@ -3,7 +3,7 @@
 const route = useRoute()
 const code = computed(() => String(route.params.code ?? '').toUpperCase())
 const { night, you, me, active, opening, problem, left, start, join, leave, visit, rename } = useNight()
-const { playerName, initPlayer, setPlayerName } = usePlayer()
+const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { copied, invite } = useInvite()
 const { roomy, open } = useBigScreen()
 const name = ref('')
@@ -43,9 +43,10 @@ const share = () => invite('Join our game night', `${location.origin}/night/${ni
     <form v-if="!inside" class="door" @submit.prevent="enter">
       <h1>{{ code ? 'Join the game night' : 'Start a game night' }}</h1>
       <p>{{ code ? 'You only do this once. After that your screen goes along from game to game.' : 'You get one code for the whole evening. Everybody joins once, and you vote for every next game together.' }}</p>
-      <label for="night-name">Your name</label>
+      <p v-if="known" class="you">You are <b>{{ playerName }}</b>.</p>
+      <label v-else for="night-name">Your name</label>
       <div class="row">
-        <input id="night-name" v-model.trim="name" class="text-field" maxlength="20" autocomplete="off" required>
+        <input v-if="!known" id="night-name" v-model.trim="name" class="text-field" maxlength="20" autocomplete="off" required>
         <Button type="submit" icon="mdi:login" :disabled="opening || active">{{ opening || active ? 'One moment…' : code ? 'Join' : 'Start' }}</Button>
       </div>
       <p v-if="problem" role="alert"><b>{{ problem }}</b></p>
@@ -88,7 +89,7 @@ const share = () => invite('Join our game night', `${location.origin}/night/${ni
           </ul>
           <p v-if="!night.tv && !roomy">Want it on a TV? Open <b>{{ host }}/tv</b> there and type the code.</p>
         </div>
-        <form @submit.prevent="save">
+        <form v-if="!known" @submit.prevent="save">
           <label for="night-rename">Your name</label>
           <div class="row">
             <input id="night-rename" v-model.trim="name" class="text-field" maxlength="20" autocomplete="off" required>
