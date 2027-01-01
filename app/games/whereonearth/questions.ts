@@ -42,7 +42,7 @@ const place = (at: unknown): Place | undefined => Array.isArray(at) && at.length
   : undefined
 
 /** Can we ask this kind of question about this country, without a second answer that somebody could defend? */
-export function fits(kind: Kind, { iso, part }: Country): boolean {
+export function fits(kind: Kind, { iso, fame }: Country): boolean {
   const its = spot(iso)
   switch (kind) {
     case 'lit': case 'find': case 'post': return true
@@ -50,23 +50,35 @@ export function fits(kind: Kind, { iso, part }: Country): boolean {
     case 'pieces': case 'flags': return !NO_FLAG.has(iso)
     case 'capital': case 'drop': return !NO_CAPITAL.has(iso) && !!its.capital && (kind === 'drop' ? its.size > 0.5 : !SAME_NAME.has(iso))
     case 'missing': return !UNSETTLED.has(iso) && neighbours(iso).length > 1 && its.size > 0.5
-    case 'bigger': return !UNSETTLED.has(iso) && its.area! > 25000
+    case 'bigger': return !UNSETTLED.has(iso) && its.area! > 25000 && smaller({ iso, fame }, 'world').length > 1
     case 'plan': return CITIES.some(city => city.iso === iso)
-    case 'route': return !!part && neighbours(iso).length > 0 && its.size > 2
+    case 'route': return ends().has(iso)
   }
 }
+/** Clearly smaller, and not too small to show next to it */
+const smaller = ({ iso, fame }: Pick<Country, 'iso' | 'fame'>, area: Area, [from, to] = [1.35, 1e6]) => within(area).filter((other) => {
+  const times = spot(iso).area! / spot(other.iso).area!
+  return other.iso !== iso && !UNSETTLED.has(other.iso) && spot(other.iso).area! > 25000 && other.fame <= Math.max(3, fame) && times >= from! && times <= to!
+})
+const known = new Map<string, [string, string][]>()
 /** Two countries a good trip apart, and the shortest way is the same whichever borders you count */
 export function trips(area: Area, between: [number, number]) {
-  const ends = within(area).filter(country => country.fame < 4 && fits('route', country)), out: [string, string][] = []
-  for (const { iso } of ends) {
+  const key = [area, ...between].join(), old = known.get(key)
+  if (old) return old
+  const list = within(area).filter(({ iso, fame }) => fame < 4 && neighbours(iso).length > 0 && spot(iso).size > 2), out: [string, string][] = []
+  for (const { iso } of list) {
     const sure = steps(iso), any = steps(iso, false)
-    for (const other of ends) {
+    for (const other of list) {
       const far = sure.get(other.iso)
       if (far && far - 1 >= between[0] && far - 1 <= between[1] && any.get(other.iso) === far) out.push([iso, other.iso])
     }
   }
+  known.set(key, out)
   return out
 }
+let goals: Set<string> | undefined
+/** Where a trip over land can end */
+const ends = () => goals ??= new Set(trips('world', [1, 6]).map(([, to]) => to))
 
 /** Names to choose from. The more somebody knows, the more of them, and the closer together they lie. */
 function others(target: Country, help: Help, { random, area }: Maker, skip: (country: Country) => boolean, like?: (country: Country) => number) {
@@ -183,10 +195,8 @@ export function write(kind: Kind, target: Country, maker: Maker): Question {
     }
     case 'bigger': {
       // For people who know a lot the sizes are closer together.
-      const top = spot(iso).area!, gap = maker.level > 0.8 ? [1.35, 2.2] : maker.level > -0.4 ? [1.5, 3.5] : [2, 8]
-      const pool = within(maker.area).filter(other => other.iso !== iso && fits('bigger', other) && other.fame <= Math.max(3, fame))
-      const choose = (from: number, to: number) => pool.filter(other => top / spot(other.iso).area! >= from && top / spot(other.iso).area! <= to)
-      const wide = choose(gap[0]!, gap[1]!), rest = wide.length > 1 ? wide : choose(1.35, 1e6), list = shuffle(random, [target, ...shuffle(random, rest).slice(0, 2)])
+      const gap = maker.level > 0.8 ? [1.35, 2.2] : maker.level > -0.4 ? [1.5, 3.5] : [2, 8]
+      const rest = [smaller(target, maker.area, gap), smaller(target, maker.area), smaller(target, 'world')].find(list => list.length > 1)!, list = shuffle(random, [target, ...shuffle(random, rest).slice(0, 2)])
       const shapes = list.map(other => ({ shape: number(other.iso), name: other.name })), answer = list.indexOf(target)
       return {
         ...base, ask: 'Which one is really the biggest?', truth: name, picture: { t: 'sizes', shapes },
@@ -214,7 +224,9 @@ export function plan(city: City, maker: Maker): Question {
 
 export function route(maker: Maker, home?: Country): Question {
   const { random, area, level } = maker, between: [number, number] = level > 0.8 ? [3, 6] : level > -0.4 ? [2, 4] : [1, 3]
-  const all = trips(area, between), list = all.length ? all : trips(area, [1, 6]), [from, to] = pick(random, list.filter(([, to]) => to === home?.iso).length ? list.filter(([, to]) => to === home?.iso) : list)
+  // To the country that was chosen, even when that takes a longer way or one through the next part of the world.
+  const tries = [trips(area, between), trips(area, [1, 6]), trips('world', [1, 6])], list = tries.map(all => all.filter(([, to]) => !home || to === home.iso)).find(all => all.length) ?? tries[2]!
+  const [from, to] = pick(random, list)
   const a = COUNTRY[from]!, b = COUNTRY[to]!, best = way(from, to)!, least = best.length - 2, start = number(from), goal = number(to)
   const here = steps(from, false), there = steps(to, false)
   const names = [a, b].map(({ iso, name }) => ({ at: middle(iso), text: name }))

@@ -207,7 +207,9 @@ export class Earth {
         // The same number of steps east every time, so that a lap ends where it began.
         const last = this.home && rest === 1, way = ((middle(country.iso)[0] - here!.at[0]) % 360 + 360) % 360, left = ((middle(this.home!.iso)[0] - here!.at[0]) % 360 + 360) % 360 || 360, step = left / rest
         if (last) return country.iso === this.home!.iso ? 1 : 0
-        weight *= Math.exp(-(((way - step) / Math.max(13, step * 0.45)) ** 2)) + 1e-7
+        // Nothing there that fits, like in the Pacific? Then the next one to the east, and never past home: the stops after this one need room too.
+        const fit = Math.exp(-(((way - step) / Math.max(13, step * 0.45)) ** 2)) + 1e-6 * Math.exp(-way / 12)
+        weight *= way < left - (rest - 1) * 4 ? fit : way < left ? fit * 1e-4 : 1e-20 * Math.exp(-Math.min(way, 360 - way) / 6)
       }
       return weight
     })

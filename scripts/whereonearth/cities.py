@@ -6,7 +6,7 @@
 
     uv run scripts/whereonearth/cities.py <folder for the downloads> [city]
 
-(c) OpenStreetMap contributors, Open Database License 1.0 (openstreetmap.org/copyright). The plans in server/assets/whereonearth/cities.json are
+(c) OpenStreetMap contributors, Open Database License 1.0 (openstreetmap.org/copyright). The plans in server/assets/whereonearth/cities/ are
 a derived database under the same licence. Downloads come from the public Overpass servers, one at a time and only once: they stay in the folder.
 No name of a street or of anything else is kept.
 """
