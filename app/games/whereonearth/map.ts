@@ -3,7 +3,7 @@ import { high, latitude, upright, wide, type Shape, type World } from './world'
 export type Box = Shape['box']
 /** A flag in the ground: whose it is, or a plain star for the right place */
 export interface Pin { lon: number; lat: number; ink: string; on?: string; letter?: string; star?: boolean; label?: string }
-export interface Label { lon: number; lat: number; text: string; strong?: boolean }
+export interface Label { lon: number; lat: number; text: string; strong?: boolean; /** Of this country, and it must not cover a small one */ of?: number }
 /** What the map shows now. Everything else is the map itself. */
 export interface Scene {
   /** The country that it is about */
@@ -24,6 +24,8 @@ export interface Scene {
   only?: number[]
   /** Show where the very small countries are */
   rings?: boolean
+  /** Whoever moves the map with keys aims with the middle of it. */
+  cross?: boolean
 }
 interface Camera { lon: number; lat: number; /** Pixels per degree at the equator */ k: number }
 
@@ -104,9 +106,32 @@ export class Atlas {
     }
     return this.clip({ lon, lat, k })
   }
-  /** All the world, or what fits of it */
-  whole(lon = 12): Camera {
-    return this.clip({ lon, lat: 12, k: this.least })
+  /** All the world. On a screen that stands up, `near` shows half of it, large enough to tap. */
+  whole(lon = 12, near = false): Camera {
+    return this.clip({ lon, lat: 12, k: near ? Math.max(this.least, Math.min(this.room.h / 135, this.least * 2.1)) : this.least })
+  }
+  /** The country, and enough around it to see where that is */
+  near(shapes: number[], others: [lon: number, lat: number][] = [], air = 1.5): Camera {
+    const first = this.world.shapes[shapes[0]!]!, box: Box = [999, 99, -999, -99]
+    const reach = (lon: number, lat: number, half: number) => {
+      const x = first.lon + turn(lon - first.lon), across = half / Math.max(0.35, Math.cos(lat * Math.PI / 180))
+      box[0] = Math.min(box[0], x - across)
+      box[1] = Math.min(box[1], lat - half)
+      box[2] = Math.max(box[2], x + across)
+      box[3] = Math.max(box[3], lat + half)
+    }
+    for (const i of shapes) reach(this.world.shapes[i]!.lon, this.world.shapes[i]!.lat, Math.max(3, this.world.shapes[i]!.size * air / 2))
+    for (const [lon, lat] of others) reach(lon, lat, 2)
+    return box[2] - box[0] > 210 ? this.whole(first.lon) : this.frame([box[0], Math.max(-62, box[1]), box[2], Math.min(83, box[3])], 0.06)
+  }
+  /** The middle of what you see */
+  get middle() {
+    const { x, y } = this.mid
+    return { x, y, ...this.place(x, y) }
+  }
+  /** East, slowly: the world behind a lobby */
+  drift(by: number) {
+    if (!this.to) this.cam = { ...this.cam, lon: turn(this.cam.lon + by) }
   }
 
   // ---- Moving
@@ -301,6 +326,25 @@ export class Atlas {
     }
     for (const label of scene.labels ?? []) this.label(label, u)
     for (const [i, pin] of (scene.pins ?? []).entries()) this.pin(pin, i, u)
+    if (scene.cross) this.cross(u)
+  }
+  /** Does it still move by itself? */
+  get lively() {
+    return !!this.to || this.time < 4000 || (!this.still && !!this.scene.lit?.length)
+  }
+  private cross(u: number) {
+    const { ctx } = this, { x, y } = this.mid
+    for (const [width, ink] of [[7, INK], [3, PAPER]] as const) {
+      ctx.beginPath()
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        ctx.moveTo(x + dx * 7 * u, y + dy * 7 * u)
+        ctx.lineTo(x + dx * 22 * u, y + dy * 22 * u)
+      }
+      ctx.strokeStyle = ink
+      ctx.lineWidth = width * u
+      ctx.lineCap = 'butt'
+      ctx.stroke()
+    }
   }
   private grid(u: number) {
     const { ctx, cam } = this, step = cam.k > 40 ? 5 : cam.k > 12 ? 10 : 30
@@ -415,8 +459,8 @@ export class Atlas {
     ctx.fillStyle = ink
     ctx.fillText(text, x, y + size * 0.04)
   }
-  private label({ lon, lat, text, strong }: Label, u: number) {
-    const { ctx } = this, { x, y } = this.project(lon, lat), size = (strong ? 24 : 15) * u
+  private label({ lon, lat, text, strong, of }: Label, u: number) {
+    const { ctx } = this, { x, y: middle } = this.project(lon, lat), size = (strong ? 24 : 15) * u, y = of !== undefined && this.world.shapes[of]!.size * this.cam.k < 90 * u ? middle + 44 * u : middle
     ctx.font = strong ? `400 ${size}px "Dela Gothic One", sans-serif` : `700 ${size}px "Sofia Sans", sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -453,7 +497,7 @@ export class Atlas {
     ctx.stroke()
     ctx.fill()
     if (letter) {
-      ctx.font = '400 13px "Dela Gothic One", sans-serif'
+      ctx.font = `400 ${letter.length > 1 ? 10 : 13}px "Dela Gothic One", sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.fillStyle = on

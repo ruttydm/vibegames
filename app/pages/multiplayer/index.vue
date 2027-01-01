@@ -19,6 +19,7 @@ const how: Record<string, [string, string, string]> = {
   poker: ['Open a table', '/games/poker?create=1', 'Up to eight people, twenty-one kinds of poker and a box of matches each. Computer players fill the empty chairs.'],
   brightspark: ['Open a room', '/games/brightspark?create=1', 'Up to twelve people take the same IQ test. Everyone answers on their own screen, and the fastest right answer earns the most.'],
   gutfeeling: ['Open a room', '/games/gutfeeling?create=1', 'Up to twelve people guess the same sheep, seconds and strange numbers. Nobody has to know anything, and the closest guess gets the most.'],
+  whereonearth: ['Open a room', '/games/whereonearth?create=1', 'Up to eight people on one map: countries, flags, capitals and cities from above. Everybody plays at their own level, and sends the others postcards.'],
   notmymess: ['Play on TV', '/games/notmymess?create=1&tv=1', 'Your phone is a room under the TV. Flick your junk out through the top and it lands in somebody else’s phone. Up to eight.'],
   onemorerule: ['Open a room', '/games/onemorerule?create=1', 'Chess that keeps adding rules. One against one, or two teams of up to four who take turns. The first side to lose track loses.'],
   escargo: ['Open a room', '/games/escargo?create=1', 'Two to four snails race across the garden, fence each other in with matches and open matchboxes full of tricks. Computer snails fill the grid.'],

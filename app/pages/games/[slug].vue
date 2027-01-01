@@ -36,7 +36,7 @@ const primary = computed(() => {
   if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : slug === 'pivot' ? 'Continue your match' : 'Continue your world'
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', deepfurrow: 'FURR-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', peelout: 'PEEL-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', promptwars: 'WAR-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B', whatgoesaround: 'ORB-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', deepfurrow: 'FURR-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', peelout: 'PEEL-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', promptwars: 'WAR-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B', whatgoesaround: 'ORB-7Q2B', whereonearth: 'MAP-7Q2B' }
 /** You can add a TV to an open room of these. */
 const tvs = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo', 'asteroids', 'treadlightly', 'heavystarch', 'deepfurrow', 'peelout', 'promptwars']
 
@@ -155,6 +155,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <LazyPivotGame v-else-if="slug === 'pivot'" :key="route.query.create || route.query.join ? 'room' : 'local'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyPromptWarsGame v-else-if="slug === 'promptwars'" @exit="leave" />
     <LazyTreadLightlyGame v-else-if="slug === 'treadlightly'" @exit="leave" />
+    <LazyWhereOnEarthGame v-else-if="slug === 'whereonearth'" :key="round" @score="score = $event" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" :key="round" @exit="leave" />
   </PlayStage>
 

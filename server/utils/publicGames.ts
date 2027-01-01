@@ -29,7 +29,8 @@ export const PUBLIC_GAMES: Record<string, PublicGame> = {
   escargo: { title: 'Escargo!', seats: 4, offer: turn => turn % 2 ? { name: 'Grand Prix', about: 'three gardens', size: 4, setup: 3 } : { name: 'Lawn sprint', about: 'one race', size: 4, setup: 1 } },
   notmymess: { title: 'Not My Mess', seats: 8, offer: () => ({ name: 'One street', about: 'four rooms', size: 4 }) },
   overthetop: battle(overthetop),
-  whatgoesaround: { title: 'What Goes Around', seats: 3, offer: () => ({ name: 'Small sun', about: 'three captains, five worlds', size: 3 }) }
+  whatgoesaround: { title: 'What Goes Around', seats: 3, offer: () => ({ name: 'Small sun', about: 'three captains, five worlds', size: 3 }) },
+  whereonearth: { title: 'Where on Earth', seats: 8, offer: () => ({ name: 'Around the world', about: 'four travellers', size: 4 }) }
 }
 
 export const matches = new PublicMatches(PUBLIC_GAMES)

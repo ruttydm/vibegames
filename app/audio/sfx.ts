@@ -2,6 +2,7 @@ import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
 import { furrowSfx } from '~/games/deepfurrow/audio'
+import { earthSfx } from '~/games/whereonearth/audio'
 import { gutSfx } from '~/games/gutfeeling/audio'
 import { starchSfx } from '~/games/heavystarch/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
@@ -232,7 +233,7 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War and Lunar
+  // Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War, Lunar and Where on Earth
   ...seaSfx,
   ...sparkSfx,
   ...furrowSfx,
@@ -240,6 +241,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...promptWarsSfx,
   ...sandSfx,
   ...gutSfx,
+  ...earthSfx,
   ...starchSfx,
   ...mudSfx,
   ...peelSfx,

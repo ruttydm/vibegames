@@ -61,7 +61,7 @@ export class Earth {
   private fresh(mind = new Mind(COUNTRIES.length)): Secret {
     return { mind, stamps: this.view.setup.length > 8 ? 3 : 2, help: 1, missed: [], learned: new Set(), tally: {} }
   }
-  add(name: string) {
+  add(name: string): number | 'full' {
     const { people, phase } = this.view
     if (people.length >= SEATS) {
       // Somebody real goes before the computer.
@@ -84,7 +84,7 @@ export class Earth {
     return id
   }
   /** A newcomer takes the place of a computer player, with its points and its land. */
-  take(name: string) {
+  take(name: string): number | 'full' {
     const bot = ranking(this.view.people).filter(({ bot }) => bot).at(-1)
     if (!bot) return this.add(name)
     let free = name
@@ -467,12 +467,14 @@ export class Earth {
 
   command(id: number, leads: boolean, data: Record<string, unknown>, now: number) {
     const { view } = this, secret = this.secrets.get(id), person = this.person(id)
+    // What a browser remembers about its player. Somebody who comes in halfway has it with them too.
+    if (typeof data.memo === 'string') {
+      const mind = Mind.load(data.memo, COUNTRIES.length)
+      if (!secret || person?.bot !== false || mind.seen <= secret.mind.seen) return false
+      secret.mind = mind
+      return true
+    }
     if (view.phase === 'lobby') {
-      // What a browser remembers about its player, and the setup of last time
-      if (typeof data.memo === 'string' && secret && person && !person.bot) {
-        secret.mind = Mind.load(data.memo, COUNTRIES.length)
-        return true
-      }
       if (leads && data.setup) return view.setup = sane(data.setup), true
       if (leads && data.bot === true && !view.solo) return this.addBot()
       if (leads && data.start === true) return this.start(now), true

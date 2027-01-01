@@ -56,6 +56,6 @@ bordeaux|Bordeaux|FR|4|river|They call it the Port of the Moon, after the bend i
 madrid|Madrid|ES|2|land|One of the highest capitals of Europe, about 650 metres up.|Madrid|6\\d\\d m
 `
 export const CITIES: City[] = LINES.trim().split('\n').map((line) => {
-  const [key, name, iso, fame, water, fact, source, check] = line.split('|')
-  return { key: key!, name: name!, iso: iso!, fame: Number(fame), water: water!, fact: fact!, source: source!, check: check! }
+  const [key, name, iso, fame, water, fact, source, ...check] = line.split('|')
+  return { key: key!, name: name!, iso: iso!, fame: Number(fame), water: water!, fact: fact!, source: source!, check: check.join('|') }
 })

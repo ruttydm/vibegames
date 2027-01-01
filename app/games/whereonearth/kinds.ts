@@ -1,3 +1,5 @@
+import { seatLook } from '../brightspark/look'
+
 /** What the screens and the server both know. There are no answers in here: names of countries stay in countries.ts, on the server. */
 export type Kind = 'lit' | 'find' | 'shape' | 'pieces' | 'flags' | 'capital' | 'drop' | 'missing' | 'bigger' | 'plan' | 'post' | 'route'
 export interface Look { title: string; icon: string; ground: string; on: 'ink' | 'paper'; how: string; /** In the setup */ about: string; /** At the end */ award: string }
@@ -138,3 +140,6 @@ export interface EarthMine {
 }
 /** Best first. The same score is the same place. */
 export const ranking = (people: readonly Traveller[]) => [...people].sort((a, b) => b.score - a.score || b.land - a.land || a.id - b.id)
+
+/** The ink of a player on the map. Red is for the country that it is about, and light blue for the sea. */
+export const seat = (id: number) => seatLook([1, 2, 3, 4, 5, 6, 7, 9][id % 8]!)

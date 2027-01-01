@@ -14,25 +14,25 @@ AF|Afghanistan|asia|3|Kabul|Kabul is one of the old ones: people have lived ther
 AL|Albania|europe|3|Tirana|Albanians call it Shqipëria, which many read as “land of the eagles”. There is one on the flag, with two heads.|Albania|land of the eagles
 DZ|Algeria|africa|3|Algiers|The largest country in Africa. More than four fifths of it is desert.|Algeria|largest (country|nation) in Africa
 AD|Andorra|europe|4|Andorra la Vella|It has two princes, and one of them is the president of France.|Andorra|president of France
-AO|Angola|africa|3|Luanda|Luanda is the biggest capital where people speak Portuguese. Lisbon is a lot smaller.|Luanda|Portuguese-speaking capital
-AG|Antigua and Barbuda|america|5|St. John’s|People here say they have 365 beaches, one for every day of the year.|Antigua and Barbuda|365 beaches
+AO|Angola|africa|3|Luanda|Luanda is the biggest capital where people speak Portuguese. Lisbon is a lot smaller.|Luanda|most populous Portuguese-speaking national capital
+AG|Antigua and Barbuda|america|5|St. John’s|People here say they have 365 beaches, one for every day of the year.|Tourism in Antigua and Barbuda|365 beaches
 AR|Argentina|america|1|Buenos Aires|The name comes from argentum, the Latin word for silver.|Argentina|argentum
 AM|Armenia|asia|4|Yerevan|It was the first country to make Christianity its official religion, around the year 301.|Armenia|first state in the world to adopt Christianity
 AU|Australia|asia|1|Canberra|Sydney and Melbourne both wanted to be the capital. So they built Canberra, in between.|Canberra|compromise between Sydney and Melbourne
-AT|Austria|europe|2|Vienna|The oldest zoo in the world that is still open is in Vienna. It started in 1752.|Tiergarten Schönbrunn|oldest continuously operating zoo
+AT|Austria|europe|2|Vienna|The oldest zoo in the world that is still open is in Vienna. It started in 1752.|Tiergarten Schönbrunn|oldest zoo still in operation
 AZ|Azerbaijan|asia|4|Baku|Almost half of all the mud volcanoes on Earth are here.|Azerbaijan|mud volcanoes
 BS|Bahamas|america|4|Nassau|On these islands Columbus first set foot in the Americas, in 1492.|The Bahamas|1492
 BH|Bahrain|asia|4|Manama|The name is Arabic for “two seas”.|Bahrain|two seas
 BD|Bangladesh|asia|3|Dhaka|It lies in the largest river delta in the world, where the Ganges meets the sea.|Ganges Delta|largest river delta
 BB|Barbados|america|4|Bridgetown|On 30 November 2021 the Queen made way here for a president.|Barbados|30 November 2021
-BY|Belarus|europe|3|Minsk|About two fifths of the country is forest.|Belarus|40% of its
+BY|Belarus|europe|3|Minsk|About two fifths of the country is forest.|Belarus|40% of Belarus is covered by forests
 BE|Belgium|europe|2|Brussels|The saxophone is named after a Belgian: Adolphe Sax, born in Dinant.|Adolphe Sax|Dinant
 BZ|Belize|america|4|Belmopan|The only country in Central America where English is the official language.|Belize|only Central American country where English is the official language
 BJ|Benin|africa|4|Porto-Novo|Until 1975 it was called Dahomey, after an old kingdom.|Benin|Dahomey
 BT|Bhutan|asia|4|Thimphu|It measures how happy people are, and calls that Gross National Happiness.|Bhutan|Gross National Happiness
 BO|Bolivia|america|3|La Paz|It has no coast, and it does have a navy. That sails on Lake Titicaca.|Bolivian Navy|Lake Titicaca
 BA|Bosnia and Herzegovina|europe|3|Sarajevo|Named after a river, the Bosna, and a duke. Herzegovina means the land of the herzog.|Bosnia and Herzegovina|herzog
-BW|Botswana|africa|3|Gaborone|More elephants live here than in any other country.|Botswana|elephants
+BW|Botswana|africa|3|Gaborone|More elephants live here than in any other country.|Wildlife of Botswana|(largest|most|highest)[^.]{0,60} elephant
 BR|Brazil|america|1|Brasília|It touches every country in South America except Chile and Ecuador.|Brazil|except Ecuador and Chile
 BN|Brunei|asia|4|Bandar Seri Begawan|A small country in two pieces. To walk from one to the other you go through Malaysia.|Brunei|Limbang
 BG|Bulgaria|europe|3|Sofia|The oldest gold jewels in the world were found here, in graves near Varna.|Varna Necropolis|oldest gold
@@ -54,7 +54,7 @@ CR|Costa Rica|america|3|San José|It did away with its army in 1948, for good.|C
 CI|Côte d’Ivoire|africa|3|Yamoussoukro|There is a good chance that your chocolate began here: no country grows more cocoa.|Ivory Coast|cocoa
 HR|Croatia|europe|3|Zagreb|The necktie comes from here. “Cravat” is another way to say Croat.|Cravat (early)|Croat
 CU|Cuba|america|2|Havana|The largest island in the Caribbean.|Cuba|largest (country|island)
-CY|Cyprus|europe|3|Nicosia|The flag has a map of the island on it.|Flag of Cyprus|(shape|map|outline) of the (entire )?island
+CY|Cyprus|europe|3|Nicosia|The flag has a map of the island on it, in the colour of copper.|Flag of Cyprus|map on the flag is a copper-orange
 CZ|Czechia|europe|3|Prague|Nobody drinks more beer per person than the Czechs.|Beer in the Czech Republic|highest
 DK|Denmark|europe|2|Copenhagen|The Danish flag is the oldest in the world that a country still uses.|Flag of Denmark|oldest continuously used
 DJ|Djibouti|africa|4|Djibouti|Lake Assal is the lowest place in Africa, 155 metres below the sea.|Lake Assal (Djibouti)|lowest point
@@ -72,8 +72,8 @@ FJ|Fiji|asia|3|Suva|Its first Olympic medal ever was a golden one: rugby sevens,
 FI|Finland|europe|2|Helsinki|It has more than 160,000 lakes.|Finland|1[68]\\d,000
 FR|France|europe|1|Paris|Its longest border is not in Europe. It is with Brazil, in French Guiana.|Brazil–France border|longest
 GA|Gabon|africa|4|Libreville|Almost nine tenths of the country is rainforest.|Gabon|forest
-GM|Gambia|africa|4|Banjul|The country is not much more than the two banks of one river, with Senegal all around.|The Gambia|surrounded by Senegal
-GE|Georgia|asia|4|Tbilisi|People have made wine here for 8,000 years, in clay jars under the ground.|Georgian wine|8,000
+GM|Gambia|africa|4|Banjul|The country is not much more than the two banks of one river, with Senegal all around.|The Gambia|surrounds its inland frontiers completely
+GE|Georgia|asia|4|Tbilisi|People have made wine here for 8,000 years, in clay jars under the ground.|Georgian wine|at least 8000 years
 DE|Germany|europe|1|Berlin|It has nine neighbours. In Europe only Russia has more.|Geography of Germany|nine
 GH|Ghana|africa|3|Accra|Lake Volta was made by people, and no lake made by people covers more land.|Lake Volta|largest artificial reservoir
 GR|Greece|europe|2|Athens|Thousands of islands, and people live on only 227 of them.|Greece|227
@@ -88,17 +88,17 @@ HU|Hungary|europe|3|Budapest|The Rubik’s cube was invented here, in 1974.|Rubi
 IS|Iceland|europe|2|Reykjavík|Its parliament began in the year 930, in the open air.|Althing|930
 IN|India|asia|1|New Delhi|Chess grew out of an old Indian game with elephants and chariots, chaturanga.|Chaturanga|chess
 ID|Indonesia|asia|2|Jakarta|It has more than 17,000 islands.|Indonesia|17,000 islands
-IR|Iran|asia|2|Tehran|Until 1935 the rest of the world called it Persia.|Iran|1935
+IR|Iran|asia|2|Tehran|Until 1935 the rest of the world called it Persia.|Name of Iran|1935
 IQ|Iraq|asia|2|Baghdad|The oldest writing in the world was found here, in clay.|Iraq|writing
 IE|Ireland|europe|2|Dublin|Its emblem is a harp. No other country has chosen a musical instrument.|Coat of arms of Ireland|harp
 IL|Israel|asia|2||In the Dead Sea you float by yourself: it is almost ten times as salty as the ocean.|Dead Sea|times as salty as the ocean
-IT|Italy|europe|1|Rome|There are two whole countries inside it: San Marino and Vatican City.|Italy|enclaved
+IT|Italy|europe|1|Rome|There are two whole countries inside it: San Marino and Vatican City.|Italy|are enclaves within Italy
 JM|Jamaica|america|3|Kingston|No snow, but a bobsleigh team. It first went to the Winter Olympics in 1988.|Jamaica national bobsleigh team|1988
 JP|Japan|asia|1|Tokyo|In 2023 it counted its islands again. There were twice as many as it thought: 14,125.|Japan|14,125
 JO|Jordan|asia|3|Amman|The old city of Petra is cut out of pink rock.|Petra|rose
 KZ|Kazakhstan|asia|3|Astana|The largest country in the world without an ocean.|Kazakhstan|largest landlocked
 KE|Kenya|africa|2|Nairobi|The country is named after a mountain: Mount Kenya.|Kenya|Mount Kenya
-KI|Kiribati|asia|5|Tarawa|The only country that lies in all four halves of the Earth: north, south, east and west.|Kiribati|four hemispheres
+KI|Kiribati|asia|5|Tarawa|It lies in all four halves of the Earth at once: north, south, east and west.|Kiribati|eastern and western hemispheres, as well as the northern and southern
 KP|North Korea|asia|2|Pyongyang|One of the largest stadiums in the world stands in its capital, with room for more than 100,000 people.|Rungrado 1st of May Stadium|11\\d,000
 KR|South Korea|asia|2|Seoul|Its alphabet was made by a king. Sejong finished it in 1443.|Hangul|1443
 KW|Kuwait|asia|3|Kuwait City|No money in the world is worth more than one Kuwaiti dinar.|Kuwaiti dinar|highest-valued
@@ -120,7 +120,7 @@ ML|Mali|africa|4|Bamako|The great mosque of Djenné is made of mud, and no build
 MT|Malta|europe|3|Valletta|Its temples are older than the pyramids.|Ġgantija|older than the pyramids
 MH|Marshall Islands|asia|5|Majuro|The bikini is named after one of its atolls.|Bikini|Bikini Atoll
 MR|Mauritania|africa|4|Nouakchott|One of the longest trains in the world carries iron through this desert. It is up to three kilometres long.|Mauritania Railway|longest
-MU|Mauritius|africa|4|Port Louis|This is where the dodo lived, and nowhere else.|Dodo|endemic to the island of Mauritius
+MU|Mauritius|africa|4|Port Louis|This is where the dodo lived, and nowhere else.|Dodo|endemic to Mauritius
 MX|Mexico|america|1|Mexico City|Its capital was built on a lake, and is slowly sinking into it.|Mexico City|(sinking|sunk)
 FM|Micronesia|asia|5|Palikir|Nan Madol is an old city on islands that people built in the sea themselves.|Nan Madol|artificial islands
 MD|Moldova|europe|4|Chișinău|The largest collection of wine in the world lies here, in tunnels under the ground.|Mileștii Mici (winery)|largest wine collection
@@ -131,7 +131,7 @@ MA|Morocco|africa|2|Rabat|The university in Fez may be the oldest in the world. 
 MZ|Mozambique|africa|3|Maputo|The only flag with a modern rifle on it.|Flag of Mozambique|AK-47
 MM|Myanmar|asia|3|Naypyidaw|Its capital was built from nothing, and has been the capital since 2005.|Naypyidaw|2005
 NA|Namibia|africa|3|Windhoek|The Namib may be the oldest desert in the world.|Namib|oldest desert
-NR|Nauru|asia|5|Yaren|The only republic without an official capital.|Nauru|official capital
+NR|Nauru|asia|5|Yaren|With 21 km², it is the smallest country after Vatican City and Monaco.|Nauru|third-smallest country in the world
 NP|Nepal|asia|3|Kathmandu|The only country whose flag is not a rectangle.|Flag of Nepal|non-(quadrilateral|rectangular)
 NL|Netherlands|europe|2|Amsterdam|About a quarter of the country lies below the sea.|Netherlands|26%
 NZ|New Zealand|asia|2|Wellington|The first country where all women could vote, in 1893.|New Zealand|1893
@@ -150,7 +150,7 @@ PE|Peru|america|2|Lima|The potato comes from here, and from just across the bord
 PH|Philippines|asia|3|Manila|It has more than 7,600 islands.|Philippines|7,641
 PL|Poland|europe|2|Warsaw|The largest castle in the world stands here, in Malbork.|Malbork Castle|largest castle
 PT|Portugal|europe|2|Lisbon|Half of all the cork in the world grows here, on oaks.|Cork (material)|Portugal
-QA|Qatar|asia|3|Doha|The first Arab country to host the World Cup, in 2022.|2022 FIFA World Cup|first World Cup to be held in the Arab world
+QA|Qatar|asia|3|Doha|The first World Cup in the Middle East was here, in 2022.|2022 FIFA World Cup|first World Cup to be held in the Middle East
 RO|Romania|europe|3|Bucharest|The heaviest building in the world is its parliament.|Palace of the Parliament|heaviest building
 RU|Russia|europe|1|Moscow|When people in one end go to bed, the other end is getting up: it has eleven time zones.|Russia|eleven time zones
 RW|Rwanda|africa|4|Kigali|More than half of its parliament are women. No country has more.|Rwanda|women
@@ -168,15 +168,15 @@ SL|Sierra Leone|africa|4|Freetown|The name means “lion mountains”.|Sierra Le
 SG|Singapore|asia|3|Singapore|The name means “lion city”.|Singapore|Lion City
 SK|Slovakia|europe|3|Bratislava|Bratislava lies on the edge: it touches two other countries, and no other capital does.|Bratislava|only (national )?capital (in the world )?(that borders|bordering) two
 SI|Slovenia|europe|3|Ljubljana|The white Lipizzaner horses come from a village here, Lipica.|Lipizzan|Lipica
-SB|Solomon Islands|asia|4|Honiara|Many people here have dark skin and blond hair, and the blond is their own.|Solomon Islands|blond
+SB|Solomon Islands|asia|4|Honiara|Many people here have dark skin and blond hair, and the blond is their own.|Blond|(Solomon Islands|Melanesia)[^.]{0,200}blond|blond[^.]{0,200}(Solomon|Melanesia)
 SO|Somalia|africa|3|Mogadishu|It has the longest coast of Africa’s mainland.|Somalia|longest coastline
-ZA|South Africa|africa|1|Pretoria|It has three capitals: Pretoria, Cape Town and Bloemfontein.|South Africa|three capital cities
+ZA|South Africa|africa|1|Pretoria|It has three capitals: Pretoria, Cape Town and Bloemfontein.|South Africa|Bloemfontein is regarded as the judicial capital
 SS|South Sudan|africa|4|Juba|The youngest member of the United Nations, since 2011.|South Sudan|most recent(ly)?
 ES|Spain|europe|1|Madrid|At football matches the Spanish hum: their anthem has no words.|Marcha Real|no (official )?lyrics
 LK|Sri Lanka|asia|3|Colombo|Until 1972 it was called Ceylon, and its tea still is.|Sri Lanka|Ceylon
 SD|Sudan|africa|3|Khartoum|It has more pyramids than Egypt.|Nubian pyramids|Egypt
 SR|Suriname|america|4|Paramaribo|The only country outside Europe where most people speak Dutch.|Suriname|Dutch
-SE|Sweden|europe|2|Stockholm|It counted its islands: 267,570. Hardly any of them have people on them.|List of countries by number of islands|267,570
+SE|Sweden|europe|2|Stockholm|Nobody has more islands: it counted 267,570 of them.|List of islands of Sweden|267,570
 CH|Switzerland|europe|2|Bern|Its flag is a square. Only one other country has that, Vatican City.|Flag of Switzerland|square
 SY|Syria|asia|3|Damascus|Damascus is one of the oldest cities where people still live.|Damascus|oldest continuously inhabited
 TJ|Tajikistan|asia|4|Dushanbe|More than nine tenths of the country is mountains.|Tajikistan|90%
@@ -186,12 +186,12 @@ TL|Timor-Leste|asia|5|Dili|“Timor” comes from the word for east, and “lest
 TG|Togo|africa|4|Lomé|At the sea it is so narrow that you could cycle along its whole coast in an afternoon.|Togo|coast
 TO|Tonga|asia|5|Nuku’alofa|Captain Cook called them the Friendly Islands.|Tonga|Friendly Islands
 TT|Trinidad and Tobago|america|4|Port of Spain|The steel drum was invented here, and first made from oil barrels.|Steelpan|Trinidad
-TN|Tunisia|africa|3|Tunis|The northernmost point of Africa is here, Ras Angela.|Ras Angela|northernmost
+TN|Tunisia|africa|3|Tunis|The northernmost point of Africa is here, Ras Angela.|Cape Angela|northernmost point (of|on)[^.]{0,40}Africa
 TR|Türkiye|asia|2|Ankara|Its biggest city, Istanbul, stands with one foot in Europe and one in Asia.|Istanbul|two continents
 TM|Turkmenistan|asia|4|Ashgabat|In its desert a hole full of fire has burned for decades. People call it the Door to Hell.|Darvaza gas crater|Hell
 TV|Tuvalu|asia|5|Funafuti|Websites that end in .tv pay this little country.|Tuvalu|\\.tv
 UG|Uganda|africa|3|Kampala|About half of the world’s mountain gorillas live here.|Bwindi Impenetrable Forest|half of the world
-UA|Ukraine|europe|2|Kyiv|The largest country that lies completely in Europe.|Geography of Ukraine|largest country
+UA|Ukraine|europe|2|Kyiv|Only Russia is bigger in Europe.|Geography of Ukraine|second-largest European country, after Russia
 AE|United Arab Emirates|asia|3|Abu Dhabi|Seven little monarchies together are one country. Dubai is one of them.|United Arab Emirates|seven emirates
 GB|United Kingdom|europe|1|London|A village in Wales has a name of 58 letters. It starts with Llanfair.|Llanfairpwllgwyngyll|58
 US|United States|america|1|Washington, D.C.|Alaska is its most northern, its most western and, across the date line, its most eastern state.|Alaska|easternmost

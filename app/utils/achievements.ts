@@ -75,6 +75,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'whatgoesaround.orbit', game: 'whatgoesaround', name: 'Full orbit', how: 'What Goes Around: hold every world.', have: ({ games }) => one(!!games.whatgoesaround?.won) },
   { id: 'escargo.cup', game: 'escargo', name: 'Slow and steady', how: 'Escargo!: win the cup.', have: ({ games }) => one(!!games.escargo?.won) },
   { id: 'brightspark.people', game: 'brightspark', name: 'Brightest here', how: 'Bright Spark: win against real people.', have: ({ games }) => one((games.brightspark?.beaten ?? 0) > 1) },
+  { id: 'whereonearth.lap', game: 'whereonearth', name: 'Home by dinner', how: 'Where on Earth: get all the way around the world on your own.', marks: ['lap'] },
   { id: 'treadlightly.people', game: 'treadlightly', name: 'Not a creak', how: 'Tread Lightly: win against a real person.', have: ({ games }) => one((games.treadlightly?.beaten ?? 0) > 1) },
 
   { id: 'find.first', name: 'Finders keepers', how: 'Find something in a box.', given: true },
