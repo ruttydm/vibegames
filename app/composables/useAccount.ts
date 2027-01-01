@@ -18,6 +18,7 @@ export type Door = 'name' | 'new' | 'login'
 export function useAccount() {
   const { account, known, setAccount, initPlayer } = usePlayer()
   const open = useState('accounts-open', () => false)
+  const { pocket, emptyPocket } = usePlays()
   /** Which form is on the screen */
   const door = useState<Door | undefined>('account-door', () => undefined)
 
@@ -52,7 +53,11 @@ export function useAccount() {
       const wrong = NAME.test(name) ? checkPassword(name, password) : 'name'
       return wrong && { wrong, text: WORDS[wrong] }
     },
-    signUp: (name: string, password: string) => post('new', { name, password }),
+    signUp: async (name: string, password: string) => {
+      const problem = await post('new', { name, password, pocket: pocket.value })
+      if (!problem) emptyPocket()
+      return problem
+    },
     logIn: (name: string, password: string) => post('login', { name, password }),
     logOut: () => post('logout'),
     setPassword: (password: string) => post('password', { password }),

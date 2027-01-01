@@ -15,7 +15,10 @@ const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
 
-const { view, you, tv, leading, problem, lost, opening, code, create, join, resume, send, serverTime } = useTable<PivotView, undefined>('/pivot', 'pivot')
+const { view, you, tv, leading, problem, lost, opening, code, create, join, resume, send, serverTime } = useTable<PivotView, undefined>('/pivot', 'pivot', ({ state, people }, you) => {
+  const side = people.find(({ id }) => id === you)?.side
+  return state?.phase === 'over' ? { won: side == null ? undefined : state.winner === side } : undefined
+})
 const roomHost = ref<HTMLElement>()
 const tvStartRef = ref<HTMLElement>()
 let roomHandle: PivotRoomHandle | undefined

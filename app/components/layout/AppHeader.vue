@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const { playerName, known, initPlayer } = usePlayer()
+import { levelOf } from '~/utils/levels'
+
+const { playerName, known, account, initPlayer } = usePlayer()
 const { door } = useAccount()
 const { isMuted, toggleMute } = useAudio()
 
@@ -24,7 +26,7 @@ onMounted(initPlayer)
       <button :aria-label="isMuted ? 'Turn sound on' : 'Turn sound off'" class="sound" @click="toggleMute">
         <Icon :name="isMuted ? 'mdi:volume-off' : 'mdi:volume-high'" />
       </button>
-      <NuxtLink v-if="known" to="/me" class="name"><span class="sr-only">Your own page: </span><Icon name="mdi:account" /><span class="who">{{ playerName }}</span></NuxtLink>
+      <NuxtLink v-if="known" to="/me" class="name"><span class="sr-only">Your own page: </span><LevelBadge v-if="account" :level="levelOf(account.sticks ?? 0).level" /><span class="who">{{ playerName }}</span></NuxtLink>
       <button v-else class="name" aria-haspopup="dialog" :aria-expanded="!!door" @click="door = 'name'">
         <span class="sr-only">Your player name: </span><span class="who">{{ playerName || 'Player' }}</span>
         <Icon name="mdi:pencil" />

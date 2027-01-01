@@ -15,7 +15,11 @@ const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view: told, mine, you, tv, leading, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround')
+const { view: told, mine, you, tv, leading, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround', ({ phase, winner, people }, you) => {
+  const side = (id?: number) => people.find(person => person.id === id)?.side, mine = people.filter(person => person.side === side(you))
+  // Without worlds you can still win, as long as somebody on your side has one.
+  return phase === 'final' ? { won: winner !== undefined && side(winner) === side(you) } : mine.every(({ out }) => out !== undefined) ? { won: false } : undefined
+})
 
 /** What everybody hears, with my own plans in it */
 const view = computed(() => told.value && reveal(told.value, mine.value, you.value))
@@ -520,7 +524,7 @@ onBeforeUnmount(() => {
           <h2>{{ view.solo ? 'One sun, and too many neighbours' : `Room ${pass?.code}` }}</h2>
           <ul v-if="!view.solo" class="people">
             <li v-for="(other, i) in people" :key="other.id" :class="{ away: !other.online }">
-              <i :style="{ background: INKS[i] }" /><b>{{ other.id === you ? `${other.name} (you)` : other.name }}</b>
+              <i :style="{ background: INKS[i] }" /><b>{{ other.id === you ? `${other.name} (you)` : other.name }}</b><WornBy :id="other.id" />
               <button v-if="leading && other.id !== you" :aria-label="`Remove ${other.name}`" @click="send({ remove: other.id })"><Icon name="mdi:close" /></button>
             </li>
           </ul>
@@ -688,7 +692,7 @@ onBeforeUnmount(() => {
             <li v-for="row in standing" :key="row.id" :class="{ out: row.out !== undefined }"><i :style="{ background: ink(row.id) }" /><span>{{ row.id === you ? 'You' : row.name }}</span><b>{{ row.out !== undefined ? 'out' : `${row.worlds} of ${view.worlds.length}` }}</b></li>
           </ol>
           <p v-if="me?.out !== undefined" class="dim">Your last world is gone. Stay and see who gets it.</p>
-          <template v-if="me?.out !== undefined"><div v-if="stage" class="row"><NextUp /></div><RateGame /></template>
+          <template v-if="me?.out !== undefined"><PlayHaul /><div v-if="stage" class="row"><NextUp /></div><RateGame /></template>
         </template>
       </aside>
 

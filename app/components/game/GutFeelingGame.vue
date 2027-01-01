@@ -15,7 +15,7 @@ const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<GutView, GutMine>('/gut', 'gutfeeling')
+const { view, mine, you, tv, leading, left, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<GutView, GutMine>('/gut', 'gutfeeling', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ score }) => score), people.find(({ id }) => id === you)?.score ?? 0) : undefined)
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
@@ -211,7 +211,7 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
           <h2>{{ view.solo ? 'Trust your gut' : `Room ${pass?.code}` }}</h2>
           <ul v-if="!view.solo" class="list">
             <li v-for="person in view.people" :key="person.id" v-bind="chip(person.id)" :class="{ away: !person.online }">
-              <b>{{ person.name }}</b><span v-if="person.id === you">you</span>
+              <b>{{ person.name }}</b><WornBy :id="person.id" /><span v-if="person.id === you">you</span>
               <button v-if="leading && person.id !== you" :aria-label="`Remove ${person.name}`" @click="send({ remove: person.id })"><Icon name="mdi:close" /></button>
             </li>
           </ul>
@@ -273,6 +273,7 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
       <ul v-if="me" class="bars">
         <li v-for="[key, mark] in sheet" :key="key"><span>{{ FORMATS[key].title }}</span><i><i :style="{ width: mark + '%', background: FORMATS[key].ground }" /></i><b>{{ mark }}%</b></li>
       </ul>
+      <PlayHaul />
       <div class="row">
         <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
         <NightNext big />

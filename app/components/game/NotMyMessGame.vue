@@ -15,7 +15,7 @@ const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
 const { fill } = useBigScreen()
-const { view, mine, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<MessView, MessMine>('/mess', 'notmymess')
+const { view, mine, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<MessView, MessMine>('/mess', 'notmymess', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ total }) => total), people.find(({ id }) => id === you)?.total ?? 0, true) : undefined)
 
 const asking = ref(false)
 const name = ref('')
@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
           <p v-if="view.tv">Put your name in the same place as you on the sofa. Then your room is right under your part of the TV.</p>
           <ol class="sofa">
             <li v-for="(person, i) in people" :key="person.id" :style="{ background: INKS[i], color: light(i) ? 'var(--color-ink)' : 'var(--color-paper)' }" :class="{ own: person.id === you, away: !person.online }">
-              <b>{{ person.id === you ? 'You' : person.name }}</b>
+              <b>{{ person.id === you ? 'You' : person.name }}</b><WornBy :id="person.id" />
               <button v-if="leading && person.id !== you" :aria-label="`Remove ${person.name}`" @click="send({ remove: person.id })"><Icon name="mdi:close" /></button>
             </li>
           </ol>
@@ -371,6 +371,7 @@ onBeforeUnmount(() => {
           <li v-for="person in order" :key="person.id"><i :style="{ background: INKS[people.indexOf(person)] }" /><span>{{ person.id === you ? 'You' : person.name }}</span><b>{{ person.total }}</b></li>
         </ol>
         <p v-if="dishes && rank(dishes) > 1">{{ dishes.id === you ? 'You do' : `${dishes.name} does` }} the dishes.</p>
+        <PlayHaul />
         <div class="row">
           <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
           <NightNext big /><NextUp v-if="stage" />
@@ -378,7 +379,7 @@ onBeforeUnmount(() => {
         </div>
         <RateGame />
       </div>
-      <div v-else-if="phase === 'final'" class="foot"><Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button><NightNext big /><NextUp v-if="stage" /><RateGame /></div>
+      <div v-else-if="phase === 'final'" class="foot"><PlayHaul /><Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button><NightNext big /><NextUp v-if="stage" /><RateGame /></div>
       <button v-if="loud && leading && view.end && !paused" class="stop" :class="{ small: alone }" aria-label="Pause" @click="send({ pause: true })"><Icon name="mdi:pause" /></button>
     </template>
 

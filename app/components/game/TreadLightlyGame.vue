@@ -26,7 +26,7 @@ let wins: Record<string, number> = {}
 let me = 0, names: string[] = [], frame = 0, last = 0, due = 0
 let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
 
-const { tv, room, open, hosting, left: starts, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('treadlightly', {
+const { tv, room, open, hosting, left: starts, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone: practise, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('treadlightly', {
   begin,
   play({ orders, hands }) {
     if (!desert) return
@@ -75,7 +75,7 @@ watch(setup, ({ bots, skill }) => {
 function start() {
   if (room.value) return startRoom()
   const names = shared.value ? ['Teal', 'Red'] : rollCall([playerName.value], 1, TINKERS)
-  begin({ seed: Math.floor(Math.random() * 2147483646) + 1, names, people: shared.value ? 2 : 1, setup: { ...setup }, team: 0, key: '' })
+  practise({ seed: Math.floor(Math.random() * 2147483646) + 1, names, people: shared.value ? 2 : 1, setup: { ...setup }, team: 0, key: '' })
 }
 function alone(two: boolean) {
   shared.value = two
@@ -177,7 +177,8 @@ function decide() {
   letGo()
   phase.value = 'over'
   stopSong()
-  if (online.value) done()
+  // Two people on one keyboard: somebody won, but we can't say who of them is logged in.
+  done({ won: won < 0 || shared.value ? undefined : won === me, score: shared.value ? undefined : [a, b][me] })
   if (won >= 0) wins[names[won]!] = (wins[names[won]!] ?? 0) + 1
   refresh()
   playSfx(won >= 0 && (tv || ours(won)) ? 'treadlightly.won' : 'game.over')

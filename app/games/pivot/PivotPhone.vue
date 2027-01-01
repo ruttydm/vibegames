@@ -159,6 +159,7 @@ function sendAction(action: Action) {
         <p class="eyebrow">Unicorn status: confirmed</p>
         <h2>{{ view.names[state.winner] }} wins</h2>
         <p>{{ state.players[state.winner].deals.length }} {{ state.players[state.winner].deals.length === 1 ? 'deal' : 'deals' }} closed in {{ state.turn }} turns.</p>
+        <PlayHaul center />
         <div class="actions">
           <Button v-if="leading" size="lg" icon="mdi:replay" @click="emit('rematch')">Rematch</Button>
           <Button v-if="leading" variant="line" icon="mdi:account-group" @click="emit('lobby')">Lobby</Button>

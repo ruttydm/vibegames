@@ -1,7 +1,13 @@
 <script setup lang="ts">
-/** Message over a game board: ready, paused, or `over`: finished, with the way on and the stars. */
-defineProps<{ title: string; over?: boolean }>()
+/**
+ * Message over a game board: ready, paused, or `over`: finished, with what it brought, the way on and the stars.
+ * `earned` is for the end of a part: what it brought, and no more than that. Behind any card the clock of a play stands still.
+ */
+defineProps<{ title: string; over?: boolean; earned?: boolean }>()
 const el = ref<HTMLElement>()
+const { rest } = usePlays()
+onMounted(() => rest('card', true))
+onBeforeUnmount(() => rest('card', false))
 onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({ focusVisible: false } as FocusOptions))
 </script>
 
@@ -10,6 +16,7 @@ onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({
     <div class="card" role="group" :aria-label="title">
       <h2>{{ title }}</h2>
       <slot />
+      <PlayHaul v-if="over || earned" center />
       <div class="actions"><slot name="actions" /><NightNext v-if="over" big /></div>
       <RateGame v-if="over" center />
     </div>
@@ -22,6 +29,7 @@ onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({
   inset: 0;
   z-index: 3;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: safe center;
   overflow-y: auto;
   padding: 12px;
@@ -31,6 +39,7 @@ onMounted(() => el.value?.querySelector<HTMLElement>('.actions button')?.focus({
   --star: var(--color-sulphur);
 }
 .card {
+  width: 100%;
   max-width: 460px;
 }
 h2 {

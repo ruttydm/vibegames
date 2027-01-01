@@ -20,7 +20,7 @@ const share = () => invite(`Play ${props.title} with me`, location.origin + pass
       <li v-for="(person, i) in room.people" :key="person.id">
         <i :style="{ background: inks[i] }" />
         {{ person.name }}{{ person.id === room.you ? ' (you)' : '' }}
-        <span v-if="person.id === room.host">Host</span>
+        <span v-if="person.id === room.host">Host</span><WornBy :id="person.id" />
       </li>
     </ul>
     <Button variant="line" :icon="copied ? 'mdi:check' : 'mdi:link-variant'" @click="share">{{ copied ? 'Link copied' : 'Share invite link' }}</Button>
@@ -61,6 +61,9 @@ li {
 li span {
   margin-left: auto;
   color: var(--color-stage-dim);
+}
+li span + .worn {
+  margin-left: 0;
 }
 i {
   flex: none;

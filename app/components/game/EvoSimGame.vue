@@ -614,7 +614,10 @@ function render(t: number) {
   }
   frame = requestAnimationFrame(render)
 }
+const plays = usePlays()
+watch(() => !speed.value && !online.value, still => plays.rest('speed', still))
 onMounted(async () => {
+  if (!tv) plays.begin('evosim')
   scope = new Microscope(canvas.value!.getContext('2d')!, mini.value!.getContext('2d')!)
   worker = new Worker(new URL('../../games/evosim/worker.ts', import.meta.url), { type: 'module' })
   worker.onerror = () => {
@@ -656,6 +659,8 @@ onMounted(async () => {
   }
 })
 onBeforeUnmount(() => {
+  plays.leave()
+  plays.rest('speed', false)
   opened('evosim')
   closed = true
   stopPlayback()
