@@ -180,8 +180,9 @@ export function play(position: Position, { from, to }: Move, laws: Laws): Positi
       if (near >= 0 && cells[near]?.type !== 'cow') cells[near] = null
     }
   }
-  const landed = cells[stands]
-  if (laws.crown && landed?.type === 'pawn' && row(stands) === home((1 - turn) as Side, laws)) cells[stands] = { ...landed, type: 'queen' }
+  // An archer stays where it stood, also when it just became a pawn.
+  const spot = shot ? from : stands, landed = cells[spot]
+  if (laws.crown && landed?.type === 'pawn' && row(spot) === home((1 - turn) as Side, laws)) cells[spot] = { ...landed, type: 'queen' }
   return pass({ ...position, cells, last: turn === 0 ? [mover.id, position.last[1]] : [position.last[0], mover.id] }, laws)
 }
 
@@ -204,6 +205,9 @@ export function pass(position: Position, laws: Laws): Position {
   }
   return { ...position, cells, turn: 0, round: position.round + 1 }
 }
+
+/** A turn without a move. The piece that moved before it may move again, or a lone king would stand still forever under "no encores". */
+export const skip = (position: Position, laws: Laws) => pass({ ...position, last: position.turn ? [position.last[0], -1] : [-1, position.last[1]] }, laws)
 
 export const hasKing = (position: Position, side: Side) => position.cells.some(piece => piece?.side === side && piece.type === 'king')
 /** Could the other side end it now, if this side did nothing? */

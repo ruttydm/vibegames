@@ -1,4 +1,4 @@
-import { ahead, hasKing, moves, play, row, type Laws, type Move, type Position, type Side, type Type } from './moves'
+import { ahead, hasKing, moves, play, row, skip, type Laws, type Move, type Position, type Side, type Type } from './moves'
 import { FORGETTABLE, lawsOf, type Played } from './rules'
 
 export const LEVELS = [
@@ -39,8 +39,9 @@ export function think(position: Position, outlook: Outlook, depth: number, rando
     if (!hasKing(position, position.turn)) return -5000 - depth
     if (!hasKing(position, (1 - position.turn) as Side)) return 5000 + depth
     if (depth <= 0 || looked > BUDGET) return judge(position, outlook)
-    const laws = lawsFor(position)
-    for (const move of order(position, moves(position, laws))) {
+    const laws = lawsFor(position), all = moves(position, laws)
+    if (!all.length) return -search(skip(position, laws), depth - 1, -high, -low)
+    for (const move of order(position, all)) {
       looked++
       const score = -search(play(position, move, laws), depth - 1, -high, -low)
       if (score >= high) return high

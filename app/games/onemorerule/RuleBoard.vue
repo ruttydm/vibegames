@@ -33,7 +33,8 @@ const place = (cell: number) => {
 
 const position = computed(() => seenPosition(props.view))
 const picked = ref<number>()
-watch(() => [props.view.serial, props.playing], () => {
+// Two sources, not a list: news about other players must not drop the piece you hold.
+watch([() => props.view.serial, () => props.playing], () => {
   picked.value = undefined
 })
 watch(picked, cell => emit('picked', cell !== undefined))
@@ -90,7 +91,19 @@ const ground = (cell: number) => {
     alarm: alarm.value === cell
   }
 }
-const pieces = computed(() => props.view.cells.flatMap((piece, cell) => piece ? [{ ...piece, cell }] : []))
+/** How often a piece left the board on one side and came back elsewhere: on the belt, through the tunnel, or as the cow */
+const hops = new Map<number, number>()
+const far = (a: number, b: number) => Math.max(Math.abs(column(a) - column(b)), Math.abs(row(a) - row(b)))
+watch(() => props.view, ({ cells, happened }, before) => {
+  const from = new Map(before.cells.flatMap((piece, cell) => piece ? [[piece.id, cell]] : []))
+  cells.forEach((piece, cell) => {
+    const was = piece ? from.get(piece.id) : undefined
+    if (!piece || was === undefined || far(was, cell) < 2 || (happened?.from === was && far(happened.to, cell) < 2)) return
+    hops.set(piece.id, (hops.get(piece.id) ?? 0) + 1)
+  })
+})
+/** A piece that hopped gets a new key: it goes up in one place and comes down in the other, and doesn't fly over the board. */
+const pieces = computed(() => props.view.cells.flatMap((piece, cell) => piece ? [{ ...piece, cell, key: `${piece.id}.${hops.get(piece.id) ?? 0}` }] : []))
 </script>
 
 <template>
@@ -103,11 +116,11 @@ const pieces = computed(() => props.view.cells.flatMap((piece, cell) => piece ? 
       </button>
     </div>
     <TransitionGroup tag="div" name="gone" class="pieces" :duration="260">
-      <div v-for="piece in pieces" :key="piece.id" class="man" :class="{ up: picked === piece.cell }" :style="place(piece.cell)"><RulePiece :type="piece.type" :side="piece.side" /></div>
+      <div v-for="piece in pieces" :key="piece.key" class="man" :class="{ up: picked === piece.cell }" :style="place(piece.cell)"><RulePiece :type="piece.type" :side="piece.side" /></div>
     </TransitionGroup>
     <div class="marks">
       <span v-for="[cell, kind] in dots" :key="cell" class="man" :style="place(cell)"><i :class="kind" /></span>
-      <span v-if="view.happened?.bang" :key="view.serial" class="man" :style="place(view.happened.to)"><b class="bang" /></span>
+      <span v-if="view.happened?.bang" :key="view.happened.n" class="man" :style="place(view.happened.to)"><b class="bang" /></span>
     </div>
   </div>
 </template>
@@ -124,10 +137,11 @@ const pieces = computed(() => props.view.cells.flatMap((piece, cell) => piece ? 
   touch-action: manipulation;
 }
 .joined {
+  border-width: clamp(5px, 1cqmin, 10px);
   border-inline: clamp(5px, 1cqmin, 10px) dashed var(--color-match);
 }
 .joined.upright {
-  border-inline: clamp(3px, 0.7cqmin, 7px) solid var(--color-ink);
+  border-inline: clamp(5px, 1cqmin, 10px) solid var(--color-ink);
   border-block: clamp(5px, 1cqmin, 10px) dashed var(--color-match);
 }
 .squares {
