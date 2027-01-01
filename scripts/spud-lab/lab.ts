@@ -31,17 +31,21 @@ export async function lab(scenes: Record<string, () => LabScene | Promise<LabSce
   it.ready?.(stage.renderer, stage)
   stage.renderer.info.autoReset = false
   const frames = Number(query.get('frames') ?? 60), started = performance.now()
-  let n = 0, last = started, warm = 0
+  let n = 0, last = started, work = 0
   const frame = async (now: number) => {
     const dt = shot ? 1 / 60 : Math.min(.05, (now - last) / 1000)
     it.update?.(dt, n / 60)
     stage.renderer.info.reset()
+    const began = performance.now()
     stage.render(now - last)
+    // The true price of a frame: wait until the graphics card is done with it.
+    if (shot) await (stage.renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone: () => Promise<void> } } }).device?.queue.onSubmittedWorkDone()
+    if (n >= 20) work += performance.now() - began
     last = now
-    if (++n === 20) warm = performance.now()
+    n++
     if (shot && n === frames) {
       const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/png'))
-      await post('/log', `${name}: ${stage.native ? 'WebGPU' : 'WebGL 2'}, ${stage.tier}, ${((performance.now() - warm) / (n - 20)).toFixed(1)} ms a frame, ${stage.renderer.info.render.triangles} triangles, ${stage.renderer.info.render.drawCalls} draws`)
+      await post('/log', `${name}: ${stage.native ? 'WebGPU' : 'WebGL 2'}, ${stage.tier}, ${(work / (n - 20)).toFixed(1)} ms a frame, ${stage.renderer.info.render.triangles} triangles, ${stage.renderer.info.render.drawCalls} draws`)
       await post('/shot?name=' + encodeURIComponent(asked || name), blob!)
       return
     }

@@ -45,7 +45,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
 
   let seat: { code: string; key: string } | undefined
   let beats: Beat<O>[] = []
-  let sent = '', heard = 0, awaySince = 0, due = 0
+  let sent = '', heard = 0, awaySince = 0, due = 0, missed = 0
   /** Everybody's names, which the game shows too */
   let names: string[] = []
   let told = '', tellAt = 0
@@ -98,6 +98,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       ended = false
       online.value = true
       beats = []
+      missed = 0
       sent = ''
       due = 0
       heard = Infinity
@@ -108,6 +109,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       const { beats: count, log } = message.missed, from = beats.length
       for (let i = 0; i < count; i++) beats.push({ orders: [] })
       for (const [at, beat] of log) beats[from + at] = beat
+      // The beat after these gives us our side back.
+      missed = beats.length + 1
       away.value = false
       heard = performance.now()
       sent = ''
@@ -115,7 +118,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     } else if ('beat' in message) {
       heard = performance.now()
       beats.push(message.beat)
-      if (document.hidden && beats.length < 50 && hooks.played() !== undefined) while (beats.length) hooks.play(beats.shift()!)
+      if (document.hidden && beats.length < 50 && hooks.played() !== undefined) while (beats.length) play()
     } else if ('named' in message) {
       names[message.named[0]] = message.named[1]
     } else if ('moved' in message) {
@@ -271,13 +274,19 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   }
 
   /** Play what arrived at the normal pace, and hurry when a pile builds up. A long absence takes a few frames. */
+  function play() {
+    missed = Math.max(0, missed - 1)
+    hooks.play(beats.shift()!)
+  }
+  /** After a drop or a reload: has this screen seen everything up to where its side came back? */
+  const settled = () => !missed
   function advance(now: number, ticks: number) {
     due += ticks
     if (heard === Infinity) heard = now
     const until = performance.now() + 14
     // Before the first old beat, or its bangs still sound.
     behind.value = beats.length > 60 ? beats.length : 0
-    for (; beats.length && (due >= 1 || (beats.length > 4 && performance.now() < until)); due = Math.max(0, due - 1)) hooks.play(beats.shift()!)
+    for (; beats.length && (due >= 1 || (beats.length > 4 && performance.now() < until)); due = Math.max(0, due - 1)) play()
     if (!beats.length) due = Math.min(due, 1)
     behind.value = beats.length > 60 ? beats.length : 0
     if (open.value && seat && !behind.value && !away.value && now > tellAt) {
@@ -324,7 +333,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   return {
     tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
-    enter, create: openRoom, createWithTv, joinPublic, resign, giveUp, done, order, advance, part,
+    enter, create: openRoom, createWithTv, joinPublic, resign, giveUp, done, order, advance, settled, part,
     start: () => link.send({ start: true }),
     settle: (setup: S) => link.send({ setup })
   }

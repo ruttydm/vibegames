@@ -2,7 +2,7 @@ import { BoxGeometry, type BufferAttribute, type BufferGeometry, CapsuleGeometry
 import { cross, float, mix, normalGeometry, positionGeometry, smoothstep, transformNormalToView, uniform, vec3 } from 'three/tsl'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { cloth, ink, metal, paint, skin } from './materials'
+import { cloth, ink, metal, moved, paint, skin } from './materials'
 
 const perlin = new ImprovedNoise()
 const { clamp, damp, lerp } = MathUtils
@@ -58,7 +58,7 @@ function noodle(tone: ColorRepresentation) {
   const along = b.sub(a).mul(t.oneMinus()).add(c.sub(b).mul(t)).normalize()
   const side = cross(along, vec3(.02, .05, 1)).normalize(), up = cross(side, along)
   const spread = (v: Node<'vec3'>) => side.mul(v.x).add(up.mul(v.z))
-  m.positionNode = q.add(spread(positionGeometry as never).mul(mix(float(1.18), float(.9), smoothstep(0, .5, t)))) as never
+  m.positionNode = moved(q.add(spread(positionGeometry as never).mul(mix(float(1.18), float(.9), smoothstep(0, .5, t)))) as never) as never
   // The normal follows the bend; skin detail would need the bent shape, so limbs stay smooth.
   m.normalNode = transformNormalToView(spread(normalGeometry as never)).normalize() as never
   return m

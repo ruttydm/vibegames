@@ -33,7 +33,7 @@ watch(() => night.value?.code, async (code) => {
 const code = ref(''), wrong = ref(false)
 function change() {
   const path = roomPath(code.value)
-  wrong.value = !path || !/^\/night\/|\/(asteroids|heavystarch|snake|liquidwar|waterloo|mudcrowns|overthetop|treadlightly)\?/.test(path)
+  wrong.value = !path || !/^\/night\/|\/(asteroids|deepfurrow|heavystarch|snake|liquidwar|waterloo|mudcrowns|overthetop|treadlightly)\?/.test(path)
   if (wrong.value) return
   if (path!.startsWith('/night/')) host(code.value.trim().toUpperCase())
   else {
@@ -74,7 +74,7 @@ function change() {
           <label for="watch">Already playing? Type that code</label>
           <input id="watch" v-model="code" class="text-field" maxlength="12" placeholder="PLAY-7Q2B" autocomplete="off" autocapitalize="characters" spellcheck="false" :aria-invalid="wrong" :aria-describedby="wrong ? 'watch-error' : undefined" @input="wrong = false">
           <Button type="submit" variant="line" icon="mdi:television-play">Show it</Button>
-          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room of Snake, Liquid War, Waterloo, Mud & Crowns, Heavy Starch or Asteroids.</p>
+          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room of Snake, Liquid War, Waterloo, Mud & Crowns, Heavy Starch, Deep Furrow or Asteroids.</p>
         </form>
       </section>
     </div>

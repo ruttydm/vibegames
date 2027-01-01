@@ -70,7 +70,7 @@ export class Outside {
     try {
       it.stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.air.sun, tier: options.tier, tv: options.tv, look: Outside.look })
       it.air.reflect(it.stage.renderer)
-      await it.stage.ready()
+      await it.stage.warm()
       return it
     } catch (error) {
       it.dispose()
