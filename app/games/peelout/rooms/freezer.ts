@@ -102,6 +102,8 @@ export const freezer: Room = {
         if (!o.held && !o.gone && !o.jail && !o.stun) {
           n.frozen = other
           n.blast = 90
+          // Frozen hands hold nothing, or the one with the sticker could never walk on
+          p.letGo(other)
           Object.assign(o, { ice: true, roll: 0, still: 0, fly: 0, vx: 0, vz: 0 })
           p.say('frozen', other, o.x, o.y, o.z)
         }

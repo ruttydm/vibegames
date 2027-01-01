@@ -87,6 +87,27 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
   /** Lights with a shadow. Every camera shares one shadow map, drawn once a frame. */
   let casting: DirectionalLight[] = []
 
+  /** Draw this pass with the plain material. Three takes over what moves the corners, but not which sides show nor what is cut out. */
+  function simply(pre: PassNode) {
+    pre.overrideMaterial = plain
+    const update = pre.updateBefore.bind(pre)
+    pre.updateBefore = (at) => {
+      const before = renderer.getRenderObjectFunction()
+      renderer.setRenderObjectFunction((object, scene, camera, geometry, material, ...rest) => {
+        plain.side = material.side
+        // Holes are in its own shader
+        if (material.alphaTest > 0) scene.overrideMaterial = null
+        renderer.renderObject(object, scene, camera, geometry, material, ...rest)
+        scene.overrideMaterial = plain
+      })
+      try {
+        return update(at)
+      } finally {
+        renderer.setRenderObjectFunction(before)
+      }
+    }
+  }
+
   function build() {
     for (const node of owned) node.dispose?.()
     owned = []
@@ -104,7 +125,7 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
       const pre = keep(pass(scene, camera))
       pre.transparent = false
       // One small shader for depth, direction and movement, instead of every material a second time. Reflections need to know what is rough.
-      if (look.gloss === undefined) pre.overrideMaterial = plain
+      if (look.gloss === undefined) simply(pre)
       else passes.push(pre)
       pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), look.gloss === undefined ? 1 : roughness), velocity }))
       const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')

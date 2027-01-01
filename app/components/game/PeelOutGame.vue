@@ -56,8 +56,10 @@ let view: PeelView | undefined, game: Ahead | undefined, frame = 0, last = 0, go
 let keys = 0, slow = 1, eager = false
 const held = new Set<string>()
 
-const { tv, room, hosting, online, problem, trouble, enter, advance, order, done, start, settle, away, behind, relieved, create } = useBattle<PeelSetup, Order>('peelout', {
+const { tv, room, hosting, online, opening, problem, trouble, giveUp, enter, advance, order, done, start, settle, away, behind, relieved, create } = useBattle<PeelSetup, Order>('peelout', {
   begin(round) {
+    // Somebody who was practising while the room opened plays for real now
+    alone.value = false
     begin(new Ahead(round.seed, round.people, tv ? -1 : round.team, news, tv ? undefined : value => order(value, true)), round.setup.swap, tv ? -1 : round.team, round.names)
   },
   play(beat) { game?.beat(beat, behind.value > 60) },
@@ -78,7 +80,8 @@ function begin(next: Ahead, swapped: boolean, team: number, who: string[]) {
   names.value = who
   finale.value = verdict.value = line.value = undefined
   shout.value = hint.value = ''
-  over = false
+  over = eager = false
+  release()
   view?.cast(team, swapped)
   tapped.value = 0
   void playSfx('ui.click')
@@ -93,6 +96,8 @@ function rest() {
   game = undefined
   alone.value = false
   verdict.value = finale.value = line.value = undefined
+  release()
+  songNow = ''
   stopSong()
 }
 function choose(potato: number) {
@@ -316,8 +321,11 @@ function plan(peel: Peel) {
   if (s.phase !== 'play' || o.gone) return
   // What a good player would do now. With two people it says who takes the lead, or both would wait for the other.
   const copy = peel.ahead()
+  copy.s.spuds[i].bot = !friend.bot
   copy.s.spuds[i ? 0 : 1].bot = true
   const todo = ROOMS[s.act]!.plan(copy, i)
+  // The order of the pumps, hot plates and thin ice: with a TV in the room only the TV may tell
+  const secret = !needsInset.value && (s.act === 1 && s.step === 1 || s.act === 2 && !s.step || s.act === 4 && o.x < 4)
   if (o.hands === FRIEND) {
     // Play on with a copy to see where a throw ends
     const play = peel.ahead(), q = play.s.spuds[i ? 0 : 1]
@@ -336,7 +344,7 @@ function plan(peel: Peel) {
       prompt.key = 'Shift'
       thing = [friend.x, friend.y + 2.2, friend.z]
       return
-    } else if (todo?.then === 'lift' && gap(friend.x, friend.z, o.x, o.z) < 1.7 && Math.abs(friend.y - o.y) < 1 && !friend.gone && !friend.jail && !friend.held) thing = [friend.x, friend.y + 1.9, friend.z]
+    } else if (!secret && todo?.then === 'lift' && gap(friend.x, friend.z, o.x, o.z) < 1.7 && Math.abs(friend.y - o.y) < 1 && !friend.gone && !friend.jail && !friend.held) thing = [friend.x, friend.y + 1.9, friend.z]
     if (thing) prompt.key = 'E'
   }
   // Eight seconds without getting closer: a dotted path, a soft whistle, and the key over your head
@@ -353,6 +361,7 @@ function plan(peel: Peel) {
       hint.value = words(HINTS[s.act * 10 + s.step] ?? '')
       void playSfx('peelout.hint')
     }
+    if (secret) return
     view!.trail = [[o.x, o.y, o.z], ...path]
     if (!prompt.key && far < 3 && todo.then && todo.then !== 'stay') {
       prompt.key = todo.then === 'hide' || todo.then === 'roll' ? 'Shift' : todo.then === 'push' ? '' : 'E'
@@ -387,7 +396,7 @@ function tell(peel: Peel) {
   skipped.value = s.skips[seat.value] ?? false
   helper.value = s.spuds.some((o, i) => i !== seat.value && o.bot)
   next.value = s.cook.next
-  const tune: '' | PeelSong = s.phase === 'end' ? '' : s.phase === 'scene' ? 'peelout.story' : `peelout.${s.act as 0}`
+  const tune: '' | PeelSong = s.phase === 'end' || s.paused ? '' : s.phase === 'scene' ? 'peelout.story' : `peelout.${s.act as 0}`
   if (tune !== songNow) {
     songNow = tune
     if (tune) startSong(tune)
@@ -482,31 +491,37 @@ function input() {
   else if (view!.busy) {
     eager ||= !!(keys & (JUMP | GRAB))
     return keys & PAUSE
-  } else if (eager) return Math.floor(w.pt / 12) % 2 ? JUMP : 0
+  } else if (eager) return keys & PAUSE | (!w.paused && Math.floor(w.pt / 12) % 2 ? JUMP : 0)
   const yaw = view!.chase.yaw, s = Math.sin(yaw), c = Math.cos(yaw)
   return dirOf(x * c + y * s, x * s - y * c) | keys
 }
 function press(event: KeyboardEvent) {
+  const bit = BITS[event.code], move = MOVES[event.code]
+  // Letting go always counts, also during a pause, or you would walk on by yourself
+  if (event.type === 'keyup') {
+    if (event.code === 'Tab') large.value = false
+    if (bit) keys &= ~bit
+    held.delete(event.code)
+    return
+  }
   if (!playing.value || tv) return
   if (event.code === 'Tab' && needsInset.value) {
     event.preventDefault()
-    large.value = event.type === 'keydown'
+    large.value = true
     return
   }
   if (event.code === 'Escape' || event.code === 'KeyP') {
-    if (event.type === 'keydown' && !event.repeat) pause()
+    if (!event.repeat) pause()
     return
   }
-  const bit = BITS[event.code], move = MOVES[event.code]
-  if (!bit && !move) return
-  if (paused.value || finale.value) return
+  if ((!bit && !move) || paused.value || finale.value) return
   event.preventDefault()
-  const down = event.type === 'keydown'
-  if (bit) keys = down ? keys | bit : keys & ~bit
-  if (move) {
-    if (down) held.add(event.code)
-    else held.delete(event.code)
-  }
+  if (bit) keys |= bit
+  if (move) held.add(event.code)
+}
+/** For fingers: the same as a tap on Space, as soon as it counts */
+function skip() {
+  eager = true
 }
 function pause() {
   if (!game || over) return
@@ -519,8 +534,12 @@ function pause() {
 function release() {
   held.clear()
   keys &= PAUSE
-  stick.on = false
+  stick.on = large.value = false
 }
+// The buttons under your thumbs go away with the phase, and with them the moment you let go
+watch(phase, () => {
+  if (touch.value) release()
+})
 function drag(event: PointerEvent) {
   if (tv || !playing.value) return
   if (event.pointerType !== 'touch') {
@@ -550,7 +569,7 @@ const thumb = (bit: number, on: boolean) => {
 
 watch([needsInset, large, ready, phase], () => {
   if (!view?.stage || !ready.value) return
-  void view.inset(needsInset.value)
+  view.inset(needsInset.value).catch(console.error)
   const { frame: box } = view.stage
   if (['scene', 'end'].includes(phase.value)) box.set(0, 0, 0, 0)
   else if (large.value) box.set(.13, .1, .74, .74)
@@ -564,12 +583,13 @@ onMounted(async () => {
   window.addEventListener('keyup', press)
   window.addEventListener('blur', release)
   enter(() => ({ bots: 1, swap: swap.value }))
+  let made: PeelView | undefined
   try {
     const [{ PeelView }, { Peel }] = await Promise.all([import('~/games/peelout/view/view'), import('~/games/peelout/engine')])
     if (gone) return
     idle = new Peel(5, 2, 0, false)
     for (const [i, x] of [[0, -11.6], [1, -10.1]] as const) Object.assign(idle.s.spuds[i]!, { x, y: .34, z: 3.8, on: 0, fx: 0, fz: 1 })
-    const made = new PeelView(canvas.value!, { tv, team: tv ? -1 : seat.value, swap: swap.value, calm })
+    made = new PeelView(canvas.value!, { tv, team: tv ? -1 : seat.value, swap: swap.value, calm })
     await made.ready(game?.peel.s ?? idle.s)
     if (gone) return made.dispose()
     view = made
@@ -580,7 +600,11 @@ onMounted(async () => {
     if (import.meta.dev) Object.assign(window, { peel: { view, get game() { return game }, get code() { return room.value?.code } } })
   } catch (error) {
     console.error(error)
+    made?.dispose()
+    if (gone) return
+    // Out of the room too: nobody should wait for somebody who sees nothing
     broken.value = true
+    giveUp('This screen can’t draw the kitchen.')
   }
 })
 onBeforeUnmount(() => {
@@ -600,7 +624,7 @@ onBeforeUnmount(() => {
     <p v-if="broken" class="middle">This browser can’t draw the kitchen. Try a recent Chrome, Edge or Safari on a computer.</p>
     <p v-else-if="!ready" class="middle" role="status">Setting the table…</p>
 
-    <TvLobby v-if="tv && !online" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="swap ? [...INKS].reverse() : INKS" tip="Two players, each on a laptop or a phone. This screen shows the cook.">
+    <TvLobby v-if="tv && !online && !broken" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="swap ? [...INKS].reverse() : INKS" tip="Two players, each on a laptop or a phone. This screen shows the cook.">
       <Button v-if="room && room.people.length && !room.running" size="lg" icon="mdi:play" @click="start">Start escape</Button>
     </TvLobby>
 
@@ -624,8 +648,8 @@ onBeforeUnmount(() => {
       <template v-else>
         <p v-if="problem">{{ problem }}</p>
         <div class="two">
-          <Button size="lg" icon="mdi:account-multiple-plus" @click="create({ bots: 1, swap })">Play with a friend</Button>
-          <Button size="lg" variant="line" icon="mdi:play" @click="practise">Practise with a computer friend</Button>
+          <Button size="lg" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ bots: 1, swap })">Play with a friend</Button>
+          <Button size="lg" variant="line" icon="mdi:play" :disabled="opening" @click="practise">Practise with a computer friend</Button>
         </div>
       </template>
     </section>
@@ -656,7 +680,8 @@ onBeforeUnmount(() => {
       <p v-if="line && (tv || needsInset || phase !== 'scene')" class="words" :class="{ story: phase === 'scene' }"><b v-if="line.who" :style="{ color: line.ink }">{{ line.who }}</b><span>{{ line.say }}</span></p>
       <div v-if="card" class="title"><p>{{ act ? `Room ${act + 1} of 6` : 'Peel Out' }}</p><h2>{{ ROOM[act] }}</h2></div>
       <div v-else-if="phase === 'scene' && !tv && !needsInset" class="watch"><Icon name="mdi:television-play" /><b>Watch the TV</b></div>
-      <p v-if="phase === 'scene' && !tv && !card" class="skip"><template v-if="skipped">{{ helper ? 'Skipping…' : 'Waiting for your friend to skip…' }}</template><template v-else><kbd>Space</kbd> Skip</template></p>
+      <div v-if="phase === 'scene' && !tv && !card" class="skip"><p v-if="skipped">{{ helper ? 'Skipping…' : 'Waiting for your friend to skip…' }}</p><Button v-else-if="touch" icon="mdi:skip-next" @click="skip">Skip</Button><p v-else><kbd>Space</kbd> Skip</p></div>
+      <div v-if="touch && !tv && phase !== 'end' && !paused" class="hold" @pointerdown.stop><Button variant="line" icon="mdi:pause" @click="pause">Pause</Button></div>
 
       <div v-if="verdict" class="verdict" :style="{ '--ink': verdict.ink }">
         <i class="badge">A</i>
@@ -1082,6 +1107,16 @@ kbd {
   bottom: 4cqh;
   z-index: 1;
   font-size: 18px;
+}
+.skip .btn, .hold {
+  pointer-events: auto;
+}
+.hold {
+  position: absolute;
+  top: 2.4cqh;
+  left: 50%;
+  translate: -50%;
+  z-index: 1;
 }
 .verdict {
   position: absolute;

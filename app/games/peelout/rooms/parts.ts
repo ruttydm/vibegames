@@ -29,12 +29,15 @@ export function leave(p: Peel, r = 1.5) {
 }
 export const closest = (x: number, z: number, all: Place[]) => all.reduce((a, b) => gap(x, z, b[0], b[2]) < gap(x, z, a[0], a[2]) ? b : a)
 
-/** Who takes the lead when only one can: the computer leaves it to you first, and does it itself when nothing happens. */
-/** Of two people: first the one, and if that doesn't work out, the other */
-export const leader = (s: World) => Math.floor(s.st / 1500) % 2
-export function leads(p: Peel, i: 0 | 1) {
-  const { s } = p, friend = s.spuds[i ? 0 : 1]
-  return friend.bot ? leader(s) === i : s.st > 720
+/**
+ * Who takes the lead when only one can. The words on the screen, the hints and the computer all ask this, so they agree.
+ * Of two people first the one, and if that doesn't work out, the other. With a computer it's up to you first, and the computer does it
+ * itself when nothing happens; sooner while the cook hangs over the counter, because he is up again in eleven seconds.
+ */
+export function leads(p: { s: World }, i: number) {
+  const { s } = p, [a, b] = s.spuds
+  if (a.bot === b.bot) return Math.floor(s.st / 1500) % 2 === i
+  return s.spuds[i as 0 | 1].bot === s.st > (s.act === 5 ? 240 : 720)
 }
 /** Bring a friend to `from`, pick them up and throw them toward `to`. */
 export function throwing(p: Peel, i: 0 | 1, from: Place, to: Place): Task {
@@ -43,7 +46,9 @@ export function throwing(p: Peel, i: 0 | 1, from: Place, to: Place): Task {
   if (o.hands === FRIEND) return { at: from, then: 'toss', face, near: .5 }
   if (!leads(p, i)) return { at: [from[0] - .9, from[1], from[2] + .5], then: 'stay' }
   if (gap(o.x, o.z, friend.x, friend.z) < 1.8 && Math.abs(friend.y - o.y) < 1) return { at: [friend.x, friend.y, friend.z], then: 'lift', near: 1.5 }
-  return gap(friend.x, friend.z, from[0], from[2]) < 4 ? { at: [friend.x, friend.y, friend.z], then: 'lift', near: 1.5 } : { at: from, then: 'stay' }
+  // Somebody who doesn't come gets fetched
+  const far = gap(friend.x, friend.z, from[0], from[2])
+  return far < 4 || (!friend.bot && o.bot && far < 14 && friend.on >= 0 && Math.abs(friend.y - from[1]) < 1) ? { at: [friend.x, friend.y, friend.z], then: 'lift', near: 1.5 } : { at: from, then: 'stay' }
 }
 /** The sticker: fetch it, carry it out, or take it from the other one. */
 export function chase(p: Peel, i: 0 | 1, out = true): Task | undefined {

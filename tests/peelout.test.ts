@@ -1,18 +1,23 @@
 import { expect, test } from 'bun:test'
 import { Ahead } from '../app/games/peelout/ahead'
 import { think } from '../app/games/peelout/bot'
-import { Peel, type News } from '../app/games/peelout/engine'
-import { FPS, GRAB, JUMP, ROLL, type Order } from '../app/games/peelout/keys'
+import { setMode } from '../app/games/peelout/cook'
+import { FRIEND, Peel, type News } from '../app/games/peelout/engine'
+import { FPS, GRAB, JUMP, ROLL, TURNS, type Order } from '../app/games/peelout/keys'
+import { DIRS } from '../app/games/peelout/maths'
 import { peelout } from '../app/games/peelout/room'
 import { ROOMS } from '../app/games/peelout/rooms'
+import { leads } from '../app/games/peelout/rooms/parts'
 import { SCENES } from '../app/games/peelout/scenes'
 import { goal, SHOUTS, tally } from '../app/games/peelout/script'
 
 /** Two people who play like the computer */
 const play = (p: Peel, i: 0 | 1) => {
-  const friend = p.s.spuds[i ? 0 : 1], was = friend.bot
+  const me = p.s.spuds[i], friend = p.s.spuds[i ? 0 : 1], was = friend.bot
+  me.bot = !was
   friend.bot = true
   const keys = think(p, i)
+  me.bot = false
   friend.bot = was
   return keys
 }
@@ -148,4 +153,102 @@ test('the server takes only real keys and setups', () => {
 
 test('the music plays on a page without https too, like a second laptop at home', async () => {
   expect((await Bun.file('app/games/peelout/audio.ts').text()).match(/new Tone\.(PluckSynth|BitCrusher|JCReverb|Freeverb|FeedbackCombFilter)/)).toBeNull()
+})
+
+test('whoever holds the one with the sticker lets go when they freeze', () => {
+  const p = new Peel(11, 2, 4, false), [a, b] = p.s.spuds
+  p.tick()
+  p.mover('cube').off = true
+  p.next(2)
+  Object.assign(a, { x: 13.2, y: 0, z: 0, fx: 1, fz: 0, on: 0 })
+  Object.assign(b, { x: 14, y: 0, z: 0, on: 0 })
+  const it = p.prize!
+  it.by = 1
+  it.fast = false
+  b.hands = p.s.things.indexOf(it)
+  p.order(0, p.s.clock, GRAB)
+  for (let i = 0; i < 3 && !b.held; i++) p.tick()
+  expect([a.hands, b.held]).toEqual([FRIEND, true])
+  a.x = 17
+  for (let i = 0; i < 30; i++) p.tick()
+  expect([p.s.n.frozen, a.ice, a.hands, b.held]).toEqual([0, true, -1, false])
+  const { x } = b
+  p.order(1, p.s.clock, 1)
+  for (let i = 0; i < 40; i++) p.tick()
+  expect(b.x).toBeGreaterThan(x + 1)
+})
+
+test('a quick turn right round faces the new way, for every direction', () => {
+  for (let to = 1; to <= TURNS; to++) {
+    const p = new Peel(4, 2, 0, false), o = p.s.spuds[0], [x, z] = DIRS[to]!
+    p.tick()
+    Object.assign(o, { fx: -x, fz: -z })
+    p.order(0, p.s.clock, to)
+    for (let i = 0; i < 12; i++) p.tick()
+    expect([to, o.fx * x + o.fz * z > .95]).toEqual([to, true])
+  }
+})
+
+test('the words and the computer agree on who lifts whom', () => {
+  for (const act of [0, 5]) for (const me of [0, 1] as const) {
+    const p = new Peel(6, 2, act, false)
+    p.hand(me ? 0 : 1, true)
+    p.s.step = act ? 1 : 2
+    if (!act) p.mover('spoon').off = true
+    for (const st of [0, 200, 300, 600, 800, 1600, 3100]) {
+      p.s.st = st
+      const own = goal(p, me).own
+      expect([act, me, st, own.includes('Press E to lift')]).toEqual([act, me, st, !leads(p, me ? 0 : 1)])
+    }
+  }
+})
+
+test('with somebody who only stands there the computer still knocks the hat off in time', () => {
+  for (const [seed, x, z] of [[1, -3, 5], [2, -9, 5], [3, 9, 6], [4, 0, 0], [5, 9, -4], [6, -9, -4]] as const) {
+    const p = new Peel(seed, 2, 5, false)
+    Object.assign(p.s.spuds[0], { x, z })
+    p.tick()
+    p.hand(1, true)
+    Object.assign(p.s.n, { hx: 0 })
+    p.s.cook.x = 0
+    setMode(p, 'lean', 11)
+    p.next(1)
+    for (let i = 0; i < 11 * FPS && p.s.n.hp === 3; i++) p.tick()
+    expect([seed, p.s.n.hp]).toEqual([seed, 2])
+  }
+})
+
+test('back after a while away you go on from where the others are', () => {
+  const sent: Order[] = [], me = new Ahead(5, 2, 0, () => {}, order => sent.push(order), 1, false), truth = new Peel(5, 2, 1, false)
+  const beat = (orders: [number, Order][], hurry = false) => {
+    for (const [who, [at, keys]] of orders) truth.order(who, at, keys)
+    for (let i = 0; i < 2; i++) truth.tick()
+    me.beat({ orders }, hurry)
+  }
+  me.hold(1)
+  for (let i = 0; i < 30; i++) {
+    beat(sent.splice(0).map(o => [0, o]))
+    me.run(1 / 30)
+  }
+  sent.length = 0
+  for (let i = 0; i < 1800; i++) {
+    beat([], true)
+    if (i % 300 === 0) me.run(1 / 60)
+  }
+  expect(sent).toEqual([])
+  beat([])
+  me.run(1 / 60)
+  const ghost = (me as unknown as { ghost: Peel }).ghost
+  expect(ghost.s.clock - truth.s.clock).toBeLessThan(20)
+  expect(ghost.s.clock - truth.s.clock).toBeGreaterThanOrEqual(0)
+  expect(sent.length).toBeLessThan(5)
+  for (const [at] of sent) expect(at).toBeGreaterThanOrEqual(truth.s.clock)
+})
+
+test('somebody thrown onto a head bounces off it and can walk on', () => {
+  const p = new Peel(9, 2, 0, false), [a, b] = p.s.spuds
+  p.tick()
+  Object.assign(b, { x: a.x, y: a.y + 3, z: a.z, vx: 0, vy: 0, vz: 0, on: -1, air: 99, fly: 1 })
+  for (let i = 0; i < 4 * FPS && b.on < 0; i++) p.tick()
+  expect([b.on >= 0, b.fly]).toEqual([true, 0])
 })

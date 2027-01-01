@@ -134,10 +134,14 @@ export class PeelView {
       hidden.push(o)
       o.visible = true
     })
-    const made = this.stage.ready()
-    for (const o of hidden) o.visible = false
-    await made
-    this.busy--
+    try {
+      const made = this.stage.ready()
+      for (const o of hidden) o.visible = false
+      await made
+    } finally {
+      for (const o of hidden) o.visible = false
+      this.busy--
+    }
   }
 
   /** The shared view in a corner, for a laptop without a TV */
@@ -151,8 +155,11 @@ export class PeelView {
     }
     this.small = camera
     this.busy++
-    await this.stage.inset(camera)
-    this.busy--
+    try {
+      await this.stage.inset(camera)
+    } finally {
+      this.busy--
+    }
   }
   /** Who plays which potato */
   cast(team: number, swap: boolean) {
@@ -195,7 +202,8 @@ export class PeelView {
     if (this.stage) {
       Object.assign(this.stage.look, LOOK, { exposure: 1, rays: 0 }, this.around?.look)
       this.reflect()
-      void this.compile()
+      // What isn't ready is made while it is drawn: slower, but the game goes on
+      this.compile().catch(console.error)
     }
     for (const o of this.peas) this.scene.remove(o)
     this.peas = []

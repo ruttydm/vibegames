@@ -77,16 +77,29 @@ export class Ahead {
       peel.tick()
       if (team < 0 && !hurry) this.record()
     }
-    if (hurry) {
-      peel.news = []
-      this.mine = []
-      return
-    }
+    this.hurried = hurry
+    if (hurry) return this.afresh()
     for (const news of peel.news) this.tell(news)
     peel.news = []
     if (team < 0) return
     this.early = this.early.filter(o => from - o.at < FPS * 1.5)
     this.again()
+  }
+  /** Nothing from before is worth keeping: start again from what is true now. */
+  private afresh() {
+    const { peel } = this
+    peel.news = []
+    this.ghost = peel.ahead()
+    this.was = this.ghost.s
+    this.at = peel.s.clock + (this.team < 0 ? -3 : 6)
+    this.mine = []
+    this.early = []
+    this.played = []
+    this.tape.length = 0
+    this.furthest = peel.s.clock
+    this.sent = -99
+    this.held = peel.s.spuds[this.team as 0 | 1]?.keys ?? 0
+    for (const o of this.off) o.fill(0)
   }
   private tell(news: News) {
     if (news.who === this.team && OWN.has(news.kind)) {
@@ -170,8 +183,8 @@ export class Ahead {
       this.at = Math.min(this.at, peel.s.clock + 1)
       return
     }
-    // The server counts to three before its first beat
-    if (!peel.s.clock) return
+    // The server counts to three before its first beat, and an order from long ago is no use to it
+    if (!peel.s.clock || this.hurried) return
     // Early enough for the slowest order of the last moments, and not earlier
     const { clock } = peel.s, least = this.early.reduce((a, o) => Math.min(a, o.by), 99)
     this.stats.early = least
@@ -199,6 +212,7 @@ export class Ahead {
     }
   }
   private held = 0
+  private hurried = false
 
   /** What to draw now */
   frame(): Frame {

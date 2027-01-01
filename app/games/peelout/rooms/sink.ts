@@ -117,7 +117,7 @@ export const sink: Room = {
       }
       for (const i of [0, 1] as const) {
         const o = s.spuds[i]
-        if (n.open || o.held || gap(o.x, o.z, CHAIN[0], CHAIN[2]) > 1.25 || Math.abs(o.y + .8 - CHAIN[1]) > 1.2) continue
+        if (n.open || o.held || gap(o.x, o.z, CHAIN[0], CHAIN[2]) > 1.5 || Math.abs(o.y + .8 - CHAIN[1]) > 1.2) continue
         n.open = 1
         o.vy = 5
         p.say('door', i, CHAIN[0], CHAIN[1], CHAIN[2])
@@ -175,12 +175,12 @@ export const sink: Room = {
       return (n.dry ?? 0) >= 20 || o.x > 16.5 ? { at: [19.2, TAP, .2], then: 'grab', near: 1 } : { at: 'tap', then: 'stay' }
     }
     if (!n.open) {
-      if (o.fly && o.x > 15) return throwing(p, i, [16.9, 0, .4], CHAIN)
+      if (o.fly && o.x > 15) return throwing(p, i, [17.6, 0, .6], CHAIN)
       if (o.x < 15 && o.y > 3) return { at: [12.5, WATER, 5.5], straight: true }
       if (o.x < 15 || o.y > 3) return { at: 'right' }
       if (p.holder === i && friend.x > 15 && friend.bot === o.bot && o.hands >= 0 && o.hands < 100) return { at: [16.6, 0, 3.6], then: 'toss', face: [0, 1] }
       if (p.holder < 0 && !leads(p, i) && friend.x > 15) return { at: [16.2, 0, -2.6], then: 'stay' }
-      return throwing(p, i, [16.9, 0, .4], CHAIN)
+      return throwing(p, i, [17.6, 0, .6], CHAIN)
     }
     if (o.x < 15 && o.y < 3) return { at: 'right' }
     return chase(p, i)

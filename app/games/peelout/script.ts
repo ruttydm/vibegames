@@ -1,5 +1,5 @@
 import { FRIEND, type Count, type Peel } from './engine'
-import { leader } from './rooms/parts'
+import { leads } from './rooms/parts'
 
 /** Every word of the game outside the story scenes. The TV never names a key: that is for the laptop. */
 export interface Goal { tv: string; own: string }
@@ -15,7 +15,7 @@ export const ROOM = ['The chopping board', 'The soapy sink', 'The stove', 'Under
 export function goal(p: Peel, i: number, corner = false): Goal {
   const { s } = p, { n } = s, o = s.spuds[i as 0 | 1], friend = s.spuds[i ? 0 : 1], have = p.holder, mine = i >= 0 && have === i
   const carry = (tv: string, take: string, out: string): Goal => ({ tv, own: mine ? out : have >= 0 && i >= 0 ? 'Roll into your friend with Shift to knock the sticker loose.' : take })
-  const toss = (tv: string, where: string): Goal => ({ tv, own: o?.hands === FRIEND ? `Face ${where}. Press E to throw.` : friend.hands === FRIEND ? 'Hold on. Your friend throws you.' : leader(s) === i ? 'Stand by your friend. Press E to lift.' : 'Stand by your friend. Wait to be lifted.' })
+  const toss = (tv: string, where: string): Goal => ({ tv, own: o?.hands === FRIEND ? `Face ${where}. Press E to throw.` : friend.hands === FRIEND ? 'Hold on. Your friend throws you.' : leads(p, i) ? 'Stand by your friend. Press E to lift.' : 'Stand by your friend. Wait to be lifted.' })
   if (o?.jail) return { tv: 'Free your friend', own: 'You are trapped. Tap Space to shake the sieve.' }
   if (i >= 0 && friend.jail) return { tv: 'Free your friend', own: 'Roll into the sieve with Shift to free your friend.' }
   switch (s.act * 10 + s.step) {

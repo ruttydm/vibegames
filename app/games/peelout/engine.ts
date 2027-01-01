@@ -572,16 +572,15 @@ export class Peel {
       if (moving && !o.fly) {
         // Face where you go, quicker than you can slide there
         let x = o.fx + dx * .34, z = o.fz + dz * .34
-        const long = Math.sqrt(x * x + z * z)
-        if (long < .05) {
-          x = dx
-          z = dz
-        } else {
-          x /= long
-          z /= long
+        // Straight back has no shorter way round: swing out to one side, or you would walk backwards
+        if (o.fx * dx + o.fz * dz < -.9) {
+          const side = o.fx * dz - o.fz * dx < 0 ? -.34 : .34
+          x -= o.fz * side
+          z += o.fx * side
         }
-        o.fx = x
-        o.fz = z
+        const long = Math.sqrt(x * x + z * z) || 1
+        o.fx = x / long
+        o.fz = z / long
       }
     }
 
@@ -783,6 +782,10 @@ export class Peel {
         me.vy = me.keys & JUMP ? 13.4 : 9
         me.air = 99
         me.on = -1
+        // The end of a throw, and off to one side: nobody bounces there for good
+        me.fly = 0
+        me.vx -= nx * side * 1.8
+        me.vz -= nz * side * 1.8
         this.say('bop', i, me.x, me.y, me.z)
         return
       }
