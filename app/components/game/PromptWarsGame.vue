@@ -10,7 +10,7 @@ import WarPrompt from '~/games/promptwars/WarPrompt.vue'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 const route = useRoute()
-const { playerName, initPlayer, setPlayerName } = usePlayer()
+const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied: shared, invite } = useInvite()
 const { place } = useBigScreen()
@@ -474,7 +474,7 @@ onMounted(() => {
       asking.value = link.refused.value === 'missing' ? asking.value : true
     }
     if (before) resume()
-    else if (evening.active.value) join()
+    else if (evening.active.value || known.value) join()
     else asking.value = true
   } else if (evening.active.value && route.query.create) {
     // Tonight's game: as many armies as there are guests
@@ -512,7 +512,7 @@ onBeforeUnmount(() => {
       <form v-else-if="code && asking" class="card" @submit.prevent="join()">
         <h2>Join {{ code }}</h2>
         <p>You lead one army. Your own AI agent gives the orders, so have it ready.</p>
-        <label>Your name <input v-model="name" class="text-field" maxlength="20" autocomplete="off"></label>
+        <label v-if="!known">Your name <input v-model="name" class="text-field" maxlength="20" autocomplete="off"></label>
         <p v-if="problem" class="wrong" role="alert">{{ problem }}</p>
         <div class="row"><Button icon="mdi:sword-cross" type="submit" @click.prevent="join()">Take command</Button><Button variant="line" @click="again">Start my own war</Button></div>
       </form>
@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
           <legend>The computer’s army</legend>
           <div class="levels"><label v-for="(l, i) in LEVELS_OF_WAR" :key="l" :class="{ on: level === i }"><input v-model="level" type="radio" name="level" :value="i">{{ l }}</label></div>
         </fieldset>
-        <label v-if="!tv && mode !== 'solo'" class="name">Your name <input v-model="name" class="text-field" maxlength="20" autocomplete="off"></label>
+        <label v-if="!tv && !known && mode !== 'solo'" class="name">Your name <input v-model="name" class="text-field" maxlength="20" autocomplete="off"></label>
         <p v-if="problem" class="wrong" role="alert">{{ problem }}</p>
         <div class="row"><Button size="lg" icon="mdi:tent" type="submit" @click.prevent="create">Raise the camp</Button></div>
         <p class="dim">A war has no clock. It ends when one side holds everything, and that can take all evening.</p>
