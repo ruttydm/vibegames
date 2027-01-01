@@ -292,3 +292,28 @@ ${tile(8, '', SUN)}
 <ellipse cy="1" rx="7" ry="9" fill="${INK}"/>
 </g>`, 460)
 }
+
+// Mud & Crowns: a pig with a crown, up to its belly in the mud, in front of its castle.
+{
+  const G = '#8fd8ff', P = '#ff9fc4', D = '#e0679a', M = '#7a4b2a', L = '#96633a', S = '#e9edf5', T = '#b4bdd3'
+  const mud = (y, k) => `M-760 200V${y - 10}Q-420 ${f(y - 22 * k)} -180 ${y}Q-40 ${f(y + 8 * k)} 80 ${y - 2}Q200 ${y - 12} 330 ${y - 8}V200Z`
+  const tower = (x, y, w, h) => `<path d="M${x} ${y}h${w}v${h}h${-w}z" fill="${S}"/><path d="M${x + w * .6} ${y}h${w * .4}v${h}h${-w * .4}z" fill="${T}"/><path d="M${x - 4} ${y}v-13h8v6h${(w - 16) / 3}v-6h8v6h${(w - 16) / 3}v-6h8v13z" fill="${S}"/>`
+  const crown = 'M-36 0L-42-36L-21-19L0-46L21-19L42-36L36 0Q0 9-36 0Z'
+  const pig = (c, x = '') => `<g fill="${c}"${x}><path d="M84 176Q72 92 150 78Q238 62 262 122Q270 150 262 176Z"/><path d="M104 100Q82 78 88 50Q116 52 134 76ZM214 76Q226 50 254 46Q262 74 244 98Z"/></g>`
+  save('mudcrowns', 'A pig with a crown in the mud, in front of a castle', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${PAPER}"><path d="M-230 52q6-20 26-16q12-20 34-8q24-4 26 24z"/><path d="M206 34q5-14 20-11q10-14 26-5q18-2 20 16z"/></g>
+<g data-label><path d="M18 150V60H98V150Z" fill="${T}"/>${tower(8, 46, 34, 104)}${tower(76, 58, 30, 92)}<path d="M25 33V6" stroke="${INK}" stroke-width="3.500" stroke-linecap="round"/><path d="M25 6l25 7-25 8z" fill="${RED}"/></g>
+<g data-hero transform="translate(272 0)"><path d="M-40 152V66H46V152Z" fill="${T}"/>${tower(-54, 50, 36, 102)}${tower(28, 60, 32, 92)}<path d="M-36 37V8" stroke="${INK}" stroke-width="3.500" stroke-linecap="round"/><path d="M-36 8l26 7-26 8z" fill="${RED}"/></g>
+<path d="${mud(140, 1)}" fill="${INK}" transform="translate(0 -4)"/><path d="${mud(140, 1)}" fill="${L}"/>
+${pig(INK, ' transform="translate(1 -5)" stroke="' + INK + '" stroke-width="7" stroke-linejoin="round"')}${pig(P)}
+<path d="M104 92Q92 76 95 58Q112 62 124 78ZM224 78Q232 60 249 54Q252 74 240 90Z" fill="${D}"/>
+<circle cx="136" cy="112" r="8" fill="${INK}"/><circle cx="212" cy="108" r="8" fill="${INK}"/><circle cx="139" cy="109" r="2.800" fill="${PAPER}"/><circle cx="215" cy="105" r="2.800" fill="${PAPER}"/>
+<path d="M124 98q10-7 20-2M202 93q11-5 20 2" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
+<ellipse cx="175" cy="132" rx="31" ry="21" fill="${INK}" transform="translate(0 4)"/><ellipse cx="175" cy="131" rx="31" ry="21" fill="${D}"/><ellipse cx="164" cy="131" rx="5" ry="8" fill="${INK}"/><ellipse cx="187" cy="130" rx="5" ry="8" fill="${INK}"/>
+<g transform="translate(172 78) rotate(-7)"><path d="${crown}" fill="${INK}" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="${crown}" fill="${SUN}"/><circle cx="-42" cy="-37" r="5" fill="${SUN}"/><circle cx="0" cy="-47" r="5.500" fill="${SUN}"/><circle cx="42" cy="-37" r="5" fill="${SUN}"/><path d="M0-17l7 8-7 8-7-8z" fill="${RED}"/><circle cx="-20" cy="-6" r="4" fill="${G}"/><circle cx="20" cy="-6" r="4" fill="${G}"/></g>
+<g fill="${M}"><path d="M244 92q12 2 11 13q-3 9-12 6q-9-6 1-19zM98 122q9-3 12 6q1 10-8 11q-11-4-4-17z"/><circle cx="238" cy="120" r="4"/><circle cx="112" cy="110" r="3"/></g>
+<path d="${mud(166, .8)}" fill="${INK}" transform="translate(0 -4)"/><path d="${mud(166, .8)}" fill="${M}"/>
+<g fill="${L}"><ellipse cx="60" cy="172" rx="20" ry="4"/><ellipse cx="250" cy="170" rx="24" ry="4"/><ellipse cx="-90" cy="174" rx="30" ry="4"/></g>
+<g fill="${M}"><circle cx="282" cy="118" r="6"/><circle cx="297" cy="100" r="3.500"/><circle cx="66" cy="140" r="4"/></g>`, 460)
+}

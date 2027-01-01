@@ -157,6 +157,29 @@ const games: Game[] = [
     company: 'Solo or online'
   },
   {
+    slug: 'mudcrowns',
+    title: 'Mud & Crowns',
+    label: 'Mud & Crowns',
+    tagline: 'From mud huts to a castle',
+    description: 'A medieval strategy game that fits your phone. Send villagers out for food, wood, gold and stone, grow your town through three ages, train spears, bows, knights and catapults, and knock down the other halls before they get to yours.',
+    thumbnail: '/games/mudcrowns/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Pick people, then tap where to go, what to gather or who to fight' },
+      { key: 'Hold and drag', action: 'Draw a box around a group' },
+      { key: 'B / T / L', action: 'Build, train, learn' },
+      { key: 'I / A / F', action: 'Idle villagers, the army, fall back' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 8,
+    ground: '#8fd8ff',
+    on: 'ink',
+    plays: ['tv', 'touch', 'mouse'],
+    company: 'Solo or online'
+  },
+  {
     slug: 'auldlangsea',
     title: 'Auld Lang Sea',
     label: 'Auld Lang Sea',

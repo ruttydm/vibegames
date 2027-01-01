@@ -20,8 +20,8 @@ const primary = computed(() => {
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
 /** These take turns as the public battle. */
-const battles = ['snake', 'liquidwar', 'waterloo']
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', waterloo: 'WAT-7Q2B' }
+const battles = ['snake', 'liquidwar', 'mudcrowns', 'waterloo']
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', waterloo: 'WAT-7Q2B' }
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -83,6 +83,7 @@ useHead({
     <LazyLunarGame v-else-if="slug === 'lunar'" @score="score = $event" @exit="leave" />
     <LazyAuldLangSeaGame v-else-if="slug === 'auldlangsea'" @exit="leave" />
     <LazyBrightSparkGame v-else-if="slug === 'brightspark'" @score="score = $event" @exit="leave" />
+    <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
   </PlayStage>
 

@@ -27,6 +27,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/liquidwar/rust/` - The Liquid War engine and bots, compiled to `engine.wasm`. After a change run `bun run engine` and commit both; CI checks that they match
 - `app/games/snake/engine.ts` - Snake's rules and computer snakes, in whole numbers only; `view.ts` draws it
 - `app/games/waterloo/engine.ts` - Waterloo's regiments and computer generals, with only + - * / and square roots; `orders.ts` turns drags into places, `view.ts` draws the soldiers
+- `app/games/mudcrowns/` - Mud & Crowns, a medieval town war: `rules.ts` holds every cost and strength, `land.ts` grows the maps, `engine.ts` runs the towns, `lords.ts` the computer players, `art.ts` draws everything in flat inks, `view.ts` is the camera, fog and small map. Call `feud.rnd()` only inside a tick: the screen must never use it, or the browsers drift apart
 - `app/games/auldlangsea/` - Auld Lang Sea (poker for islands): `engine.ts` holds the rules, `captains.ts` the computer captains, `cards.ts` the poker hands, `chart.ts` the map; `SeaHelm.vue` is the phone, `server/routes/sea.ts` the room. The server runs the game because the cards are secret: never send one captain's hand to another
 - `app/games/brightspark/` - Bright Spark (the IQ test): `engine.ts` holds the rules; `patterns.ts`, `numbers.ts`, `space.ts`, `memory.ts`, `words.ts` and `knowledge.ts` write the questions; `SparkFigure.vue` and `SparkTile.vue` draw them. The server keeps `answer` and `why` until the reveal. A new fact or word puzzle goes in the lists, one right answer and no second one you could defend
 - `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark): TV, seats, tickets to come back, who leads
@@ -73,8 +74,8 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Auld Lang Sea and Bright Spark also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
-- `?join=PUBLIC` joins the next public battle. Liquid War, Snake and Waterloo take turns; on the wrong game's page the server answers
+  Liquid War, Lunar, Waterloo, Mud & Crowns, Auld Lang Sea and Bright Spark also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+- `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.
 - A dropped player gets back in with the key from `start`: the server sends the beats they missed and the browser plays
