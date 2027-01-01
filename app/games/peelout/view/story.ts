@@ -10,9 +10,11 @@ import type { PeelView } from './view'
 const { clamp, lerp, smootherstep } = MathUtils
 /** Which shot is on, how far along it is, and who speaks the line */
 export function shotOf(w: World) {
+  const all = SCENES[w.phase === 'end' ? 'ending' : w.scene], end = all.at(-1)!
+  // The results come over the last picture of the story
+  if (w.phase === 'end') return { shot: end, n: all.length - 1, t: end.long, k: 1, last: true }
   if (w.phase !== 'scene') return undefined
   let t = w.pt / FPS
-  const all = SCENES[w.scene]
   for (const [n, shot] of all.entries()) {
     if (t < shot.long || n === all.length - 1) return { shot, n, t, k: clamp(t / shot.long, 0, 1), last: n === all.length - 1 }
     t -= shot.long

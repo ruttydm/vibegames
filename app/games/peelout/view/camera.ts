@@ -107,6 +107,8 @@ export class Chase {
 }
 
 /** The camera of the TV: both potatoes always in the picture, and the cook's face as soon as it matters. */
+/** How much of the cook is in the picture while he has his back to you: enough to see his head, closer to the two of them */
+const BUSY = .62
 export class Director {
   readonly eye = eye()
   private x = 0
@@ -128,7 +130,7 @@ export class Director {
       high = Math.max(high, o.y)
     }
     // A second before he turns round the TV already shows him
-    const looking = !['off', 'busy'].includes(c.mode) || (c.mode === 'busy' && c.t > c.long - 60), k = this.cut ? 1 : 1 - Math.exp(-2.4 * dt)
+    const looking = !['off', 'busy'].includes(c.mode) || (c.mode === 'busy' && c.t > c.long - 80), k = this.cut ? 1 : 1 - Math.exp(-2.4 * dt)
     if (looking && !closed) {
       const reach = c.hit.kind && c.hit.kind !== 'cloth' ? c.hit.x : c.gx
       left = Math.min(left, Math.max(reach, left - 8))
@@ -139,7 +141,7 @@ export class Director {
     this.y = lerp(this.y, (low + high) / 2, k)
     this.z = lerp(this.z, (front + deep) / 2, k)
     this.spread = lerp(this.spread, wide, wide > this.spread ? 1 - Math.exp(-3.4 * dt) || 1 : k * .5)
-    this.face = this.cut ? (looking ? 1 : 0) : damp(this.face, looking || c.mode === 'lean' ? 1 : .0, looking ? 2.6 : 1.1, dt)
+    this.face = this.cut ? (looking ? 1 : BUSY) : damp(this.face, looking || c.mode === 'lean' ? 1 : BUSY, looking ? 3 : 1.1, dt)
     this.cut = false
     const { eye: e, face } = this
     if (closed) {

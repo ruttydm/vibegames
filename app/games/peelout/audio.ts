@@ -170,6 +170,8 @@ function band({ bpm, lead, second = '-', chords = '-', bass, drums, mood }: Tune
     return x === '-' || x === '.' ? undefined : x
   }
   const loop = new Tone.Loop((time) => {
+    // After a slow frame several notes come late at once. A voice can't start twice at the same moment, so those are left out.
+    if (time < Tone.getContext().currentTime) return void step++
     const p = note(a), q = note(b), r = note(c), t = note(d), u = note(e)
     if (p) one.triggerAttackRelease(p, long(a, step % a.length), time)
     if (q) two.triggerAttackRelease(q, long(b, step % b.length), time)

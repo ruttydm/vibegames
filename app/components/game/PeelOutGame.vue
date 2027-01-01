@@ -44,6 +44,8 @@ const pumps = ref<{ ink: string; done: boolean }[]>([])
 const large = ref(false)
 /** The name of the room, while it is being made ready and a moment longer */
 const card = ref(false)
+/** You want to skip the story; your friend has to want it too */
+const skipped = ref(false)
 /** What the cook does after his pots. Only the TV tells. */
 const next = ref<'look' | 'wipe'>('look')
 
@@ -243,7 +245,7 @@ function draw(now: number) {
   const again = replay(dt), pictures = again ?? game.frame(), w = pictures.b
   slow = again ? .36 : 1
   // The story: on the TV, and here too when there is none
-  const scene = w.phase === 'scene' && (tv || needsInset.value) ? stageShot(view, w, swap.value) : undefined
+  const scene = w.phase === 'end' || (w.phase === 'scene' && (tv || needsInset.value)) ? stageShot(view, w, swap.value) : undefined
   view.eye = scene?.eye
   view.roll = scene?.roll ?? 0
   if (!scene) {
@@ -321,7 +323,7 @@ function plan(peel: Peel) {
   } else stuck += .12
   if (stuck > (s.act ? 11 : 8)) {
     if (!hint.value) {
-      hint.value = HINTS[s.act * 10 + s.step] ?? ''
+      hint.value = words(HINTS[s.act * 10 + s.step] ?? '')
       void playSfx('peelout.hint')
     }
     view!.trail = [[o.x, o.y, o.z], ...path]
@@ -330,6 +332,13 @@ function plan(peel: Peel) {
       thing = [end[0], end[1] + 2, end[2]]
     }
   }
+}
+
+/** The same words for a phone, and for a screen with the TV's picture in its corner */
+const FINGERS: [RegExp, string][] = [[/Move with WASD/, 'Move with your left thumb'], [/Drag the mouse/, 'Drag on the right'], [/\bSpace\b/g, 'the arrow'], [/\bE\b/g, 'the hand'], [/\bShift\b/g, 'the circle'], [/ Press Tab to enlarge\./, '']]
+function words(say: string) {
+  if (needsInset.value) say = say.replace(/^The TV/, 'The top right').replace('The TV', 'The top right')
+  return touch.value ? FINGERS.reduce((all, [key, button]) => all.replace(key, button), say) : say
 }
 
 /** The words around the picture, a few times a second */
@@ -348,6 +357,7 @@ function tell(peel: Peel) {
     if (s.phase === 'scene') hint.value = ''
   }
   score.value = tally(peel)
+  skipped.value = s.skips[seat.value] ?? false
   next.value = s.cook.next
   const tune: '' | PeelSong = s.phase === 'end' ? '' : s.phase === 'scene' ? 'peelout.story' : `peelout.${s.act as 0}`
   if (tune !== songNow) {
@@ -357,7 +367,7 @@ function tell(peel: Peel) {
   }
   if (now > shoutUntil) shout.value = ''
   for (const o of bubbles) if (now > o.until) o.say = ''
-  const shot = shotOf(s)
+  const shot = s.phase === 'scene' ? shotOf(s) : undefined
   card.value = !!view!.busy || shot?.shot.id === 'title'
   if (shot) {
     const { line: say } = speaker(s, shot.shot, swap.value), { who } = shot.shot, { seat: by } = speaker(s, shot.shot, swap.value)
@@ -373,7 +383,7 @@ function tell(peel: Peel) {
     }
   }
   const o = s.spuds[seat.value as 0 | 1]
-  task.value = s.phase !== 'play' ? '' : goal(peel, tv ? -1 : seat.value)[tv ? 'tv' : 'own']
+  task.value = s.phase !== 'play' ? '' : words(goal(peel, tv ? -1 : seat.value, needsInset.value)[tv ? 'tv' : 'own'])
   hunted.value = s.phase === 'play' && ['turn', 'search', 'lock'].includes(s.cook.mode) && s.act !== 3
   danger.value = o && !tv ? o.seen : Math.max(s.spuds[0].seen, s.spuds[1].seen)
   pumps.value = s.act === 1 && s.step === 1 && s.phase === 'play' && (tv || needsInset.value) ? [0, 1, 2].map(n => ({ ink: ['#f0568c', '#3f8ae0', '#f2c02e'][s.n['card' + n]!]!, done: n < (s.n.right ?? 0) })) : []
@@ -393,12 +403,12 @@ function tell(peel: Peel) {
 function place(w: World) {
   const box = hud.value
   if (!box || !view) return
-  const wide = box.clientWidth, high = box.clientHeight, put = (name: string, x: number, y: number, z: number, on: boolean) => {
+  const wide = box.clientWidth, high = box.clientHeight, put = (name: string, x: number, y: number, z: number, on: boolean, top = .86) => {
     const el = box.querySelector<HTMLElement>(`[data-at="${name}"]`)
     if (!el) return
     const at = view!.point(x, y, z), show = on && at.front && Math.abs(at.x) < 1.15 && Math.abs(at.y) < 1.15
     el.style.visibility = show ? 'visible' : 'hidden'
-    if (show) el.style.transform = `translate(${((Math.max(-.9, Math.min(.9, at.x)) + 1) / 2 * wide).toFixed(1)}px, ${((1 - Math.max(-.9, Math.min(.86, at.y))) / 2 * high).toFixed(1)}px)`
+    if (show) el.style.transform = `translate(${((Math.max(-.9, Math.min(.9, at.x)) + 1) / 2 * wide).toFixed(1)}px, ${((1 - Math.max(-.9, Math.min(top, at.y))) / 2 * high).toFixed(1)}px)`
   }
   const play = w.phase === 'play' && !replaying.value, one = view.heroes[0].position, two = view.heroes[1].position, beside = Math.abs(one.x - two.x) < 4 && Math.abs(one.y - two.y) < 1.4
   for (const i of [0, 1] as const) {
@@ -411,8 +421,10 @@ function place(w: World) {
     put('name' + i, x, y + 1.95 + (i && beside ? 1.5 : 0), z, tv && play && w.pt < 300 && !bubbles[0]!.say && !bubbles[1]!.say && !o.gone)
   }
   const { eye } = view.cook
-  put('cook', eye.x + 4.4, eye.y + 2.2, eye.z, !!tv && play && w.cook.mode === 'busy' && w.cook.t > w.cook.long * .35 && w.act !== 3)
-  put('key', ...(thing ?? [0, -99, 0]), !tv && !!thing && play)
+  put('cook', eye.x + 4.4, eye.y + 2.2, eye.z, !!tv && play && w.cook.mode === 'busy' && w.cook.t > w.cook.long * .35 && w.act !== 3, .48)
+  // Above what somebody is saying there
+  const [x, y, z] = thing ?? [0, -99, 0], talk = [one, two].some((o, i) => bubbles[i]!.say && Math.hypot(o.x - x, o.z - z) < 1.2)
+  put('key', x, y + (talk ? 1.1 : 0), z, !tv && !!thing && play)
 }
 
 // ------------------------------------------------------------------ hands
@@ -509,6 +521,7 @@ watch([needsInset, large, ready, phase], () => {
 })
 onMounted(async () => {
   initPlayer()
+  touch.value = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   window.addEventListener('keydown', press)
   window.addEventListener('keyup', press)
@@ -606,14 +619,14 @@ onBeforeUnmount(() => {
       <p v-if="line && (tv || needsInset || phase !== 'scene')" class="words" :class="{ story: phase === 'scene' }"><b v-if="line.who" :style="{ color: line.ink }">{{ line.who }}</b><span>{{ line.say }}</span></p>
       <div v-if="card" class="title"><p>{{ act ? `Room ${act + 1} of 6` : 'Peel Out' }}</p><h2>{{ ROOM[act] }}</h2></div>
       <div v-else-if="phase === 'scene' && !tv && !needsInset" class="watch"><Icon name="mdi:television-play" /><b>Watch the TV</b></div>
-      <p v-if="phase === 'scene' && !tv" class="skip"><kbd>Space</kbd> Skip</p>
+      <p v-if="phase === 'scene' && !tv && !card" class="skip"><template v-if="skipped">Waiting for your friend to skip…</template><template v-else><kbd>Space</kbd> Skip</template></p>
 
       <div v-if="verdict" class="verdict" :style="{ '--ink': verdict.ink }">
         <i class="badge">A</i>
         <h2><b>{{ verdict.who }}</b> {{ verdict.title }}</h2>
         <p v-if="verdict.text">{{ verdict.text }}</p>
       </div>
-      <div v-if="needsInset && phase !== 'scene'" class="inset" :class="{ large }"><kbd>Tab</kbd></div>
+      <div v-if="needsInset && phase === 'play' && !card" class="inset" :class="{ large }"><kbd>Tab</kbd></div>
 
       <div v-if="touch && !tv && phase === 'play'" class="thumbs">
         <i v-if="stick.on" class="stick" :style="{ left: stick.ox + 'px', top: stick.oy - 52 + 'px' }"><i :style="{ transform: `translate(${stick.x * 34}px, ${stick.y * 34}px)` }" /></i>
@@ -623,7 +636,7 @@ onBeforeUnmount(() => {
     </div>
 
     <PlayCard v-if="playing && paused && !finale" title="Paused">
-      <p v-if="!tv">Move with WASD. Jump with Space. Grab and throw with E. Roll with Shift, or hold it while you stand still to hide.</p>
+      <p v-if="!tv">{{ words('Move with WASD. Jump with Space. Grab and throw with E. Roll with Shift, or hold it while you stand still to hide.') }}</p>
       <template #actions>
         <Button v-if="!tv" icon="mdi:play" @click="pause">Go on</Button>
         <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
@@ -793,6 +806,12 @@ canvas {
   color: #3a2200;
   box-shadow: inset 0 0 0 .12em #fff3b8;
   font: 400 .8em/1 var(--font-display);
+}
+.gold i, .stars i {
+  flex: none;
+}
+.gold i + i, .stars i + i {
+  margin-left: -1.15em;
 }
 .card {
   position: absolute;
@@ -1098,6 +1117,24 @@ kbd {
   border-left: 6px solid var(--ink);
   background: #ffffff10;
   font-size: clamp(18px, 3cqh, 34px);
+}
+.stars {
+  display: flex;
+}
+.stars i + i {
+  margin-left: -.5em;
+}
+.tv :deep(.veil .card) {
+  max-width: none;
+}
+.tv :deep(.veil h2) {
+  font-size: 9cqh;
+}
+.tv .final {
+  min-width: 74cqh;
+}
+.tv .final li {
+  font-size: 5cqh;
 }
 .final em {
   grid-column: 1 / -1;

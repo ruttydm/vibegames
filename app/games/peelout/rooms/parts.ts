@@ -1,4 +1,4 @@
-import { FRIEND, type Peel, type Thing } from '../engine'
+import { FRIEND, type Peel, type Thing, type World } from '../engine'
 import { gap } from '../maths'
 import type { Place, Task } from '.'
 
@@ -30,9 +30,11 @@ export function leave(p: Peel, r = 1.5) {
 export const closest = (x: number, z: number, all: Place[]) => all.reduce((a, b) => gap(x, z, b[0], b[2]) < gap(x, z, a[0], a[2]) ? b : a)
 
 /** Who takes the lead when only one can: the computer leaves it to you first, and does it itself when nothing happens. */
+/** Of two people: first the one, and if that doesn't work out, the other */
+export const leader = (s: World) => Math.floor(s.st / 1500) % 2
 export function leads(p: Peel, i: 0 | 1) {
-  const { s } = p, friend = s.spuds[i ? 0 : 1], turn = Math.floor(s.st / 1500) % 2
-  return friend.bot ? turn === i : s.st > 720
+  const { s } = p, friend = s.spuds[i ? 0 : 1]
+  return friend.bot ? leader(s) === i : s.st > 720
 }
 /** Bring a friend to `from`, pick them up and throw them toward `to`. */
 export function throwing(p: Peel, i: 0 | 1, from: Place, to: Place): Task {

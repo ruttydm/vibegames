@@ -1,4 +1,5 @@
 import { FRIEND, type Count, type Peel } from './engine'
+import { leader } from './rooms/parts'
 
 /** Every word of the game outside the story scenes. The TV never names a key: that is for the laptop. */
 export interface Goal { tv: string; own: string }
@@ -10,33 +11,37 @@ export const PEOPLE = [
 ]
 export const ROOM = ['The chopping board', 'The soapy sink', 'The stove', 'Under the colander', 'The freezer', 'The last stand']
 
-/** What there is to do now. `i` is -1 on the TV. */
-export function goal(p: Peel, i: number): Goal {
+/** What there is to do now. `i` is -1 on the TV. In a `corner`, the picture of the TV is at the top right of this screen. */
+export function goal(p: Peel, i: number, corner = false): Goal {
   const { s } = p, { n } = s, o = s.spuds[i as 0 | 1], friend = s.spuds[i ? 0 : 1], have = p.holder, mine = i >= 0 && have === i
   const carry = (tv: string, take: string, out: string): Goal => ({ tv, own: mine ? out : have >= 0 && i >= 0 ? 'Roll into your friend with Shift to knock the sticker loose.' : take })
-  const toss = (tv: string, where: string): Goal => ({ tv, own: o?.hands === FRIEND ? `Face ${where}. Press E to throw.` : friend.hands === FRIEND ? 'Hold on. Your friend throws you.' : 'Stand next to your friend. Press E to lift.' })
+  const toss = (tv: string, where: string): Goal => ({ tv, own: o?.hands === FRIEND ? `Face ${where}. Press E to throw.` : friend.hands === FRIEND ? 'Hold on. Your friend throws you.' : leader(s) === i ? 'Stand by your friend. Press E to lift.' : 'Stand by your friend. Wait to be lifted.' })
   if (o?.jail) return { tv: 'Free your friend', own: 'You are trapped. Tap Space to shake the sieve.' }
   if (i >= 0 && friend.jail) return { tv: 'Free your friend', own: 'Roll into the sieve with Shift to free your friend.' }
   switch (s.act * 10 + s.step) {
-    case 0: return { tv: 'Jump onto the butter', own: i >= 0 && n['did' + i] ? 'Well done. Wait for your friend.' : 'Move with WASD. Press Space to jump.' }
-    case 1: return { tv: 'Hide from the cook', own: i >= 0 && n['hid' + i] ? 'Well hidden. Stay there.' : s.st < 180 ? 'Look up at the cook.' : 'Hold Shift behind the mug to hide.' }
+    case 0: return { tv: 'Jump onto the butter', own: i >= 0 && n['did' + i] ? 'Well done. Wait for your friend.' : 'Move with WASD. Jump with Space. Drag the mouse to look.' }
+    case 1:
+      if (s.st < 210) return { tv: 'The cook is turning', own: corner ? 'Watch the cook at the top right. Press Tab to enlarge.' : 'Look at the TV. The cook is turning.' }
+      return { tv: 'Hide from the cook', own: i >= 0 && n['hid' + i] ? 'Well hidden. Wait until the red light is gone.' : 'Stop behind the mug. Hold Shift to hide.' }
     case 2: {
       if (!p.mover('spoon').off) return { tv: 'Walk up the spoon', own: 'Walk up the wooden spoon.' }
       return toss('Throw your friend up', 'the spice jars')
     }
-    case 3: return carry('Only one carries it', 'Grab the sticker with E.', 'Carry it into the green door.')
+    case 3:
+      if (s.st < 210) return { tv: 'Fight for the sticker', own: 'Work together to reach the exit. Now fight for the sticker.' }
+      return carry('Only one carries it', 'Grab the sticker with E.', 'You are slower and easy to see. Reach the green gate.')
     case 10: return { tv: 'Hop across the plates', own: 'Jump from plate to plate to the sponge. They sink.' }
-    case 11: return { tv: 'Pumps in this order', own: 'Jump on the pumps in the order on the TV.' }
+    case 11: return { tv: 'Pumps in this order', own: corner ? 'Check the top right for the order. Jump on the pumps.' : 'Jump on the pumps in the order on the TV.' }
     case 12: return { tv: 'Stand on the tap', own: p.solid(o?.on ?? -1)?.tag === 'valve' ? 'Stay here. Your friend can cross now.' : (n.dry ?? 0) >= 20 ? 'The tap is dry. Cross it and grab the sticker.' : 'Ride the foam up. One of you stands on the tap.' }
     case 13: return n.open ? carry('Out of the window', 'Grab the sticker with E.', 'Carry it out of the window.') : toss('Throw your friend: red chain', 'the red chain')
-    case 20: return { tv: 'Only dark plates are safe', own: 'The TV shows which plate heats up next. Cross the dark ones.' }
+    case 20: return { tv: 'Only dark plates are safe', own: corner ? 'Check the top right for hot plates. Cross the dark ones.' : 'The TV shows which plate heats up next. Cross the dark ones.' }
     case 21: return { tv: 'Steam lifts your friend', own: !p.mover('towel').off ? 'Climb the towel.' : p.solid(o?.on ?? -1)?.tag === 'bellows' ? 'Stay here. Your friend can ride the steam.' : 'One stands on the bellows. One jumps into the steam.' }
     case 22: return { tv: 'Hop over the soup', own: 'Jump onto a ladle when it swings to you.' }
     case 23: return toss('Throw into the flour', 'the flour bowl')
     case 24: return n.open ? carry('Take it to the hood', 'Grab the sticker with E.', 'Carry it into the cooker hood.') : { tv: 'One on each button', own: 'Stand on one yellow button each, at the same time.' }
     case 30: return { tv: 'Bring two pins', own: s.things.some(q => q.kind === 'pin' && q.by === i && i >= 0) ? 'Stand at the glowing hinge. Stay out of the light.' : s.things.some(q => q.kind === 'pin' && q.by >= 0) ? 'Roll into your friend with Shift. Take the pin.' : 'Grab the pin with E. Stay out of the light.' }
     case 31: return { tv: 'Push the edge together', own: 'Stand side by side at the glow. Push the edge.' }
-    case 40: return { tv: 'Mind the thin ice', own: 'The TV shows the thin ice. Roll away from the peas.' }
+    case 40: return { tv: 'Mind the thin ice', own: corner ? 'Check the top right for thin ice. Roll away from the peas.' : 'The TV shows the thin ice. Roll away from the peas.' }
     case 41: return { tv: 'Break the ice together', own: 'Both roll into the ice block with Shift.' }
     case 42: return (n.frozen ?? -1) < 0 ? carry('Take it to the door', 'Grab the sticker with E.', 'Run for the open door.') : i === n.frozen ? { tv: 'Block the door', own: 'You are frozen. Only your friend can help.' } : { tv: 'Block the door', own: 'Press E at the red lever. The sticker holds the door.' }
     case 43: return i === n.frozen ? { tv: 'Pull your friend out', own: 'Your friend comes to get you.' } : { tv: 'Pull your friend out', own: o?.hands === FRIEND ? 'Pull your friend through the door.' : 'Press E at your frozen friend.' }
@@ -49,7 +54,7 @@ export function goal(p: Peel, i: number): Goal {
 
 /** When nothing happens for a while */
 export const HINTS: Record<number, string> = {
-  0: 'Walk up to the yellow butter. Press Space while you walk.', 1: 'Go behind the mug, stand still and hold Shift.', 2: 'Lift your friend with E. Face the tall jars. Press E again.', 3: 'Walk to the sticker and press E. Then climb to the green door.',
+  0: 'Walk up to the yellow butter. Press Space while you walk.', 1: 'Go behind the mug, stand still and hold Shift.', 2: 'One of you stands still. The other lifts with E, faces the jars and throws with E.', 3: 'Walk to the gold sticker and press E. To take it, roll into your friend.',
   10: 'Keep moving. Jump again as soon as you land.', 11: 'The TV shows three colours. Jump on the pumps from left to right.', 12: 'Stand still on the red tap. Your friend crosses the spout.', 13: 'Throw your friend at the red ball on the chain. Then carry the sticker out.',
   20: 'Wait on a dark plate. The TV blinks where it gets hot.', 21: 'The wooden bellows blow steam from the grate. Jump into it.', 22: 'Wait until a ladle is close. Then jump.', 23: 'The sticker is in the flour bowl. Throw your friend in.', 24: 'Each of you takes one button. Then the hood opens.',
   30: 'The bright ring shows the hinge. Hold the pin there until it clicks.', 31: 'Walk against the edge together and keep walking.',
@@ -94,7 +99,7 @@ export const RESULT: Pair[] = [
   ['You gave up the sticker to save your friend. True gold.', 'Frozen stuck, then rescued. You owe your friend a huge one.'],
   ['You toppled the giant together.', 'You toppled the giant together.']
 ]
-export const TITLES = { won: 'Grade A mastermind', lost: 'Nearly Grade A', draw: 'Double Grade A' }
+export const TITLES = { won: 'Grade\u00A0A mastermind', lost: 'Nearly Grade A', draw: 'Double Grade A' }
 export const AWARDS: [count: Count, title: string, about: string, least: number][] = [
   ['freed', 'True rescue', 'freed a friend from the sieve', 1], ['tackles', 'Rude bumper', 'knocked the sticker loose', 1], ['thrown', 'Frequent flyer', 'flew through the air', 2], ['far', 'Strongest arm', 'threw a friend the furthest', 6],
   ['hid', 'Best pebble', 'hid the longest', 120], ['rolled', 'Nonstop roller', 'rolled the furthest', 40], ['caught', 'Sieve regular', 'got caught the most', 1], ['drops', 'Slippery hands', 'dropped the sticker', 1]

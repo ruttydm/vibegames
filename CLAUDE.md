@@ -38,6 +38,11 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
   the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
   `bun scripts/spud-lab/shoot.ts scripts/spud-lab/kit.ts face golden`; it writes a PNG per scene and prints the frame time
+- `app/games/peelout/` - Peel Out (two potatoes, one sticker and a cook, in six 3D rooms): `engine.ts` runs movement, throwing and things at
+  60 steps a second with its own `maths.ts`, `cook.ts` is the cook, `rooms/` holds a file per act, `bot.ts` the computer friend, which also
+  writes the hints, `scenes.ts` and `script.ts` every word. `ahead.ts` runs the player's own potato ahead of the server and lets it settle;
+  measure after a change to it. `view/` only draws: `bernard.ts` the cook, `story.ts` the camera and acting of each shot, `mats.ts` the materials.
+  What only the TV may show lies on the layer `SECRET`. Look at a room or a shot with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/peelout.ts tv3 ending-5`
 - `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, One More Rule, Matchstick Poker): TV, seats, tickets to come back, who leads
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
@@ -82,7 +87,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Mud & Crowns, Auld Lang Sea, Bright Spark, One More Rule and Matchstick Poker also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Mud & Crowns, Peel Out, Auld Lang Sea, Bright Spark, One More Rule and Matchstick Poker also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.

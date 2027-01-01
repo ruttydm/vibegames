@@ -14,15 +14,17 @@ const shot = (id: string, long: number, who: Voice, say: Shot['say']): Shot => (
 
 /** The name of the room, big on every screen. The next kitchen is made ready behind it. */
 const title = shot('title', 2.8, 'N', '')
+/** Seconds before a scene with a title can be skipped */
+export const READY = 4.2
 
 export const SCENES: Record<SceneId, Shot[]> = {
   prologue: [
     title,
-    shot('kitchen', 4.5, 'N', 'One starred kitchen.'),
+    shot('kitchen', 4.5, 'N', 'One famous kitchen.'),
     shot('weeping', 5, 'N', 'One weeping giant.'),
-    shot('bitter', 4.5, 'N', 'Two bitter potatoes.'),
+    shot('bitter', 4.5, 'N', 'Two rival potatoes.'),
     shot('doors', 5, 'N', 'Six rooms to the garden.'),
-    shot('shadow', 4, 'N', 'Stay partners, until the exit.')
+    shot('shadow', 4, 'N', 'Survive together. Fight at the gate.')
   ],
   sink: [
     title,

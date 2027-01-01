@@ -3,7 +3,7 @@ import { newCook, tickCook, type Cook } from './cook'
 import { DT, FPS, GRAB, JUMP, KEYS, PAUSE, ROLL, SUBS, type Order } from './keys'
 import { clamp, copy, DIRS, gap, near } from './maths'
 import { ROOMS } from './rooms'
-import { SCENES, type SceneId } from './scenes'
+import { READY, SCENES, type SceneId } from './scenes'
 import { GROUND, push, topAt, touch, type Solid } from './solids'
 
 /** How a potato moves. One unit is about its own height. */
@@ -253,8 +253,9 @@ export class Peel {
     s.t++
     s.pt++
     if (s.phase === 'scene') {
-      const long = SCENES[s.scene].reduce((sum, shot) => sum + shot.long, 0) * FPS
-      if (s.pt >= long || s.spuds.every((o, i) => o.bot || s.skips[i])) {
+      const all = SCENES[s.scene], long = all.reduce((sum, shot) => sum + shot.long, 0) * FPS
+      // Behind the title every screen makes the new room ready. Nobody may start to play before that is done.
+      if (s.pt >= long || s.pt > (all[0]!.id === 'title' ? READY * FPS : 0) && s.spuds.every((o, i) => o.bot || s.skips[i])) {
         if (s.scene === 'ending') {
           s.phase = 'end'
           s.pt = 0
