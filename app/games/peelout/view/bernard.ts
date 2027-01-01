@@ -36,6 +36,8 @@ export interface Acting {
   talk?: number
   /** Without his hat */
   bald?: boolean
+  /** His own soufflé, on his own head */
+  pudding?: boolean
 }
 
 interface Bend { a: Vector3; b: Vector3; c: Vector3 }
@@ -57,6 +59,7 @@ export class Bernard extends Group {
   readonly head = new Group()
   readonly torso = new Group()
   readonly hat = new Group()
+  private pudding = new Group()
   private face = new Group()
   private eyes: { look: { value: Vector2 }; wide: { value: number } }
   private lids: Group[] = []
@@ -156,6 +159,20 @@ export class Bernard extends Group {
       v.z += .16 * Math.exp(-(v.x ** 2 * 9 + (v.y + .88) ** 2 * 16)) * (v.z > 0 ? 1 : 0) + .05 * Math.exp(-((Math.abs(v.x) - .36) ** 2 + (v.y + .02) ** 2) * 40) * (v.z > 0 ? 1 : 0)
     })
     put(this.face, skull, flesh)
+    const pie = mats.butter('#f0b860', { melt: .2 })
+    put(this.pudding, bend(new SphereGeometry(1.28, 56, 36, 0, Math.PI * 2, 0, Math.PI * .62), (v) => {
+      const a = Math.atan2(v.z, v.x), low = Math.max(0, -v.y)
+      v.y = v.y * .62 - low * (.35 + Math.sin(a * 5) * .34 + Math.sin(a * 9 + 1) * .2) + Math.sin(v.x * 4) * Math.cos(v.z * 5) * .05
+      v.y -= .22 * Math.exp(-(v.x ** 2 + v.z ** 2) * 2.5)
+    }), pie, 0, .74, -.1)
+    this.pudding.visible = false
+    this.face.add(this.pudding)
+    // Short hair at the back, up to the hat
+    put(this.face, bend(new SphereGeometry(1.035, 56, 30, Math.PI * .96, Math.PI * 1.08, Math.PI * .24, Math.PI * .42), (v) => {
+      v.x *= .98
+      v.y = v.y * 1.08 + Math.sin(v.x * 21) * .012
+      v.z *= .97
+    }), hair)
     const nose = put(this.face, bend(new SphereGeometry(.31, 48, 36), (v) => {
       const k = 1 + .25 * Math.exp(-((Math.abs(v.x) - .2) ** 2 + (v.y + .12) ** 2) * 60)
       v.x *= k * 1.06
@@ -356,6 +373,7 @@ export class Bernard extends Group {
     this.tilt.addScaledVector(this.tiltSpeed, dt)
     this.hat.rotation.set(this.tilt.y - .05, 0, this.tilt.x + .04)
     this.hat.visible = !act?.bald
+    this.pudding.visible = !!act?.pudding
 
     // Face
     const temper: Temper = act?.temper ?? (c.mode === 'lock' ? 'rage' : c.mode === 'sore' ? 'pain' : c.mode === 'lean' ? 'shock' : c.mode === 'search' ? 'hunt' : c.mode === 'turn' ? 'suspect' : c.mode === 'wipe' ? 'calm' : c.hum % 3 ? 'hum' : 'weep')

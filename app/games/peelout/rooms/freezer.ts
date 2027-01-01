@@ -15,7 +15,7 @@ export const freezer: Room = {
   id: 'freezer', scene: 'freezer', start: [[-23, 0, -1], [-23, 0, 1.2]], deep: -6, way: [1, 0], door: [24.8, 0, 0],
   fixed: [
     box('left', 'snow', -21, 0, 5, 9, -4, 0), box('right', 'ice', 15, 0, 11, 9, -4, 0),
-    box('tray', 'plate', -19.6, -5.6, 2.2, 1.4, 0, 1.6), round('tub', 'plate', 6.6, -5.8, 1.9, 0, 3), box('packet', 'plate', 14.4, 6.2, 2.2, 1.3, 0, 3.4), box('fish', 'plate', 18.8, -6, 2, 1.2, 0, 2.2),
+    box('tray', 'plate', -19.6, -5.6, 2.2, 1.4, 0, 1.6), round('tub', 'plate', 6.6, -5.8, 1.9, 0, 3), box('packet', 'plate', 13.2, -5.9, 2.2, 1.3, 0, 3.4), box('fish', 'plate', 18.8, -6, 2, 1.2, 0, 2.2),
     fence(0, -10, 28, .6), fence(0, 10, 28, .6), fence(-26.6, 0, .6, 10), box('frame', 'steel', 25.6, -6.4, .7, 3.6, 0, 9), box('frame', 'steel', 25.6, 6.4, .7, 3.6, 0, 9)
   ],
   checks: { 0: [-19, 0, 0], 1: [5.4, 0, 0], 2: [10, 0, 0], 3: [12, 0, 0] },

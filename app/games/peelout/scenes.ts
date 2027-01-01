@@ -21,7 +21,7 @@ export const SCENES: Record<SceneId, Shot[]> = {
     shot('kitchen', 4.5, 'N', 'One starred kitchen.'),
     shot('weeping', 5, 'N', 'One weeping giant.'),
     shot('bitter', 4.5, 'N', 'Two bitter potatoes.'),
-    shot('doors', 5, 'N', 'Four doors to the garden.'),
+    shot('doors', 5, 'N', 'Six rooms to the garden.'),
     shot('shadow', 4, 'N', 'Stay partners, until the exit.')
   ],
   sink: [

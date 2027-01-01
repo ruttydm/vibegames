@@ -1,4 +1,4 @@
-import { type Scene, BackSide, CircleGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, PointLight, SphereGeometry, SpotLight, TorusGeometry, Vector3, type Material, type Object3D } from 'three/webgpu';
+import { type Scene, BackSide, CircleGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, PointLight, RingGeometry, SphereGeometry, SpotLight, TorusGeometry, Vector3, type Material, type Object3D } from 'three/webgpu';
 import { float, mix, positionGeometry, smoothstep, time, uniform, uv, uniformArray, vec2, vec3 } from 'three/tsl'
 import { ink } from '../../spud/materials'
 import type { Puffs } from '../../spud/world'
@@ -198,9 +198,13 @@ function sink({ mats, puffs, act }: Tools): Dressing {
   group.add(water, hole)
   // Suds along the edges
   const suds = mats.once('suds', () => mats.foam()), rims = new Build()
-  for (let i = 0; i < 90; i++) {
-    const a = i * .618 * 30 % 30 - 15, way = i % 2 ? 1 : -1, back = i % 5 === 0
-    rims.ball(suds, back ? way * (14.4 - i % 3 * .5) : a, -1.05, back ? (i * 3.7 % 17) - 8.5 : way * (9 - i % 3 * .45), .5 + (i * 7 % 10) * .06, { s: [1, .75, 1] })
+  for (let i = 0; i < 46; i++) {
+    const a = i * .618 * 30 % 30 - 15, way = i % 2 ? 1 : -1, back = i % 5 === 0, x = back ? way * 14.2 : a, z = back ? (i * 3.7 % 17) - 8.5 : way * 8.9
+    // Heaps of small ones on a few big ones
+    for (let n = 0; n < 9; n++) {
+      const turn = n * 2.4 + i, r = Math.sqrt(n) * .34
+      rims.ball(suds, x + Math.cos(turn) * r * (back ? .6 : 1.3), -1.2 + .34 / (1 + r * r), z + Math.sin(turn) * r * (back ? 1.3 : .6), .58 - n * .035 + (i * 7 % 5) * .03)
+    }
   }
   group.add(rims.group())
   // The chain that opens the window, and the window
@@ -212,19 +216,6 @@ function sink({ mats, puffs, act }: Tools): Dressing {
   const hatch = solo(p.gloss('#3fbf5a'), slab(.4, 2.8, 3), 26.6, 1.4, 2), gate = new PointLight('#5aff8a', 0, 14, 1.6)
   gate.position.set(25, 1.8, 2)
   group.add(chain, hatch, gate)
-  // The order of the pumps hangs on the wall. Only the TV can read it.
-  const card = new Group(), dots: Mesh[] = []
-  card.add(built(c => c.box(p.plain('#fff6e0'), 0, 0, 0, 9.6, 4.2, .2, .1).box(p.gloss('#e2452b'), 0, 2.2, .05, 2.2, .7, .4, .12)))
-  for (let i = 0; i < 3; i++) {
-    const dot = solo(mats.plain('#ffffff', .6, .25), new CylinderGeometry(1.15, 1.15, .16, 40), (i - 1) * 2.95, -.15, .16)
-    dot.rotation.x = Math.PI / 2
-    dots.push(dot)
-    card.add(dot)
-  }
-  card.position.set(7.6, 11.2, -31.4)
-  card.scale.setScalar(1.35)
-  secret.push(card)
-  group.add(card)
   const all = movers((o, i) => {
     if (o.tag.startsWith('plate')) return built((c) => {
       c.lathe(p.porcelain, [[0, -.3], [.95, -.3], [1.05, -.24], [1.7, -.02], [1.66, .04], [1.05, -.06], [0, -.06]]).ring(p.gloss('#2f6f9a'), 0, .01, 0, 1.56, .035, { rx: Math.PI / 2, s: [1, 1, .5] })
@@ -253,13 +244,7 @@ function sink({ mats, puffs, act }: Tools): Dressing {
   let drip = 0
   return { group, hour: HOURS.noon, middle: 0, secret, update(frame, dt, t) {
     all.update(frame, dt)
-    const { n, step } = frame.b
-    dots.forEach((dot, i) => {
-      const tone = PUMP_INKS[PUMPS[n['card' + i] ?? 0]!]
-      ;(dot.material as MeshStandardNodeMaterial) = mats.once('dot' + tone, () => mats.plain(tone, .5, .35))
-      dot.scale.setScalar(step === 1 && n.right === i ? 1.12 + Math.sin(t * 5) * .1 : step > 1 || n.right! > i ? .62 : .9)
-    })
-    card.rotation.z = Math.sin(t * .9) * .015
+    const { n } = frame.b
     chain.rotation.z = Math.sin(t * 1.3) * .05 * (n.open ? 3 : 1)
     chain.position.y = 4.9 - (n.open ? .7 : 0)
     hatch.position.y += ((n.open ? 4.4 : 1.4) - hatch.position.y) * Math.min(1, dt * 5)
@@ -596,14 +581,14 @@ function stovetop({ mats, puffs, act }: Tools): Dressing {
     v.y = v.y * .85 * k + 1
   }), 13, 4.4, -26)
   group.add(b.group())
-  const glow = new PointLight('#ff6a24', 90, 30, 1.4), back = new PointLight('#ff8a3a', 400, 44, 1.5)
+  const glow = new PointLight('#ff9a58', 26, 30, 1.4), back = new PointLight('#ff9a58', 260, 44, 1.5)
   glow.position.set(0, -3.2, 2)
   back.position.set(-4, -7, -17)
   group.add(glow, back)
-  const gold = mats.butter('#ffd24a', { melt: 1 }), pools = DISHES.map(([x, z], i) => {
-    const pool = solo(gold, bend(new CircleGeometry(3.1, 72), (v) => {
+  const gold = mats.butter('#ffd24a', { melt: 1 }), liquid = mats.melted(), pools = DISHES.map(([x, z], i) => {
+    const pool = solo(liquid, bend(new RingGeometry(.01, 3.1, 96, 14), (v) => {
       const a = Math.atan2(v.y, v.x), r = Math.hypot(v.x, v.y), k = 1 + Math.sin(a * 3 + i) * .09 + Math.sin(a * 7 + i * 2) * .05
-      v.set(v.x * k, v.y * k, .1 * (1 - (r / 3.1) ** 4))
+      v.set(v.x * k, v.y * k, .2 * Math.sqrt(Math.max(0, 1 - (r / 3.1) ** 6)))
     }), x, .01, z)
     pool.rotation.x = -Math.PI / 2
     pool.castShadow = false
@@ -633,8 +618,8 @@ function stovetop({ mats, puffs, act }: Tools): Dressing {
       pool.scale.setScalar(Math.max(.001, pool.scale.x + (to - pool.scale.x) * Math.min(1, dt * 7)))
       pool.visible = pool.scale.x > .01
     })
-    glow.intensity = 130 + Math.sin(t * 8) * 10 + Math.sin(t * 13) * 6
-    back.intensity = 420 + Math.sin(t * 11) * 40
+    glow.intensity = 10 + Math.sin(t * 8) * 1.5 + Math.sin(t * 13)
+    back.intensity = 260 + Math.sin(t * 11) * 30
     if (Math.random() < .4) puffs.puff({ at: [-22 + Math.random() * 44, 0, -11], go: [0, 3, 0], spread: .5, count: 1, size: [.8, 3], life: [.9, 1.8], tone: '#8a7a88', hot: '#ff7a2a', glow: 3, alpha: .3, lift: 2 })
   } }
 }

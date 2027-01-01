@@ -127,7 +127,8 @@ export class Director {
       low = Math.min(low, o.y)
       high = Math.max(high, o.y)
     }
-    const looking = !['off', 'busy'].includes(c.mode), k = this.cut ? 1 : 1 - Math.exp(-2.4 * dt)
+    // A second before he turns round the TV already shows him
+    const looking = !['off', 'busy'].includes(c.mode) || (c.mode === 'busy' && c.t > c.long - 60), k = this.cut ? 1 : 1 - Math.exp(-2.4 * dt)
     if (looking && !closed) {
       const reach = c.hit.kind && c.hit.kind !== 'cloth' ? c.hit.x : c.gx
       left = Math.min(left, Math.max(reach, left - 8))
@@ -143,8 +144,8 @@ export class Director {
     const { eye: e, face } = this
     if (closed) {
       // From above and in front, into the round room
-      e.at.set(this.x * .45, 16.5 + this.y * .4, 17.5 + this.z * .2)
-      e.to.set(this.x * .55, .6 + this.y * .6, this.z * .45 - .4)
+      e.at.set(this.x * .2, 16.5 + this.y * .4, 16.5 + this.z * .15)
+      e.to.set(this.x * .22, 1 + this.y * .5, this.z * .2 - .6)
       e.lens = 44
       return e
     }

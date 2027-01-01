@@ -248,6 +248,7 @@ function draw(now: number) {
   view.roll = scene?.roll ?? 0
   if (!scene) {
     view.cook.acting = undefined
+    view.props = {}
     for (const o of view.heroes) o.part = undefined
   }
   if (again) {

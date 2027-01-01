@@ -156,10 +156,13 @@ export function kitchen(scene: Scene, mats: Mats, hour: Hour, sun: DirectionalLi
   const fill = new HemisphereLight(hour.fillSky, hour.fillGround, hour.fill)
   room.add(fill)
   const step = reach * 2 / 2048 * 8
+  /** In the garden the low sun is behind whoever watches */
+  const outside = new Vector3(.62, .4, .68).normalize()
   const follow = (to: number) => {
     // In steps, or the edges of the shadows crawl
     sun.target.position.set(Math.round(to / step) * step, 0, -2)
-    sun.position.copy(from).multiplyScalar(70).add(sun.target.position)
+    sun.color.set(to > 200 ? '#ffdca8' : hour.sun)
+    sun.position.copy(to > 200 ? outside : from).multiplyScalar(70).add(sun.target.position)
     sun.target.updateMatrixWorld()
   }
   follow(middle)

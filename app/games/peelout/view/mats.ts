@@ -142,6 +142,12 @@ export class Mats {
     m.normalNode = relief(f(b.a.mul(num(.004 * brush)).add(a.r.mul(.02)))) as never
     return this.finish(m, mix(ink(tone), ink(new Color(tone).multiplyScalar(.55).lerp(new Color('#6a4a2a'), .25)), smudge.mul(stains).mul(1.2)).mul(b.a.mul(.14).add(.93)))
   }
+  /** The gold of the sticker. It shines a little by itself, so it is gold in every light and from every side. */
+  gilt() {
+    const m = new MeshPhysicalNodeMaterial({ metalness: .85, clearcoat: 1, clearcoatRoughness: .06 }), rim = f(normalView.dot(positionViewDirection).abs().oneMinus().pow(2))
+    m.roughnessNode = float(.2) as never
+    return this.finish(m, ink('#ffbe1e'), ink('#ffae0a').mul(rim.mul(.5).add(.3)))
+  }
   /** Oiled staves. The grain runs along x or z; `board` is the width of one. */
   timber(tone: ColorRepresentation, { along = 'x' as 'x' | 'y' | 'z', board = 0, long = 14, gloss = .42, worn = .25 } = {}) {
     const m = new MeshStandardNodeMaterial(), g = positionGeometry
@@ -216,6 +222,13 @@ export class Mats {
     m.normalNode = relief(f(a.r.mul(.09).add(b.a.mul(.01)).sub(hole.mul(.12)))) as never
     return this.finish(m, mix(ink(tone), ink(new Color(tone).multiplyScalar(.55).lerp(new Color('#d07a10'), .4)), hole.mul(.75)).mul(a.r.mul(.16).add(.92)), ink(new Color(tone).lerp(new Color('#ff9a2a'), .5)).mul(rim.mul(.22).add(.07)))
   }
+  /** Butter that has run out: a skin of gold over the glass */
+  melted() {
+    const m = new MeshPhysicalNodeMaterial({ clearcoat: .3, clearcoatRoughness: .05, roughness: .4, specularIntensity: .35 }), p = v2(positionWorld.xz), a = this.noise(p.mul(.05).add(time.mul(.01))), b = this.noise(p.mul(.11).sub(time.mul(.013)))
+    const rim = f(normalView.dot(positionViewDirection).abs().oneMinus().pow(2))
+    m.normalNode = relief(f(a.r.mul(.5).add(b.r.mul(.22)))) as never
+    return this.finish(m, mix(ink('#6a3c00'), ink('#a06400'), smoothstep(.3, .62, a.r.mul(.7).add(b.r.mul(.4)))), ink('#ffc010').mul(rim.mul(.4).add(.22)))
+  }
   /** Black glass over the hot plates; `cells` gives the light of each place. */
   hob(cells: (p: V2) => V3) {
     const m = new MeshPhysicalNodeMaterial({ clearcoat: 1, clearcoatRoughness: .02 }), a = this.noise(positionGeometry.xz.mul(.04)), b = this.noise(positionGeometry.xz.mul(.3))
@@ -244,10 +257,10 @@ export class Mats {
   }
   /** Suds you can stand on */
   foam(tone: ColorRepresentation = '#f4fbff') {
-    const m = new MeshPhysicalNodeMaterial({ roughness: .35, clearcoat: 1, clearcoatRoughness: .1, iridescence: 1, iridescenceIOR: 1.25 }), a = this.noise(this.skew(.17)), b = this.noise(this.skew(.4)), rim = f(normalView.dot(positionViewDirection).abs().oneMinus().pow(2))
-    const film = vec3(f(rim.mul(7).add(a.r.mul(5)).sin()), f(rim.mul(7).add(a.r.mul(5)).add(2.1).sin()), f(rim.mul(7).add(a.r.mul(5)).add(4.2).sin())).mul(.12).add(.9) as never
-    m.normalNode = relief(f(smoothstep(.7, .1, a.b).mul(.3).add(smoothstep(.7, .1, b.b).mul(.1)))) as never
-    return this.finish(m, ink(tone).mul(film).mul(smoothstep(.0, .6, a.b).oneMinus().mul(.25).add(.8)), ink(tone).mul(.1))
+    const m = new MeshPhysicalNodeMaterial({ roughness: .8, clearcoat: .35, clearcoatRoughness: .3, sheen: 1, sheenRoughness: .6, sheenColor: new Color('#dff4ff') }), a = this.noise(this.skew(.17)), b = this.noise(this.skew(.4)), rim = f(normalView.dot(positionViewDirection).abs().oneMinus().pow(2))
+    const film = vec3(f(rim.mul(7).add(a.r.mul(5)).sin()), f(rim.mul(7).add(a.r.mul(5)).add(2.1).sin()), f(rim.mul(7).add(a.r.mul(5)).add(4.2).sin())).mul(.05).add(.96) as never
+    m.normalNode = relief(f(smoothstep(.7, .1, a.b).mul(.06).add(smoothstep(.7, .1, b.b).mul(.05)))) as never
+    return this.finish(m, ink(tone).mul(film).mul(smoothstep(.0, .6, a.b).oneMinus().mul(.1).add(.92)), ink(tone).mul(.2))
   }
   /** One bubble: only its rim and two lights */
   bubble() {

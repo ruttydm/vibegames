@@ -9,6 +9,7 @@ import { ROOMS } from '../rooms'
 import { Bernard, gazeShaft } from './bernard'
 import { Build } from './build'
 import { aim, Chase, Director, type Eye } from './camera'
+import { critic, garden, GARDEN } from './garden'
 import { glimmer, kitchen, type Kitchen } from './kitchen'
 import { Mats } from './mats'
 import { dress, type Dressing } from './sets'
@@ -42,6 +43,10 @@ export class PeelView {
   private mats = new Mats(this.base)
   private sun = new DirectionalLight('#fff', 1)
   private set?: Dressing
+  /** Only in the last act: where the story ends, and who decides about the restaurant */
+  private end?: { garden: Group; critic: ReturnType<typeof critic> }
+  /** What a story shot puts in the picture: the sticker in somebody's hands or somewhere, the garden, the critic (seconds since the page came up) */
+  props: { gold?: 0 | 1 | Vector3; garden?: boolean; critic?: number } = {}
   private around?: Kitchen
   private act = -1
   private gaze
@@ -81,7 +86,7 @@ export class PeelView {
     rod.scale.set(4, 1, 1)
     ring.position.x = .7
     this.pin.add(rod, ring)
-    this.crumbs = new InstancedMesh(new IcosahedronGeometry(.14, 1), base.plain('#d9a860', .9), 40)
+    this.crumbs = new InstancedMesh(new IcosahedronGeometry(.14, 2), base.plain('#d9a860', .9), 40)
     this.dots = new InstancedMesh(new SphereGeometry(.13, 14, 10), base.glow('#ffe9b0', 1.7), 40)
     this.tears = new InstancedMesh(new SphereGeometry(.2, 12, 10), base.glass('#bfe6ff', { thick: .5 }), 24)
     this.land = new Group()
@@ -179,6 +184,14 @@ export class PeelView {
       this.scene.fogNode = null
       set.closed?.(this.scene)
     }
+    if (this.end) this.scene.remove(this.end.garden, this.end.critic.group)
+    this.end = undefined
+    if (w.act === 5) {
+      this.end = { garden: garden(this.mats), critic: critic(this.mats) }
+      this.end.critic.group.position.set(-1.5, 10.2, 1)
+      this.end.critic.group.rotation.set(-.12, .22, .04)
+      this.scene.add(this.end.garden, this.end.critic.group)
+    }
     if (this.stage) {
       Object.assign(this.stage.look, LOOK, { exposure: 1, rays: 0 }, this.around?.look)
       this.reflect()
@@ -243,7 +256,24 @@ export class PeelView {
     }
     this.things(a, b, k, dt)
     this.mark(c, gazing && !closed, dt)
-    if (this.around) this.around.follow((b.spuds[0].x + b.spuds[1].x) / 2)
+    const { props, end } = this
+    if (props.gold !== undefined) {
+      this.gold.visible = true
+      if (props.gold instanceof Vector3) this.gold.position.copy(props.gold)
+      else {
+        const h = heroes[props.gold]
+        this.gold.position.copy(h.grip).y += .36
+        this.gold.rotation.set(0, h.rotation.y, Math.sin(this.time * 3) * .05)
+      }
+      this.gold.scale.setScalar(1.05)
+    }
+    if (this.stage) this.stage.look.exposure = (this.around?.look.exposure ?? 1) * (props.garden ? 1.12 : 1)
+    if (end) {
+      end.garden.visible = !!props.garden
+      end.critic.group.visible = props.critic !== undefined
+      if (props.critic !== undefined) end.critic.write(props.critic)
+    }
+    if (this.around) this.around.follow(props.garden ? GARDEN.x : (b.spuds[0].x + b.spuds[1].x) / 2)
 
     // The camera
     const mine = b.spuds[team as 0 | 1], hero = heroes[team as 0 | 1]
@@ -315,7 +345,7 @@ export class PeelView {
       if (it.off) return
       if (it.kind === 'crumb') {
         const [x, y, z] = spot(it, i)
-        if (crumbs < 40) this.crumbs.setMatrixAt(crumbs++, m.compose(new Vector3(x, y, z), q.setFromAxisAngle(new Vector3(.5, .7, .5).normalize(), x * 3 + z * 2 + i), new Vector3(size, size * .8, size * 1.1)))
+        if (crumbs < 40 && b.phase !== 'scene') this.crumbs.setMatrixAt(crumbs++, m.compose(new Vector3(x, y, z), q.setFromAxisAngle(new Vector3(.5, .7, .5).normalize(), x * 3 + z * 2 + i), new Vector3(size, size * .8, size * 1.1)))
       } else if (it.kind === 'pea') {
         const pea = this.peas[peas] ??= this.add(new Mesh(new SphereGeometry(.72, 32, 24), this.base.once('pea', () => this.base.gloss('#62c23c', { rough: .22 }))))
         const [x, y, z] = spot(it, i)

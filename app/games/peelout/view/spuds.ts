@@ -20,7 +20,10 @@ const put = (to: Object3D, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0) 
 }
 
 /** What a story scene wants of a potato */
-export interface Part { mood?: Mood; pose?: Pose; gaze?: [number, number]; talk?: number; speed?: number; lean?: number }
+export interface Part { mood?: Mood; pose?: Pose; gaze?: [number, number]; talk?: number; speed?: number; lean?: number
+  /** Somewhere else than in the rules, and the way it faces */
+  at?: [x: number, y: number, z: number, way: number]
+}
 
 /** One of the two heroes: the kit's potato in costume, moved by the engine's numbers. */
 export class Hero extends Group {
@@ -80,7 +83,7 @@ export class Hero extends Group {
       bend(ring, (v) => {
         const a = Math.atan2(v.z, v.x), t = v.y + .5, wave = Math.sin(a * many)
         const out = .62 + (r - .62) * t
-        v.set(Math.cos(a) * out, wave * tall * t * .55 + t * .1, Math.sin(a) * out * .95)
+        v.set(Math.cos(a) * out, wave * tall * t * .55 + t * t * .3, Math.sin(a) * out * .95)
       })
       put(body, ring, paper, 0, y, .01)
     }
@@ -160,11 +163,13 @@ export class Hero extends Group {
   update(dt: number, a: Spud, b: Spud, k: number, off: readonly [number, number, number], { face, scared = 0, pushing = false, heavy = false, mood, friend }: { face?: [number, number, number]; scared?: number; pushing?: boolean; heavy?: boolean; mood?: Mood; friend?: Spud } = {}) {
     const far = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) > 3, from = far ? b : a
     this.position.set(lerp(from.x, b.x, k) + off[0], lerp(from.y, b.y, k) + off[1], lerp(from.z, b.z, k) + off[2])
-    this.visible = !b.gone
+    this.visible = !b.gone || !!this.part?.at
+    if (this.part?.at) this.position.fromArray(this.part.at)
     const { potato } = this, still = b.still > 8, speed = Math.sqrt(b.vx * b.vx + b.vz * b.vz), ground = b.on >= 0 || b.held
     const want = Math.atan2(b.fx, b.fz), before = this.heading
     this.heading = before + Math.atan2(Math.sin(want - before), Math.cos(want - before)) * (1 - Math.exp(-(b.roll ? 40 : 18) * dt))
     this.turned = damp(this.turned, clamp(Math.atan2(Math.sin(this.heading - before), Math.cos(this.heading - before)) / Math.max(dt, .004) * .16, -1, 1), 12, dt)
+    if (this.part?.at) this.heading = this.part.at[3]
     this.rotation.y = this.heading
 
     // Rolling up: the potato turns over its own middle
@@ -231,7 +236,7 @@ export class Hero extends Group {
 
 /** The gold: a fat coin with a paper edge and the letter it is all about */
 export function sticker(mats: Mats) {
-  const o = new Group(), gold = mats.once('gold', () => mats.steel('#ffc62e', { rough: .1, stain: .05, brush: .3 })), deep = mats.once('gold-deep', () => mats.steel('#e8902a', { rough: .22 }))
+  const o = new Group(), gold = mats.once('gold', () => mats.gilt()), deep = mats.once('gold-letter', () => mats.gloss('#b8261a', { rough: .2 }))
   const edge = bend(new CylinderGeometry(.5, .5, .1, 192, 1), (v) => {
     const a = Math.atan2(v.z, v.x), r = Math.hypot(v.x, v.z)
     if (r > .4) {
@@ -248,6 +253,7 @@ export function sticker(mats: Mats) {
     a.position.z = way * .085
     a.rotation.y = way < 0 ? Math.PI : 0
     for (const side of [-1, 1]) put(a, new BoxGeometry(.075, .42, .03), deep, side * .088, .01, 0).rotation.z = side * .38
+    put(a, new BoxGeometry(.11, .06, .03), deep, 0, .185, 0)
     put(a, new BoxGeometry(.2, .06, .03), deep, 0, -.055, 0)
     o.add(a)
   }
