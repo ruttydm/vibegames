@@ -246,6 +246,29 @@ const games: Game[] = [
     company: 'Solo, one against one, or in two teams'
   },
   {
+    slug: 'poker',
+    title: 'Matchstick Poker',
+    label: 'Poker',
+    tagline: 'Every kind of poker, for matches',
+    description: 'A classic poker table where you play for matches, never for money. Choose from twenty-one games: hold’em, Omaha, stud, draw, and oddities like Razz and Badugi. Or let the dealer pick. Play with friends around a TV, online, or against computer players who know how to bluff.',
+    thumbnail: '/games/poker/thumbnail.svg',
+    categories: ['cards', 'classic', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / F, C, R', action: 'Fold, check or call, bet or raise' },
+      { key: 'Slider / ↑ ↓', action: 'Choose how many matches you raise' },
+      { key: 'Tap a card / 1–5', action: 'Pick the cards to change or throw away' },
+      { key: 'TV or laptop', action: 'Shows the table, the pot and who wins' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the table' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 8,
+    ground: '#0f7a46',
+    on: 'paper',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or in one room'
+  },
+  {
     slug: 'party',
     title: 'Midnight Fever',
     label: 'Midnight Fever',
@@ -273,6 +296,7 @@ const categories: Category[] = [
   { slug: 'shooter', name: 'Shooter', icon: 'mdi:target' },
   { slug: 'classic', name: 'Classic', icon: 'mdi:gamepad-classic' },
   { slug: 'strategy', name: 'Strategy', icon: 'mdi:chess-knight' },
+  { slug: 'cards', name: 'Cards', icon: 'mdi:cards-playing' },
   { slug: 'quiz', name: 'Quiz', icon: 'mdi:lightbulb-on' },
   { slug: 'party', name: 'Party', icon: 'mdi:party-popper' },
   { slug: 'simulation', name: 'Simulation', icon: 'mdi:dna' }

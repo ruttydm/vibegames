@@ -31,7 +31,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/auldlangsea/` - Auld Lang Sea (poker for islands): `engine.ts` holds the rules, `captains.ts` the computer captains, `cards.ts` the poker hands, `chart.ts` the map; `SeaHelm.vue` is the phone, `server/routes/sea.ts` the room. The server runs the game because the cards are secret: never send one captain's hand to another
 - `app/games/brightspark/` - Bright Spark (the IQ test): `engine.ts` holds the rules; `patterns.ts`, `numbers.ts`, `space.ts`, `memory.ts`, `words.ts` and `knowledge.ts` write the questions; `SparkFigure.vue` and `SparkTile.vue` draw them. The server keeps `answer` and `why` until the reveal. A new fact or word puzzle goes in the lists, one right answer and no second one you could defend
 - `app/games/onemorerule/` - One More Rule (chess that keeps adding rules): `rules.ts` holds the cards and the order they come in, `moves.ts` the board under any set of laws, `engine.ts` the match, `bot.ts` the computer, which forgets rules too. A new rule needs a card, a law in `lawsOf()` and a sentence in `why()`. Every rule is shown one round before it starts, so nobody loses a king to a surprise
-- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, One More Rule): TV, seats, tickets to come back, who leads
+- `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
+- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, One More Rule, Matchstick Poker): TV, seats, tickets to come back, who leads
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
@@ -75,7 +76,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Mud & Crowns, Auld Lang Sea, Bright Spark and One More Rule also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Mud & Crowns, Auld Lang Sea, Bright Spark, One More Rule and Matchstick Poker also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.
