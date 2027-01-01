@@ -137,7 +137,7 @@ export interface Site {
   idea?: number
 }
 export const SITES: Site[] = [
-  { name: 'Factory', about: 'More supplies every second.', cost: 60 },
+  { name: 'Factory', about: 'More supplies every second. Each next one adds less.', cost: 60 },
   { name: 'Station', about: 'New men get off the train here, not at headquarters, and they come sooner.', cost: 60 },
   { name: 'Barracks', about: 'Three more squads for every step, more in training at once, and more volunteers.', cost: 60 },
   { name: 'Hospital', about: 'Squads in a trench slowly get their wounded back.', cost: 60 },
@@ -150,6 +150,14 @@ export const STEP_COST = [1, 1.8, 3, 5, 8], STEP_TIME = [80, 110, 140, 180, 220]
 /** What a factory makes in a second, by its steps */
 export const MAKES = [0, 1.8, 4.2, 7.2, 11, 16]
 export const BUNKS = 3
+/** There are only so many builders, and so many hands for the factories. Every next building of a kind costs half as much again, and all factories together never make more than this. */
+export const CREWS = 2, NEXT_ONE = 0.5, HANDS = 36
+/** Nobody at home wants to lose, and friends overseas lend a hand: whoever makes less gets this part of the difference. */
+export const LOAN = 0.4
+/** The closer to home, the harder men fight: so much better with their backs to their own headquarters. Only an attack with everything at once breaks that. */
+export const GRIT = 2
+/** But once the front breaks, it runs: with everything in one plan, every place past the middle makes the next attack this much stronger, and theirs weaker. */
+export const RUN = 1
 
 /** Squads on one side at most: without barracks, and with all the barracks in the world */
 export const MOST = 26, CROWD = 70
@@ -157,10 +165,12 @@ export const MOST = 26, CROWD = 70
 export const QUEUE = 4
 export const PURSE = 200
 /** What a side earns in a second: to start with, more every month, and for every place it holds. */
-export const PAY = 8.5, PAY_MONTH = 0.17, PAY_PLACE = 0.03
+export const PAY = 8.5, PAY_MONTH = 0.3, PAY_PLACE = 0.03
 
 /** A side with fewer squads than this gets a squad of riflemen for free, this many ticks apart. It takes longer as the army loses heart. */
 export const THIN = 9, CALL_UP = 45
+/** Until the last years nobody is left with less than this part of what they face: at home they send whoever can hold a rifle. */
+export const EVEN = 0.6
 
 /** Heart: only men and trenches lost take it away, never time. An army without it fights badly, but it fights on. */
 export const WILL = 100, WILL_MAN = 0.045, WILL_LOST = 4, WILL_TOOK = 3, WILL_TRUCE = 5

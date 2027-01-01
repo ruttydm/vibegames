@@ -5,7 +5,7 @@ import { HIGHEST, IDEAS } from './rules'
 import type { town } from './town'
 
 /** The town behind the front: seven kinds of buildings, a new one or a bigger one. */
-defineProps<{ list: ReturnType<typeof town>; side: number; money: number; here: boolean; earns: number; waits: boolean }>()
+defineProps<{ list: ReturnType<typeof town>; side: number; money: number; here: boolean; earns: number; loan: number; crews: number; waits: boolean }>()
 const emit = defineEmits<{ close: []; build: [slot: number, kind: number] }>()
 </script>
 
@@ -13,7 +13,7 @@ const emit = defineEmits<{ close: []; build: [slot: number, kind: number] }>()
   <section class="shelf panel town" aria-label="Build">
     <header>
       <h2>Build</h2>
-      <p>{{ here ? 'A new one goes on the place you picked.' : 'Tap a place behind your front to pick where.' }} {{ waits ? 'The war waits.' : 'The war goes on.' }}</p>
+      <p>{{ !crews ? 'Both building crews are busy.' : here ? 'A new one goes on the place you picked.' : 'Tap a place behind your front to pick where.' }} {{ waits ? 'The war waits.' : 'The war goes on.' }}</p>
       <button class="push" aria-label="Close the build list" @click="emit('close')"><img :src="icon('close')" alt="" width="36" height="36"></button>
     </header>
     <ul>
@@ -22,13 +22,13 @@ const emit = defineEmits<{ close: []; build: [slot: number, kind: number] }>()
         <div class="what">
           <h3>{{ b.name }} <small v-if="b.count">×{{ b.count }}</small></h3>
           <p>{{ b.about }}</p>
-          <p v-if="b.kind === 0 && earns" class="earns">+{{ earns.toFixed(1) }} every second</p>
+          <p v-if="b.kind === 0 && (earns || loan)" class="earns">+{{ earns.toFixed(1) }} every second<template v-if="loan >= 0.05">, and +{{ loan.toFixed(1) }} from friends overseas</template></p>
         </div>
         <p v-if="b.locked" class="locked"><img :src="icon('lock')" alt="" width="18" height="18"> First invent {{ IDEAS[b.idea!]!.name.toLowerCase() }}</p>
         <div v-else class="deals">
-          <button class="push gold" :disabled="b.place < 0 || money < b.cost" :aria-label="`New ${b.name.toLowerCase()} for ${b.cost}`" @click="emit('build', b.place, b.kind)">{{ b.place < 0 ? 'No room' : 'New' }} <b v-if="b.place >= 0">{{ b.cost }}</b></button>
-          <button v-if="b.count" class="push" :disabled="b.better < 0 || money < b.upCost" :aria-label="b.better < 0 ? 'Nothing to make bigger' : `Make one bigger, to level ${b.next}, for ${b.upCost}`" @click="emit('build', b.better, b.kind)">
-            <template v-if="b.better >= 0">Level {{ b.next }} <b>{{ b.upCost }}</b></template>
+          <button class="push gold" :disabled="!crews || b.place < 0 || money < b.cost" :aria-label="`New ${b.name.toLowerCase()} for ${b.cost}`" @click="emit('build', b.place, b.kind)">{{ b.place < 0 ? 'No room' : 'New' }} <b v-if="b.place >= 0">{{ b.cost }}</b><i v-if="b.gain">+{{ b.gain.toFixed(1) }}</i></button>
+          <button v-if="b.count" class="push" :disabled="!crews || b.better < 0 || money < b.upCost" :aria-label="b.better < 0 ? 'Nothing to make bigger' : `Make one bigger, to level ${b.next}, for ${b.upCost}`" @click="emit('build', b.better, b.kind)">
+            <template v-if="b.better >= 0">Level {{ b.next }} <b>{{ b.upCost }}</b><i v-if="b.upGain">+{{ b.upGain.toFixed(1) }}</i></template>
             <template v-else>{{ b.busy ? 'Busy' : 'Done' }}</template>
           </button>
           <span class="pips" role="img" :aria-label="`${b.steps} levels in all`"><i v-for="n in Math.min(b.steps, HIGHEST * 3)" :key="n" /></span>
@@ -90,6 +90,10 @@ small {
 }
 .push:not(.gold):enabled b {
   color: var(--px-gold);
+}
+.push i {
+  margin-left: 6px;
+  font-style: normal;
 }
 .pips {
   display: flex;

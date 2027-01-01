@@ -73,9 +73,9 @@ function read() {
     guns: GUNS.filter(({ id }) => POWERS[id]!.idea === undefined || army.ideas[POWERS[id]!.idea!]).map(g => ({ ...g, cost: POWERS[g.id]!.cost, wait: Math.min(1, player.wait[g.id]! / w.powerWait(side, g.id)), at: at(g.id), can: w.canFire(side, g.id, at(g.id)) })),
     spade, canDig, digCost: spade >= 0 ? w.digCost(spade) : 0, deeper: spade >= 0 && (w.trenches[spade]?.level ?? 0) > 0,
     wireAt, canWire: w.canWire(side, wireAt), knowsWire: army.ideas[WIRE]!, aim, front,
-    site: site && { slot, kind: site.kind, next: site.level + 1, cost: w.siteCost(slot, site.kind), can: w.canBuild(side, slot, site.kind), busy: site.work > 0 },
+    site: site && { slot, kind: site.kind, next: site.level + 1, cost: w.siteCost(side, slot, site.kind), can: w.canBuild(side, slot, site.kind) && w.builders(side) > 0, busy: site.work > 0 },
     // Only worked out while the list is open
-    town: shelf.value === 'town' ? town(w, side, slot) : undefined, earns: w.makes(side) / w.crew(side), free: slot >= 0 && !w.sites[slot] && w.hasPlace(side, slot), going: w.sites.filter(s => s?.side === side && s.work).length,
+    town: shelf.value === 'town' ? town(w, side, slot) : undefined, earns: w.makes(side) / w.crew(side), loan: w.loan(side) / w.crew(side), crews: w.builders(side), free: slot >= 0 && !w.sites[slot] && w.hasPlace(side, slot), going: w.sites.filter(s => s?.side === side && s.work).length,
     canLeave: front !== w.home(side),
     idea: army.idea, ideaDone: army.idea < 0 ? 0 : Math.max(0, 1 - army.left / w.ideaTime(side, army.idea)),
     ideas: IDEAS.map((idea, id) => ({ id, ...idea, cost: w.ideaCost(side, id), known: army.ideas[id]!, now: w.month() >= idea.from, blocked: idea.after !== undefined && !army.ideas[idea.after] ? IDEAS[idea.after]!.name : '', theirs: w.armies[1 - side]!.ideas[id]! })),
@@ -556,7 +556,7 @@ const ink = (i: number) => COATS[sides(Math.max(total.value, open.value ? setup.
       <p v-if="chosen >= 0 && desk?.about && phase === 'play' && !shelf" class="about tile">{{ desk.about }}</p>
       <BattleNotes v-if="!tv && phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="false" :open="!!open" :alone="!online" gone="" yours="The computer led your men while you were away. They’re yours again." @next="joinPublic()" />
       <TopIdeas v-if="shelf === 'ideas' && desk" :ideas="desk.ideas" :busy="desk.idea" :done="desk.ideaDone" :money="desk.money" :waits="!online" @close="shelf = ''" @invent="invent" />
-      <TopTown v-if="shelf === 'town' && desk?.town" :list="desk.town" :side="mySide" :money="desk.money" :here="desk.free" :earns="desk.earns" :waits="!online" @close="shelf = ''" @build="raise" />
+      <TopTown v-if="shelf === 'town' && desk?.town" :list="desk.town" :side="mySide" :money="desk.money" :here="desk.free" :earns="desk.earns" :loan="desk.loan" :crews="desk.crews" :waits="!online" @close="shelf = ''" @build="raise" />
     </div>
 
     <div v-if="!tv && desk" class="desk">
