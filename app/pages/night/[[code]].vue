@@ -8,7 +8,7 @@ const { copied, invite } = useInvite()
 const { roomy, open } = useBigScreen()
 const name = ref('')
 const inside = computed(() => !!night.value && (!code.value || night.value.code === code.value))
-const game = computed(() => useGames().getGameBySlug(night.value?.game ?? ''))
+const { game, title, thumbnail, news } = useWinner()
 const host = ref('')
 
 usePageTheme('sulphur')
@@ -70,10 +70,10 @@ const share = () => invite('Join our game night', `${location.origin}/night/${ni
         <NightVote />
       </section>
       <section v-else class="now">
-        <img :src="game?.thumbnail" alt="" width="320" height="180">
+        <img :src="thumbnail" alt="" width="320" height="180">
         <div>
-          <h1>{{ game?.title }}</h1>
-          <p role="status">{{ night.phase === 'next' ? 'This one won. Get ready…' : night.room ? 'This game is on.' : game?.sharedScreen ? 'Playing on the TV. Put your phone down — or vote for the next game when you’re ready.' : 'Opening the room…' }}</p>
+          <h1>{{ title }}</h1>
+          <p role="status">{{ night.phase === 'next' ? news : night.room ? 'This game is on.' : game?.sharedScreen ? 'Playing on the TV. Put your phone down — or vote for the next game when you’re ready.' : 'Opening the room…' }}</p>
           <Button v-if="night.phase === 'play' && night.room" size="lg" icon="mdi:play" @click="visit">Join in</Button>
           <NightNext big />
         </div>
