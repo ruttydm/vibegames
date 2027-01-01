@@ -313,7 +313,7 @@ function watchRoom(peer: Peer, slug: string, code: unknown, seed: unknown, at: u
   if (round && way) replay(peer, round, { team: 0, key: '' }, way)
 }
 
-export default defineWebSocketHandler({
+export default defineRooms({
   close: leave,
   error: leave,
   message(peer, message) {

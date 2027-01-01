@@ -80,7 +80,7 @@ function enter(peer: Peer, data: Record<string, unknown>) {
   publish(room)
 }
 
-export default defineWebSocketHandler({
+export default defineRooms({
   close: peer => drop(peer),
   error: peer => drop(peer),
   message(peer, message) {

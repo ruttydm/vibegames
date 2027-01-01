@@ -154,9 +154,7 @@ const { met } = useRatings()
 function connect(create: boolean) {
   if (socket) return
   error.value = ''
-  const ws = (socket = new WebSocket(
-    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/colony'
-  ))
+  const ws = (socket = new WebSocket(socketUrl('/colony')))
   ws.onopen = () =>
     ws.send(JSON.stringify(create ? { create: true, tv } : { join: join.value.trim().toUpperCase() }))
   ws.onmessage = (e) => {

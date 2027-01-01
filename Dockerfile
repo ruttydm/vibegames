@@ -39,6 +39,7 @@ USER node
 # Which commit this is; star ratings remember it. Last, so it costs no other layer.
 ARG VERSION=dev
 ENV VERSION=$VERSION
+ENV NUXT_PUBLIC_VERSION=$VERSION
 
 # Start the server
 CMD ["node", ".output/server/index.mjs"]

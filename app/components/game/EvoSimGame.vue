@@ -431,9 +431,7 @@ const { met } = useRatings()
 function connect(create?: 'Arena' | 'Sandbox') {
   if (socket) return
   connecting.value = true
-  const ws = (socket = new WebSocket(
-    (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + window.location.host + '/evoroom'
-  ))
+  const ws = (socket = new WebSocket(socketUrl('/evoroom')))
   ws.onopen = () =>
     ws.send(JSON.stringify({ create, tv, join: room.value.trim().toUpperCase(), dna: design.value }))
   ws.onmessage = (e) => {

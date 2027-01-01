@@ -34,7 +34,7 @@ function leave(peer: Peer) {
   else rooms.delete(room.code)
 }
 
-export default defineWebSocketHandler({
+export default defineRooms({
   close: leave,
   error: leave,
   message(peer, message) {

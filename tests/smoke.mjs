@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import { once, on } from 'node:events'
 
 const base = new URL(process.argv[2])
-const endpoint = new URL('/_party', base)
+// Also for one copy of the site, as in https://…/_v/b
+const at = path => new URL(base.pathname.replace(/\/$/, '') + path, base)
+const endpoint = at('/_party')
 endpoint.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
 // Long enough for a run against production from the other side of an ocean.
 const signal = AbortSignal.timeout(90000)
 
 async function get(path) {
-  const response = await fetch(new URL(path, base), { signal })
+  const response = await fetch(at(path), { signal })
   assert.equal(response.status, 200, path)
   return response.text()
 }
@@ -30,7 +32,7 @@ assert.ok(picker.includes('/games/party/thumbnail.svg'))
 assert.match(await get('/night'), /game night/i)
 
 // Star ratings. Only a server with the test database gets a real one; anywhere else we look and send things it must refuse.
-const rate = (body, type = 'application/json') => fetch(new URL('/api/rating', base), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })
+const rate = (body, type = 'application/json') => fetch(at('/api/rating'), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })
 const stars = { game: 'snake', player: crypto.randomUUID(), stars: 4, kind: 'solo', people: 1 }
 let { open } = JSON.parse(await get('/api/rating'))
 assert.equal(typeof open, 'boolean')
@@ -47,8 +49,8 @@ if (process.env.DATABASE_URL) {
 console.log(`Star ratings are ${open ? 'open' : 'closed, and the games don’t mind'}.`)
 
 // Accounts. Only a server with the test database gets a real one, and it is deleted again.
-const account = (deed, body, cookie = '', type = 'application/json') => fetch(new URL('/api/account/' + deed, base), { method: 'POST', signal, headers: { 'content-type': type, cookie }, body: JSON.stringify(body) })
-const me = async cookie => (await (await fetch(new URL('/api/me', base), { signal, headers: { cookie } })).json())
+const account = (deed, body, cookie = '', type = 'application/json') => fetch(at('/api/account/' + deed), { method: 'POST', signal, headers: { 'content-type': type, cookie }, body: JSON.stringify(body) })
+const me = async cookie => (await (await fetch(at('/api/me'), { signal, headers: { cookie } })).json())
 assert.match(await get('/me'), /Your page/)
 assert.equal((await me('')).me, undefined)
 assert.equal((await account('new', {}, '', 'text/plain')).status, 415)
@@ -109,7 +111,7 @@ try {
 }
 
 async function simulationPeer(path) {
-  const socket = new WebSocket(new URL(path, endpoint))
+  const socket = new WebSocket(new URL(at(path).pathname, endpoint))
   await once(socket, 'open', { signal })
   const stream = on(socket, 'message', { signal })
   return {
@@ -912,8 +914,8 @@ try {
   snoop.send({ join: code, name: 'Bo' })
   const { token: other } = await until(snoop, message => message.token)
   assert.notEqual(other, token)
-  const say = (what, fields = {}, key = token) => fetch(new URL('/pw/' + what, base), { method: 'POST', body: new URLSearchParams(fields), headers: { authorization: 'Bearer ' + key }, signal })
-  const script = await (await fetch(new URL('/pw', base), { signal })).text()
+  const say = (what, fields = {}, key = token) => fetch(at('/pw/' + what), { method: 'POST', body: new URLSearchParams(fields), headers: { authorization: 'Bearer ' + key }, signal })
+  const script = await (await fetch(at('/pw'), { signal })).text()
   assert.match(script, /^#!\/bin\/sh/)
   assert.equal((await say('report', {}, token.slice(0, -4) + 'aaaa')).status, 401)
   // No model, no army.
@@ -926,7 +928,7 @@ try {
   assert.equal(map.headers.get('content-type'), 'image/png')
   assert.ok((await map.arrayBuffer()).byteLength > 50_000)
   const rpc = async (method, params) => {
-    const response = await fetch(new URL('/mcp', base), { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream' }, signal })
+    const response = await fetch(at('/mcp'), { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), headers: { 'content-type': 'application/json', 'accept': 'application/json, text/event-stream' }, signal })
     const text = await response.text()
     return JSON.parse(text.startsWith('{') ? text : text.match(/^data: (.*)$/m)[1]).result
   }

@@ -175,7 +175,7 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     }
   }
 
-  return defineWebSocketHandler({
+  return defineRooms({
     close: drop,
     error: drop,
     message(peer, message) {

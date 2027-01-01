@@ -38,7 +38,7 @@ function leave(peer: Peer) {
   } else if (!room.timer) roster(room)
   else tell(room, { count: room.peers.size })
 }
-export default defineWebSocketHandler({
+export default defineRooms({
   close: leave,
   error: leave,
   message(peer, msg) {
@@ -55,10 +55,7 @@ export default defineWebSocketHandler({
     if (!room) {
       if (!validDNA(m.dna)) return void peer.send(JSON.stringify({ error: 'Invalid genome' }))
       if (m.create === 'Arena' || m.create === 'Sandbox') {
-        let code
-        do {
-          code = 'EVO-' + crypto.randomUUID().slice(0, 5).toUpperCase()
-        } while (rooms.has(code))
+        const code = freeCode(() => 'EVO-' + crypto.randomUUID().slice(0, 5).toUpperCase(), rooms)
         room = { code, mode: m.create, peers: new Map(), brushes: [] }
         rooms.set(code, room)
       } else room = rooms.get(m.join)
