@@ -4,6 +4,8 @@ VibeGames is a set of small browser games built with Nuxt 4, Vue, Tailwind CSS, 
 
 Open [the TV menu](https://games.gingermedia.biz/tv) on a shared display. Pick a game with the arrow keys and Enter, then scan the QR code on each phone. You can also type the room code at `/multiplayer`. The display takes no player slot. The first player can configure battle rooms. In Lunar each pilot launches separately. Midnight Fever has its own show setup.
 
+To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay, Miracast or a cable) and choose Laptop and TV in Snake, Liquid War, Waterloo or Mud & Crowns. In an open room, Add a TV does the same, also during a battle. Chrome and Edge can send the window to the TV; in other browsers, drag it there and click Full screen. A TV with its own browser can show a room from `/tv` with the room code.
+
 | Game | How to play |
 | --- | --- |
 | Snake | Play solo or share an online room with up to 16 players. Swipe or use the arrow keys or WASD. |
@@ -15,6 +17,7 @@ Open [the TV menu](https://games.gingermedia.biz/tv) on a shared display. Pick a
 | Waterloo Mini | Play solo or share command with up to eight generals online. |
 | Mud & Crowns | Grow a medieval town and take the other halls, alone or with up to eight on their own phones. Tap to give orders, hold and drag to pick a group, pinch to zoom. |
 | Auld Lang Sea | One to eight pirate captains. Open it on a shared display and join with phones, or open a room without a TV. Computer captains fill the table. |
+| Matchstick Poker | Twenty-one kinds of poker and four mixes for up to eight players, for matches and never for money. Open it on a shared display and hold your cards on your phone, open a table without a TV, or play against the computer. |
 | Bright Spark | An IQ test for one to twelve people: patterns, numbers, space, memory, words and knowledge. Open it on a shared display and join with phones, open a room without a TV, or take the test alone. |
 | One More Rule | Chess that keeps adding rules until somebody loses track. Alone against the computer, one against one, or two teams of up to four, online or on a shared display with phones. |
 | PIVOT! | Two rival startups racing to $1B on a shared TV with one microphone. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch, or tap any yellow bubble. |

@@ -9,6 +9,8 @@ const currentSong = ref<string | null>(null)
 
 // Track if songs are registered
 let songsRegistered = false
+/** The song that should play, also while the browser still holds the sound back. */
+let wanted: SongId | undefined
 
 export function useAudio() {
   const engine = getAudioEngine()
@@ -46,15 +48,19 @@ export function useAudio() {
    * Play a sound effect by name
    */
   const playSfx = async (name: string): Promise<void> => {
+    const asked = performance.now()
     await ensureAudioReady()
-    playSfxInternal(name)
+    // A TV may wait minutes for its first click. Don't play all of that at once.
+    if (performance.now() - asked < 1000) playSfxInternal(name)
   }
 
   /**
    * Start playing a song
    */
   const startSong = async (id: SongId): Promise<boolean> => {
+    wanted = id
     await ensureAudioReady()
+    if (wanted !== id || engine.getCurrentSongId() === id) return wanted === id
     const success = engine.startSong(id)
     if (success) {
       currentSong.value = id
@@ -66,6 +72,7 @@ export function useAudio() {
    * Stop the current song
    */
   const stopSong = (): void => {
+    wanted = undefined
     engine.stopSong()
     currentSong.value = null
   }

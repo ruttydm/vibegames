@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'pivot', 'poker', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -343,6 +343,54 @@ await Promise.all([
 ])
 console.log('Two phones and a spectator TV synchronized in all five battle games and started a rematch.')
 
+// A laptop plays and gets a TV halfway: the TV catches up, comes back after a drop, and can't look into public battles.
+{
+  const [laptop, tv, again] = await Promise.all(Array.from({ length: 3 }, () => simulationPeer('/battle')))
+  const until = async (peer, key) => {
+    for (;;) {
+      const message = await peer.read()
+      if (key in message) return message[key]
+    }
+  }
+  try {
+    laptop.send({ game: 'snake', create: true, name: 'Ann', setup: { bots: 1, field: 'meadow' } })
+    const { code } = await until(laptop, 'room')
+    laptop.send({ start: true })
+    const { seed } = await until(laptop, 'start')
+    laptop.send({ order: 3 })
+    while (!(await until(laptop, 'beat')).orders.length) { /* wait for the turn */ }
+    tv.send({ game: 'snake', join: code, tv: true })
+    const room = await until(tv, 'room')
+    assert.equal(room.people.length, 1)
+    assert.equal(room.screens, 1)
+    const start = await until(tv, 'start')
+    assert.deepEqual([start.seed, start.late, start.key], [seed, true, ''])
+    const { beats, log } = await until(tv, 'missed')
+    assert.deepEqual(log.at(-1)[1].orders, [[0, 3]])
+    tv.send({ done: true, seed: seed + 1 })
+    await until(tv, 'beat')
+    tv.close()
+    again.send({ game: 'snake', join: code, tv: true, seed, at: beats })
+    assert.ok((await until(again, 'missed')).beats < beats + 200)
+    laptop.send({ done: true, seed })
+    while ((await until(again, 'room')).running) { /* the end */ }
+  } finally {
+    for (const p of [laptop, tv, again]) p.close()
+  }
+  const [player, spy] = await Promise.all([simulationPeer('/battle'), simulationPeer('/battle')])
+  try {
+    const { game } = JSON.parse(await get('/api/next'))
+    player.send({ game, join: 'PUBLIC', name: 'Ann' })
+    const { code } = await until(player, 'room')
+    spy.send({ game, join: code, tv: true })
+    assert.deepEqual(await spy.read(), { error: 'missing' })
+  } finally {
+    player.close()
+    spy.close()
+  }
+}
+console.log('A TV joined a running battle, came back after a drop and was kept out of the public one.')
+
 const screen = await simulationPeer('/sea'), captain = await simulationPeer('/sea'), mate = await simulationPeer('/sea')
 const reboarded = await simulationPeer('/sea')
 try {
@@ -481,4 +529,49 @@ try {
   console.log('One More Rule plays a round in a TV room and takes a dropped player back.')
 } finally {
   for (const peer of [gallery, white, black, reseated]) peer.close()
+}
+
+const felt = await simulationPeer('/poker'), dealer = await simulationPeer('/poker'), caller = await simulationPeer('/poker')
+const seated = await simulationPeer('/poker')
+try {
+  felt.send({ create: true, tv: true })
+  const { view: { code } } = await felt.read()
+  assert.match(code, /^CARD-[A-Z0-9]{4}$/)
+  dealer.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await dealer.read()
+  caller.send({ join: code, name: 'Bo' })
+  let news = await caller.read()
+  assert.equal(news.view.players.length, 2)
+  felt.send({ game: 'omaha', serial: news.view.serial })
+  felt.send({ start: true, serial: news.view.serial })
+  const until = async (peer, phase) => {
+    for (;;) {
+      const message = await peer.read()
+      // Before the showdown nobody sees somebody else's cards.
+      if (['deal', 'bet'].includes(message.view.phase)) assert.ok(message.view.players.every(({ cards }) => cards.every(card => card === null)))
+      if (message.view.phase === phase) return message
+    }
+  }
+  const [ann, bo, table] = await Promise.all([until(dealer, 'bet'), until(caller, 'bet'), until(felt, 'bet')])
+  assert.equal(table.mine, undefined)
+  assert.equal(new Set([...ann.mine.cards, ...bo.mine.cards].map(({ card }) => card)).size, 8)
+  assert.equal(table.view.total, 3)
+  dealer.close()
+  while ((await until(caller, 'bet')).view.players[0].online);
+  seated.send({ join: code, back: ticket })
+  const again = await seated.read()
+  assert.equal(again.you, you)
+  assert.deepEqual(again.mine.cards, ann.mine.cards)
+  const [first, second] = again.view.turn === you ? [seated, caller] : [caller, seated]
+  // Out of turn: nothing happens.
+  second.send({ move: 'fold', serial: again.view.serial })
+  first.send({ move: 'raise', to: 6, serial: again.view.serial })
+  while (!(news = await until(second, 'bet')).mine.choice);
+  assert.deepEqual([news.view.call, news.mine.choice.call], [6, 4])
+  second.send({ move: 'fold', serial: news.view.serial })
+  news = await until(caller, 'show')
+  assert.deepEqual(news.view.players.map(({ stack }) => stack).sort(), [102, 98])
+  console.log('Matchstick Poker keeps every hand secret, follows the turns and takes a dropped player back.')
+} finally {
+  for (const peer of [felt, dealer, caller, seated]) peer.close()
 }

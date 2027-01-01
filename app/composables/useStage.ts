@@ -1,9 +1,10 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
+import { PUBLIC } from '~/games/battle'
 
 /** Solo play and rooms live in the URL, so the back button leaves the game. */
 export function playsFromUrl({ params, query }: Pick<RouteLocationNormalizedLoaded, 'params' | 'query'>) {
   if (query.play === '1') return true
-  return ['snake', 'asteroids', 'antcolony', 'auldlangsea', 'brightspark', 'evosim', 'liquidwar', 'lunar', 'mudcrowns', 'onemorerule', 'waterloo'].includes(String(params.slug)) && !!(query.join || query.create)
+  return ['snake', 'asteroids', 'antcolony', 'auldlangsea', 'brightspark', 'evosim', 'liquidwar', 'lunar', 'mudcrowns', 'onemorerule', 'poker', 'waterloo'].includes(String(params.slug)) && !!(query.join || query.create)
 }
 
 /** While the stage is up, the site chrome steps aside. */
@@ -13,8 +14,8 @@ export function useStage() {
   return { onStage }
 }
 
-/** A TV creates a private room and watches it. Only the phones take seats. */
-export function useTv() {
+/** A TV creates a private room and watches it. Only the phones take seats. With `late` it can also come into a room that is already there. */
+export function useTv(late = false) {
   const { query } = useRoute()
-  return query.tv === '1' && query.create === '1' && !query.join
+  return query.tv === '1' && (query.join ? late && query.join !== PUBLIC : query.create === '1')
 }

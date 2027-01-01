@@ -8,6 +8,7 @@ import { COATS, heart, WaterlooView, type Preview } from '~/games/waterloo/view'
 const emit = defineEmits<{ exit: [] }>()
 const { playerName, initPlayer } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
+const { roomy } = useBigScreen()
 
 const ARMIES = ['French', 'Allied']
 const phase = ref<'setup' | 'count' | 'play' | 'paused' | 'over'>('setup')
@@ -30,7 +31,7 @@ let battle: WaterlooBattle | undefined, view: WaterlooView | undefined
 let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0
 let counter: ReturnType<typeof setInterval> | undefined
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, joinPublic, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
   begin,
   play({ orders, hands }) {
     if (!battle) return
@@ -367,8 +368,8 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
 </script>
 
 <template>
-  <TvLobby v-if="tv && room && phase === 'setup'" :code="room.code" :people="room.people" :count="room.people.length" :inks="sides(total, people, setup.together).map(side => COATS[side]!)">
-    <Button v-if="room.people.length && total >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
+  <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="sides(total, people, setup.together).map(side => COATS[side]!)">
+    <Button v-if="room?.people.length && total >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
   <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
     <div class="den">
@@ -404,6 +405,7 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
           <div class="go">
             <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="total < 2 || room?.running" @click="start">Start the battle</Button>
             <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
+            <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
             <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join the public battle</Button>
           </div>
           <p v-if="room?.running" role="status">A battle is on. You’re in the next one.</p>

@@ -80,6 +80,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   })
   const problem = computed(() => ({
     sailing: 'That crew has already set sail and every place is taken. Join the next game.',
+    late: 'That game is already under way. Ask for a chair in the next one.',
     removed: 'You were taken off the list. Join again if that was a mistake.',
     elsewhere: 'You opened this seat on another screen, so it stopped here.'
   } as Record<string, string>)[link.refused.value] ?? link.problem.value)

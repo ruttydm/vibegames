@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { roomPath } from '~/utils/rooms'
+
 const games = useGames().getMultiplayerGames()
 const grid = ref<HTMLElement>()
 usePageTheme('drawer')
@@ -13,6 +15,13 @@ function move(event: KeyboardEvent) {
   if (!delta) return
   event.preventDefault()
   links[i + delta]?.focus()
+}
+/** A room that is already open: this screen only watches. */
+const code = ref(''), wrong = ref(false)
+function watchRoom() {
+  const path = roomPath(code.value)
+  wrong.value = !path || !/\/(asteroids|snake|liquidwar|waterloo|mudcrowns)\?/.test(path)
+  if (!wrong.value) return navigateTo(path + '&tv=1')
 }
 onMounted(() => grid.value?.querySelector('a')?.focus({ preventScroll: true }))
 </script>
@@ -40,6 +49,12 @@ onMounted(() => grid.value?.querySelector('a')?.focus({ preventScroll: true }))
         </div>
       </NuxtLink>
     </nav>
+    <form novalidate @submit.prevent="watchRoom">
+      <label for="watch">Already playing? Show that room here</label>
+      <input id="watch" v-model="code" class="text-field" maxlength="12" placeholder="MUD-7Q2B" autocomplete="off" autocapitalize="characters" spellcheck="false" :aria-invalid="wrong" :aria-describedby="wrong ? 'watch-error' : undefined" @input="wrong = false">
+      <Button type="submit" variant="line" icon="mdi:television-play">Show it</Button>
+      <p v-if="wrong" id="watch-error" role="alert">Type the code of an open room of Snake, Liquid War, Waterloo, Mud & Crowns or Asteroids.</p>
+    </form>
   </div>
 </template>
 
@@ -61,11 +76,11 @@ header, nav div, header a, span {
 }
 h1 { font-size: clamp(32px, 6vw, 10vh) }
 p, header a { font-size: clamp(18px, 2vw, 3.5vh) }
-p { margin: 1vh 0 5vh }
+p { margin: 1vh 0 4vh }
 nav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: min(2vw, 3vh);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: min(1.4vw, 2.5vh);
 }
 nav a {
   background: var(--ground);
@@ -79,11 +94,20 @@ nav a:is(:hover, :focus) {
   transform: translateY(-.5vh);
 }
 img { width: 100%; height: auto }
-nav div { padding: .5em; font-size: clamp(14px, 1.48vw, 2.5vh); line-height: 1.1 }
+nav div { flex-wrap: wrap; padding: .5em; font-size: clamp(14px, 1.1vw, 2vh); line-height: 1.1 }
 strong { font-family: var(--font-display); font-weight: 400 }
 span { font-weight: 700; white-space: nowrap }
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 4vh;
+}
+label { font-size: clamp(18px, 1.7vw, 3vh); font-weight: 700 }
+.text-field { width: 9em; text-transform: uppercase }
+form p { flex-basis: 100%; margin: 0 }
 @media (max-aspect-ratio: 6/5), (max-width: 760px) {
   nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
-  nav div { flex-wrap: wrap }
 }
 </style>

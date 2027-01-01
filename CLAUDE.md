@@ -15,7 +15,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/components/ui/` - Button, Dialog
 - `app/components/brand/` - MatchBox (a game's label and drawer), MatchStick, SiteWordmark
 - `app/components/site/` - Page parts: room code form, next public battle, game index, name dialog
-- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten)
+- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV)
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.)
 - `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, usePlayer, useAudio)
@@ -27,12 +27,13 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/liquidwar/rust/` - The Liquid War engine and bots, compiled to `engine.wasm`. After a change run `bun run engine` and commit both; CI checks that they match
 - `app/games/snake/engine.ts` - Snake's rules and computer snakes, in whole numbers only; `view.ts` draws it
 - `app/games/waterloo/engine.ts` - Waterloo's regiments and computer generals, with only + - * / and square roots; `orders.ts` turns drags into places, `view.ts` draws the soldiers
-- `app/games/mudcrowns/` - Mud & Crowns, a medieval town war: `rules.ts` holds every cost and strength, `land.ts` grows the maps, `engine.ts` runs the towns, `lords.ts` the computer players, `art.ts` draws everything in flat inks, `view.ts` is the camera, fog and small map. Call `feud.rnd()` only inside a tick: the screen must never use it, or the browsers drift apart
+- `app/games/mudcrowns/` - Mud & Crowns, a medieval town war: `rules.ts` holds every cost and strength, `land.ts` grows the maps, `engine.ts` runs the towns, `lords.ts` the computer players, `art.ts` draws everything in flat inks, `sight.ts` what each screen may see, `view.ts` the camera, fog and small map. Call `feud.rnd()` only inside a tick: the screen must never use it, or the browsers drift apart
 - `app/games/auldlangsea/` - Auld Lang Sea (poker for islands): `engine.ts` holds the rules, `captains.ts` the computer captains, `cards.ts` the poker hands, `chart.ts` the map; `SeaHelm.vue` is the phone, `server/routes/sea.ts` the room. The server runs the game because the cards are secret: never send one captain's hand to another
 - `app/games/brightspark/` - Bright Spark (the IQ test): `engine.ts` holds the rules; `patterns.ts`, `numbers.ts`, `space.ts`, `memory.ts`, `words.ts` and `knowledge.ts` write the questions; `SparkFigure.vue` and `SparkTile.vue` draw them. The server keeps `answer` and `why` until the reveal. A new fact or word puzzle goes in the lists, one right answer and no second one you could defend
 - `app/games/onemorerule/` - One More Rule (chess that keeps adding rules): `rules.ts` holds the cards and the order they come in, `moves.ts` the board under any set of laws, `engine.ts` the match, `bot.ts` the computer, which forgets rules too. A new rule needs a card, a law in `lawsOf()` and a sentence in `why()`. Every rule is shown one round before it starts, so nobody loses a king to a surprise
 - `app/games/pivot/` - PIVOT! (voice-controlled 2-player startup push-your-luck game for one shared screen): `engine/` holds the pure seeded rules and practice turn, `scene/` the 3D Three.js board, `ui/` the scaled HUD and Web Audio SFX, `voice/` local Vosk speech recognition (model & AudioWorklet live in `public/games/pivot/`), `onboarding.ts` the guided first-turn tutorial, and `director.ts` the mount/dispose lifecycle wrapper
-- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, One More Rule): TV, seats, tickets to come back, who leads
+- `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
+- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, One More Rule, Matchstick Poker): TV, seats, tickets to come back, who leads
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
@@ -76,10 +77,15 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Mud & Crowns, Auld Lang Sea, Bright Spark and One More Rule also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Mud & Crowns, Auld Lang Sea, Bright Spark, One More Rule and Matchstick Poker also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns and Waterloo take turns; on the wrong game's page the server answers
   `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
   the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.
+- Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
+  never the public battle). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` until it is full
+  screen. `useBigScreen()` has the "Add a TV" button and keeps the laptop quiet while the TV's window plays the sound.
+- A TV must not give secrets away. In Mud & Crowns `sight.ts` decides what a screen may show; ask it before you draw or play
+  anything about a unit or a building.
 - A dropped player gets back in with the key from `start`: the server sends the beats they missed and the browser plays
   them quickly. The computer takes over meanwhile, and also while the tab is hidden.
 - Snake rooms use `?join=SNAK-XXXX`. Party phones use `/party/XXXX/play`. Keep these links working.

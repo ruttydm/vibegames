@@ -10,6 +10,8 @@ export interface RoomState<S extends BattleSetup = BattleSetup> {
   you: number
   host: number
   people: { id: number; name: string }[]
+  /** TVs that show this room */
+  screens: number
   running: boolean
   setup: S
   /** Only in the public battle: what it is, and the milliseconds until it starts. */
@@ -26,6 +28,8 @@ export interface RoundStart<S extends BattleSetup = BattleSetup> {
   team: number
   /** Shows the server that this team is yours when you come back */
   key: string
+  /** The round is already on: what you missed comes next. */
+  late?: boolean
 }
 
 /** One tick, with the orders that came in before it. */

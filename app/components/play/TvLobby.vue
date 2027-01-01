@@ -2,14 +2,14 @@
 import QRCode from 'qrcode'
 import { roomPath } from '~/utils/rooms'
 
-const props = defineProps<{ code: string; count: number; people?: { id: number; name: string }[]; inks?: string[]; tip?: string }>()
+const props = defineProps<{ code?: string; count: number; people?: { id: number; name: string }[]; inks?: string[]; tip?: string; problem?: string }>()
 const game = useGames().getGameBySlug(String(useRoute().params.slug))!
 const qr = ref('')
 const address = ref('')
 onMounted(() => {
   address.value = location.host + '/multiplayer'
   watch(() => props.code, async code => {
-    const path = roomPath(code)
+    const path = code && roomPath(code)
     qr.value = path ? await QRCode.toDataURL(location.origin + path, { width: 480, margin: 4 }) : ''
   }, { immediate: true })
 })
@@ -17,7 +17,13 @@ onMounted(() => {
 
 <template>
   <div class="tv-lobby" :class="{ crowd: (people?.length ?? 0) > 8 }" :data-on="game.on" :style="{ '--ground': game.ground }">
-    <div class="pair">
+    <section v-if="!code" class="lost">
+      <p class="label"><Icon name="mdi:television" /> Shared screen</p>
+      <h2>{{ game.label }}</h2>
+      <p role="status">{{ problem || 'Opening the room…' }}</p>
+      <Button v-if="problem" to="/tv" icon="mdi:television">Pick a game</Button>
+    </section>
+    <div v-else class="pair">
       <div class="ticket">
         <h2>Scan to play</h2>
         <img v-if="qr" :src="qr" alt="Scan with your phone to join this game">
@@ -45,6 +51,8 @@ onMounted(() => {
   position:absolute; inset:0; z-index:6; overflow:auto; display:grid; background:var(--ground); color:var(--on); padding:4vh 5vw;
 }
 .pair { margin:auto; width:min(100%,1450px); display:grid;grid-template-columns: 2fr 3fr;gap:7vw;align-items:center }
+.lost { margin:auto }
+.lost .btn { margin-top:4vh }
 .ticket { text-align:center; background:white; color:var(--color-ink); padding:3vh 1vw; transform:rotate(-2deg); border:5px solid; box-shadow:9px 10px 0 var(--color-ink); }
 .ticket h2, h3 { font:400 clamp(24px, 3vw, 58px)/1.15 var(--font-display) }
 .ticket img { display:block; margin:auto; width:min(39vh,100%) }
