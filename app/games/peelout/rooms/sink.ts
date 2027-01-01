@@ -152,7 +152,7 @@ export const sink: Room = {
     foam: 'foam', tap: [12, TAP, .3], valve: [12, TAP + .35, -2.5], pipe: [18.6, TAP, .2], right: [18, 0, 2.6], bath: [12.5, -1.4, 4.5], dock: [15.6, 0, 4.5]
   },
   ways: [['left', 'plate0'], ['plate0', 'plate1'], ['plate1', 'plate2'], ['plate2', 'sponge'], ['sponge', 'pump0'], ['sponge', 'south'], ['south', 'dish'], ['sponge', 'east'],
-    ['east', 'foam', p => !p.mover('foam').off && p.mover('foam').hi < 1], ['foam', 'tap', p => p.mover('foam').hi > TAP - .5], ['tap', 'valve'], ['tap', 'pipe', p => (p.s.n.dry ?? 0) >= 20], ['pipe', 'right'], ['bath', 'dock'], ['dock', 'right'], ['sponge', 'bath'], ['foam', 'bath']],
+    ['east', 'foam', p => !p.mover('foam').off && p.mover('foam').hi < 1], ['foam', 'tap', p => p.mover('foam').hi > TAP - .5], ['tap', 'valve'], ['tap', 'pipe', p => (p.s.n.dry ?? 0) >= 20], ['pipe', 'right', () => false], ['bath', 'dock'], ['dock', 'right'], ['sponge', 'bath'], ['east', 'bath'], ['south', 'bath'], ['foam', 'bath']],
   plan(p, i) {
     const { s } = p, { n } = s, o = s.spuds[i], friend = s.spuds[i ? 0 : 1]
     if (s.step === 0) return { at: [i ? 1.5 : -.6, SPONGE, i ? 1.6 : .8], then: 'stay' }

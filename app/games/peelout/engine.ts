@@ -10,7 +10,7 @@ import { GROUND, push, topAt, touch, type Solid } from './solids'
 export const MOVE = {
   run: 7.6, speedUp: 78, slowDown: 62, air: 36, airSlow: 7,
   jump: 11.2, rise: 27, cut: 62, fall: 38, most: 25, coyote: 6, early: 8,
-  roll: 12.4, rollFor: 30, rollLeast: 9.2, rollWait: 14, step: .3, hop: .95,
+  roll: 12.4, rollFor: 30, rollLeast: 9.2, rollWait: 14, step: .37, hop: .95,
   swim: 4, toss: [11, 14.2] as const, throwUp: 30, carrying: .84, prized: .78, hauling: .5
 }
 export const R = .46, TALL = 1.1, LOW = .78

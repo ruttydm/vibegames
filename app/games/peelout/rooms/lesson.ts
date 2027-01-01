@@ -6,7 +6,7 @@ import { chase, crumbs, kick, leads, leave, thing, throwing } from './parts'
 
 const HIGH = 3.7, SPOON = -1.5
 export const lesson: Room = {
-  id: 'lesson', scene: 'prologue', start: [[-13, 0, 1], [-13, 0, 3]], deep: -6, way: [1, 0], door: [20.2, HIGH, -1],
+  id: 'lesson', scene: 'prologue', start: [[-12.6, .34, 1], [-12.6, .34, 3]], deep: -6, way: [1, 0], door: [20.2, HIGH, -1],
   fixed: [
     box('counter', 'tile', 2.5, 0, 20.5, 9, -3, 0),
     box('board', 'wood', -8.5, 1, 5.6, 4.6, 0, .34),
@@ -16,7 +16,7 @@ export const lesson: Room = {
     box('tin', 'steel', 18, -1, 3.1, 3.4, 0, HIGH),
     fence(2.5, -9.6, 20.5, .6), fence(-18.6, 0, .6, 9.6), fence(21.9, 0, .8, 9.6)
   ],
-  checks: { 0: [-13, 0, 2], 1: [-4, 0, 2], 2: [4, 0, 2], 3: [13.3, HIGH, SPOON] },
+  checks: { 0: [-12.6, .34, 2], 1: [-4, 0, 2], 2: [4, 0, 2], 3: [13.3, HIGH, SPOON] },
   cook: { busy: [5, 7], look: [3, 4], r: 2.9, speed: 6.5, patience: 1.5, tools: ['hand'], wipe: 0, from: [-16, -7], to: [20, 7], own: p => p.s.step < 3 },
   piles: [[-3.2, 5.6, 1.9]],
   sieve: () => [4, 0, 2.6],
@@ -85,7 +85,7 @@ export const lesson: Room = {
       }
     }
   },
-  spots: { start: [-13, 0, 2], board: [-8.5, .34, 4], butter: [-8.5, 1.9, .6], mug: [.6, 0, 2.6], foot: [1.6, 0, SPOON + 2.2], low: [2.2, 0, SPOON], jar1: [10, HIGH, SPOON], jar2: [13.3, HIGH, SPOON], tin: [17, HIGH, -1] },
+  spots: { start: [-12.6, .34, 2], board: [-8.5, .34, 4], butter: [-8.5, 1.9, .6], mug: [.6, 0, 2.6], foot: [1.6, 0, SPOON + 2.2], low: [2.2, 0, SPOON], jar1: [10, HIGH, SPOON], jar2: [13.3, HIGH, SPOON], tin: [17, HIGH, -1] },
   ways: [['start', 'board'], ['board', 'butter'], ['board', 'mug'], ['mug', 'foot'], ['foot', 'low'], ['low', 'jar1', p => !p.mover('spoon').off], ['jar1', 'jar2'], ['jar2', 'tin']],
   plan(p, i) {
     const { s } = p, o = s.spuds[i]

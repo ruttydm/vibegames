@@ -4,6 +4,7 @@ import { FRIEND, type News, type Peel, type World } from '~/games/peelout/engine
 import { FPS, GRAB, JUMP, PAUSE, ROLL, SUBS, type Order } from '~/games/peelout/keys'
 import { dirOf, gap } from '~/games/peelout/maths'
 import { ROOMS } from '~/games/peelout/rooms'
+import { between } from '~/games/peelout/solids'
 import { route as way } from '~/games/peelout/bot'
 import { awards, BARKS, goal, HINTS, MUTTER, PEOPLE, RESULT, ROOM, SHOUTS, tally, TITLES } from '~/games/peelout/script'
 import { shotOf, speaker, stageShot } from '~/games/peelout/view/story'
@@ -50,7 +51,7 @@ const skipped = ref(false)
 const next = ref<'look' | 'wipe'>('look')
 
 let view: PeelView | undefined, game: Ahead | undefined, frame = 0, last = 0, gone = false
-let keys = 0, slow = 1
+let keys = 0, slow = 1, eager = false
 const held = new Set<string>()
 
 const { tv, room, hosting, online, problem, trouble, enter, advance, order, done, start, settle, away, behind, relieved, create } = useBattle<PeelSetup, Order>('peelout', {
@@ -209,10 +210,28 @@ function again(seconds: number) {
     if (!game || tape || gone || game.peel.s.phase !== 'play') return
     tape = game.tape.slice(Math.max(0, from), Math.min(game.tape.length, from + Math.round(seconds * FPS * 1.1)))
     reel = 0
-    angle = (game.peel.s.t % 2 ? 1 : -1) * .7
+    angle = clearest(tape)
     replaying.value = true
     void playSfx('peelout.replay')
   }, 420)
+}
+/** Where the camera of the replay stands, this far round and this far in */
+function beside(w: World, turn: number, n: number) {
+  const [a, b] = w.spuds, x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, z = (a.z + b.z) / 2, far = Math.min(13, 6.2 + Math.hypot(a.x - b.x, (a.y - b.y) * 1.6, a.z - b.z) * .62)
+  return { at: [x + Math.sin(turn + n * .006) * far, y + 1.3 + far * .1, z + Math.cos(turn + n * .006) * far] as const, to: [x, y + .8, z] as const }
+}
+/** The side from which nothing stands before the two of them */
+function clearest(reel: World[]) {
+  const solids = ROOMS[reel[0]!.act]!.fixed, count = (turn: number) => {
+    let seen = -Math.abs(turn) * .4
+    for (const part of [0, .33, .66, 1]) {
+      const n = Math.round(part * (reel.length - 1)), w = reel[n]!, [x, y, z] = beside(w, turn, n).at
+      if (w.act === 3 && Math.hypot(x, z) > 9) seen -= 2
+      for (const o of w.spuds) if (!solids.concat(w.movers).some(q => !q.off && !q.ghost && between(q, x, y, z, o.x, o.y + 1, o.z))) seen++
+    }
+    return seen
+  }
+  return [.7, -.7, .2, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5].reduce((a, b) => count(b) > count(a) ? b : a)
 }
 function replay(dt: number): Frame | undefined {
   if (!tape) return undefined
@@ -247,6 +266,12 @@ function draw(now: number) {
   // The story: on the TV, and here too when there is none
   const scene = w.phase === 'end' || (w.phase === 'scene' && (tv || needsInset.value)) ? stageShot(view, w, swap.value) : undefined
   view.eye = scene?.eye
+  if (w.phase === 'end' && scene && innerWidth > innerHeight * 1.2) {
+    // The results stand on the left, the two of them on the right
+    const { at, to, lens } = scene.eye, aside = to.clone().sub(at), by = aside.length() * Math.tan(lens * Math.PI / 360) * .85
+    aside.set(aside.z, 0, -aside.x).normalize().multiplyScalar(by)
+    view.eye = { at: at.clone().add(aside), to: to.clone().add(aside), lens }
+  }
   view.roll = scene?.roll ?? 0
   if (!scene) {
     view.cook.acting = undefined
@@ -254,8 +279,8 @@ function draw(now: number) {
     for (const o of view.heroes) o.part = undefined
   }
   if (again) {
-    const o = view.heroes[0].position.clone().add(view.heroes[1].position).multiplyScalar(.5), turn = angle + reel * .012
-    view.eye = { at: o.clone().add({ x: Math.sin(turn) * 6.4, y: 1.5, z: Math.cos(turn) * 6.4 } as never), to: o.clone().add({ x: 0, y: .8, z: 0 } as never), lens: 38 }
+    const { at, to } = beside(w, angle, reel), spot = view.heroes[0].position.clone()
+    view.eye = { at: spot.clone().set(...at), to: spot.set(...to), lens: 38 }
   }
   view.draw(pictures, dt * slow, ms)
   if ((look += dt) > .12) {
@@ -394,7 +419,7 @@ function tell(peel: Peel) {
       title: best < 0 ? TITLES.draw : TITLES.won, winner: best < 0 ? 'Both of you' : nameOf(best), ink: best < 0 ? '#ffe27a' : INKS[role(best)]!,
       list: [0, 1].map(team => ({ name: nameOf(team), ink: INKS[role(team)]!, gold: points[team]!, ...list[team]! }))
     }
-    void playSfx('game.win')
+    void playSfx('peelout.won')
     if (!alone.value) done()
   }
 }
@@ -403,22 +428,24 @@ function tell(peel: Peel) {
 function place(w: World) {
   const box = hud.value
   if (!box || !view) return
-  const wide = box.clientWidth, high = box.clientHeight, put = (name: string, x: number, y: number, z: number, on: boolean, top = .86) => {
+  const wide = box.clientWidth, high = box.clientHeight, put = (name: string, x: number, y: number, z: number, on: boolean, top = .86, up = 0) => {
     const el = box.querySelector<HTMLElement>(`[data-at="${name}"]`)
     if (!el) return
     const at = view!.point(x, y, z), show = on && at.front && Math.abs(at.x) < 1.15 && Math.abs(at.y) < 1.15
     el.style.visibility = show ? 'visible' : 'hidden'
-    if (show) el.style.transform = `translate(${((Math.max(-.9, Math.min(.9, at.x)) + 1) / 2 * wide).toFixed(1)}px, ${((1 - Math.max(-.9, Math.min(top, at.y))) / 2 * high).toFixed(1)}px)`
+    if (show) el.style.transform = `translate(${((Math.max(-.9, Math.min(.9, at.x)) + 1) / 2 * wide).toFixed(1)}px, ${((1 - Math.max(-.9, Math.min(top, at.y))) / 2 * high - up).toFixed(1)}px)`
   }
-  const play = w.phase === 'play' && !replaying.value, one = view.heroes[0].position, two = view.heroes[1].position, beside = Math.abs(one.x - two.x) < 4 && Math.abs(one.y - two.y) < 1.4
+  const play = w.phase === 'play' && !replaying.value, one = view.heroes[0].position, two = view.heroes[1].position
+  // Signs that would lie over each other go one above the other
+  const a = view.point(one.x, one.y, one.z), b = view.point(two.x, two.y, two.z), over = Math.abs(a.x - b.x) < (tv ? .3 : .5) && Math.abs(a.y - b.y) < .16, up = over ? Math.max(0, high * (tv ? .075 : .06) - (b.y - a.y) / 2 * high) : 0
   for (const i of [0, 1] as const) {
     const { x, y, z } = view.heroes[i].position, o = w.spuds[i]
-    put('say' + i, x, y + 1.75 + (i && beside && bubbles[0]!.say ? 1.3 : 0), z, !!bubbles[i]!.say && !o.gone && play)
+    put('say' + i, x, y + 1.75, z, !!bubbles[i]!.say && !o.gone && play, .86, i && bubbles[0]!.say ? up : 0)
     put('eye' + i, x, y + 1.75, z, play && o.seen > .04 && !bubbles[i]!.say && !o.gone)
     const ring = box.querySelector<HTMLElement>(`[data-at="eye${i}"]`)
     ring?.style.setProperty('--seen', String(Math.round(o.seen * 100)))
     // Who is who, on a shared screen
-    put('name' + i, x, y + 1.95 + (i && beside ? 1.5 : 0), z, tv && play && w.pt < 300 && !bubbles[0]!.say && !bubbles[1]!.say && !o.gone)
+    put('name' + i, x, y + 1.95, z, tv && play && w.pt < 300 && !bubbles[0]!.say && !bubbles[1]!.say && !o.gone, .86, i ? up : 0)
   }
   const { eye } = view.cook
   put('cook', eye.x + 4.4, eye.y + 2.2, eye.z, !!tv && play && w.cook.mode === 'busy' && w.cook.t > w.cook.long * .35 && w.act !== 3, .48)
@@ -446,6 +473,13 @@ function input() {
     x = stick.x
     y = -stick.y
   }
+  // A skip counts once this screen has its room ready: nobody may walk about behind a title card
+  const { s: w } = game!.peel
+  if (w.phase !== 'scene' || w.skips[seat.value as 0 | 1]) eager = false
+  else if (view!.busy) {
+    eager ||= !!(keys & (JUMP | GRAB))
+    return keys & PAUSE
+  } else if (eager) return keys | JUMP
   const yaw = view!.chase.yaw, s = Math.sin(yaw), c = Math.cos(yaw)
   return dirOf(x * c + y * s, x * s - y * c) | keys
 }
@@ -515,7 +549,7 @@ watch([needsInset, large, ready, phase], () => {
   if (!view?.stage || !ready.value) return
   void view.inset(needsInset.value)
   const { frame: box } = view.stage
-  if (phase.value === 'scene') box.set(0, 0, 0, 0)
+  if (['scene', 'end'].includes(phase.value)) box.set(0, 0, 0, 0)
   else if (large.value) box.set(.13, .1, .74, .74)
   else box.set(.735, .03, .25, .25)
 })
@@ -642,7 +676,7 @@ onBeforeUnmount(() => {
         <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="finale" over :title="`${finale.winner}: ${finale.title}`">
+    <PlayCard v-if="finale" class="finale" over :title="`${finale.winner}: ${finale.title}`">
       <ul class="final">
         <li v-for="o in finale.list" :key="o.name" :style="{ '--ink': o.ink }"><b>{{ o.name }}</b><span class="stars"><i v-for="n in o.gold" :key="n">A</i></span><em>{{ o.title }}</em><small v-if="!tv">{{ o.about }}</small></li>
       </ul>
@@ -1022,7 +1056,7 @@ kbd {
 }
 .title h2 {
   max-width: 14ch;
-  font-size: min(17cqh, 11cqw);
+  font-size: min(17cqh, 8.4cqw);
   line-height: 1;
 }
 .watch {
@@ -1103,6 +1137,26 @@ kbd {
   bottom: 10px;
   font-size: 16px;
 }
+.finale {
+  background: none;
+}
+.finale :deep(.card) {
+  padding: 3cqh 3cqw;
+  background: #10131f;
+  border-radius: 4px;
+}
+@container (min-aspect-ratio: 6/5) {
+  .finale {
+    place-items: center start;
+    padding-left: 4cqw;
+  }
+  .finale :deep(.card) {
+    max-width: 50cqw;
+  }
+  .finale :deep(h2) {
+    font-size: min(8cqh, 3.5cqw);
+  }
+}
 .final {
   display: grid;
   gap: 14px;
@@ -1124,14 +1178,8 @@ kbd {
 .stars i + i {
   margin-left: -.5em;
 }
-.tv :deep(.veil .card) {
-  max-width: none;
-}
 .tv :deep(.veil h2) {
-  font-size: 9cqh;
-}
-.tv .final {
-  min-width: 74cqh;
+  font-size: 7.4cqh;
 }
 .tv .final li {
   font-size: 5cqh;

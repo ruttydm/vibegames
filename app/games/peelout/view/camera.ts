@@ -68,12 +68,14 @@ export class Chase {
     if (at.distanceTo(this.was) > 5) this.focus.copy(at)
     this.was.copy(at)
     const far = this.far * (1 + wide * .5) + (fast ? .7 : 0), head = new Vector3(this.focus.x, this.focus.y + 1.15, this.focus.z), dir = new Vector3()
+    // Seen from the potato itself: in a jump the point we look at is still below, often inside what you jump on
+    const top = new Vector3(at.x, Math.max(at.y, this.focus.y) + 1.15, at.z)
     /** How far the camera can go back when it stands that way */
     const room = (yaw: number, pitch: number) => {
       dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch))
       for (let d = .6; d < far; d += .4) {
         const p = head.clone().addScaledVector(dir, d + .35), side = Math.min(1, d * .3), u = Math.cos(yaw) * side, w = Math.sin(yaw) * side
-        if ((inside && Math.hypot(p.x, p.z) > inside) || solids.some(list => list.some(o => !o.off && !o.ghost && !o.thin && o.k !== RING && (between(o, head.x, head.y, head.z, p.x, p.y, p.z) || between(o, head.x, head.y, head.z, p.x + u, p.y, p.z + w) || between(o, head.x, head.y, head.z, p.x - u, p.y, p.z - w))))) return d
+        if ((inside && Math.hypot(p.x, p.z) > inside) || solids.some(list => list.some(o => !o.off && !o.ghost && !o.thin && o.k !== RING && (between(o, top.x, top.y, top.z, p.x, p.y, p.z) || between(o, top.x, top.y, top.z, p.x + u, p.y, p.z + w) || between(o, top.x, top.y, top.z, p.x - u, p.y, p.z - w))))) return d
       }
       return far
     }
@@ -93,10 +95,11 @@ export class Chase {
       this.pitch = clamp(this.pitch + Math.min(lift, dt * 1.6), .12, 1.15)
       free = room(this.yaw, this.pitch)
     }
-    free = Math.max(1.1, free)
+    // Never in its neck: with no room at all it looks down from above
+    free = Math.max(2.8, free)
     dir.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
     this.near = free < this.near ? damp(this.near, free, 16, dt) : damp(this.near, free, 3, dt)
-    const up = (far - this.near) / far
+    const up = (far - this.near) / far * 1.5
     this.eye.at.copy(head).addScaledVector(dir, this.near)
     this.eye.at.y += up
     this.eye.to.copy(head).addScaledVector(dir, -1.6)
@@ -108,7 +111,7 @@ export class Chase {
 
 /** The camera of the TV: both potatoes always in the picture, and the cook's face as soon as it matters. */
 /** How much of the cook is in the picture while he has his back to you: enough to see his head, closer to the two of them */
-const BUSY = .62
+const BUSY = .7
 export class Director {
   readonly eye = eye()
   private x = 0
@@ -153,7 +156,7 @@ export class Director {
     }
     const far = clamp(8.6 + this.spread * .68, 11, 34), pull = lerp(far, Math.max(far, 27), face)
     e.at.set(this.x + Math.sin(performance.now() * .00021) * .5, lerp(5.4 + far * .17, 8.6, face) + this.y * .55, this.z * .35 + pull)
-    e.to.set(this.x, lerp(1.5, 6.5, face) + this.y * .6, lerp(this.z * .5 - 2.5, -9, face))
+    e.to.set(this.x, lerp(1.5, 7.1, face) + this.y * .6, lerp(this.z * .5 - 2.5, -9, face))
     e.lens = lerp(34, 45, face)
     if (freeze) e.at.lerp(e.to, .2)
     return e
