@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-140 -10 460 190" preserveAspectRatio="xMaxYMax" role="img" aria-label="A puzzle of nine tiles with circles, squares and triangles. The last tile is a burning match">
+<path fill="#7fd8be" d="M0 0h320v180H0z"/>
+<rect x="85" y="19" width="46" height="46" rx="4" fill="#151a2e"/><rect x="85" y="15" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(108 38)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><circle r="13" fill="#d92b1e"/></g>
+<rect x="137" y="19" width="46" height="46" rx="4" fill="#151a2e"/><rect x="137" y="15" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(160 38)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><path d="M-12-12h24v24h-24z" fill="#d92b1e"/></g>
+<rect x="189" y="19" width="46" height="46" rx="4" fill="#151a2e"/><rect x="189" y="15" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(212 38)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><path d="M0-14L15 12H-15Z" fill="#d92b1e"/></g>
+<rect x="85" y="71" width="46" height="46" rx="4" fill="#151a2e"/><rect x="85" y="67" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(108 90)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><path d="M-12-12h24v24h-24z" fill="#14508c"/></g>
+<rect x="137" y="71" width="46" height="46" rx="4" fill="#151a2e"/><rect x="137" y="67" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(160 90)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><path d="M0-14L15 12H-15Z" fill="#14508c"/></g>
+<rect x="189" y="71" width="46" height="46" rx="4" fill="#151a2e"/><rect x="189" y="67" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(212 90)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><circle r="13" fill="#14508c"/></g>
+<rect x="85" y="123" width="46" height="46" rx="4" fill="#151a2e"/><rect x="85" y="119" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(108 142)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><path d="M0-14L15 12H-15Z" fill="#ffcf21"/></g>
+<rect x="137" y="123" width="46" height="46" rx="4" fill="#151a2e"/><rect x="137" y="119" width="46" height="46" rx="4" fill="#fdfaf0" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(160 142)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"><circle r="13" fill="#ffcf21"/></g>
+<rect x="189" y="123" width="46" height="46" rx="4" fill="#151a2e"/><rect x="189" y="119" width="46" height="46" rx="4" fill="#ffcf21" stroke="#151a2e" stroke-width="2.500"/><g transform="translate(212 142)" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"></g>
+<path d="M192 88.1L177.5 77.3M205.2 76.7L200.5 67.9M222 72L221.1 54.1M239.2 75L243 65.8M253.5 85L266.8 72.9M262.2 100.2L271.8 97.2M263.6 117.6L281.4 120.1M257.5 133.9L265.8 139.4M244.9 146.1L254.4 161.4" stroke="#d92b1e" stroke-width="5" stroke-linecap="round"/>
+<g transform="translate(212 142) rotate(24)">
+<path d="M-5 0h10v62h-10z" fill="#eec88c" stroke="#151a2e" stroke-width="2.500"/>
+<path d="M0-62C16-42 24-28 18-10Q10 6 0 6Q-10 6-18-10C-24-28-8-36 0-62Z" fill="#d92b1e" stroke="#151a2e" stroke-width="2.500" stroke-linejoin="round"/>
+<path d="M0-40C9-28 13-18 10-8Q6 2 0 2Q-6 2-10-8C-13-18-5-24 0-40Z" fill="#ffcf21"/>
+<path d="M0-20C4-13 6-8 4-3Q0 3-4-3C-6-8-3-12 0-20Z" fill="#fdfaf0"/>
+<ellipse cy="1" rx="7" ry="9" fill="#151a2e"/>
+</g>
+</svg>

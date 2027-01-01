@@ -14,9 +14,8 @@ const route = useRoute()
 const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
-const { sea, mine, you, leading, waters, captains, revealed, seconds, problem, now, lost, opening, code, create, join, resume, send, order, reply, pearl } = useSea()
+const { sea, mine, you, tv, leading, waters, captains, revealed, seconds, problem, now, lost, opening, code, create, join, resume, send, order, reply, pearl } = useSea()
 
-const tv = computed(() => you.value === -1)
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!sea.value && (tv.value || !sea.value.tv))
 const asking = ref(false)

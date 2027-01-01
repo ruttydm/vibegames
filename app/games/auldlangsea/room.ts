@@ -1,9 +1,3 @@
-import type { Mine, SeaView } from './engine'
-
-export type FromSea =
-  | { sea: SeaView; mine?: Mine; you: number; lead: number; ticket: string; now: number }
-  | { error: 'missing' | 'full' | 'sailing' | 'elsewhere' | 'removed' }
-
 /** One look per captain, in the order they take their seats. */
 export const CREW_LOOKS = [
   { ink: '#e8412f', icon: 'mdi:skull-crossbones', on: 'paper' },

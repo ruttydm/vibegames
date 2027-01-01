@@ -179,6 +179,28 @@ const games: Game[] = [
     company: 'Solo, online or in one room'
   },
   {
+    slug: 'brightspark',
+    title: 'Bright Spark',
+    label: 'Bright Spark',
+    tagline: 'An IQ test for the whole room',
+    description: 'An IQ test you can play with friends. Crack patterns, finish number series, fold paper in your head and dig up what you once knew. Fast answers earn more, and you can strike a match to double one. At the end, everyone lights up their own spot on the bell curve.',
+    thumbnail: '/games/brightspark/thumbnail.svg',
+    categories: ['quiz', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / 1–6', action: 'Choose your answer. You get one try' },
+      { key: 'Match / M', action: 'Strike a match first to double the points, or lose some' },
+      { key: 'TV or laptop', action: 'Shows the questions, the answers and the scores' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the test' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 12,
+    ground: '#7fd8be',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or in one room'
+  },
+  {
     slug: 'party',
     title: 'Midnight Fever',
     label: 'Midnight Fever',
@@ -206,6 +228,7 @@ const categories: Category[] = [
   { slug: 'shooter', name: 'Shooter', icon: 'mdi:target' },
   { slug: 'classic', name: 'Classic', icon: 'mdi:gamepad-classic' },
   { slug: 'strategy', name: 'Strategy', icon: 'mdi:chess-knight' },
+  { slug: 'quiz', name: 'Quiz', icon: 'mdi:lightbulb-on' },
   { slug: 'party', name: 'Party', icon: 'mdi:party-popper' },
   { slug: 'simulation', name: 'Simulation', icon: 'mdi:dna' }
 ]
