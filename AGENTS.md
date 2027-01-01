@@ -243,7 +243,21 @@ Game components in `app/components/game/` must:
   One for each game at most, since it wears the game's label. Ask for something that fits the game and that takes skill, luck or friends; never for
   hours of the same.
 - They give no sticks, nobody loses one, and only you see yours. Something that isn't a play gives one with `award(sql, account, ids)`, inside its own
-  transaction. `soon` hides one that nobody can get yet.
+  transaction, has `given` in the list, and shows what came back with `NewAchievements`. The boxes do this.
+
+## Boxes, finds and pictures
+
+- A box comes out of a play after somewhere between 90 and 190 sticks, and always out of the first one. It holds a find, which fits in one of ten
+  pictures. A find you already have is a spare; three spares buy any find you miss. Say box, find, picture and spare for these, and nothing else.
+- `server/utils/finds.ts` decides everything: `boxes` is a `Step` of a settled play, and what is inside is only drawn when somebody opens it. Half of
+  the boxes are for the picture of their own game, the rest for the one on the table, which they choose. `CHANCES`, `FUSE` and `PRICE` in
+  `app/utils/finds.ts` are shown on the site, so the texts follow when you change them.
+- Firm limits: no money, nothing to buy, no countdown, no loss for staying away, chances in the open. Nothing here gives sticks or makes anybody
+  stronger, and a box never opens by itself. Without the database no box shows, and nothing says that one is missing.
+- `OpenBox` is the opening, `FindPicture` a picture with its holes (it only moves once it is complete), `MyPictures` the part on `/me`, and
+  `/pictures/[id]` one picture. `/finds/ID.svg` serves one drawing. A browser loads pictures one by one through `app/finds/load.ts`; never import
+  `app/finds/index.ts` in a component, because it holds every drawing. A missing find doesn't tell its name.
+- A game that gets a picture also goes in `PICTURE_OF`, so its page names it.
 
 ## Assets
 
