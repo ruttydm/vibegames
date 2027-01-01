@@ -295,7 +295,7 @@ watch(seconds, (now) => {
             <button v-if="leading && view.end && !view.tv" aria-label="Pause" @click="send({ pause: true })"><Icon name="mdi:pause" /></button>
           </span>
         </div>
-        <div class="mine" :class="{ folded: me.state === 'folded' }" :style="{ '--n': Math.max(4, mine?.cards.length ?? 0) }">
+        <div v-if="me.stack || mine?.cards.length" class="mine" :class="{ folded: me.state === 'folded' }" :style="{ '--n': Math.max(4, mine?.cards.length ?? 0) }">
           <button
             v-for="({ card, up }, i) in mine?.cards" :key="card" class="own" :class="{ up, picked: picked.includes(card) }" :disabled="!tossing && !drawing" :aria-pressed="tossing || drawing ? picked.includes(card) : undefined"
             :style="{ animationDelay: `${i * 70}ms` }" @click="pick(card)"
@@ -324,12 +324,13 @@ watch(seconds, (now) => {
               <button class="move raise" :disabled="!!tossing && picked.length !== tossing" @click="change">{{ tossing ? 'Throw away' : picked.length ? `Change ${picked.length}` : 'Keep them all' }}</button>
             </div>
           </template>
-          <template v-else-if="stage && me.place !== undefined && !me.stack"><NextUp /><RateGame /></template>
+          <NextUp v-else-if="stage && me.place !== undefined && !me.stack" />
           <button v-else-if="me.away" class="move raise back" @click="send({ back: true })">I’m back</button>
           <button v-else-if="phase === 'show' && leading" class="move" @click="send({ skip: true })">Next hand</button>
           <label v-else-if="me.state === 'in' && ['bet', 'deal', 'draw', 'settle'].includes(phase!) && !myTurn" class="early"><input v-model="early" type="checkbox"> Check or fold when it’s my turn</label>
           <button v-if="leading && !tv && view.format === 'friendly' && phase === 'show'" class="move" :aria-pressed="view.last" @click="send({ last: !view.last })">{{ view.last ? 'Play on after all' : 'Stop after this hand' }}</button>
         </div>
+        <RateGame v-if="me.place !== undefined && !me.stack" />
       </div>
 
       <footer v-if="tv" data-on="paper">
