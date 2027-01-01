@@ -9,7 +9,7 @@ const BIG = [TANKS, RADIO, ALL_ARMS]
 /** How many steps of every building it wants, compared with the others */
 const TOWN: [number, number][] = [[FACTORY, 5], [BARRACKS, 3], [LABORATORY, 1], [STATION, 1], [HOSPITAL, 1.3], [GUN_PARK, 1.6], [WORKS, 1.8]]
 
-/** How strong those are who can go now, and how strong the trench they go for. */
+/** How strong those are who can go now, and how strong the trench they go for. With everything in one plan that trench counts for less. */
 export function odds(war: War, side: number) {
   const front = war.front(side), goal = war.front(1 - side)
   let ours = 0, theirs = 2
@@ -20,7 +20,7 @@ export function odds(war: War, side: number) {
     } else if (s.post === goal && s.task !== CHARGING) theirs += s.kind === GUNNERS ? 7 : s.kind === FIELDGUN ? 5 : machine ? 5 : s.men
   }
   const trench = war.trenches[goal]!
-  return { ours, theirs: theirs * (0.7 + trench.level * 0.15) * (trench.turned < 60 ? 0.6 : 1) + trench.wire / 14, far: Math.abs(goal - front) }
+  return { ours, theirs: theirs / war.drive(side) * (0.7 + trench.level * 0.15) * (trench.turned < 60 ? 0.6 : 1) + trench.wire / 14, far: Math.abs(goal - front) }
 }
 
 /** A computer general looks at the war and gives at most a few orders. Sharper ones look more often. */
@@ -93,7 +93,7 @@ export function think(war: War, team: number) {
     else if (war.canTrain(side, SAPPERS) && have(SAPPERS) < 1 + Number(skill > 1)) return pick(SAPPERS)
     else if (war.canTrain(side, STORM) && have(STORM) < 6 * crowd && war.rnd() < 0.5) return pick(STORM)
     else if (have(HORSE) < 1 && (war.month() < 2 || other.will < 30) && war.rnd() < 0.3) return pick(HORSE)
-    else if (have(RIFLES) < 16 * crowd) return pick(RIFLES)
+    else if (have(RIFLES) < (skill > 1 ? 7 : 16) * crowd) return pick(RIFLES)
     return false
   }
   for (let i = 0; i < war.drills(side) + 1 && next(); i++);
@@ -165,13 +165,13 @@ function attack(war: War, team: number, player: Player) {
   }
   // Nobody much in the way: no need to wait for the guns.
   if (ours > theirs * 1.5 && ours > 12) return void war.lead(team, [WHISTLE])
-  // Now and then headquarters orders a big push, whatever the odds.
-  const push = war.rnd() < (skill > 1 ? 0.016 : 0.025) && ours > (skill > 1 ? theirs * 0.6 : 17), armour = war.squads.filter(s => s.side === side && KINDS[s.kind]!.machine && s.task === HOLDING).length, nerve = armour > 1 ? 0.65 : skill > 1 ? 1.15 : 1
+  // Now and then headquarters orders a big push, whatever the odds. A sharp general knows what that costs and rather keeps shelling.
+  const push = war.rnd() < (skill > 1 ? war.knows(side, TANKS) ? 0.008 : 0.004 : 0.025) && ours > (skill > 1 ? theirs * 0.6 : 17), armour = war.squads.filter(s => s.side === side && KINDS[s.kind]!.machine && s.task === HOLDING).length, nerve = armour > 1 ? 0.65 : skill > 1 ? 1.15 : 1
   if (can(CURTAIN) && ours > theirs * Math.min(0.8, nerve)) return void fire(CURTAIN)
   if (can(BARRAGE) && (push || (ours > theirs * nerve && !can(CURTAIN)))) {
     fire(BARRAGE)
     // So that the last shells fall when the men are halfway.
     player.plan = 1
     player.at = tick + (war.knows(side, HEAVY) ? 30 : 8)
-  } else if (can(BARRAGE) && player.money > POWERS[BARRAGE]!.cost + 90 && war.rnd() < 0.02) fire(BARRAGE)
+  } else if (can(BARRAGE) && player.money > POWERS[BARRAGE]!.cost + (skill > 1 ? 40 : 90) && war.rnd() < (skill > 1 ? 0.15 : 0.02)) fire(BARRAGE)
 }
