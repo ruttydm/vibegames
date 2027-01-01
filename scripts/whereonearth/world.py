@@ -13,7 +13,10 @@ out of its country and becomes a shape of its own, which the map hatches and no 
 import hashlib
 import json
 import math
+import re
 import sys
+import unicodedata
+import urllib.parse
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -36,6 +39,8 @@ DISPUTED = {
     'jerusalem': ['East Jerusalem', "No Man's Land (Fort Latrun)", "No Man's Land (Jerusalem)", 'Mount Scopus'], 'abyei': ['Abyei'],
     'halayib': ['Halayib Triangle', 'Bir Tawil'], 'ilemi': ['Ilemi Triangle'], 'ice': ['Southern Patagonian Ice Field']
 }
+# Borders that are too short to see on the map, or that only some people count. Nobody is told that they are wrong.
+MEET = [('BW', 'ZM'), ('DJ', 'SO'), ('ES', 'MA'), ('CN', 'PK'), ('IL', 'SY')]
 WHOLE = {'CUB': ['USG'], 'KAZ': ['KAB']}
 
 
@@ -110,7 +115,7 @@ def keep(key, body):
     parts = sorted(body.geoms, key=lambda part: -part.area)
     parts = [part for part in parts if part.bounds[1] > -57]
     least = parts[0].area * (0.0015 if parts[0].area > 1 else 0.004 if parts[0].area > 0.05 else 0)
-    return [part for i, part in enumerate(parts) if i == 0 or (part.area > least and i < 60)]
+    return [part for i, part in enumerate(parts) if i == 0 or (part.area > (1 if key == 'RU' else least) and i < 60)]
 
 
 rings = {}
@@ -118,7 +123,7 @@ for key, body in shapes.items():
     limit = span(MultiPolygon([max(body.geoms, key=lambda part: part.area)]))
     parts = []
     for part in keep(key, body):
-        holes = [hole for hole in part.interiors if Polygon(hole).area > part.area * 0.00005]
+        holes = [hole for hole in part.interiors if key == 'IT' or Polygon(hole).area > part.area * 0.00005]
         parts.append([[(round(x * UNIT), round(y * UNIT)) for x, y in ring.coords[:-1]] for ring in (part.exterior, *holes)])
     rings[key] = [[[p for i, p in enumerate(ring) if p != ring[i - 1]] for ring in part] for part in parts]
     shapes[key] = (body, limit)
@@ -258,10 +263,38 @@ for key in order:
     kind = 2 if key.startswith('-') else 0 if key in members else 1
     screen.append([kind, *at, round(limit, 3), drawn[key]])
     geo[key] = {'at': at, 'size': round(limit, 3), 'km2': round(km2(body)), 'box': [round(v, 2) for v in body.bounds], 'near': sorted(other if first == key else first for first, other in touch if key in (first, other))}
+# ---- Where the capitals are, and how big a country is by its own count (Wikidata, CC0)
+def letters(name):
+    return re.sub('[^a-z]', '', unicodedata.normalize('NFKD', name.replace('ı', 'i')).encode('ascii', 'ignore').decode().lower())
+
+
+OTHER = {'AD': 'Andorra', 'AG': "Saint John's", 'DK': 'København', 'GD': "Saint George's", 'KZ': 'Nur-Sultan', 'PW': 'Melekeok'}
+towns = [feature['properties'] for feature in load('ne_10m_populated_places')]
+sizes_known = STORE / 'areas.json'
+if not sizes_known.exists():
+    query = 'SELECT ?iso ?area WHERE { ?c wdt:P31/wdt:P279* wd:Q3624078; wdt:P297 ?iso; wdt:P2046 ?area }'
+    request = urllib.request.Request('https://query.wikidata.org/sparql?' + urllib.parse.urlencode({'query': query}), headers={'Accept': 'application/json', 'User-Agent': 'map-build-script/1.0'})
+    sizes_known.write_bytes(urllib.request.urlopen(request, timeout=90).read())
+counted = defaultdict(list)
+for row in json.loads(sizes_known.read_text())['results']['bindings']:
+    counted[row['iso']['value']].append(float(row['area']['value']))
+for line in (HERE / 'app/games/whereonearth/countries.ts').read_text().splitlines():
+    if not re.match(r'^[A-Z]{2}\|', line):
+        continue
+    iso, _, _, _, capital = line.split('|')[:5]
+    town = [t for t in towns if t['ISO_A2'] == iso and letters(t['NAME']) == letters(OTHER.get(iso, capital))]
+    if capital and town:
+        geo[iso]['capital'] = [round(town[0]['LONGITUDE'], 3), round(town[0]['LATITUDE'], 3)]
+    elif capital and iso != 'NR':
+        raise SystemExit(f'Where is {capital}?')
+    # Only when the map and the books agree, so that nobody can argue about which one is bigger.
+    if counted[iso] and geo[iso]['km2'] and all(abs(area / geo[iso]['km2'] - 1) < 0.1 for area in counted[iso]):
+        geo[iso]['area'] = round(sum(counted[iso]) / len(counted[iso]))
+
 lakes = [[encode(simplify([(round(x * UNIT), round(y * UNIT)) for x, y in part.exterior.coords], 0.0006))] for feature in load('ne_50m_lakes') if feature['properties']['scalerank'] <= 1 for part in polygons(shape(feature['geometry'])) if part.area > 0.35]
 target = HERE / 'public/games/whereonearth'
 target.mkdir(parents=True, exist_ok=True)
-text = json.dumps({'arcs': [encode(points) for points in plain], 'shapes': screen, 'lakes': [lake[0] for lake in lakes]}, separators=(',', ':'))
+text = json.dumps({'arcs': [encode(points) for points in plain], 'shapes': screen, 'lakes': [lake[0] for lake in lakes], 'meet': [[order.index(a), order.index(b)] for a, b in MEET]}, separators=(',', ':'))
 (target / 'world.json').write_text(text)
 store_at = HERE / 'server/assets/whereonearth'
 store_at.mkdir(parents=True, exist_ok=True)

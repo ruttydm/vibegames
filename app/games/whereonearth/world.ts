@@ -18,7 +18,7 @@ export interface Shape {
   tint: number
 }
 export interface World { shapes: Shape[]; lakes: Float32Array[]; lakesFlat: Float32Array[] }
-interface File { arcs: string[]; shapes: [Shape['kind'], number, number, number, number[][][]][]; lakes: string[] }
+interface File { arcs: string[]; shapes: [Shape['kind'], number, number, number, number[][][]][]; lakes: string[]; /** Neighbours whose border doesn't show */ meet: [number, number][] }
 
 /** Steps between points, two at a time (as in Google's polylines) */
 export function decode(text: string, unit: number) {
@@ -96,7 +96,7 @@ export function unfold(file: File): World {
     }))
     return { kind, lon, lat, size, parts, flat: parts.map(part => part.map(flatten)), box, near: [], tint: 0 }
   })
-  for (const [a, b] of owners.values()) {
+  for (const [a, b] of [...owners.values(), ...file.meet]) {
     if (b === undefined || a === b) continue
     if (!shapes[a!]!.near.includes(b)) shapes[a!]!.near.push(b)
     if (!shapes[b]!.near.includes(a!)) shapes[b]!.near.push(a!)
