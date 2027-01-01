@@ -131,10 +131,12 @@ export function fly(f: Flyer, b: Bird, wish: Wishes, dt: number, t: number, say:
   else if (lean < 0) steep = mix(rest, 1.02, -lean * hold)
   // Too slow, and the nose goes down by itself
   steep = Math.min(steep, mix(-.5, 1.3, clamp(f.v / b.slow - .25)))
-  f.g = ease(f.g, steep, lean || wish.aim ? 3.6 : 2.1, dt)
+  // No bird dives into the street: it pulls up in time and races along it. What lies a little ahead counts too.
+  const below = floor(f.x, f.z, f.y), high = f.high = f.y - FEET - below.y, soon = f.v * .3, next = floor(f.x + Math.sin(f.h) * soon, f.z - Math.cos(f.h) * soon, f.y)
+  const least = -clamp((Math.min(high, f.y - FEET - next.y) - .35) / Math.max(4, f.v * .5), -.3, 1.3), saves = steep < least && f.v > b.slow
+  f.g = ease(f.g, saves ? least : steep, saves ? 9 : lean || wish.aim ? 3.6 : 2.1, dt)
 
   // Close to the ground and the water the air carries you
-  const below = floor(f.x, f.z, f.y), high = f.high = f.y - FEET - below.y
   const cushion = smooth(2.6, .5, high) * hold * (lean > .2 ? 0 : 1)
   if (cushion && f.g < 0 && (!wish.aim || wish.aim.g > -.22)) f.g = ease(f.g, -.012, 7 * cushion, dt)
 
@@ -276,7 +278,7 @@ function stand(f: Flyer, b: Bird, wish: Wishes, dt: number, t: number, say: (dee
   f.tuck = ease(f.tuck, 0, 5, dt)
   f.up = f.warm = f.high = 0
   if (wish.flap && !f.shy) {
-    Object.assign(f, { mode: 'air', v: Math.max(f.v, b.slow * 1.2), w: b.beat * (f.mode === 'water' && !b.swims ? 1.5 : 2.1), g: .25, beat: 0, on: undefined, solid: undefined, shy: 1, pace: 0 })
+    Object.assign(f, { mode: 'air', v: Math.max(f.v, f.mode === 'perch' && f.y > 7 ? b.cruise * .9 : b.slow * 1.2), w: b.beat * (f.mode === 'water' && !b.swims ? 1.5 : 2.1), g: .25, beat: 0, on: undefined, solid: undefined, shy: 1, pace: 0 })
     say('leap')
     return say('flap')
   }

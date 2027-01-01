@@ -36,7 +36,7 @@ export class Chase {
     if (!this.calm) this.jolt = Math.max(this.jolt, k)
   }
   /** How much free way there is from the bird to the camera, 0 to 1 */
-  private free(x: number, y: number, z: number, h: number, g: number, far: number, up: number) {
+  free(x: number, y: number, z: number, h: number, g: number, far: number, up: number) {
     const dx = -Math.sin(h) * Math.cos(g) * far, dz = Math.cos(h) * Math.cos(g) * far, dy = -Math.sin(g) * far + up, n = Math.ceil(far / .35)
     for (let i = 1; i <= n; i++) {
       const k = i / n
@@ -58,12 +58,12 @@ export class Chase {
       } else if (f.pace > .2 || f.mode === 'perch') this.h = easeAngle(this.h, f.h, f.mode === 'perch' ? 1.5 : 1.3, dt)
       if (!held) this.g = ease(this.g, f.mode === 'perch' ? -.2 : -.24, 1.2, dt)
     }
-    const tall = aspect < .8, want = (fly ? 2 + b.span * 1.15 + f.v * .055 : 1.7 + b.span * .95) * (tall ? 1.2 : 1), up = .36 + b.span * .2
+    const tall = aspect < .8, want = (fly ? 1.25 + b.span * 1.05 + f.v * .042 : 1.7 + b.span * .95) * (tall ? 1.2 : 1), up = .36 + b.span * .2
     this.far = ease(this.far, want, 2.4, dt)
     this.y = Math.abs(this.y - f.y) > 6 ? f.y : ease(this.y, f.y, 15, dt)
     // Something behind you? First try from higher up, and come closer when that doesn't help either.
     let raise = 0, room = 0
-    for (const r of [0, .3, .6, .95]) {
+    for (const r of [0, .3, .6, .95, 1.35]) {
       const k = this.free(f.x, this.y + .1, f.z, this.h, this.g - r, this.far, up)
       if (k > room + .12 || !r) {
         room = k
@@ -71,7 +71,7 @@ export class Chase {
       }
       if (k > .8) break
     }
-    this.raise = ease(this.raise, raise, raise > this.raise ? 5 : 1.6, dt)
+    this.raise = ease(this.raise, raise, raise > this.raise ? 9 : 1.6, dt)
     const real = this.free(f.x, this.y + .1, f.z, this.h, this.g - this.raise, this.far, up)
     this.room = real < this.room ? Math.max(real, ease(this.room, real, 22, dt)) : ease(this.room, real, 2.2, dt)
     this.room = Math.min(this.room, real + .06)

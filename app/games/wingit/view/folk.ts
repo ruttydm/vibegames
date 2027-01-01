@@ -59,8 +59,8 @@ function carShape(look: typeof cars[number]['look']) {
     for (const z of [a, b]) for (const g of [-1, 1]) {
       for (let i = 0; i < 10; i++) {
         const q = (k: number, x: number): [number, number, number] => [g * x, r + Math.sin(k / 5 * Math.PI) * r, z + Math.cos(k / 5 * Math.PI) * r]
-        if (g > 0) c.quad(q(i, w), q(i, w - .2), q(i + 1, w - .2), q(i + 1, w), INK).tri([w, r, z], q(i, w), q(i + 1, w), i % 2 ? '#8d8f99' : '#c9d2da')
-        else c.quad(q(i + 1, w), q(i + 1, w - .2), q(i, w - .2), q(i, w), INK).tri([-w, r, z], q(i + 1, w), q(i, w), i % 2 ? '#8d8f99' : '#c9d2da')
+        const [a, b] = g > 0 ? [i + 1, i] : [i, i + 1], hub = (k: number): [number, number, number] => [g * (w + .01), r + (q(k, w)[1] - r) * .58, z + (q(k, w)[2] - z) * .58]
+        c.quad(q(a, w), q(a, w - .2), q(b, w - .2), q(b, w), INK).tri([g * w, r, z], q(a, w), q(b, w), INK).tri([g * (w + .01), r, z], hub(a), hub(b), '#c9d2da')
       }
     }
   }
@@ -139,7 +139,9 @@ export class Crowd {
       this.autos.push({ mesh, ids })
     }
     const k = catShape(), catPars = `${TURN}\nattribute float part; attribute vec3 aCoat, aLegs, aSkin, aHair; attribute vec4 aStep;`, catBend = `${PICK}
-      if (aStep.z > .01 && part < 3.5) { vec3 b = vec3(0., .12, .2); mat3 r = rx(aStep.z * .75); transformed = r * (transformed - b) + b; objectNormal = r * objectNormal; }
+      if (aStep.z > .01 && part > .5 && part < 1.5) transformed += vec3(0., .2, .22) * aStep.z;
+      else if (aStep.z > .01 && part > 3.5 && transformed.z < 0.) { transformed.y *= 1. + .5 * aStep.z; transformed.z += .1 * aStep.z; }
+      else if (aStep.z > .01 && part < 3.5) { vec3 b = vec3(0., .12, .2); mat3 r = rx(aStep.z * .75); transformed = r * (transformed - b) + b; objectNormal = r * objectNormal; }
       if (part > 3.5) { vec3 h = vec3(0., .28, transformed.z > 0. ? .17 : -.17); mat3 r = rx(sin(aStep.x + (part > 4.5 ? 3.14 : 0.)) * aStep.y); transformed = r * (transformed - h) + h; }
       else if (part > 1.5) transformed.x += sin(uTime * 2.2 + aStep.w) * (transformed.y - .3) * .4;`
     tint(cats.length, i => [cats[i]!.tone, cats[i]!.stripe, INK, INK], k)

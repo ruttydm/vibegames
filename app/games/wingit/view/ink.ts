@@ -227,7 +227,7 @@ export class Clay {
     const q = (p: P, i: number, k: number): P => [p[0] + s[0] * i + t[0] * k, p[1] + s[1] * i + t[1] * k, p[2] + s[2] * i + t[2] * k], ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
     for (let i = 0; i < 4; i++) {
       const [e, f] = [ring[i]!, ring[(i + 1) % 4]!] as const
-      this.quad(q(a, ...e), q(a, ...f), q(b, ...f), q(b, ...e), tone, kind)
+      this.quad(q(a, e[0], e[1]), q(a, f[0], f[1]), q(b, f[0], f[1]), q(b, e[0], e[1]), tone, kind)
     }
     return this
   }

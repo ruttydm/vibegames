@@ -68,7 +68,7 @@ export function ground(x: number, z: number) {
   if (x < -150) {
     const wall = mix(16, 3, smooth(-150, -200, x))
     y = past > 0 ? mix(y, SEA - 5, smooth(0, wall, past)) : y
-  } else if (x < 0) y = past > -34 ? mix(y, SEA - 5, smooth(-34, 26, past)) : y
+  } else if (x < 0) y = z > 91 ? mix(y, SEA - 5, smooth(91, shore + 26, z)) : y
   else if (x < 142) y = past > 0 ? SEA - 6 : y
   else y = past > -30 ? mix(y, SEA - 4, smooth(-30, 14, past)) : y
   const isle = Math.hypot(x - ISLAND.x, z - ISLAND.z) / ISLAND.r
@@ -134,7 +134,9 @@ const patch = (points: [number, number][], tone: string, layer: number, y = 0) =
 export const XS = [-140, -70, 0, 70, 140], ZS = [-105, -45, 15, 75], ROAD = 7.5
 /** From the middle of the street to the house fronts */
 const FRONT = 8.5
-patch(quad(-152, -117, 152, 104), I.pave, 1)
+patch(quad(-149.5, -117, 141.5, 90.5), I.pave, 1)
+patch(quad(141, -117, 152, 72), I.pave, 1)
+patch(quad(0, 90, 141.5, 103.8), I.pave, 1)
 for (const x of XS) patch(quad(x - ROAD / 2, ZS[0]! - ROAD / 2, x + ROAD / 2, ZS[3]! + ROAD / 2), I.road, 3)
 for (const z of ZS) {
   // No street through the park
@@ -311,7 +313,7 @@ export const BANDSTAND = { x: -112, z: -12 }
 // The sea front: promenade, pier with the big wheel, harbour
 export const WHEEL = { x: -34, y: 15.5, z: 186, r: 12.5, cabins: 10, /** Seconds for one turn */ round: 90 }
 {
-  patch(quad(-152, 79, 142, 90), I.pave, 2)
+  patch(quad(-149.5, 79, 141.5, 90.8), I.pave, 2)
   solid({ x: -34, z: 142, w: 9, d: 84, y0: -.5, y1: 0, look: 'wood', wall: I.wood, top: '#c99b6c', name: 'Pier' })
   solid({ x: -34, z: 187, w: 26, d: 20, y0: -.5, y1: 0, look: 'wood', wall: I.wood, top: '#c99b6c' })
   for (let z = 112; z < 198; z += 9) for (const x of z > 176 ? [-46, -34, -22] : [-37.5, -30.5]) solid({ x, z, w: .7, d: .7, y0: SEA - 5, y1: -.5, look: 'wood', wall: I.bark, top: I.bark })

@@ -7,7 +7,7 @@ import { BELLY, DEEDS, TRAITS, WARES } from '~/games/wingit/rules'
 import { blank, keep, load, open as opens, type Saved } from '~/games/wingit/save'
 import { PUBLIC } from '~/utils/matches'
 
-const emit = defineEmits<{ score: [points: number]; exit: [] }>()
+const emit = defineEmits<{ exit: [] }>()
 const route = useRoute()
 const tv = useTv(true)
 const { playerName, known, initPlayer, setPlayerName } = usePlayer()
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
   plays.rest('wing', false)
   opened('wingit')
   link.send({ bye: true })
-  for (const timer of [toastTimer, photoTimer, again]) clearTimeout(timer)
+  for (const timer of [toastTimer, photoTimer, again, freshTimer]) clearTimeout(timer)
   watchSize?.disconnect()
   if (document.pointerLockElement) document.exitPointerLock()
   stopSong()
@@ -185,7 +185,6 @@ function fly() {
 }
 function began() {
   phase.value = 'fly'
-  emit('score', saved.done.length)
   plays.begin('wingit', code.value || undefined)
   void ensureAudioReady().then((ready) => {
     if (!ready || gone) return
@@ -205,7 +204,6 @@ function choose(id: BirdId) {
 let toasts = 0
 const queue: NonNullable<typeof toast.value>[] = []
 function shout(s: Shout) {
-  if (s.kind === 'score') return emit('score', s.n)
   if (s.kind === 'photo') {
     photo.value = s.url
     clearTimeout(photoTimer)
@@ -397,6 +395,14 @@ const told = (id: string) => {
   const d = DEEDS.find(x => x.id === id)!, n = play?.progress(id) ?? 0
   return d.n && !saved.done.includes(id) && n ? ` ${Math.min(n, d.n)} of ${d.n}.` : ''
 }
+/** A phone has no room for the job of the town, so there it only shows when something about it changes. */
+const fresh = ref(false)
+let freshTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => hud.value && hud.value.job.name + hud.value.job.done, () => {
+  fresh.value = true
+  clearTimeout(freshTimer)
+  freshTimer = setTimeout(() => fresh.value = false, 6000)
+})
 const label = computed(() => hud.value?.act ?? (hud.value?.carries ? `Carrying ${WARES[hud.value.carries].name}` : ''))
 </script>
 
@@ -437,7 +443,7 @@ const label = computed(() => hud.value?.act ?? (hud.value?.carries ? `Carrying $
       <label v-if="inRoom && !known && !active" class="who">Your name <input v-model="name" class="text-field" maxlength="20" autocomplete="off"></label>
       <p v-if="problem" role="alert">{{ problem }}</p>
       <div class="go">
-        <Button v-if="birdsOpen.includes(picked)" size="lg" icon="mdi:bird" type="submit" @click="fly">Fly</Button>
+        <Button v-if="birdsOpen.includes(picked)" size="lg" icon="mdi:bird" type="submit">Fly</Button>
         <Button v-else size="lg" icon="mdi:bird" @click="picked = birdsOpen[0]!">Take the {{ bird(birdsOpen[0]!).name.toLowerCase() }}</Button>
       </div>
     </form>
@@ -458,7 +464,7 @@ const label = computed(() => hud.value?.act ?? (hud.value?.carries ? `Carrying $
           <button class="chip tool" title="Pause (P)" aria-label="Pause" @click="pause(true)"><Icon name="mdi:pause" /></button>
         </div>
       </div>
-      <p v-if="hud && !hud.job.rest" class="job"><b>{{ hud.job.name }}</b> {{ hud.job.what }}: {{ hud.job.done }} of {{ hud.job.n }}</p>
+      <p v-if="hud && !hud.job.rest && (!touch || fresh)" class="job"><b>{{ hud.job.name }}</b> {{ hud.job.what }}: {{ hud.job.done }} of {{ hud.job.n }}</p>
 
       <Transition name="pop">
         <div v-if="toast" :key="toast.id" class="toast" :class="{ big: toast.big }" role="status">
@@ -491,6 +497,7 @@ const label = computed(() => hud.value?.act ?? (hud.value?.carries ? `Carrying $
           <Button icon="mdi:close" variant="line" @click="close">Close</Button>
         </header>
         <div class="scroll">
+          <p v-if="hud" class="town"><b>{{ hud.job.name }}</b> {{ hud.job.what }}, all of you together: {{ hud.job.done }} of {{ hud.job.n }}.</p>
           <h3>Your bird</h3>
           <div class="birds">
             <label v-for="b in BIRDS" :key="b.id" :class="{ shut: !birdsOpen.includes(b.id) }" :title="b.perk">
@@ -715,10 +722,13 @@ canvas {
 .warm {
   background: var(--color-sulphur);
 }
+.belly {
+  background: var(--color-ink);
+}
 .belly i {
   width: 15px;
   height: 19px;
-  border: 2px solid var(--color-ink);
+  border: 2px solid var(--color-paper);
   border-radius: 50% 50% 50% 50% / 68% 68% 40% 40%;
 }
 .tool {
@@ -917,8 +927,12 @@ kbd {
   background: var(--color-sulphur);
 }
 .touch .low {
-  bottom: auto;
-  top: 30%;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 122px);
+}
+.touch .job {
+  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+  right: auto;
+  left: max(10px, env(safe-area-inset-left));
 }
 
 /* The list */
@@ -949,6 +963,9 @@ kbd {
   flex: 1;
   overflow-y: auto;
   padding: 0 max(20px, env(safe-area-inset-right)) 28px 20px;
+}
+.town {
+  margin-top: 16px;
 }
 .list .birds {
   margin-top: 10px;
@@ -1029,7 +1046,7 @@ kbd {
 }
 
 @media (max-width: 760px) {
-  .tool span {
+  .tool span:not(.iconify) {
     position: absolute;
     clip-path: inset(50%);
   }
@@ -1071,6 +1088,10 @@ kbd {
     font-size: 28px;
     margin-bottom: 4px;
   }
+  .choose h2,
+  .choose h2 + p {
+    padding-right: 152px;
+  }
   .birds {
     margin-top: 8px;
     gap: 5px;
@@ -1081,7 +1102,10 @@ kbd {
     font-size: 16px;
   }
   .go {
-    margin-top: 10px;
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    margin: 0;
   }
   .toast {
     top: 14%;
@@ -1090,7 +1114,12 @@ kbd {
     height: 92px;
   }
   .touch .low {
-    top: 34%;
+    bottom: auto;
+    top: max(10px, env(safe-area-inset-top));
+    inset-inline: 200px;
+  }
+  .touch .toast {
+    top: 64px;
   }
 }
 </style>

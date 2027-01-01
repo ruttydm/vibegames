@@ -157,7 +157,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <LazyPromptWarsGame v-else-if="slug === 'promptwars'" @exit="leave" />
     <LazyTreadLightlyGame v-else-if="slug === 'treadlightly'" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" :key="round" @exit="leave" />
-    <LazyWingItGame v-else-if="slug === 'wingit'" :key="round" @score="score = $event" @exit="leave" />
+    <LazyWingItGame v-else-if="slug === 'wingit'" :key="round" @exit="leave" />
   </PlayStage>
 
   <div v-else>

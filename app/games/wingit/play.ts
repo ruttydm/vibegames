@@ -6,7 +6,7 @@ import { fly, hatch, perchAhead, roll, sit, type Flyer, type Wishes } from './fl
 import { Locals, wingOf } from './flock'
 import { catAt, cats, people, says, whereIs } from './folk'
 import { BANDSTAND, floor, ISLAND, perches, placeName, SEA, WHEEL, type Perch } from './land'
-import { clamp, ease, turn } from './maths'
+import { clamp, ease, easeAngle, turn } from './maths'
 import { CABIN, rideAt, rideNear } from './rides'
 import { MODES, type FromTown, type News, type Seat, type Spot, type Thing, type ToTown, type TownState, type Wing } from './room'
 import { BEAK, BELLY, CALL_EVERY, CLASSIC, DEEDS, JOBS, MEALS, REFILL, SPARE, TRAITS, TWIGS, WARES, WARM_FOR, type Kind } from './rules'
@@ -33,7 +33,7 @@ export interface Hud {
   warm: boolean
   birds: number
 }
-export type Shout = { kind: 'deed'; id: string; done: number; bird?: BirdId } | { kind: 'say'; text: string } | { kind: 'news'; text: string } | { kind: 'photo'; url: string } | { kind: 'job'; text: string } | { kind: 'score'; n: number }
+export type Shout = { kind: 'deed'; id: string; done: number; bird?: BirdId } | { kind: 'say'; text: string } | { kind: 'news'; text: string } | { kind: 'photo'; url: string } | { kind: 'job'; text: string }
 export interface Bubble { key: string; text: string; x: number; y: number; loud: boolean; bird?: boolean; name?: boolean; size: number }
 export interface Options {
   canvas: HTMLCanvasElement
@@ -105,13 +105,11 @@ export class Play {
   private tapped = { left: -9, right: -9 }
   private act?: { text: string; go: () => void; at?: Spot }
   private soundAt = 0
-  score = 0
 
   constructor(readonly o: Options) {
     this.view = new View(o.canvas, o.level, o.touch)
     this.view.scene.add(this.extras.group)
     this.chase.calm = o.calm
-    this.score = o.saved.done.length
     this.b = bird(o.saved.bird)
   }
   get saved() {
@@ -224,7 +222,11 @@ export class Play {
           if (n.hit === 'car') soon(n.t1 + .4, () => this.sound('honk', x, y, z))
           if (n.hit === 'bird' && n.id === this.me && !mine) this.o.shout({ kind: 'say', text: `${this.who(n.by)} got you. That’s ${n.ink === CLASSIC ? 'good luck' : 'a new look'}.` })
           if (mine) this.landed(n)
-          else if (this.o.tv) this.headline(n)
+          else if (this.o.tv) {
+            this.headline(n)
+            // Whoever makes the news is on the news
+            if (n.hit !== 'nothing' && n.hit !== 'ground' && this.star && this.star.id !== n.by && this.t - this.star.from > 4) this.scoop = n.by
+          }
         } })
         if (!mine) this.sound('drop', ...n.from)
         break
@@ -332,9 +334,7 @@ export class Play {
     saved.done.push(id)
     keep(saved)
     const now = open(saved.done.length)
-    this.score = saved.done.length
     this.o.shout({ kind: 'deed', id, done: saved.done.length, bird: now.length > had ? now.at(-1) : undefined })
-    this.o.shout({ kind: 'score', n: saved.done.length })
     this.sound('deed')
   }
   /** How far along something on the list is */
@@ -514,11 +514,16 @@ export class Play {
     return best
   }
   private heavy = -9
+  private soft: [number, number] = [0, 0]
 
   // ------------------------------------------------------------ one frame
 
   private wishes(dt: number): Wishes {
-    const { keys, look, f } = this, x = keys.stick?.[0] ?? (keys.right ? 1 : 0) - (keys.left ? 1 : 0), up = keys.stick?.[1] ?? (keys.up ? 1 : 0) - (keys.down ? 1 : 0), y = this.saved.flip && f.mode === 'air' ? -up : up
+    const { keys, look, f, soft } = this
+    // A key is all or nothing and a wing isn't: a tap is a nudge, and holding it builds up
+    soft[0] = ease(soft[0], (keys.right ? 1 : 0) - (keys.left ? 1 : 0), 10, dt)
+    soft[1] = ease(soft[1], (keys.up ? 1 : 0) - (keys.down ? 1 : 0), keys.up || keys.down ? 3.2 : 12, dt)
+    const clean = (v: number) => Math.abs(v) < .03 ? 0 : v, x = keys.stick?.[0] ?? clean(soft[0]), up = keys.stick?.[1] ?? clean(soft[1]), y = this.saved.flip && f.mode === 'air' ? -up : up
     this.looked += dt
     const air = f.mode === 'air'
     if (this.looked > (air ? .9 : 4)) look.held = ease(look.held, 0, 4, dt)
@@ -756,7 +761,7 @@ export class Play {
       const s = t - x.t0
       if (s < 0) continue
       const at = x.v ? fallen(x.from, x.v, s) : [x.from[0] + (x.to[0] - x.from[0]) * s / (x.t1 - x.t0), fallen(x.from, [0, 0, 0], s)[1], x.from[2] + (x.to[2] - x.from[2]) * s / (x.t1 - x.t0)] as Spot
-      if (x.ink) fx.dot(...at, x.ink, .1)
+      if (x.ink) fx.dot(...at, x.ink, .075)
       else if (x.kind) things.put(x.kind, at[0], Math.max(at[1], x.to[1]), at[2], s * 4, 1, s * 3)
     }
     this.falls = this.falls.filter(x => t < x.t1)
@@ -863,7 +868,8 @@ export class Play {
   // ------------------------------------------------------------ the shared screen
 
   private focus = { x: -30, y: 12, z: 0 }
-  private star?: { id: number; until: number; a: number }
+  private scoop?: number
+  private star?: { id: number; from: number; until: number; side: number; g: number; h?: number }
   /** Follows whoever is up to something, as the local news would */
   private director(t: number, dt: number) {
     const { chase, view } = this, birds = this.town.seats.filter(s => !s.away && (!s.bot || !this.town.seats.some(x => !x.bot && !x.away)))
@@ -872,24 +878,27 @@ export class Play {
       this.focus = { x: -30, y: 12, z: 0 }
       return chase.wander(this.clock, view.aspect, this.o.calm)
     }
-    if (!this.star || this.star.until < t || !birds.some(b => b.id === this.star!.id)) {
-      const next = birds[(birds.findIndex(b => b.id === this.star?.id) + 1) % birds.length]!
-      this.star = { id: next.id, until: t + 11, a: (this.star?.a ?? 0) + 2.1 }
-      this.cut = true
+    if (!this.star || this.star.until < t || this.scoop !== undefined || !birds.some(b => b.id === this.star!.id)) {
+      const next = birds.find(b => b.id === this.scoop) ?? birds[(birds.findIndex(b => b.id === this.star?.id) + 1) % birds.length]!
+      this.star = { id: next.id, from: t, until: t + 11, side: ((this.star?.side ?? 0) + 2.1) % 6, g: -.28 }
+      this.at = this.scoop = undefined
     }
-    const at = this.ghosts.get(this.star.id)?.shown ?? { x: 0, y: 20, z: 0, h: 0 }, { camera } = chase, a = this.star.a + t * .06, side = Math.sin(a) * 1.1
-    if (this.cut) {
-      this.cut = false
-      this.focus = { ...at }
+    const { star } = this, at = this.ghosts.get(star.id)?.shown ?? { x: 0, y: 20, z: 0, h: 0 }, { camera } = chase, soft = this.at ? 5 : 1e9
+    this.focus = { x: ease(this.focus.x, at.x, soft, dt), y: ease(this.focus.y, at.y, soft, dt), z: ease(this.focus.z, at.z, soft, dt) }
+    // The news never films a wall: when something is in the way it walks round until it sees the bird
+    const { x: fx, y: fy, z: fz } = this.focus, way = star.h === undefined ? at.h : easeAngle(star.h, at.h, .9, dt), sees = (side: number, g: number) => chase.free(fx, fy + .2, fz, way + side, g, 7, 0) > .97
+    star.h = way
+    star.side += dt * .07
+    if (!sees(star.side, star.g)) search: for (const g of [-.28, -.6, -1, -1.35]) for (const turn of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) if (sees(star.side + turn, g)) {
+      star.side += turn
+      star.g = g
+      break search
     }
-    this.focus.x = ease(this.focus.x, at.x, 5, dt)
-    this.focus.y = ease(this.focus.y, at.y, 5, dt)
-    this.focus.z = ease(this.focus.z, at.z, 5, dt)
-    const h = at.h + side, r = 8.5, x = this.focus.x - Math.sin(h) * r, z = this.focus.z + Math.cos(h) * r, y = Math.max(this.focus.y + 2.6, floor(x, z, 999).y + 1.2)
-    this.at = { x: ease(this.at?.x ?? x, x, 2.2, dt), y: ease(this.at?.y ?? y, y, 3, dt), z: ease(this.at?.z ?? z, z, 2.2, dt) }
-    if (Math.hypot(this.at.x - x, this.at.z - z) > 30) this.at = { x, y, z }
+    const h = way + star.side, r = 7, x = fx - Math.sin(h) * Math.cos(star.g) * r, y = fy + .2 - Math.sin(star.g) * r, z = fz + Math.cos(h) * Math.cos(star.g) * r
+    const now = this.at && { x: ease(this.at.x, x, 2.6, dt), y: ease(this.at.y, y, 3, dt), z: ease(this.at.z, z, 2.6, dt) }, off = now && Math.hypot(now.x - fx, now.y - fy, now.z - fz)
+    this.at = !now || off! > 24 || chase.free(fx, fy + .2, fz, Math.atan2(fx - now.x, now.z - fz), Math.asin(clamp((fy - now.y) / off!, -1, 1)), off!, 0) < .9 ? { x, y, z } : now
     camera.position.set(this.at.x, this.at.y, this.at.z)
-    camera.lookAt(this.focus.x, this.focus.y + .3, this.focus.z)
+    camera.lookAt(fx, fy + .3, fz)
     lens(camera, 52, view.aspect)
     return camera
   }
@@ -901,11 +910,10 @@ export class Play {
     camera.position.set(x + Math.sin(a) * far, y + .55, z - Math.cos(a) * far)
     // The words stand on the left, or below on a phone
     const side = tall ? 0 : far * .36, down = tall ? far * .34 : 0
-    camera.lookAt(x + Math.cos(a) * -side, y + .16 - down, z - Math.sin(a) * side)
+    camera.lookAt(x + Math.cos(a) * side, y + .16 - down, z + Math.sin(a) * side)
     lens(camera, 46, aspect)
     return camera
   }
-  private cut = false
   private at?: { x: number; y: number; z: number }
   /** Whoever the camera follows now */
   get starring() {
@@ -957,7 +965,7 @@ export class Play {
   private tellHud(t: number) {
     const { f, town, saved } = this, it = this.carried(), nest = saved.nest, job = JOBS[town.job % JOBS.length]!, belly = Math.floor(this.belly)
     const hud: Hud = {
-      belly, ink: this.ink, carries: it?.kind, act: this.act?.text, tip: this.tip(t), place: placeName(f.x, f.z), speed: Math.round(f.v * 3.6), high: Math.max(0, Math.round(f.y)), mode: f.mode, warm: f.warm > .3,
+      belly, ink: this.ink, carries: it?.kind, act: this.act?.text, tip: this.brief(this.tip(t), t), place: placeName(f.x, f.z), speed: Math.round(f.v * 3.6), high: Math.max(0, Math.round(f.y)), mode: f.mode, warm: f.warm > .3,
       job: { name: job.name, what: job.what, n: job.n, done: town.done, rest: town.rest > t },
       nest: !nest ? undefined : nest.twigs < TWIGS ? `Nest: ${nest.twigs} of ${TWIGS} twigs` : nest.egg !== undefined ? `Keep the egg warm: ${Math.min(99, Math.round(this.warmed / WARM_FOR * 100))}%` : nest.chick ? nest.chick.fed < MEALS ? `${nest.chick.name} is hungry: ${nest.chick.fed} of ${MEALS}` : `${nest.chick.name} is about to jump` : undefined,
       birds: town.seats.filter(s => !s.bot && !s.away).length
@@ -967,6 +975,12 @@ export class Play {
     this.before = now
     this.o.hud(hud)
   }
+  /** Said for a while, and then it leaves you alone */
+  private brief(tip: string | undefined, t: number) {
+    if (tip !== this.told.tip) this.told = { tip, at: t }
+    return this.f.mode === 'air' && t - this.told.at > 11 ? undefined : tip
+  }
+  private told: { tip?: string; at: number } = { at: 0 }
   /** One thing at a time, and only while you need it */
   private tip(t: number): string | undefined {
     const { f, o, tips, saved } = this, say = (keys: string, touch: string) => o.touch ? touch : keys
@@ -975,12 +989,12 @@ export class Play {
     if (f.mode !== 'air' && tips.flap < 2) return say('Press Space to jump', 'Tap Flap to jump')
     if (f.mode === 'air') {
       if (tips.dive < 1.4) {
-        if (this.keys.up || (this.keys.stick?.[1] ?? 0) > .4 || this.look.held) tips.dive += .12
-        return say('W leans forward and dives. S leans back and climbs. A and D turn. Or click and use the mouse.', `Steer with your left thumb: ${saved.flip ? 'down dives, up climbs' : 'up dives, down climbs'}.`)
+        if (this.keys.up || this.keys.down || this.keys.left || this.keys.right || this.keys.stick || this.look.held) tips.dive += .16
+        return say('W dives, S climbs, A and D turn. Or click and use the mouse.', `Left thumb steers: ${saved.flip ? 'down dives, up climbs' : 'up dives, down climbs'}.`)
       }
       if (tips.flap < 14) return say('Hold Space to flap. Let go to glide.', 'Hold Flap to climb. Let go to glide.')
-      if (tips.poop < 99) return say('See the white ring? F or a click, over somebody’s head.', 'See the white ring? Tap Drop, over somebody’s head.')
-      if (tips.land < 2) return say('Hold S near a yellow ring to land on it.', saved.flip ? 'Push up near a yellow ring to slow down and land.' : 'Pull down near a yellow ring to slow down and land.')
+      if (tips.poop < 99) return say('The white ring shows where it lands. Press F over somebody’s head.', 'The white ring shows where it lands. Tap Drop over somebody’s head.')
+      if (tips.land < 2) return say('Hold S near a yellow ring to land on it.', saved.flip ? 'Near a yellow ring? Push up to land.' : 'Near a yellow ring? Pull down to land.')
     }
     if (tips.poop >= 99 && tips.land > 1) {
       saved.knows = true
