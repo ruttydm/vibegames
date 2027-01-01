@@ -149,6 +149,7 @@ const drag = (event: PointerEvent) => {
 const up = (event: PointerEvent) => den.up(event.pointerId, serverTime())
 
 // ---- News from the server
+const { mark } = usePlays()
 let heard = -1, horn = 0
 const pops = ref<{ n: number; text: string; what: string; x: number; y: number }[]>([])
 watch(mine, (now) => {
@@ -201,6 +202,7 @@ watch(phase, (now, before) => {
     den.clear()
   }
   if (now === 'bell' && before === 'play') {
+    if (!tv.value && mine.value && !mine.value.items.length) mark('empty')
     void playSfx('mess.bell')
     navigator.vibrate?.(300)
   }

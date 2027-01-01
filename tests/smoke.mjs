@@ -506,11 +506,12 @@ try {
   bo.send({ game, join: room.code, name: 'Bo' })
   const { room: joined } = await bo.read()
   assert.deepEqual(joined.setup, room.setup)
-  assert.equal(joined.people.length, room.people.length + 1)
+  assert.ok(joined.people.length > room.people.length)
   assert.equal(joined.running, false)
   // A full room doesn't wait for the clock.
   for (const peer of crowd.slice(2, seats)) peer.send({ game, join: 'PUBLIC', name: 'Extra' })
-  assert.equal((await until(ann, 'start')).people, seats)
+  const { people, team: first } = await until(ann, 'start')
+  assert.equal(people, seats)
   await until(bo, 'start')
   const { key, team } = await until(crowd[2], 'start')
   // With people in every place, a link to this match leads to the next one.
@@ -520,17 +521,18 @@ try {
   assert.notEqual(following.code, room.code)
   // One player saying it's over doesn't end it for the others.
   ann.send({ done: true })
-  const change = async () => {
+  // On the real site strangers can be in this match, who come and go as they like.
+  const change = async (peer, team) => {
     for (;;) {
-      const { hands } = await until(bo, 'beat')
-      if (hands) return hands
+      const hand = (await until(peer, 'beat')).hands?.find(([who]) => who === team)
+      if (hand) return hand[1]
     }
   }
-  assert.deepEqual(await change(), [[0, true]])
+  assert.equal(await change(bo, first), true)
   assert.ok(await until(bo, 'beat'))
   // A dropped player leaves the army to the computer, and gets it back with what they missed.
   crowd[2].close()
-  assert.deepEqual(await change(), [[team, true]])
+  assert.equal(await change(bo, team), true)
   const thief = await simulationPeer('/battle'), back = await simulationPeer('/battle')
   crowd.push(thief, back)
   thief.send({ game, join: room.code, back: 'guess' })
@@ -541,8 +543,8 @@ try {
   const missed = await until(back, 'missed')
   assert.ok(missed.beats > 0)
   assert.ok(missed.log.some(([, beat]) => beat.hands?.some(([who]) => who === team)))
-  assert.deepEqual(await change(), [[team, false]])
-  assert.deepEqual((await until(back, 'beat')).hands, [[team, false]])
+  assert.equal(await change(bo, team), false)
+  assert.equal(await change(back, team), false)
   console.log('The public battle fills up, starts, and opens the next one.')
 } finally {
   for (const peer of crowd) peer.close()

@@ -391,7 +391,7 @@ teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
 - [ ] Restart works
 - [ ] It counts as a play: see "Plays, sticks and levels" in AGENTS.md. `done({ won, place, of, score })` with `useBattle()`, the third argument of
       `useTable()`, or `begin`, `end` and `leave` of `usePlays()`. `<PlayHaul />` above the buttons of a last screen of your own
-- [ ] One achievement in `app/utils/achievements.ts`, when the game has a moment that people will talk about
+- [ ] One achievement in `app/utils/achievements.ts`, for a moment that people will talk about. Every game has exactly one; the tests ask for it
 - [ ] The stars show on the result: `over` on the last `PlayCard`, or `<RateGame />` on a last screen of your own
 - [ ] Playable by touch on a phone, upright and sideways
 - [ ] Audio: useAudio composable integrated
@@ -428,9 +428,14 @@ A game with rooms also needs:
 
 ## Finds
 
-Boxes after a game hold finds that belong in a picture (`app/finds/`). Add the slug to the `games` of the picture where it fits. When none
-fits, add it to `TABLE` in `tests/finds.test.ts`: its boxes then come from the picture somebody has on the table. Don't draw a new picture
-for it without asking; a picture is twelve drawings.
+Every game has finds in its own art style; the tests ask for it. Boxes after a game hold finds that belong in a picture (`app/finds/`).
+
+- [ ] When a picture has the same subject and looks like your game, add the slug to its `games`. Otherwise draw a new picture: twelve finds
+  and a background, in a file of its own. Three at most share one
+- [ ] The slug in `PICTURE_OF` (`app/utils/finds.ts`), and a new picture also in `app/finds/index.ts` and `app/finds/load.ts`
+- [ ] A game that isn't flat ink gives its picture a `look` (`clay`, `toy`, `pixel`, `liquid`, `glow`, `soil`): draw it flat, then run
+  `bun scripts/finds-bake.ts <picture>` and commit the JSON. A new look goes in `scripts/finds-looks.ts`
+- [ ] Look at it with `bun scripts/finds.ts <picture>`: the holes, 48 pixels, and what it measures at the bottom
 
 ---
 

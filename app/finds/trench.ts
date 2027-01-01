@@ -8,6 +8,7 @@ export const trench: Picture = {
   title: 'All quiet, mostly',
   games: ['overthetop'],
   ground: '#cdb36a',
+  look: 'pixel',
   on: 'ink',
   hole: [PAPER, 0.3],
   back: bar(0, 0, 960, 600, '#1b2f5c')+speckle(38, [20, 14, 940, 150],PAPER,2.4)+dot(470,78,40,40,'#fff3c4')+dot(488,70,34,34,'#1b2f5c')+flat('M0 190Q120 150 260 184T560 176T960 190V260H0Z','#2c4880')
