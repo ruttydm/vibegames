@@ -291,6 +291,29 @@ const games: Game[] = [
     company: 'Solo, online or in one room'
   },
   {
+    slug: 'notmymess',
+    title: 'Not My Mess',
+    label: 'Not My Mess',
+    tagline: 'Flick it into another phone',
+    description: 'The TV is the street and your phone is a room under it. Junk falls off the TV into your phone. Flick it out through the top, over the houses and into somebody else’s. Watch out for the alarm clock, the cat and the piano. The cleanest room wins.',
+    thumbnail: '/games/notmymess/thumbnail.svg',
+    categories: ['party', 'arcade'],
+    mode: 'coop',
+    controls: [
+      { key: 'Flick up', action: 'Throw junk out through the top of your phone' },
+      { key: 'Stroke', action: 'The cat, until it leaves' },
+      { key: 'Hold', action: 'A balloon to keep it, a piano to push it up' },
+      { key: 'Mouse', action: 'Works like a finger' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 8,
+    ground: '#ffc59e',
+    on: 'ink',
+    plays: ['tv', 'touch', 'mouse'],
+    company: 'Best on a TV with a phone each, or solo'
+  },
+  {
     slug: 'party',
     title: 'Midnight Fever',
     label: 'Midnight Fever',
