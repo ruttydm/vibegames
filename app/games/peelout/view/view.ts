@@ -118,7 +118,7 @@ export class PeelView {
 
   async ready(world: World) {
     this.furnish(world)
-    this.stage = await createStage({ canvas: this.canvas, scene: this.scene, camera: this.camera, sun: this.sun, look: { ...LOOK, ...this.around?.look }, tier: this.options.tier, tv: this.options.tv })
+    this.stage = await createStage({ canvas: this.canvas, scene: this.scene, camera: this.camera, sun: this.sun, look: { ...LOOK, ...this.around?.look }, tier: this.options.tier, tv: this.options.tv, thrifty: true })
     this.reflect()
     await this.compile()
     return this
@@ -128,18 +128,9 @@ export class PeelView {
   private async compile() {
     if (!this.stage) return
     this.busy++
-    const hidden: Object3D[] = []
-    this.scene.traverse((o) => {
-      if (o.visible) return
-      hidden.push(o)
-      o.visible = true
-    })
     try {
-      const made = this.stage.ready()
-      for (const o of hidden) o.visible = false
-      await made
+      await this.stage.ready()
     } finally {
-      for (const o of hidden) o.visible = false
       this.busy--
     }
   }

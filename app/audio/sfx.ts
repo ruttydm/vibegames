@@ -1,6 +1,7 @@
 import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
+import { furrowSfx } from '~/games/deepfurrow/audio'
 import { gutSfx } from '~/games/gutfeeling/audio'
 import { starchSfx } from '~/games/heavystarch/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
@@ -233,6 +234,7 @@ const sfxRegistry: Record<string, () => void> = {
   // Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War and Lunar
   ...seaSfx,
   ...sparkSfx,
+  ...furrowSfx,
   ...pokerSfx,
   ...sandSfx,
   ...gutSfx,

@@ -81,7 +81,7 @@ export class Inside {
     try {
       it.stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.air.sun, tier: options.tier, look: Inside.look })
       it.air.reflect(it.stage.renderer, .5)
-      await it.stage.ready()
+      await it.stage.warm()
       return it
     } catch (error) {
       it.dispose()

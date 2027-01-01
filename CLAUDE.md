@@ -46,6 +46,12 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   sounds per screen. An order is the keys you hold plus a count. Whoever presses nothing for a minute gets the computer's help
   (`awake()`), and when nobody plays the story pauses. Never show on a laptop what winds up: that is what the TV is for. Look at any
   moment with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/heavystarch.ts duel kip`
+- `app/games/deepfurrow/` - Deep Furrow, two potato clans on two laptops and a TV, in 3D on the spud kit: `rules.ts` holds every
+  cost and time, `ground.ts` the soil (a grid that tunnels carve), `engine.ts` the five acts, `bot.ts` the computer clan, `script.ts` the
+  story and every line on screen, `words.ts` what the screens say, `under.ts` a laptop's cut through the soil, `hill.ts` the TV's hill,
+  `harvester.ts` the machine, `theatre.ts` the TV's camera and the story's shots. `field.ts` decides what one screen may know of the
+  soil; draw and play nothing about a tunnel without asking it, and a fake sprout must look and sound like a real one. Both clans share
+  one x axis on every screen, so a place underground is right below the same place on the hill
 - `app/games/spud/` - The 3D kit of the potato games, on Three.js' WebGPU renderer (WebGL 2 where that is missing): `stage.ts` the
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
   the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
@@ -100,7 +106,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess, Heavy Starch, Peel Out and What Goes Around also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Deep Furrow, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess, Heavy Starch, Peel Out and What Goes Around also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - Public matches are for whoever comes alone: no host, no code, no voting. `server/utils/matches.ts` keeps three open in
   different games, one starting every 20 seconds. Computer players fill the empty places, so a match goes ahead with one person; one
   that nobody joined makes way without ever having a room. To bring people together, matches with people come first on the board,
@@ -113,7 +119,7 @@ Game components in `app/components/game/` must:
   strangers. A battle also passes `standing` to `useBattle()`, so the server knows which computer teams are still in it, and shows
   `<NextUp />` on its result. A table game passes a `PublicTable` to `defineTable()` and shows `MatchLobby` and `NextUp` when `useTable()`
   has `open`. Nobody leads there, so every phase needs a clock; a result in another phase than `final` needs `over`. Left out: Bright Spark, Gut Feeling, Lunar, Asteroids, EvoSim and Ant
-  Colony (no computer players), Tread Lightly, Heavy Starch and Peel Out (two places), PIVOT! and Midnight Fever (one shared screen).
+  Colony (no computer players), Tread Lightly, Heavy Starch, Deep Furrow and Peel Out (two places), PIVOT! and Midnight Fever (one shared screen).
 - Names in a public match go through `publicName()`, which filters the worst words.
 - Game night: one `PLAY-XXXX` code for the whole evening, while the games change. The TV (or the first guest, when there is none)
   opens each game's room and reports its code; `useNight()` lives outside the pages and takes every screen along. Every private

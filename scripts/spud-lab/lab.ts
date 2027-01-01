@@ -29,24 +29,27 @@ export async function lab(scenes: Record<string, () => LabScene | Promise<LabSce
   addEventListener('error', e => fail(e.error ?? e.message))
   addEventListener('unhandledrejection', e => fail(e.reason))
   const canvas = document.querySelector('canvas')!, it = await scenes[name]!()
-  const stage = it.own ? await it.own.ready() : await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.sun, look: it.look, tier: (query.get('tier') ?? (shot ? 'high' : undefined)) as Tier | undefined })
+  const began = performance.now(), stage = it.own ? await it.own.ready() : await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.sun, look: it.look, tier: (query.get('tier') ?? (shot ? 'high' : undefined)) as Tier | undefined })
   it.ready?.(stage.renderer, stage)
+  const wait = (performance.now() - began) / 1000
   stage.renderer.info.autoReset = false
   const frames = Number(query.get('frames') ?? 60), started = performance.now()
-  const took: number[] = []
-  let n = 0, last = started
+  let n = 0, last = started, work = 0
   const frame = async (now: number) => {
     const dt = shot ? 1 / 60 : Math.min(.05, (now - last) / 1000)
     it.update?.(dt, n / 60)
     stage.renderer.info.reset()
+    const from = performance.now()
     if (it.own) it.own.draw(dt, now - last)
     else stage.render(now - last)
-    const before = last
+    // The true price of a frame: wait until the graphics card is done with it.
+    if (shot) await (stage.renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone: () => Promise<void> } } }).device?.queue.onSubmittedWorkDone()
+    if (n >= 20) work += performance.now() - from
     last = now
-    if (++n > 20) took.push(now - before)
+    n++
     if (shot && n === frames) {
       const blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/png'))
-      await post('/log', `${name}: ${stage.native ? 'WebGPU' : 'WebGL 2'}, ${stage.tier}, ${took.sort((a, b) => a - b)[took.length >> 1]?.toFixed(1)} ms a frame (worst ${took.at(-1)?.toFixed(0)}), ${stage.renderer.info.render.triangles} triangles, ${stage.renderer.info.render.drawCalls} draws`)
+      await post('/log', `${name}: ${stage.native ? 'WebGPU' : 'WebGL 2'}, ${stage.tier}, ${(work / (n - 20)).toFixed(1)} ms a frame, ready in ${wait.toFixed(1)} s, ${stage.renderer.info.render.triangles} triangles, ${stage.renderer.info.render.drawCalls} draws`)
       await post('/shot?name=' + encodeURIComponent(asked || name), blob!)
       return
     }

@@ -30,7 +30,7 @@ const clock = computed(() => [
 ] as const)
 
 usePageTheme('drawer')
-useSiteMeta('Small games, open one and play', 'Free browser games for up to 32 players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo, a medieval town war, a trench war, a space war on real orbits, pirate poker, an IQ test, a guessing party, chess with too many rules, a Grand Prix for snails, poker for matches, junk that flies from phone to phone and a New Year’s party. No account, no download.')
+useSiteMeta('Small games, open one and play', 'Free browser games for up to 32 players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo, a medieval town war, a trench war, a potato war under a hill, a space war on real orbits, pirate poker, an IQ test, a guessing party, chess with too many rules, a Grand Prix for snails, poker for matches, junk that flies from phone to phone and a New Year’s party. No account, no download.')
 useHead({
   script: [{
     type: 'application/ld+json',
