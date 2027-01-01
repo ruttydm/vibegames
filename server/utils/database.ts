@@ -43,7 +43,14 @@ const MIGRATIONS: [string, string][] = [
     sticks integer not null check (sticks >= 0),
     ended_at timestamptz not null default now()
   );
-  create index plays_account on plays (account, ended_at desc)`]
+  create index plays_account on plays (account, ended_at desc)`],
+  ['004_achievements', `alter table plays add column marks text[];
+  create table achievements (
+    account integer not null references accounts on delete cascade,
+    achievement text not null check (length(achievement) between 1 and 40),
+    got_at timestamptz not null default now(),
+    primary key (account, achievement)
+  )`]
 ]
 
 interface Options { /** Milliseconds before a question to the database is given up */ patience?: number; /** Between two tries to reach it */ pause?: number; schema?: string }

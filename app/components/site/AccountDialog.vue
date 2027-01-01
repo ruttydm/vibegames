@@ -61,7 +61,7 @@ async function enter() {
         </div>
       </form>
       <section v-if="ready" class="offer">
-        <p><b>Want to keep your name?</b> Make an account: a name and a password, no email. Then your games give sticks that take you up a level. You never need one to play.</p>
+        <p><b>Want to keep your name?</b> Make an account: a name and a password, no email. Then your games give sticks that take you up a level, and you can earn achievements. You never need one to play.</p>
         <p v-if="waiting" class="pocket"><MatchStick lit /><span><b>{{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }}</b> from games you played are waiting in this browser.</span></p>
         <div class="actions">
           <Button variant="line" icon="mdi:fire" @click="door = 'new'">Make an account</Button>

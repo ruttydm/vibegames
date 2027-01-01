@@ -197,6 +197,8 @@ const gameState = ref<GameState | null>(null)
 const isPaused = ref(false)
 const isStarted = ref(false)
 const lastScore = ref(0)
+/** Plays give sticks: say when one starts, how it ended, and when somebody leaves. */
+const plays = usePlays()
 
 const config = {
   width: 600,
@@ -221,6 +223,7 @@ onMounted(() => {
 
     renderer.value?.render(state)
   })
+  game.value.setOnGameOver(() => plays.end({ score: lastScore.value }))
 
   initializeGame()
 })
@@ -235,6 +238,7 @@ function initializeGame() {
 async function startGame() {
   if (!game.value || isStarted.value) return
   isStarted.value = true
+  plays.begin('your-game')
   game.value.start()
 }
 
@@ -287,6 +291,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
+  plays.leave()
   game.value?.stop()
 })
 </script>
@@ -377,6 +382,9 @@ teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
 - [ ] Score emits correctly
 - [ ] Pause/resume works
 - [ ] Restart works
+- [ ] It counts as a play: see "Plays, sticks and levels" in AGENTS.md. `done({ won, place, of, score })` with `useBattle()`, the third argument of
+      `useTable()`, or `begin`, `end` and `leave` of `usePlays()`. `<PlayHaul />` above the buttons of a last screen of your own
+- [ ] One achievement in `app/utils/achievements.ts`, when the game has a moment that people will talk about
 - [ ] The stars show on the result: `over` on the last `PlayCard`, or `<RateGame />` on a last screen of your own
 - [ ] Playable by touch on a phone, upright and sideways
 - [ ] Audio: useAudio composable integrated

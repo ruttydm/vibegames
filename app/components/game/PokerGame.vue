@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
-import type { Card } from '~/games/auldlangsea/cards'
+import { rankOf, RANKS, type Card } from '~/games/auldlangsea/cards'
 import { keep, toss } from '~/games/poker/bots'
 import { BOX, CLOCKS, HANDS_PER_LEVEL, LEVELS, SEATS, standings, type PokerMine, type PokerView } from '~/games/poker/engine'
 import { chair, net } from '~/games/poker/look'
@@ -22,6 +22,7 @@ const { view, mine, you, tv, leading, left, problem, lost, opening, open: stage,
   return me?.place === undefined ? undefined : { place: me.place, of: players.length, won: me.place === 1, score: me.stack }
 }, heard)
 
+const { mark } = usePlays()
 const asking = ref(false)
 const name = ref('')
 const qr = ref('')
@@ -167,6 +168,9 @@ function keys(event: KeyboardEvent) {
 
 // ---- Sound: what changed since the last message?
 function heard(now: PokerView, last?: PokerView) {
+  // Two cards only, or it wouldn't be the worst hand. My own are still those of the message before.
+  const hand = mine.value?.cards.map(({ card }) => RANKS[rankOf(card)]) ?? []
+  if (now.phase === 'show' && variant(now.variant).family === 'holdem' && hand.length === 2 && hand.includes('7') && hand.includes('2') && now.wins?.some(({ who }) => who.includes(you.value))) mark('seventwo')
   if (!last || now.serial === last.serial || (now.tv && you.value >= 0)) {
     if (last && now.serial !== last.serial && now.turn === you.value && now.turn !== last.turn) playSfx('poker.turn')
     return
