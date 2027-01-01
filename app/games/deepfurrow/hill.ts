@@ -814,7 +814,7 @@ export class Hill {
       o.position.z = -86 + near * 30
       o.position.y = this.high(this.wide / 2, o.position.z) + 1
       o.update(dt, { roll: .25, night: 0, rage: 0, dead: f.stage.act === 4 ? .7 : ready ? 0 : .55 })
-      if (Math.random() < dt * 8) this.puffs.puff({ at: [o.position.x + (Math.random() - .5) * 10, o.position.y + 24, o.position.z], go: [-2, 5, 0], count: 1, spread: 2, size: [2, 9], life: [2, 4], tone: '#4a3a4a', alpha: .55 })
+      if (o.visible && Math.random() < dt * 8) this.puffs.puff({ at: [o.position.x + (Math.random() - .5) * 10, o.position.y + 24, o.position.z], go: [-2, 5, 0], count: 1, spread: 2, size: [2, 9], life: [2, 4], tone: '#4a3a4a', alpha: .55 })
     }
     if (beam) {
       const at = f.beam(), warm = f.lights ? Math.max(0, Math.min(1, (f.tick - (f.lights.at - WARN)) / 20)) : 0, over = f.lights && f.tick > f.lights.at + SWEEP - 8

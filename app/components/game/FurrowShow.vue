@@ -39,12 +39,12 @@ const names = { narrator: '', marrow: 'Marrow', bramble: 'Bramble', thresher: 'T
       </div>
       <div v-if="show.lesson" class="lesson">
         <p :key="show.lesson.text" role="status">{{ show.lesson.text }}</p>
-        <span><Icon v-for="(ok, i) in show.lesson.done" :key="i" :name="ok ? 'mdi:check-bold' : 'mdi:dots-horizontal'" :style="{ background: CLANS[i] }" :class="{ ok }" /></span>
+        <span><b v-for="(ok, i) in show.lesson.done" :key="i" :class="{ ok }"><FurrowTroop :kind="0" :team="i" /><Icon v-if="ok" name="mdi:check-bold" /></b></span>
       </div>
       <p v-else-if="show.mode === 'play' && fresh && show.objective" :key="show.objective" class="aim" role="status">{{ show.objective }}</p>
       <p v-if="show.result" class="aim result" role="status">{{ show.result }}</p>
       <p v-if="show.mode === 'result' && show.caption" :key="show.key" class="caption" :class="show.caption.who"><b>{{ names[show.caption.who] }}</b><span>{{ show.caption.line }}</span></p>
-      <p v-if="shout && show.mode === 'play' && !(fresh && show.objective)" :key="shout.id" class="shout" :class="{ loud: shout.loud }" :style="{ '--clan': CLANS[shout.team] ?? '#fff6dc' }" role="status">{{ shout.text }}</p>
+      <p v-if="shout && show.mode === 'play' && !show.lesson && !(fresh && show.objective)" :key="shout.id" class="shout" :class="{ loud: shout.loud }" :style="{ '--clan': CLANS[shout.team] ?? '#fff6dc' }" role="status">{{ shout.text }}</p>
     </template>
   </div>
 </template>
@@ -223,17 +223,25 @@ const names = { narrator: '', marrow: 'Marrow', bramble: 'Bramble', thresher: 'T
   display: flex;
   gap: 1.6cqw;
 }
-.lesson .iconify,
-.lesson :deep(svg) {
-  font-size: 7cqh;
-  border-radius: 50%;
-  color: #1b1210;
-  opacity: .75;
+.lesson b {
+  position: relative;
+  opacity: .55;
+}
+.lesson b > :first-child {
+  width: 11cqh;
+  height: 11cqh;
 }
 .lesson .ok {
   opacity: 1;
-  color: #fff;
   animation: pop .4s both;
+}
+.lesson .ok > :last-child {
+  position: absolute;
+  right: -3cqh;
+  bottom: -1cqh;
+  font-size: 8cqh;
+  color: #8ee04a;
+  filter: drop-shadow(0 .5cqh 0 #1b1210);
 }
 .shout {
   position: absolute;

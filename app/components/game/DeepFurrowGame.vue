@@ -3,7 +3,7 @@ import { rollCall, type RoundStart } from '~/games/battle'
 import { Furrow, type Clan, type News, type NewsType } from '~/games/deepfurrow/engine'
 import { CLANS, deepfurrow, TURN, type Order, type Setup } from '~/games/deepfurrow/room'
 import { KINDS, LANDMARKS, RATE, SEAM, WATER, WIDE } from '~/games/deepfurrow/rules'
-import { HINTS, LESSON, LORE, RESULTS, TITLES, UNITS } from '~/games/deepfurrow/script'
+import { HINTS, LESSON, LORE, RESULTS, SCENES, TITLES, UNITS } from '~/games/deepfurrow/script'
 import { rehearse, Theatre } from '~/games/deepfurrow/theatre'
 import { Under } from '~/games/deepfurrow/under'
 import { aim, Crier, show, type Show } from '~/games/deepfurrow/words'
@@ -18,7 +18,7 @@ const query = useRoute().query
 const phase = ref<'setup' | 'play' | 'over'>('setup')
 const setup = reactive<Setup>({ bots: 1, skill: 1, act: 0 })
 let mine: Setup | undefined
-const cut = ref<HTMLCanvasElement>(), hill = ref<HTMLCanvasElement>(), hand = ref<HTMLElement>()
+const cut = ref<HTMLCanvasElement>(), hill = ref<HTMLCanvasElement>(), hand = ref<HTMLElement>(), wheel = ref<HTMLElement>()
 /** The shaders are ready and the first picture stands. */
 const ready = ref(false)
 /** Without a TV the hill is a strip above the soil; it grows for stories and when your hero is up there. */
@@ -27,11 +27,17 @@ let wanted: boolean | undefined
 /** Words and numbers on the screen, renewed ten times a second */
 const words = shallowRef<Show>({ mode: 'scene', act: 0, key: '', paused: false, wipe: false })
 const shout = ref<{ text: string; team: number; loud: boolean; id: number }>()
-interface Status { kind: number; choice: number[]; water: number; space: string; icon: string; can: boolean; fake: boolean; up: boolean; sun: number; hint: string; goal: string; abroad: boolean; skipped: [boolean, boolean]; stun: boolean }
-const hud = shallowRef<Status>({ kind: 0, choice: [0], water: 4, space: 'Grow', icon: 'mdi:sprout', can: true, fake: false, up: false, sun: 0, hint: '', goal: '', abroad: false, skipped: [false, false], stun: false })
+interface Status { kind: number; choice: number[]; water: number; space: string; icon: string; can: boolean; fake: boolean; up: boolean; sun: number; hint: string; goal: string; abroad: boolean; skipped: [boolean, boolean]; stun: boolean; /** How much of the lesson is on: each button shows when it is its turn */ taught: number }
+const hud = shallowRef<Status>({ kind: 0, choice: [0], water: 4, space: 'Grow', icon: 'mdi:sprout', can: true, fake: false, up: false, sun: 0, hint: '', goal: '', abroad: false, skipped: [false, false], stun: false, taught: 9 })
 /** The next act is still getting ready. */
 const staging = ref(false)
 /** Look up: something happens on the hill */
+/** What to do is new: it stands big in the middle for a moment. */
+const fresh = ref(false)
+let news = 0
+/** Every second part is a key to press. */
+const finger = import.meta.client && matchMedia('(pointer: coarse)').matches
+const keyed = (text: string) => (finger ? text.replace(/the mouse button/i, 'your finger down') : text).replace('the TV', alone.value ? 'the hill' : 'the TV').replace('{side}', team ? 'right' : 'left').split(/(?<=[Pp]ress )(Space|[WQE])\b/)
 const lookUp = ref<{ text: string; id: number }>()
 const lore = ref(LORE[0]!)
 const reduced = import.meta.client && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -47,7 +53,11 @@ const { tv, room, hosting, left, online, away, behind, relieved, trouble, proble
   begin,
   play({ orders, hands }) {
     if (!f) return
-    for (const [who, computer] of hands ?? []) f.hand(who, computer)
+    for (const [who, computer] of hands ?? []) {
+      f.hand(who, computer)
+      // Keys count on from where the computer stopped.
+      if (who === team) [presses.space, presses.fake, presses.pop, presses.pause] = f.clans[team]!.done
+    }
     for (const [who, one] of orders) f.lead(who, one)
     f.step()
     if (!tv) settleMe()
@@ -239,7 +249,7 @@ function abroad() {
 }
 let sentAt = 0
 function command(urgent = false) {
-  if (!f || tv || away.value) return
+  if (!f || tv || away.value || behind.value || f.clans[team]!.computer) return
   const now = performance.now()
   if (!urgent && now - sentAt < 1000 / RATE) return
   const [x, y] = target(), whole = (n: number, low: number, high: number) => Math.max(low, Math.min(high, Math.round(n * 8)))
@@ -274,6 +284,8 @@ function loop(now: number) {
     lead(now, still, k, clan)
     if (!large.value) {
       under.follow = alone.value
+      // The whole hill falls in, on both laptops and the TV at once.
+      if (f.stage.scene === 'collapse') under.cave(Math.min(1, f.stage.t / RATE / SCENES.collapse[0]!.time), still)
       under.update(still, k, me.on ? me : undefined)
       under.frame(dt, cut.value.clientWidth / Math.max(1, cut.value.clientHeight), [pointer.x, pointer.y])
       soil?.render(ms)
@@ -369,7 +381,9 @@ function refresh(now: number) {
   refreshed = now
   staging.value = !!theatre?.busy
   const next = show(f), clan = f.clans[team]!
+  if (next.key !== words.value.key) news = now
   words.value = next
+  fresh.value = now - news < 5000
   music()
   if (next.caption && next.key !== spoke) {
     spoke = next.key
@@ -386,9 +400,9 @@ function refresh(now: number) {
   if (beat !== stuck.beat) stuck = { beat, since: now }
   const late = now - stuck.since > 8000
   const { lesson } = clan, hint = told.until > now && !teach ? told.text
-    : up && clan.sun > .55 ? HINTS.dive : rock ? HINTS.boulder : flood ? HINTS.flood : abroad() ? HINTS.abroad : ''
+    : up && clan.sun > .55 ? HINTS.dive : rock ? rock.last ? HINTS.push : HINTS.boulder : flood ? HINTS.flood : abroad() ? HINTS.abroad : ''
   hud.value = {
-    kind, choice, water: clan.water, space, icon, can, fake: !f.truce && f.stage.act !== 4, up, sun: clan.sun, hint, stun: clan.stun > 0,
+    kind, choice, water: clan.water, space, icon, can, fake: !f.truce && f.stage.act !== 4, up, sun: clan.sun, hint, stun: clan.stun > 0, taught: teach ? beat : 9,
     goal: teach ? lesson > beat ? `${LESSON[Math.min(3, lesson - 1)]!.done}. Wait for the other clan.` : beat > 3 ? LESSON[3]!.done : late ? LESSON[beat]!.more : LESSON[beat]!.laptop : aim(f)?.[1] ?? '',
     abroad: f.playing && abroad(),
     skipped: [f.clans[0].skip, f.clans[1].skip]
@@ -414,6 +428,7 @@ function point(event: PointerEvent) {
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
   pointer.x = (event.clientX - box.left) / box.width * 2 - 1
   pointer.y = 1 - (event.clientY - box.top) / box.height * 2
+  wheel.value?.style.setProperty('--turn', `${Math.atan2(pointer.x * 1.5, pointer.y)}rad`)
 }
 function hold(event: PointerEvent) {
   point(event)
@@ -517,21 +532,22 @@ function decide() {
     <div v-if="tv || alone" class="world" @pointerdown="hold" @pointermove="point">
       <canvas ref="hill" role="img" aria-label="The hill" />
       <FurrowShow v-if="tv || large" :show="words" :shout="shout" />
-      <kbd v-else class="tab">Tab</kbd>
+      <button v-else class="tab" aria-label="Enlarge the hill" @pointerdown.stop @click="wanted = true"><kbd>Tab</kbd></button>
     </div>
 
     <template v-if="!tv && phase === 'play'">
       <div ref="hand" class="hand" aria-hidden="true"><Icon name="mdi:cursor-default-click" /></div>
       <template v-if="words.mode === 'play' && !large">
-        <div class="head">
-          <p class="goal" role="status">{{ hud.goal }}</p>
+        <div class="head" :class="{ fresh: fresh || words.act === 0 }">
+          <p :key="hud.goal" class="goal" role="status"><template v-for="(bit, i) in keyed(hud.goal)" :key="i"><kbd v-if="i % 2">{{ bit }}</kbd><template v-else>{{ bit }}</template></template></p>
           <div v-if="words.race" class="race" aria-hidden="true"><i :style="{ width: Math.min(1, words.race[0]) * 50 + '%', background: CLANS[0] }" /><i :style="{ width: Math.min(1, words.race[1]) * 50 + '%', background: CLANS[1] }" /></div>
           <b v-if="words.left !== undefined" class="left" :class="{ late: words.left <= 10 }">{{ words.left }}</b>
         </div>
-        <p v-if="lookUp" :key="lookUp.id" class="look" role="status" @animationend="lookUp = undefined"><Icon name="mdi:arrow-up-bold" />{{ lookUp.text }}<Icon name="mdi:arrow-up-bold" /></p>
+        <p v-if="lookUp && !fresh && words.act" :key="lookUp.id" class="look" role="status" @animationend="lookUp = undefined"><Icon name="mdi:arrow-up-bold" />{{ lookUp.text }}<Icon name="mdi:arrow-up-bold" /></p>
       </template>
       <p v-if="hud.abroad && words.mode === 'play'" class="over" :class="{ right: team === 0 }" aria-hidden="true"><Icon :name="team ? 'mdi:arrow-left-bold' : 'mdi:arrow-right-bold'" /><FurrowTroop :kind="0" :team="team" /></p>
-      <p v-if="hud.hint && words.mode === 'play'" :key="hud.hint" class="hint" role="status">{{ hud.hint }}</p>
+      <p v-if="hud.abroad && words.mode === 'play'" ref="wheel" class="wheel" aria-hidden="true"><Icon name="mdi:arrow-up-bold" /></p>
+      <p v-if="hud.hint && words.mode === 'play'" :key="hud.hint" class="hint" role="status"><template v-for="(bit, i) in keyed(hud.hint)" :key="i"><kbd v-if="i % 2">{{ bit }}</kbd><template v-else>{{ bit }}</template></template></p>
       <div v-if="words.mode === 'play'" class="deck" :class="{ stun: hud.stun }">
         <div v-if="hud.choice.length > 1" class="troops">
           <button v-for="(id, i) in hud.choice" :key="id" :class="{ on: hud.kind === i }" :title="`${UNITS[id]!.name}: ${UNITS[id]!.about}`" @click="pick(i)">
@@ -539,11 +555,11 @@ function decide() {
           </button>
           <kbd>E</kbd>
         </div>
-        <button class="main" :class="{ dry: !hud.can }" @click="press('space')"><kbd>Space</kbd><Icon :name="hud.icon" /><span>{{ hud.space }}</span></button>
-        <button v-if="hud.fake" :class="{ dry: !hud.water }" @click="press('fake')"><kbd>Q</kbd><Icon name="mdi:leaf" /><span>Fake leaves</span></button>
-        <button v-if="words.act !== 4" :class="{ hot: hud.up && hud.sun > .55 }" @click="press('pop')"><kbd>W</kbd><Icon :name="hud.up ? 'mdi:arrow-down-bold' : 'mdi:arrow-up-bold'" /><span>{{ hud.up ? 'Dive' : 'Pop up' }}</span><i v-if="hud.sun > .03" class="sun" :style="{ width: hud.sun * 100 + '%' }" /></button>
+        <button v-if="hud.taught" class="main" :class="{ dry: !hud.can, now: hud.taught === 1 }" @click="press('space')"><kbd>Space</kbd><Icon :name="hud.icon" /><span>{{ hud.space }}</span></button>
+        <button v-if="hud.fake && hud.taught > 2" :class="{ dry: !hud.water, now: hud.taught === 3 }" @click="press('fake')"><kbd>Q</kbd><Icon name="mdi:leaf" /><span>Fake leaves</span></button>
+        <button v-if="words.act !== 4 && hud.taught > 1" :class="{ hot: hud.up && hud.sun > .55, now: hud.taught === 2 && !hud.up }" @click="press('pop')"><kbd>W</kbd><Icon :name="hud.up ? 'mdi:arrow-down-bold' : 'mdi:arrow-up-bold'" /><span>{{ hud.up ? 'Dive' : 'Pop up' }}</span><i v-if="hud.sun > .03" class="sun" :style="{ width: hud.sun * 100 + '%' }" /></button>
       </div>
-      <section v-if="(words.mode === 'scene' || words.mode === 'result') && !alone" class="wait">
+      <section v-if="(words.mode === 'scene' || words.mode === 'result') && !alone && words.key !== 'collapse0'" class="wait">
         <h2><Icon name="mdi:television-play" /> Look at the TV</h2>
         <p v-if="words.mode === 'result'">{{ words.result === RESULTS.red || words.result === RESULTS.gold ? (RESULTS[words.result === RESULTS[team ? 'gold' : 'red'] ? 'won' : 'lost'][(words.wins?.[0] ?? 0) + (words.wins?.[1] ?? 0) - 1] ?? RESULTS.won[0]) : words.result === RESULTS.even ? RESULTS.tied[0] : words.result }}</p>
         <p v-else>{{ lore }}</p>
@@ -756,6 +772,34 @@ canvas {
 @keyframes nod {
   to { translate: -12px; }
 }
+.tv :deep(.card) {
+  max-width: 84cqw;
+}
+.tv :deep(.card h2) {
+  font-size: 10cqh;
+}
+.tv :deep(.card p) {
+  font-size: 5cqh;
+}
+.wheel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  margin: -66px;
+  border: 5px dashed var(--clan);
+  border-radius: 50%;
+  font-size: 92px;
+  color: #fdf6e3;
+  filter: drop-shadow(0 4px 0 #1b1210);
+  pointer-events: none;
+}
+.wheel > * {
+  rotate: var(--turn, 0rad);
+}
 .hand {
   position: absolute;
   left: 0;
@@ -788,6 +832,42 @@ canvas {
   font: 700 clamp(17px, 2.5cqh, 24px)/1.2 var(--font-body);
   text-shadow: 0 2px 0 #1b1210, 0 0 6px #1b1210, 0 0 2px #1b1210;
   text-wrap: balance;
+}
+.goal kbd,
+.hint kbd {
+  display: inline-block;
+  padding: .1em .45em;
+  font-size: .78em;
+  vertical-align: .08em;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-weight: 800;
+}
+/* New things to do start big and in the middle, and then make room. */
+.fresh {
+  align-items: flex-start;
+}
+.fresh .goal {
+  flex: 0 1 auto;
+  margin: 1.5cqh auto 0;
+  max-width: 21em;
+  padding: .45em .8em .5em;
+  background: #1b1210e6;
+  border-radius: 4px;
+  font-size: clamp(22px, 4.6cqh, 44px);
+  text-align: center;
+  text-shadow: none;
+  animation: land .35s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.deck .now {
+  border-color: #fff6dc;
+  animation: now .6s ease-in-out infinite alternate;
+}
+@keyframes now {
+  to { translate: 0 -10px; }
+}
+@keyframes land {
+  from { opacity: 0; translate: 0 -24px; }
 }
 .race {
   display: flex;

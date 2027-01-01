@@ -94,14 +94,14 @@ export const BETWEEN: Record<'act1' | 'act2', Record<'red' | 'gold' | 'even', Ta
 export const TITLES = ['Rows and roots', 'First rain', 'Black gold', 'The truce', 'The taproot', 'Thresher #9']
 /** What to do: on the TV, and in one sentence on the laptop */
 export const OBJECTIVES = {
-  act1: ['Hold the puddle\non the hilltop', 'Fill the puddle with your troops. The meter with more troops fills.'],
+  act1: ['Hold the\nhilltop puddle', 'Send troops to the puddle. Have more troops there to fill your meter.'],
   act2: ['Grab three\ncompost heaps', 'Have more troops than the enemy where the compost steams.'],
   act3: ['Defend the trench.\nHide from headlights.', 'Fight the beetles together. Be underground when the headlights come.'],
   act4: ['Tap the most knots', 'Dig to the glowing knots on the deep root. Hold more than they do.'],
   join: ['Dig to each other', 'Dig to the edge of your screen. The other laptop is on the other side.'],
-  under: ['Dig out the soil\nunder Thresher #9', 'Dig away all the soil in the marked block, and smash the boulders with Space.'],
-  jam: ['Jam the grille\nto drop it', 'The ground is hollow. One of you: press W, run to the open grille and press Space.'],
-  boulder: ['Push the boulder\ntogether', 'Go to the big boulder. Press Space at the same moment.']
+  under: ['Dig out the soil\nunder Thresher #9', 'Dig away all the soil in the marked block. Press Space to smash boulders.'],
+  jam: ['Jam the grille\nto drop it', 'Hollow ground. One of you: press W, run to the open grille, then press Space.'],
+  boulder: ['Push the boulder\ntogether', 'Go to the big boulder. Press Space at the same time.']
 } satisfies Record<string, [string, string]>
 
 export const SHOUTS = {
@@ -146,9 +146,9 @@ export const RESULTS = {
 
 export const LESSON = [
   { tv: 'Dig up to the grass', laptop: 'Hold the mouse button and drag up, all the way to the grass.', more: 'Press anywhere above your potato and keep the button down.', done: 'Tunnel open' },
-  { tv: 'Grow a troop', laptop: 'Press Space to grow a troop. It leaves by the exit nearest your pointer.', more: 'Press Space now. Each troop costs one drop of water.', done: 'Troop away' },
-  { tv: 'Pop up and slam\nthe sprout', laptop: 'Press W to pop up. Move next to the sprout on the hill and press Space.', more: 'Dig until you are under the leaves, press W, then press Space.', done: 'Nice slam' },
-  { tv: 'Push up\na fake sprout', laptop: 'Press Q to push up fake leaves above your pointer.', more: 'Real and fake leaves look the same. Press Q now.', done: 'Lesson done' }
+  { tv: 'Grow a troop', laptop: 'Press Space to grow a troop. Look up at the TV as it comes out.', more: 'Press Space now. Each troop costs one drop of water.', done: 'Troop on the hill' },
+  { tv: 'Pop up,\nslam your sprout', laptop: 'Dig under your sprout, on the {side}. Press W, then press Space.', more: 'Dig under your leaves on the TV. Press W to pop up, then press Space.', done: 'Nice slam' },
+  { tv: 'Push up\na fake sprout', laptop: 'Point and press Q for a fake sprout. If they slam it, they get stunned.', more: 'Move your pointer and press Q. Fake and real leaves look the same.', done: 'Lesson done' }
 ]
 export const HINTS = {
   switch: 'Press E to switch troops.',
@@ -160,6 +160,7 @@ export const HINTS = {
   water: 'Water. Your root drinks it while nobody else taps it.',
   compost: 'Compost. Your next five troops grow big.',
   boulder: 'Press Space to smash it.',
+  push: 'Press Space together. Count to three out loud.',
   abroad: 'You are on the other laptop. Steer from the middle of your screen.'
 }
 export const UNITS = [

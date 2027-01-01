@@ -33,12 +33,12 @@ export function think(f: Furrow, clan: Clan): Order {
 
   // A dead end or a stone: try somewhere else for a moment.
   if (tick % 40 === 0) {
-    mind.stuck = clan.state === 'under' && mind.x !== undefined && near(mind.sx ?? 0, mind.sy ?? 0, clan.x, clan.y, .8) && gap(mind.x, mind.y!, clan.x, clan.y) > 2.5 ? tick + 20 : 0
+    mind.stuck = clan.state === 'under' && mind.x !== undefined && near(mind.sx ?? 0, mind.sy ?? 0, clan.x, clan.y, .8) && gap(mind.x, mind.y!, clan.x, clan.y) > 2.5 ? tick + 39 : 0
     mind.sx = clan.x
     mind.sy = clan.y
     if (mind.stuck) {
       mind.x = Math.max(4, Math.min(f.wide - 4, clan.x + (rnd() < .5 ? -7 : 7)))
-      mind.y = clan.y + rnd() * 8 - 4
+      mind.y = clan.y + (rnd() < .5 ? -1 : 1) * (3 + rnd() * 7)
     }
   }
   const dig = () => mind.x === undefined ? false : (go(mind.x, mind.y!), true)
@@ -72,9 +72,17 @@ export function think(f: Furrow, clan: Clan): Order {
       return order
     }
   }
-  if (f.canFlood(clan) && clan.water >= 3) tap(4)
+  if (f.canFlood(clan) && clan.water >= 3 && tick % 24 === 0 && rnd() < .4) tap(4)
   else if (idea) {
     const near = mine.some(e => Math.abs(e.x - aim) < 13)
+    // Its paws are never still: another way out, water, or a visit to the neighbours.
+    if (!near) plan(aim + side * (3 + rnd() * 11) * (rnd() < .25 ? -.6 : 1), 0)
+    else if (mind.x === undefined && rnd() < .3 + skill * .2) {
+      const pocket = ground.pockets.filter(p => p.left > 0 && p.owner !== clan.team).sort((a, b) => gap(a.x, a.y, clan.x, clan.y) - gap(b.x, b.y, clan.x, clan.y))[0]
+      if (pocket && clan.water < 7 && rnd() < .6) plan(pocket.x, pocket.y)
+      else if (skill && rnd() < .2) plan(...ground.homes[rival.team]!, 320)
+      else if (mine.length < 3) plan(aim + (rnd() * 2 - 1) * 16, 0)
+    }
     if (clan.water >= 2 && mine.length) {
       const roll = rnd(), crowd = f.units.filter(u => u.team === clan.team).length
       if (roll < .16 && clan.water > 3) {
@@ -87,12 +95,7 @@ export function think(f: Furrow, clan: Clan): Order {
       go(aim, 0, 0)
       return order
     }
-    if (!near || (mine.length < 2 + skill && rnd() < .3)) plan(aim + side * (3 + rnd() * 11) * (rnd() < .25 ? -.6 : 1), 0)
-    else if (clan.water < 5 && rnd() < .7) {
-      const pocket = ground.pockets.filter(p => p.left > 0 && p.owner !== clan.team).sort((a, b) => gap(a.x, a.y, clan.x, clan.y) - gap(b.x, b.y, clan.x, clan.y))[0]
-      if (pocket) plan(pocket.x, pocket.y)
-    } else if (skill && rnd() < .12) plan(...ground.homes[rival.team]!, 320)
-    else if (rnd() < .3 && clan.sun < .2) tap(6)
+    if (near && rnd() < .2 && clan.sun < .2) tap(6)
   }
   if (mind.until && tick > mind.until) mind.x = undefined
   if (mind.x !== undefined && near(mind.x, mind.y! < 1 ? lid(mind.x) + 2.2 : mind.y!, clan.x, clan.y, 1.4)) mind.x = undefined

@@ -1,5 +1,5 @@
 import type { Furrow, News } from './engine'
-import { ROUND, RATE, TRUCE, ZONE } from './rules'
+import { ROUND, RATE, TRUCE } from './rules'
 import { BETWEEN, LESSON, OBJECTIVES, RESULTS, SCENES, SHOUTS, TITLES, type Shout, type Voice } from './script'
 import { Theatre } from './theatre'
 
@@ -58,7 +58,7 @@ export function show(f: Furrow): Show {
     ...base, ...timed, key: `play${act}${stage.round}${f.step5}${f.zone}`, objective: aim(f)?.[0],
     race: act === 1 || act === 2 || act === 4 ? [a.meter / 100, b.meter / 100] : undefined, wins: act === 1 || act === 2 ? [a.wins, b.wins] : undefined,
     shared: act === 3 ? { icon: 'mdi:waves', left: f.gates.reduce((sum, { hp }) => sum + Math.max(0, hp), 0) / (f.gates.length * 140), danger: !!f.lights }
-      : act === 5 && f.step5 !== 'join' && f.machine ? { icon: 'mdi:tractor', left: f.step5 === 'boulder' ? 0 : Math.max(0, Math.min(1, (f.machine.support - ZONE.firm) / (1 - ZONE.firm))), danger: f.machine.radiator > f.tick } : undefined
+      : act === 5 && f.step5 !== 'join' && f.machine ? { icon: 'mdi:tractor', left: f.step5 === 'boulder' ? 0 : Math.max(0, Math.min(1, (f.machine.support - f.firm) / (1 - f.firm))), danger: f.machine.radiator > f.tick } : undefined
   }
 }
 

@@ -40,6 +40,8 @@ export interface Clan {
   pushed: number
   lead: boolean
   fakeAt: number
+  /** A root needs a while before it can flood again */
+  floodAt: number
   bump: number
   mind: Mind
 }
@@ -126,7 +128,7 @@ export class Furrow {
   private clan(team: Team): Clan {
     return {
       team, computer: team >= this.people, water: WATER.start, big: 0, drip: 0, x: 0, y: 0, px: 0, py: 0, dx: 0, dy: 1, digging: false, state: 'under', sun: 0, stun: 0, cool: 0, slam: -99, hitAt: -99,
-      kind: 0, order: [0, 0, 0, 0, 0, 0, 0, 0], done: [0, 0, 0, 0], meter: 0, wins: 0, lesson: 0, skip: false, pushed: -99, lead: false, fakeAt: -99, bump: 0, mind: {}
+      kind: 0, order: [0, 0, 0, 0, 0, 0, 0, 0], done: [0, 0, 0, 0], meter: 0, wins: 0, lesson: 0, skip: false, pushed: -99, lead: false, fakeAt: -99, floodAt: -999, bump: 0, mind: {}
     }
   }
   get wide() {
@@ -451,7 +453,7 @@ export class Furrow {
   }
   /** In a tunnel that the other clan dug */
   canFlood(clan: Clan) {
-    if (this.truce || this.stage.act === 0 || clan.state !== 'under') return false
+    if (this.truce || this.stage.act === 0 || clan.state !== 'under' || this.tick - clan.floodAt < WATER.floodRest) return false
     let theirs = 0
     const theirBit = 2 - clan.team
     this.ground.each(clan.x, clan.y, 2.6, (i) => {
@@ -476,10 +478,10 @@ export class Furrow {
       if (!this.foes(sprout.team, clan.team)) continue
       sprout.until = this.tick
       if (sprout.fake) {
-        clan.stun = 50
+        clan.stun = 72
         const other = this.clans[sprout.team]!
         other.water = Math.min(WATER.most, other.water + 3)
-        for (const unit of this.units) if (unit.team === clan.team && unit.state === HILL && Math.abs(unit.x - sprout.x) < 6) unit.stun = 45
+        for (const unit of this.units) if (unit.team === clan.team && unit.state === HILL && Math.abs(unit.x - sprout.x) < 8) unit.stun = 66
         this.tell('fooled', clan.team, sprout.x, clan.y)
       } else {
         let lost = 0
@@ -684,6 +686,7 @@ export class Furrow {
   private flood(clan: Clan) {
     if (clan.water < WATER.flood) return this.tell('dry', clan.team)
     clan.water -= WATER.flood
+    clan.floodAt = this.tick
     const rival = this.clans[1 - clan.team]!
     rival.water = Math.max(0, rival.water - 2)
     this.floods.push({ team: clan.team, x: clan.x, y: clan.y, map: this.ground.routes(clan.x, clan.y), reach: 0, until: this.tick + 95 })
@@ -1094,6 +1097,11 @@ export class Furrow {
     machine.sink = 1
     this.scene(this.zone === 1 ? 'sunk1' : 'sunk2', 5)
   }
+  /** How much soil still holds the machine up. Its own weight cracks the rest, so the last crumbs never take long. */
+  get firm() {
+    const since = (this.tick - (this.machine?.moved ?? 0)) / RATE
+    return ZONE.firm + (this.zone === 2 ? .17 : 0) + Math.max(0, Math.min(.3, (since - 42) * .005))
+  }
   private boss() {
     const machine = this.machine!, { ground, stage } = this
     if (this.step5 === 'join') {
@@ -1114,7 +1122,7 @@ export class Furrow {
     if (k < 1) return
     if (stage.t % 5 === 0) machine.support = ground.support(machine.to)
     const boulders = ground.rocks.filter(r => r.hp && !r.last && Math.abs(r.x - machine.to) < ZONE.half).length
-    if (this.step5 === 'under' && machine.support < ZONE.firm + (this.zone === 2 ? .17 : 0) && !boulders) {
+    if (this.step5 === 'under' && machine.support < this.firm && !boulders) {
       if (this.zone === 2) {
         this.step5 = 'boulder'
         this.tell('boulder', -1, SEAM, 0)

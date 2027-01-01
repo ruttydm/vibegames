@@ -647,6 +647,12 @@ export class Under {
     for (const o of this.rocks.values()) o.visible = free(o.position.x, -o.position.y, (o.userData.rock as { r: number }).r)
     for (const { o, x, y } of this.things) o.visible = y < 3 || free(x, y, .8)
   }
+  /** The ground gives way; `k` is how far into that moment we are. */
+  cave(k: number, dt: number) {
+    const go = Math.max(0, k - .3) / .7, was = this.fall
+    this.fall = Math.min(1, go * go * 1.15)
+    if (this.fall > was) this.quake(72, .5 + this.fall, dt)
+  }
   /** Everything comes down. */
   quake(x: number, power: number, dt: number) {
     this.shake = Math.max(this.shake, Math.min(1.3, power))

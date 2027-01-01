@@ -115,11 +115,7 @@ const TAKES: Record<SceneId, Take[]> = {
     { on: 'under', from: [62, -16, 46, 72, -18, 0], to: [68, -17, 30, 72, -18, 0], cast: [{ x: 64, y: 20, yaw: 1, mood: 'brave', pose: 'push' }, { x: 80, y: 20, yaw: -1, mood: 'brave', pose: 'push' }] }
   ],
   collapse: [
-    { on: 'under', from: [72, -12, 46, 72, -11, 0], to: [72, -15, 62, 72, -12, 0], cast: [{ x: 62, y: 25, yaw: 1, mood: 'angry', pose: 'push' }, { x: 82, y: 25, yaw: -1, mood: 'angry', pose: 'push' }], also(house, k, dt) {
-      const under = house.under!, go = Math.max(0, k - .3) / .7, was = under.fall
-      under.fall = Math.min(1, go * go * 1.15)
-      if (under.fall > was) under.quake(72, .5 + under.fall, dt)
-    } },
+    { on: 'under', from: [72, -12, 46, 72, -11, 0], to: [72, -15, 62, 72, -12, 0], cast: [{ x: 62, y: 25, yaw: 1, mood: 'angry', pose: 'push' }, { x: 82, y: 25, yaw: -1, mood: 'angry', pose: 'push' }], also: (house, k, dt) => house.under!.cave(k, dt) },
     { on: 'hill', from: [50, 3, 40, 70, 0, -4], to: [60, -1, 26, 74, -3, -4], also(house, k, dt) {
       const o = house.hill!.machine!
       house.hill!.crater(2, 6)

@@ -21,7 +21,7 @@ export const KINDS: Kind[] = [
 export const CHOICE: number[][] = [[SPUDLING], [SPUDLING, JACKET], [SPUDLING, JACKET, ROTTER], [SPUDLING, JACKET, ROTTER], [SPUDLING, JACKET, TALKER], [SPUDLING, JACKET]]
 export const CROWD = 26
 
-export const WATER = { most: 10, start: 4, edge: 6, drip: 46, fake: 1, flood: 3, pocket: 5 }
+export const WATER = { most: 10, start: 4, edge: 6, drip: 46, fake: 1, flood: 3, floodRest: 420, pocket: 5 }
 /** Ticks that leaves show before the ground breaks. Real and fake take exactly as long. */
 export const SPROUT = 78
 export const HERO = {
