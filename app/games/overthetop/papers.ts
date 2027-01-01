@@ -1,5 +1,5 @@
 import type { News, War } from './engine'
-import { BOMBS, FACTORY, HEAVY, IDEAS, MASKS, monthName, POWERS, PRESENTS, ROOM, SEASONS, SHELLING, SITES, TANKS, WATER, type Power } from './rules'
+import { ALL_ARMS, BOMBS, FACTORY, HEAVY, IDEAS, MASKS, monthName, POWERS, PRESENTS, ROOM, SEASONS, SHELLING, SITES, TANKS, WATER, type Power } from './rules'
 
 /** Everything the game says in words, for the player on `side`, or for a TV. */
 export const ARMIES = ['Blue', 'Red'], LEVELS = ['', 'shallow', 'proper', 'deep', 'bunker', 'fortress']
@@ -44,8 +44,13 @@ export function paper(w: War, team: number): [string, string] | undefined {
   if (w.month() === 2 && !w.steps(side, FACTORY)) return ['town', 'This will take longer than they said. Open Build and put a factory behind the front.']
   if (w.month() === 3 && w.canInvent(side, 1)) return ['ideas', 'Open Ideas. Machine guns and wire will keep them out.']
   if (w.month() === 7) return ['push', 'To attack: fire a barrage at their trench, then blow the whistle while their heads are down.']
-  if (w.month() === 12 && w.steps(side, FACTORY) < 4) return ['more', 'Keep building. Every factory pays for the next one, and barracks bring bigger armies.']
-  // The first time round, what each season does
+  if (w.month() === 12 && w.steps(side, FACTORY) < 4) return ['more', 'Keep building, but not only factories: each next one costs more and adds less. Barracks bring bigger armies.']
+  // What pulls the front back to the middle, and what ends that
+  if (!w.knows(0, ALL_ARMS) && !w.knows(1, ALL_ARMS)) {
+    if (w.ahead(side) <= -2) return ['home', 'They are getting close, so everybody at home comes to help. The closer to home, the harder we fight.']
+    if (w.ahead(side) >= 2) return ['far', 'The closer we get to their home, the harder they fight. Dig in and build before you push on.']
+  } else if (w.knows(side, ALL_ARMS) && w.ahead(side) >= 1) return ['run', 'Now it breaks! Every trench we take makes the next attack stronger. Keep going.']
+  else if (w.knows(1 - side, ALL_ARMS) && w.ahead(side) <= -1) return ['last', 'They have everything in one plan, and nobody is left to call up. Hit back before the front starts to run.']
   const month = w.month(), season = SEASONS[w.season()]!
   if (month < 14 && [1, 4, 7, 10, 13].includes(month) && month > 1) return [season.name, `${season.name}. ${season.about}`]
   if (w.month() === 26 && !w.knows(side, TANKS)) return ['tanks', 'There is talk of a machine that drives over trenches. Look under Ideas.']
