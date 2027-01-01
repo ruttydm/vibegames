@@ -8,7 +8,7 @@ const props = defineProps<{ words: Words; big: boolean; spots: (readonly [number
 /** At most two lines, broken near the middle */
 const lines = computed(() => {
   const text = props.words.caption?.text ?? ''
-  if (text.length < 27) return [text]
+  if (text.length < 44) return [text]
   const spaces = [...text.matchAll(/ /g)].map(m => m.index), cut = spaces.reduce((best, at) => Math.abs(at - text.length / 2) < Math.abs(best - text.length / 2) ? at : best, 0)
   return [text.slice(0, cut), text.slice(cut + 1)]
 })
@@ -66,7 +66,7 @@ const lines = computed(() => {
 }
 .bar.low {
   bottom: 0;
-  height: 15cqh;
+  height: 16.4cqh;
 }
 .aim {
   position: absolute;
@@ -248,7 +248,7 @@ const lines = computed(() => {
 .story {
   bottom: 1.2cqh;
   align-content: center;
-  min-height: 12.6cqh;
+  min-height: 14cqh;
   background: none;
 }
 .story b {

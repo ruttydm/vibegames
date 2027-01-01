@@ -553,11 +553,18 @@ async function playOnTv(game, setup, order) {
     assert.equal(display.seed, b.seed)
     assert.equal(a.team, 0)
     assert.equal(b.team, 1)
+    // Heavy Starch takes a while to draw: the story waits for the slowest screen.
+    const began = Date.now(), slow = game === 'heavystarch' ? 4300 : 0
+    if (slow) {
+      for (const p of [host, guest]) p.send({ ready: true })
+      setTimeout(() => screen.send({ ready: true }), slow)
+    }
     if (order) {
       screen.send({ order })
       guest.send({ order })
       for (const p of peers) assert.deepEqual((await p.read()).beat.orders, [[1, order]])
     }
+    assert.ok(Date.now() - began >= slow)
     host.send({ done: true })
     while (!(await screen.read()).room) { /* drain beats */ }
     screen.send({ start: true })
