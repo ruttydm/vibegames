@@ -435,11 +435,11 @@ export class Feud {
     if (free) this.employ(free, kind)
   }
 
-  /** What the town is short of, going by its age. */
-  need(team: number) {
-    const { age, mind, computer, store } = this.towns[team]!, want = [[11, 9, 1, 0], [9, 7, 5, 2], [9, 6, 6, 3]][age]!, have = [0, 0, 0, 0]
-    if (computer && mind.want) return this.shortest(team, mind.want)
-    for (let i = 0; i < 4; i++) if (store[i]! > 800) want[i] = 0
+  /** What the town is short of, going by its age. `but` leaves one out. */
+  need(team: number, but = -1) {
+    const { age, mind, computer, store } = this.towns[team]!, want = [[11, 9, 2, 0], [9, 7, 5, 2], [9, 6, 6, 3]][age]!, have = [0, 0, 0, 0]
+    if (computer && mind.want) return this.shortest(team, mind.want.map((n, i) => i === but ? 0 : n))
+    for (let i = 0; i < 4; i++) if (store[i]! > 800 || i === but) want[i] = 0
     return this.shortest(team, want, have)
   }
   private shortest(team: number, want: number[], have = [0, 0, 0, 0]) {
@@ -453,7 +453,8 @@ export class Feud {
   }
   /** Find a villager something to gather. */
   employ(unit: Unit, kind = this.need(unit.team)) {
-    for (const what of [kind, WOOD, FOOD, GOLD]) {
+    // Without berries or a free farm there is no food to get.
+    for (const what of [kind, this.need(unit.team, FOOD), WOOD, FOOD, GOLD]) {
       if (what === FOOD) {
         const near = this.seek(unit, FOOD, 9), farm = near < 0 && this.nearest(unit.team, unit, b => b.kind === FARM && b.built >= 1 && !this.ploughed(b))
         if (farm) return this.plough(unit, farm)

@@ -4,7 +4,7 @@ import { BUILD, CANCEL, FENCE, Feud, gap, GATHER, GATHERING, HOME, JOB, MARCH, M
 import { flood, GRASS, growLand, MAPS } from '../app/games/mudcrowns/land'
 import { place } from '../app/games/mudcrowns/lords'
 import { LORDS, mudcrowns, validOrder, validSetup } from '../app/games/mudcrowns/room'
-import { AGE, ARCHER, BARRACKS, BLADES, BUILDINGS, CASTLE, CATAPULT, FARM, FOOD, GOLD, HALL, HOUSE, KNIGHT, MONK, RAM, RATE, SMITHY, SPEAR, STONE, STORE, SWORD, TOWER, UNITS, VILLAGER, WALL, WOOD } from '../app/games/mudcrowns/rules'
+import { AGE, ARCHER, BLADES, BUILDINGS, CASTLE, CATAPULT, FARM, FOOD, GOLD, HALL, HOUSE, KNIGHT, MONK, RAM, RATE, SMITHY, SPEAR, STONE, STORE, SWORD, TOWER, UNITS, VILLAGER, WALL, WOOD } from '../app/games/mudcrowns/rules'
 
 const run = (feud: Feud, seconds: number) => {
   for (let i = 0; i < seconds * RATE; i++) feud.step()

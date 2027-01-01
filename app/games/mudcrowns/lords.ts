@@ -118,7 +118,8 @@ export function think(feud: Feud, town: Town) {
   const scared = feud.tick - town.hurt < 150
   if (scared) reserve.fill(0)
   // Hands first: only a small guard until the town can feed more.
-  const guard = villagers.length >= goal ? feud.limit : Math.floor(villagers.length * (now > FIRST[skill]! ? 0.8 : 0.35))
+  const most = skill ? feud.limit : WAVE[0]! + mind.wave * MORE[0]! + 2
+  const guard = villagers.length >= goal ? most : Math.floor(villagers.length * (now > FIRST[skill]! && skill ? 0.8 : 0.35))
   if ((scared || (villagers.length >= 10 && army.length < guard)) && town.heads < town.beds && army.length < feud.limit - goal + (villagers.length >= goal ? 0 : -3)) {
     const kind = mind.next ?? recruit(feud, town, done, army)
     mind.next = kind < 0 ? undefined : kind
@@ -192,7 +193,8 @@ function campaign(feud: Feud, town: Town, hall: Building, army: Unit[], now: num
   const { mind, skill, team } = town, size = Math.min(WAVE[skill]! + mind.wave * MORE[skill]!, Math.round(feud.limit * (skill ? 0.36 : 0.25)))
   const halls = feud.buildings.filter(b => b.kind === HALL && feud.foes(b.team, team))
   if (!mind.out) {
-    if (now < FIRST[skill]! || army.length < size || now - mind.since < 30) {
+    // Easy lords don't all come at once.
+    if (now < FIRST[skill]! + (skill ? 0 : mind.taste * 240) || army.length < size || now - mind.since < 30) {
       // Wait together in front of the hall.
       if (now % 6 === 0) {
         const stray = army.filter(u => u.task === REST && gap(u.x, u.y, hall.x, hall.y) > 15)

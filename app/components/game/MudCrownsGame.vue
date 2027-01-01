@@ -288,6 +288,7 @@ function advise(idle: number, soldiers: number) {
       : villagers < 9 && !hall.queue.length && store[FOOD] >= 50 ? 'Train villagers. They find work by themselves.'
         : idle > 1 ? `${idle} villagers have nothing to do. Tap food, wood, gold or stone above to send one.`
           : many(FARM) < 2 && feud.closest(hall.x, hall.y, FOOD, 9)[0] < 0 ? 'The berries are gone. Build farms.'
+            : villagers > 11 && hud.value.crews[FOOD]! < Math.min(8, villagers / 3) && !own.some(b => b.kind === FARM && !feud!.ploughed(b)) ? 'Short of food. Build more farms: each one feeds a villager.'
             : villagers >= 9 && !many(BARRACKS) ? 'Build barracks to train soldiers.'
               : next && !learning && feud.has(town, next.cost) ? `You can enter the ${AGES[age + 1]}. Tap Learn.`
                 : villagers > 7 && !many(STORE) ? 'A storehouse next to the trees saves your villagers a walk.'
@@ -736,9 +737,10 @@ function look(x: number, y: number) {
 
   <div v-else class="match" :class="{ tv }">
     <div v-if="!tv" class="hud">
-      <button v-for="(n, i) in hud.store" :key="i" class="good" :aria-label="`${GOODS[i]}: ${n}, ${hud.crews[i]} villagers. Send one more`" :title="`Send a villager to ${GOODS[i]!.toLowerCase()}`" @click="job(i)">
+      <button v-for="(n, i) in hud.store" :key="i" class="good" :title="`Send a villager to ${GOODS[i]!.toLowerCase()}`" @click="job(i)">
+        <span class="sr-only">{{ GOODS[i] }}</span>
         <span><Icon :name="GOOD_ICONS[i]!" :class="'g' + i" /> <b>{{ n }}</b></span>
-        <small><Icon name="mdi:account-hard-hat" />{{ hud.crews[i] }}</small>
+        <small><Icon name="mdi:account-hard-hat" />{{ hud.crews[i] }}<span class="sr-only"> villagers, send one more</span></small>
       </button>
       <p class="heads" :class="{ full: hud.heads >= hud.beds }"><span class="sr-only">People</span><span><Icon name="mdi:account-group" /> <b>{{ hud.heads }}/{{ hud.beds }}</b></span><small>{{ AGES[hud.age] }}</small></p>
       <button v-if="!online" class="pause" aria-label="Pause" @click="pause"><Icon name="mdi:pause" /></button>
@@ -759,7 +761,7 @@ function look(x: number, y: number) {
         <button v-else aria-label="Hide tips" @click="hush"><Icon name="mdi:close" /></button>
       </p>
       <BattleNotes v-if="!tv && phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="lost" :open="!!open" :alone="!online" gone="Your last hall fell." yours="The computer ran your town while you were away. It’s yours again." @next="online ? joinPublic() : start()" />
-      <button v-if="!tv && !ghost" class="lasso" :class="{ on: aiming === 'box' }" :aria-pressed="aiming === 'box'" aria-label="Draw a box to pick people" title="Draw a box to pick people" @click="aiming = aiming === 'box' ? '' : 'box'"><Icon name="mdi:select-drag" /></button>
+      <button v-if="!tv && !ghost && !lost" class="lasso" :class="{ on: aiming === 'box' }" :aria-pressed="aiming === 'box'" aria-label="Draw a box to pick people" title="Draw a box to pick people" @click="aiming = aiming === 'box' ? '' : 'box'"><Icon name="mdi:select-drag" /></button>
 
       <section v-if="sheet && !ghost && (sheet !== 'house' || report)" class="sheet" :aria-label="sheet === 'house' ? report!.name : sheet">
         <template v-if="sheet === 'house' && report">
@@ -787,7 +789,7 @@ function look(x: number, y: number) {
       <button v-if="report.people" title="Run home, don’t fight (F)" @click="fallBack"><Icon name="mdi:run-fast" /><span>Fall back</span></button>
       <button aria-label="Done" title="Done (Escape)" @click="choose([])"><Icon name="mdi:close" /></button>
     </div>
-    <div v-else-if="!tv" class="foot">
+    <div v-else-if="!tv && !lost" class="foot">
       <button :class="{ on: sheet === 'build' }" :aria-expanded="sheet === 'build'" title="Build (B)" @click="toggle('build')"><Icon name="mdi:hammer" /><span>Build</span></button>
       <button :class="{ on: sheet === 'train' }" :aria-expanded="sheet === 'train'" title="Train (T)" @click="toggle('train')"><Icon name="mdi:account-plus" /><span>Train</span></button>
       <button :class="{ on: sheet === 'learn' }" :aria-expanded="sheet === 'learn'" title="Learn (L)" @click="toggle('learn')"><Icon name="mdi:crown" /><span>Learn</span></button>
