@@ -49,7 +49,7 @@ const presses = { space: 0, fake: 0, pop: 0, pause: 0 }
 let kind = 0
 const pointer = { x: 0, y: 0, hold: false }
 
-const { tv, room, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
+const { tv, room, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, giveUp, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
   begin,
   play({ orders, hands }) {
     if (!f) return
@@ -118,7 +118,7 @@ function begin(round: RoundStart<Setup>) {
   wanted = undefined
   phase.value = 'play'
   refresh(0)
-  void nextTick(async () => {
+  const open = async () => {
     if (f !== next) return
     if (tv || alone.value) await raise()
     if (!tv && cut.value && f === next) {
@@ -134,7 +134,12 @@ function begin(round: RoundStart<Setup>) {
     last = performance.now()
     due = 0
     frame = requestAnimationFrame(loop)
-  })
+  }
+  void nextTick(open).catch(error => fail(next, error))
+}
+function fail(from: Furrow, error: unknown) {
+  console.error(error)
+  if (f === from) giveUp('This browser can’t draw the game. Try a recent Chrome, Edge or Safari.')
 }
 /** The shared world, on a TV or on a laptop without one */
 async function raise() {
@@ -145,7 +150,8 @@ async function raise() {
 // A TV that joins or leaves halfway
 watch(alone, (now) => {
   if (phase.value !== 'play' || tv) return
-  if (now) void nextTick(raise)
+  const from = f!
+  if (now) void nextTick(raise).catch(error => fail(from, error))
   else {
     theatre?.dispose()
     theatre = undefined

@@ -1,7 +1,9 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { draw } from '../app/games/gutfeeling/art.ts'
+import { ART } from '../app/games/notmymess/art.ts'
 
 // Draws every game's label art: thumbnail.svg (320x180) and hero.svg (same art with room for words on the left).
-// Run: node scripts/labels.mjs
+// Run: bun scripts/labels.mjs
 const out = 'public/games'
 const INK = '#151a2e', PAPER = '#fdfaf0', RED = '#d92b1e', SUN = '#ffcf21'
 const f = n => +n.toFixed(1)
@@ -443,4 +445,172 @@ ${chip(228, 128, P1)}${chip(228, 114, P1)}${chip(228, 100, P1)}
 <path d="M282 44a32 32 0 0 1 0 46"/>
 </g>
 <g data-label fill="${PAPER}"><circle cx="32" cy="118" r="3.500"/><circle cx="292" cy="126" r="4"/></g>`, 500)
+}
+
+// Not My Mess: a phone with its roof off, and everything in it on the way to somebody else.
+{
+  const G = '#ffc59e', L = '#f2a273', P = '#d67f4c', D = '#a82418', W = '#e8402f'
+  const put = (kind, x, y, r, turn = 0) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${f(r / 46 * 100) / 100})" stroke-linejoin="round" stroke-linecap="round">${ART[kind].map(({ d, fill, line, w }) => (line ? `<path d="${d}" fill="none" stroke="${line}" stroke-width="${w}"/>` : '') + (fill ? `<path d="${d}" fill="${fill}"/>` : '')).join('')}</g>`
+  const house = (x, w, h, roof) => `<path d="M${x} 180V${180 - h}${roof ? `L${x + w / 2} ${150 - h}L${x + w} ${180 - h}` : `H${x + w}`}V180Z"/>`
+  const panes = (x, w, h) => Array.from({ length: Math.floor(h / 30) }, (_, i) => `<path d="M${x + w * .2} ${192 - h + i * 28}h${f(w * .22)}v15h${f(-w * .22)}zM${f(x + w * .58)} ${192 - h + i * 28}h${f(w * .22)}v15h${f(-w * .22)}z"/>`).join('')
+  const row = [[16, 66, 70, 0], [90, 54, 92, 1], [222, 58, 88, 0], [286, 60, 112, 1]], low = [[-420, 70, 22, 0], [-350, 62, 30, 1], [-288, 76, 18, 0], [-212, 60, 34, 0], [-152, 72, 20, 1], [-80, 96, 30, 0]]
+  mkdirSync(`${out}/notmymess`, { recursive: true })
+  save('notmymess', 'A phone with an open top, a cat looking out, and a sneaker, a duck, pizza and a banana flying away', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${L}">${[...low, ...row].map(r => house(...r)).join('')}</g><g fill="${P}">${row.map(([x, w, h]) => panes(x, w, h)).join('')}</g>
+<g transform="rotate(5 170 180)">
+<path d="M108 84h124v112h-124z" fill="${INK}" transform="translate(-4 5)"/>
+<path d="M106 76h12v120h-12zM222 76h12v120h-12z" fill="${INK}"/><path d="M118 82h104v110h-104z" fill="${W}"/>
+<path d="M118 82h6v110h-6zM216 82h6v110h-6z" fill="${D}"/><path d="M137 82h13v110h-13zM163 82h13v110h-13zM189 82h13v110h-13z" fill="#0001"/>
+${put('bag', 144, 158, 25, -8)}${put('bear', 197, 156, 25, 10)}${put('cat', 171, 96, 37)}</g>
+${put('sneaker', 92, 54, 29, -28)}${put('duck', 256, 48, 27, 16)}${put('pizza', 62, 122, 21, -40)}${put('banana', 300, 110, 22, 30)}${put('sock', 168, 24, 19, 24)}
+<g fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M232 76q-5-8-9-10M273 100q-9-3-16-1M170 50v8"/></g>`, 460)
+}
+
+// Over the Top: a helmet and two worried eyes over the sandbags, and one poppy that doesn't care.
+{
+  const G = '#cdb36a', H = '#5f6f52', HL = '#7d8f6b', B = '#e9d6a6', BD = '#b8975a', M = '#6b4a31', S = '#f2c196'
+  // The top row and the wire start at the post: left of it are the buttons of the page.
+  const bag = (x, y, c) => `<rect x="${f(x)}" y="${y}" width="50" height="21" rx="10" fill="${c}"/><path d="M${f(x + 9)} ${y + 6}q8 5 18 4" fill="none" stroke="${INK}" stroke-width="1.800" stroke-linecap="round" opacity=".55"/>`
+  const wall = Array.from({ length: 24 }, (_, i) => bag(-820 + i * 52 - 6, 142, i % 2 ? B : BD)).join('') + Array.from({ length: 7 }, (_, i) => bag(8 + i * 52, 122, i % 2 ? BD : B)).join('')
+  const post = (x, y) => `<path d="M${x - 11} ${y + 20}L${x + 11} ${y - 18}M${x + 11} ${y + 20}L${x - 11} ${y - 18}" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>`
+  const wire = (from, to, y) => 'M' + Array.from({ length: Math.round((to - from) / 9) }, (_, i) => `${f(from + i * 9)} ${f(y + Math.sin(i * 1.9) * 9)}`).join('L')
+  const helmet = 'M104 88Q108 24 176 24Q244 24 248 88Z', brim = 'M78 96Q84 80 108 80H244Q268 80 274 96Q268 104 244 101Q176 92 108 101Q84 104 78 96Z'
+  save('overthetop', 'Two worried eyes under a steel helmet, looking over sandbags', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${INK}" opacity=".16"><path d="M-900 130L-620 96L-420 118L-180 88L20 112L120 96L340 116V180H-900Z"/></g>
+<path d="M116 92Q114 140 132 150H220Q238 140 236 92Z" fill="${S}"/>
+<path d="${helmet}" fill="${INK}" transform="translate(0 6)"/><path d="${helmet}" fill="${H}"/><path d="M122 76Q126 40 168 36" fill="none" stroke="${HL}" stroke-width="9" stroke-linecap="round"/>
+<ellipse cx="151" cy="108" rx="19" ry="18" fill="${PAPER}"/><ellipse cx="201" cy="108" rx="19" ry="18" fill="${PAPER}"/>
+<circle cx="159" cy="107" r="7.500" fill="${INK}"/><circle cx="209" cy="107" r="7.500" fill="${INK}"/><circle cx="161.500" cy="104" r="2.400" fill="${PAPER}"/><circle cx="211.500" cy="104" r="2.400" fill="${PAPER}"/>
+<path d="${brim}" fill="${INK}" transform="translate(0 5)"/><path d="${brim}" fill="${HL}"/>
+<path d="M-900 180V152H12V132H340V180Z" fill="${INK}"/>${wall}
+<path d="M-900 180V164Q-600 158 -300 165T340 162V180Z" fill="${M}"/>
+<g>${post(36, 112)}${post(292, 110)}<path d="${wire(14, 340, 112)}" fill="none" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"/></g>
+<path d="M72 126Q66 98 70 74" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M69 108q-14-2-17-12q12-1 17 7z" fill="${INK}"/>
+<g transform="translate(70 62)"><path d="M-22-2Q-24-20-6-18Q0-26 10-19Q26-18 22 0Q20 16 2 14Q-18 16-22-2Z" fill="${INK}" transform="translate(0 4)"/><path d="M-22-2Q-24-20-6-18Q0-26 10-19Q26-18 22 0Q20 16 2 14Q-18 16-22-2Z" fill="${RED}"/><path d="M-12-6Q0 4 13-6" fill="none" stroke="#9c2519" stroke-width="3" stroke-linecap="round"/><circle cy="-2" r="6" fill="${INK}"/></g>
+<g data-label fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"><path d="M262 34l14-10M272 52l17-3M258 16l6-13"/></g>`, 460)
+}
+
+// Gut Feeling: a row of sheep under two suns. One of them is not a sheep.
+{
+  const one = (k, x, y, s, more) => draw({ k, x, y, s, ...more })
+  save('gutfeeling', 'A row of sheep under two suns. The third sheep is a penguin in a hat', `
+<path fill="#ff7d6b" d="M0 0h320v180H0z"/>
+${one('sun', 52, 72, 1.5)}${one('sun', 262, 66, 1.5)}
+<path d="M-760 138Q-300 118 0 134T340 126V220H-760Z" fill="${INK}"/><path d="M-760 143Q-300 123 0 139T340 131V220H-760Z" fill="#4fae54"/>
+${one('sheep', 20, 158, 3.1)}${one('sheep', 96, 164, 3.3)}${one('sheep', 288, 164, 3.3, { f: true })}${one('penguin', 190, 170, 4.3, { hat: true })}`, 720)
+}
+
+// What Goes Around: a planet watches its own rock come back round the sun.
+{
+  const G = '#5c1a3c', FIRE = '#f58220', LINE = '#8d3a63', SKY = '#a5cdea'
+  const rays = Array.from({ length: 14 }, (_, i) => `<path d="M-6-45L0-62L6-45Z" transform="rotate(${f(i * 360 / 14)})"/>`).join('')
+  const dust = [[20, 30], [64, 14], [120, 26], [176, 12], [300, 24], [306, 112], [26, 150], [136, 166], [290, 168], [14, 88]]
+  const far = [[-40, 40], [-92, 120], [-150, 22], [-210, 90], [-260, 150], [-330, 40]]
+  mkdirSync(`${out}/whatgoesaround`, { recursive: true })
+  save('whatgoesaround', 'A yellow planet looks over its shoulder at the rock it threw, which comes back round the sun', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g data-hero fill="${LINE}"><path fill="${G}" d="M-700-20H1V200H-700z"/>${far.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.200"/>`).join('')}</g>
+<g fill="${LINE}">${dust.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.200"/>`).join('')}</g>
+<g fill="none" stroke="${LINE}" stroke-width="2.500"><ellipse cx="104" cy="92" rx="66" ry="62"/><circle cx="104" cy="92" r="128"/></g>
+<path d="M214 62C196 4 92-6 52 40C18 80 30 150 88 162C128 170 160 160 178 142" fill="none" stroke="${SUN}" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 11.500"/>
+<g transform="translate(104 92)" fill="${FIRE}"><circle r="38"/>${rays}</g>
+<g transform="translate(44 62)"><circle r="12" fill="${SKY}"/><path d="M-9-7Q0-2 9-8M-11 3Q0 8 11 2" stroke="${INK}" stroke-opacity=".3" stroke-width="3.500" fill="none"/></g>
+<g transform="translate(244 96)">
+<g transform="rotate(-24)" fill="${PAPER}"><path d="M-10-50V-66L0-76L10-66V-50Z"/></g>
+<g transform="rotate(14)" fill="${PAPER}"><path d="M-15-50V-62H15V-50ZM-5-60V-80H11V-73H4V-60Z"/></g>
+<g transform="rotate(52)" fill="${PAPER}"><path d="M-9-50V-66A9 8 0 0 1 9-66V-50Z"/></g>
+<circle r="54" fill="${INK}" cy="5"/><circle r="54" fill="${SUN}"/>
+<path d="M12-52.600A54 54 0 0 1 12 52.600A66 66 0 0 0 12-52.600Z" fill="#e0a800"/>
+<g fill="#e0a800"><ellipse cx="2" cy="-34" rx="17" ry="6"/><ellipse cx="20" cy="36" rx="14" ry="5"/></g>
+<circle cx="-26" cy="-6" r="14" fill="${PAPER}"/><circle cx="6" cy="-4" r="14" fill="${PAPER}"/>
+<circle cx="-33" cy="-1" r="6.500" fill="${INK}"/><circle cx="-1" cy="1" r="6.500" fill="${INK}"/>
+<path d="M-42-25Q-30-31-19-26M-4-25Q7-31 19-22" fill="none" stroke="${INK}" stroke-width="4.500" stroke-linecap="round"/>
+<ellipse cx="-12" cy="26" rx="8" ry="10" fill="${INK}"/>
+</g>
+<g transform="translate(176 138) rotate(-12)">
+<path d="M-20-6L-8-20L12-17L22-1L13 17L-10 18Z" fill="${INK}" transform="translate(0 4)"/>
+<path d="M-20-6L-8-20L12-17L22-1L13 17L-10 18Z" fill="${RED}"/>
+<path d="M-7-12l11 5M15-11l-8 5" stroke="${INK}" stroke-width="3.500" stroke-linecap="round"/>
+<circle cx="0" cy="-1" r="3.400" fill="${PAPER}"/><circle cx="11" cy="-1" r="3.400" fill="${PAPER}"/><path d="M0 10Q6 5 12 9" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+</g>`, 620)
+}
+
+// Tread Lightly: the Landlady comes up in her curlers, and a tinker with too many pots pretends not to be there.
+{
+  const G = '#f3d9a0', D = '#dcb878', F = '#5a3a66', FL = '#75507f', N = '#ff8fc0', C = '#7fd8be', K = '#c8622a', T = '#0f7f8a'
+  const curler = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-13" y="-11" width="26" height="24" rx="3" fill="${INK}"/><rect x="-10" y="-8" width="20" height="18" rx="2" fill="${C}"/><path d="M-9 1H9" stroke="${INK}" stroke-width="2.500"/></g>`
+  const pot = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})"><path d="M-10-7a10 11 0 0 1 20 0" fill="none" stroke="${INK}" stroke-width="3"/><ellipse cy="5" rx="14" ry="12" fill="${INK}"/><ellipse cy="3" rx="12" ry="10" fill="${K}"/><ellipse cy="-5" rx="11" ry="3.500" fill="${INK}"/></g>`
+  const hand = (x, k) => `<g transform="translate(${x} 138) scale(${k} 1)"><ellipse cy="3" rx="27" ry="18" fill="${INK}"/><ellipse rx="24" ry="15" fill="${N}"/><path d="M-13 8V22M0 10V25M13 8V22" stroke="${PAPER}" stroke-width="7" stroke-linecap="round"/></g>`
+  const ring = r => `<ellipse cx="66" cy="160" rx="${r}" ry="${f(r * .3)}" fill="none" stroke="${RED}" stroke-width="3"/>`
+  save('treadlightly', 'A giant mole in hair curlers rises from the sand behind a tinker on tiptoe with a stack of pots', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<path d="M-900 118Q-700 88-480 112T-60 104T340 100V220H-900Z" fill="${D}"/>
+<path d="M130 170V96Q130 34 200 34T270 96V170Z" fill="${INK}" transform="translate(0 5)"/><path d="M133 170V98Q133 38 200 38T267 98V170Z" fill="${F}"/><ellipse cx="200" cy="146" rx="42" ry="48" fill="${FL}"/>
+${curler(150, 52, -34)}${curler(174, 34, -14)}${curler(200, 28, 0)}${curler(226, 34, 14)}${curler(250, 52, 34)}
+<path d="M160 74L180 79M240 74L220 79" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="200" cy="124" rx="24" ry="14" fill="${INK}"/><path d="M190 110h9v13h-9zM201 110h9v13h-9z" fill="${PAPER}"/>
+<ellipse cx="200" cy="97" rx="27" ry="20" fill="${INK}"/><ellipse cx="200" cy="94" rx="24" ry="17" fill="${N}"/><ellipse cx="192" cy="95" rx="3.500" ry="5" fill="${INK}"/><ellipse cx="208" cy="95" rx="3.500" ry="5" fill="${INK}"/>
+<path d="M-900 158Q-500 138-200 154T112 150Q160 136 200 146T340 142V220H-900Z" fill="${INK}"/><path d="M-900 163Q-500 143-200 159T112 155Q160 141 200 151T340 147V220H-900Z" fill="${G}"/>
+${hand(138, 1)}${hand(264, -1)}
+${ring(26)}${ring(44)}
+${pot(44, 128, -8)}${pot(41, 108, 6)}${pot(44, 88, -5)}${pot(40, 68, 9)}
+<path d="M62 146L58 160h-8M76 146L82 157h8" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M46 150Q48 100 70 98T94 150Z" fill="${INK}"/><path d="M50 146Q52 104 70 102T90 146Z" fill="${T}"/><path d="M72 114V136" stroke="${PAPER}" stroke-width="3" stroke-linecap="round"/>
+<circle cx="72" cy="92" r="15" fill="${INK}"/><circle cx="72" cy="92" r="12" fill="#f2c196"/><ellipse cx="70" cy="94" rx="2" ry="3" fill="${INK}"/><ellipse cx="79" cy="94" rx="2" ry="3" fill="${INK}"/>
+<ellipse cx="72" cy="83" rx="21" ry="5.500" fill="${INK}"/><path d="M58 82Q58 64 72 64T86 82Z" fill="${INK}"/><path d="M59 79H85" stroke="${T}" stroke-width="4"/><path d="M80 68L86 54" stroke="${INK}" stroke-width="2.500"/><circle cx="86" cy="52" r="6" fill="${PAPER}"/><circle cx="86" cy="52" r="2.500" fill="${SUN}"/>`, 620)
+}
+
+// Heavy Starch: a walking machine sawn in two, one brother on each half.
+{
+  const G = '#e58a1f', B = '#2166b8', BRASS = '#ffcf5e', SKIN = '#d9a05a', EARTH = '#8a3f16'
+  // One half, drawn as the red one: round hull on the left, saw cut on the right.
+  const half = (fill, dark, hat, mood) => {
+    const hull = 'M0 34L-8 42L0 50L-8 58L0 66L-8 74L0 82L-8 90L0 98L-8 106L0 114V124H-34Q-74 120-76 80Q-76 38-36 32Z'
+    return `<g stroke="${INK}" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-46 122L-56 146L-42 164" fill="none" stroke-width="15"/><path d="M-46 122L-56 146L-42 164" fill="none" stroke="${BRASS}" stroke-width="8"/>
+<path d="M-62 176V168Q-60 160-44 160Q-28 160-26 168V176Z" fill="${dark}"/>
+<path d="${hull}" fill="${INK}" transform="translate(0 4)"/><path d="${hull}" fill="${fill}"/>
+<path d="M-1 52H-4L-8 58L0 66L-8 74L0 82V84H-62" fill="none" stroke="${BRASS}" stroke-width="5"/>
+<circle cx="-34" cy="62" r="17" fill="${BRASS}"/><circle cx="-34" cy="62" r="11" fill="${PAPER}"/><circle cx="-30" cy="63" r="5" fill="${INK}"/>
+<path d="M-54 ${mood ? 50 : 44}L-18 ${mood ? 46 : 52}" stroke-width="6"/>
+<path d="M-64 94Q-44 112-2 112V98Q-36 98-56 88Z" fill="${INK}"/><path d="M-52 95V103M-40 99V108M-27 101V111M-14 101V112" stroke="${PAPER}" stroke-width="6" stroke-linecap="butt"/>
+<path d="M-80 66H-104V84H-80Z" fill="${dark}"/><path d="M-104 62H-112V88H-104Z" fill="${BRASS}"/>
+<path d="M-66 34V14H-54V32Z" fill="${BRASS}"/>
+<path d="M-34 34Q-44 24-41 10Q-38-4-26-4Q-13-4-11 10Q-9 26-20 34Z" fill="${SKIN}"/>${hat}
+<path d="M-12 16L4 8M-40 18L-50 ${mood ? 26 : 8}" fill="none" stroke-width="4.500"/></g>
+<g fill="${INK}"><circle cx="-26" cy="9" r="2.400"/><circle cx="-17" cy="9" r="2.400"/></g><path d="M-27 ${mood ? 19 : 17}q5 ${mood ? -5 : 5} 10 0" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`
+  }
+  const cap = `<path d="M-42 2Q-40-13-25-13Q-11-13-10 1Q-24-4-42 2Z" fill="${SUN}"/><path d="M-12 0L-1 1" stroke-width="5"/>`
+  const bowler = `<path d="M-40-1Q-40-18-26-18Q-12-18-12-1Z" fill="${INK}"/><path d="M-46-1H-6" stroke-width="5"/>`
+  const mesas = [[-690, 92, 130], [-470, 76, 110], [-270, 100, 150], [-60, 84, 90], [212, 78, 120]].map(([x, y, w]) => `<path d="M${x} 160L${x + 12} ${y}H${x + w - 14}L${x + w} 160Z"/>`).join('')
+  save('heavystarch', 'A walking machine sawn in two: a potato on the red half and a potato on the blue half shout at each other', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${RED}" opacity=".34">${mesas}</g>
+<circle cx="160" cy="58" r="44" fill="${SUN}"/>
+<path d="M-760 156h1100v60h-1100z" fill="${EARTH}"/><path d="M-760 156h1100" stroke="${INK}" stroke-width="4"/>
+<g transform="translate(136 0) translate(0 20) scale(.9)">${half(RED, '#9c1713', cap, 0)}</g>
+<g transform="translate(184 0) translate(0 20) scale(-.9 .9)">${half(B, '#123f7c', bowler, 1)}</g>
+<path d="${star(160, 92, 17, 8, .5)}" fill="${PAPER}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+<g fill="${PAPER}"><path d="M28 22q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1ZM276 14q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1Z"/></g>`, 470)
+}
+
+// Escargo!: two snails flat out, between a fence of matches and one that has caught fire.
+{
+  const G = '#d3e97a', L = '#a9cf4e', B = '#2f6fd0', F = '#f0d3a8', W = '#eec88c'
+  const snail = (x, y, s, shell, r = 0) => `<g transform="translate(${x} ${y}) scale(${s}) rotate(${r})" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40-16L52-44M56-14L74-38" stroke-width="10"/><path d="M40-16L52-44M56-14L74-38" stroke="${F}" stroke-width="4"/>
+<path d="M-66 20Q-40 2-10 6T34-6Q40-24 56-20Q72-16 68 4Q64 20 44 20Z" fill="${F}"/>
+<circle cx="-8" cy="-18" r="34" fill="${shell}"/><path d="M-8-16Q-2-24 4-14Q6 0-10 0Q-28-4-26-22Q-20-42 2-40Q20-34 20-16" fill="none" stroke-width="5"/>
+<g fill="${PAPER}"><circle cx="53" cy="-47" r="8"/><circle cx="76" cy="-41" r="8"/></g><g fill="${INK}" stroke="none"><circle cx="56" cy="-47" r="3.500"/><circle cx="79" cy="-41" r="3.500"/></g><path d="M52 4q7 5 12-2" fill="none"/></g>`
+  const match = (x, y, r, head, burns) => `<g transform="translate(${x} ${y}) rotate(${r})" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"><path d="M-5 0H5V72H-5Z" fill="${W}"/><ellipse rx="10" ry="13" fill="${burns ? INK : head}"/>${burns ? `<path d="M0-48C17-24 21-10 13 6Q0 16-13 6C-21-10-9-20 0-48Z" fill="${SUN}"/><path d="M0-22C8-10 9-2 5 5Q0 9-5 5C-9-2-4-8 0-22Z" fill="${RED}" stroke="none"/>` : ''}</g>`
+  const checks = Array.from({ length: 18 }, (_, i) => `M${i * 18} ${i % 2 ? 50 : 41}h18v9h-18z`).join('')
+  save('escargo', 'Two snails race neck and neck past a fence of matches. One match is on fire', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g data-label><path d="M0 38h320v24h-320z" fill="${INK}"/><path d="M0 41h320v18h-320z" fill="${PAPER}"/><path d="${checks}" fill="${INK}"/></g>
+<path d="M-760 96h1100v110h-1100z" fill="${L}"/>
+<path d="M-760 118H70" stroke="${PAPER}" stroke-width="15" stroke-linecap="round" opacity=".8"/><path d="M-760 166H140" stroke="${PAPER}" stroke-width="18" stroke-linecap="round" opacity=".8"/>
+${match(262, 44, 4, B)}${match(284, 42, -3, RED, true)}${match(305, 46, 5, B)}
+${snail(92, 101, .8, B, -3)}
+${snail(178, 146, 1.08, RED, -5)}`, 460)
 }

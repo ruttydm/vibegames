@@ -294,3 +294,62 @@ test('the computer forgets rules like anybody', () => {
   expect(slip.from).toBe(0)
   expect(LEVELS[0].slips).toBeGreaterThan(LEVELS[2].slips)
 })
+
+/** A running match with this board and these rules, and nothing left in the box */
+function staged(men: Record<string, [number, number][]>, ...ids: CardId[]) {
+  const match = new Match('RULE-TEST', false, false, seeded(5))
+  match.add('Ann')
+  match.add('Bo')
+  match.add('Cas')
+  match.start(0)
+  match.deck = []
+  match.view.cards = (['grow', ...ids] as CardId[]).map(id => ({ id, round: 0 }))
+  match.view.next = undefined
+  match.laws = lawsOf(match.view.cards)
+  match.position = board(men)
+  match.view.phase = 'move'
+  match.view.mover = 0
+  return match
+}
+
+test('a lone king may move again after a skipped turn', () => {
+  const match = staged({ K: [[3, 6]], k: [[3, 0]], r: [[0, 0], [7, 1]] }, 'encore'), turns = [0, 0]
+  for (let i = 0; i < 12; i++) {
+    turns[match.position.turn]!++
+    match.attempt(moves(match.position, match.laws).find(({ to }) => !match.position.cells[to])!, i)
+  }
+  expect(match.view.phase).toBe('move')
+  expect(turns[0]).toBeGreaterThan(3)
+  // Two lone kings wait for each other, and nobody burns a match for it.
+  const kings = staged({ K: [[3, 6]], k: [[3, 0]] }, 'encore')
+  for (let i = 0; i < 12; i++) kings.attempt(moves(kings.position, kings.laws)[0]!, i)
+  expect(kings.view.matches).toEqual([MATCHES, MATCHES])
+  expect(kings.position.round).toBeGreaterThan(5)
+})
+
+test('whoever was skipped can still read it', () => {
+  const match = staged({ K: [[3, 7]], k: [[3, 0]], r: [[0, 0]] }, 'encore')
+  match.attempt({ from: at(3, 7), to: at(4, 7) }, 1)
+  match.attempt({ from: at(0, 0), to: at(0, 1) }, 2)
+  expect(match.position.turn).toBe(1)
+  expect(match.view.note).toContain('White had no move')
+  match.attempt({ from: at(3, 0), to: at(2, 0) }, 3)
+  expect(match.position.turn).toBe(0)
+  expect(match.view.note).toContain('White had no move')
+  match.attempt({ from: at(4, 7), to: at(3, 7) }, 4)
+  expect(match.view.note).toBeUndefined()
+})
+
+test('a pause stays when the player to move leaves', () => {
+  const match = staged({ K: [[3, 7]], k: [[3, 0]] })
+  match.view.end = Date.now() + 9000
+  match.pause(Date.now(), true)
+  match.leave(0)
+  expect(match.view.paused).toBeGreaterThan(9000)
+  expect(match.view.mover).toBe(2)
+})
+
+test('an archer that copies a pawn on the far side is crowned', () => {
+  const next = play(board({ A: [[3, 0]], p: [[5, 0]], K: [[0, 7]], k: [[7, 7]] }), { from: at(3, 0), to: at(5, 0) }, laws('copy', 'crown'))
+  expect(next.cells[at(3, 0)]).toMatchObject({ type: 'queen', side: 0 })
+})

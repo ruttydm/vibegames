@@ -1,15 +1,13 @@
 <script setup lang="ts">
 /** The dark room a game is played in: one slim bar, everything else belongs to the game. */
 const route = useRoute()
-defineProps<{ title: string; score?: number }>()
+defineProps<{ title: string; score?: number; /** The bar goes under the game, so the game reaches the top of the glass. */ low?: boolean }>()
 const emit = defineEmits<{ exit: [] }>()
 
 const { isMuted, toggleMute, ensureAudioReady } = useAudio()
-const { place, hushed, roomy, windowed, open, listen, fill } = useBigScreen()
+const { place, hushed, roomy, guide, open, listen, fill, dismiss } = useBigScreen()
 const { night, tv, active, ticket } = useNight()
 useOneSound()
-/** The TV's window, before it is on the TV */
-const loose = computed(() => windowed.value && !isFullscreen.value)
 /** What the TV shows to people who want in */
 const code = computed(() => place.value?.tv ? ticket(place.value.code).code : tv.value && route.query.tv ? night.value?.code : undefined)
 const isFullscreen = ref(false)
@@ -61,7 +59,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="stage" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }" @click.capture="wake">
+  <section class="stage" :class="{ low }" :aria-label="title" :style="{ '--x': spark.x + '%', '--y': spark.y + '%' }" @click.capture="wake">
     <div class="bar">
       <button class="exit" @click="emit('exit')"><Icon name="mdi:arrow-left" /> <span>Leave<span class="sr-only"> game</span></span></button>
       <h1>{{ title }}</h1>
@@ -83,7 +81,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-    <TvGuide v-if="loose" @full="fill" />
+    <TvGuide v-if="guide" @full="fill" @hide="dismiss" />
     <div class="game">
       <ClientOnly>
         <slot :is-fullscreen="isFullscreen" :toggle-fullscreen="toggleFullscreen" />
@@ -141,6 +139,12 @@ h1 {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.low .bar {
+  order: 1;
+  border-block: 1px solid var(--color-stage-line) 0;
+  height: calc(52px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .bar button {
   display: flex;

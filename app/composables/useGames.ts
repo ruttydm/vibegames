@@ -204,6 +204,57 @@ const games: Game[] = [
     company: 'Solo or online'
   },
   {
+    slug: 'overthetop',
+    title: 'Over the Top',
+    label: 'Over the Top',
+    tagline: 'Over by Christmas, they said',
+    description: 'A war along one muddy line, from 1914 on. Dig in, build factories and barracks behind the front, and blow the whistle. For years the line will hardly move, whatever you throw at it. Then somebody invents the tank.',
+    thumbnail: '/games/overthetop/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Pick a trench or a place to dig' },
+      { key: 'Drag / Wheel', action: 'Look along the front, and zoom' },
+      { key: '1 – 9', action: 'Train a squad' },
+      { key: 'D / W / B', action: 'Dig, wire, barrage' },
+      { key: 'Space', action: 'Blow the whistle: everyone in the front trench goes' },
+      { key: 'T', action: 'Build behind the front' },
+      { key: 'I', action: 'Ideas: what to invent next' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 6,
+    ground: '#cdb36a',
+    on: 'ink',
+    plays: ['tv', 'touch', 'mouse', 'keyboard'],
+    company: 'Solo or online'
+  },
+  {
+    slug: 'whatgoesaround',
+    title: 'What Goes Around',
+    label: 'Goes Around',
+    tagline: 'A space war with real orbits',
+    description: 'Everybody gets a planet round the same sun. Build mines and ships, wait for the right moment and let gravity do the work: launch windows, fuel, slingshots and air brakes are all real. Send fleets, throw asteroids, and mind the ones that miss, because they come back. Hold every world to win.',
+    thumbnail: '/games/whatgoesaround/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Pick a world, a fleet or a rock. Tap a world twice to look closer' },
+      { key: 'Cheap / Fast', action: 'Let the autopilot find the way' },
+      { key: 'Drag the ring', action: 'Choose where you meet your target' },
+      { key: 'Drag the prices', action: 'Choose when you leave' },
+      { key: 'Scroll / pinch', action: 'Zoom' },
+      { key: 'H', action: 'Hurry: time runs faster when everybody wants it' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 6,
+    ground: '#5c1a3c',
+    on: 'paper',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or in one room'
+  },
+  {
     slug: 'auldlangsea',
     title: 'Auld Lang Sea',
     label: 'Auld Lang Sea',
@@ -248,6 +299,29 @@ const games: Game[] = [
     company: 'Solo, online or in one room'
   },
   {
+    slug: 'gutfeeling',
+    title: 'Gut Feeling',
+    label: 'Gut Feeling',
+    tagline: 'Trivia for people who know nothing',
+    description: 'A party quiz where you don’t have to know anything. Look at a farm for five seconds and say how many sheep there were, or how many spots were on the cow. Find the second sun, stop after exactly eleven seconds, guess how many bathrooms a palace has. Close is good enough, and way off is funnier.',
+    thumbnail: '/games/gutfeeling/thumbnail.svg',
+    categories: ['quiz', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / 0–9', action: 'Type your guess, or choose an answer' },
+      { key: 'Drag / Arrow Keys', action: 'Pour, cut and put things in their place' },
+      { key: 'Space', action: 'Stop the clock in your head' },
+      { key: 'TV or laptop', action: 'Shows the pictures, the questions and the scores' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 12,
+    ground: '#ff7d6b',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or in one room'
+  },
+  {
     slug: 'onemorerule',
     title: 'One More Rule',
     label: 'One More Rule',
@@ -270,16 +344,40 @@ const games: Game[] = [
     company: 'Solo, one against one, or in two teams'
   },
   {
+    slug: 'escargo',
+    title: 'Escargo!',
+    label: 'Escargo!',
+    tagline: 'The slowest Grand Prix there is',
+    description: 'Race your snail to the other side of the garden. Crawl a square or drop a match in somebody’s way, slide along on everyone’s slime, and open matchboxes for espresso, runaway shells and a very hungry thrush. But mind your fences: they’re matches, and fire spreads.',
+    thumbnail: '/games/escargo/thumbnail.svg',
+    categories: ['strategy', 'classic', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Tap a dot to crawl, or a line between two squares to put a fence there' },
+      { key: 'Arrow Keys / Enter', action: 'Choose a square, press again to slide further, and go' },
+      { key: 'F, then R / Enter', action: 'Take a fence, turn it and put it down' },
+      { key: 'E', action: 'Use what was in your matchbox' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 4,
+    ground: '#d3e97a',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or in one room'
+  },
+  {
     slug: 'pivot',
     title: 'PIVOT!',
     label: 'PIVOT!',
     tagline: 'Two startups, one mic, race to $1B',
-    description: 'Run rival startups fighting over 18 silly markets on one shared screen. Push your luck to build a pot, shout PROVE IT to dare your rival, or shout PIVOT before the fuse burns out. Play by voice from the couch, or tap any yellow bubble.',
+    description: 'Run rival startups fighting over 18 silly markets on one shared screen or with phones. Push your luck to build a pot, shout PROVE IT to dare your rival, or shout PIVOT before the fuse burns out. Play by voice from the couch, tap on your phone, or tap any yellow bubble.',
     thumbnail: '/games/pivot/thumbnail.svg',
     categories: ['strategy', 'party'],
-    mode: 'multiplayer',
+    mode: 'coop',
     controls: [
       { key: 'Voice', action: 'Say anything shown in a yellow bubble out loud' },
+      { key: 'Phone', action: 'Optional: scan the TV code to tap commands from the couch' },
       { key: 'Click / Tap', action: 'Tap any yellow bubble or glowing market instead' },
       { key: 'Space / Enter', action: 'Push / Ship it' },
       { key: 'P / Escape / H', action: 'Prove it / Pivot, undo or pause, rules sheet' }
@@ -289,7 +387,7 @@ const games: Game[] = [
     ground: '#0d4a3b',
     on: 'paper',
     plays: ['tv', 'touch', 'mouse'],
-    company: 'Two on one screen'
+    company: 'Two on one screen or phones'
   },
   {
     slug: 'poker',
@@ -313,6 +411,76 @@ const games: Game[] = [
     on: 'paper',
     plays: ['tv', 'keyboard', 'touch', 'mouse'],
     company: 'Solo, online or in one room'
+  },
+  {
+    slug: 'notmymess',
+    title: 'Not My Mess',
+    label: 'Not My Mess',
+    tagline: 'Flick it into another phone',
+    description: 'The TV is the street and your phone is a room under it. Junk falls off the TV into your phone. Flick it out through the top, over the houses and into somebody else’s. Watch out for the alarm clock, the cat and the piano. The cleanest room wins.',
+    thumbnail: '/games/notmymess/thumbnail.svg',
+    categories: ['party', 'arcade'],
+    mode: 'coop',
+    controls: [
+      { key: 'Flick up', action: 'Throw junk out through the top of your phone' },
+      { key: 'Stroke', action: 'The cat, until it leaves' },
+      { key: 'Hold', action: 'A balloon to keep it, a piano to push it up' },
+      { key: 'Mouse', action: 'Works like a finger' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 8,
+    ground: '#ffc59e',
+    on: 'ink',
+    plays: ['tv', 'touch', 'mouse'],
+    company: 'Best on a TV with a phone each, or solo'
+  },
+  {
+    slug: 'treadlightly',
+    title: 'Tread Lightly',
+    label: 'Tread Lightly',
+    tagline: 'Something under the sand has ears',
+    description: 'Two tinkers, one desert, and a landlady the size of a house who lives under it. Carry copper pots home, but every pot makes you louder, and she goes for whoever she hears best. Freeze, hop from rock to rock, or throw a pot at the other one’s feet. A round takes about two minutes.',
+    thumbnail: '/games/treadlightly/thumbnail.svg',
+    categories: ['arcade', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'WASD / Arrow Keys', action: 'Walk. Let go to stand still and make no sound' },
+      { key: 'F / K / Space', action: 'Hold to run, which is loud' },
+      { key: 'G / L / E', action: 'Throw a pot' },
+      { key: 'Drag a finger', action: 'Walk on a phone. Drag further to run' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#f3d9a0',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch'],
+    company: 'Two on one keyboard, online, or solo'
+  },
+  {
+    slug: 'heavystarch',
+    title: 'Heavy Starch',
+    label: 'Heavy Starch',
+    tagline: 'Two potatoes, two laptops, one TV',
+    description: 'You are a potato inside a walking war machine. Shovel coal, load shells and dodge what comes at you on the TV. Fight your brother for the driveway, then weld your two halves back together against the county.',
+    thumbnail: '/games/heavystarch/thumbnail.svg',
+    categories: ['strategy', 'shooter', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Arrow Keys / WASD', action: 'Walk and climb; down on a trapdoor to drop' },
+      { key: 'E', action: 'Pick up and load; hold it at a lever, the cannon or a fire' },
+      { key: 'Space', action: 'Jump; on the jump pad the whole machine jumps' },
+      { key: 'F', action: 'Throw what you carry, also through the hatch' },
+      { key: 'Tab', action: 'Without a TV: make the outside view big' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#e58a1f',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch'],
+    company: 'Solo or two laptops and a TV'
   },
   {
     slug: 'party',
@@ -368,8 +536,7 @@ export function useGames() {
   const getMultiplayerGames = () =>
     games.filter(g => g.mode === 'multiplayer' || g.mode === 'coop')
 
-  // A game night needs a room that phones can join. PIVOT! runs on the TV alone.
-  const getNightGames = () => getMultiplayerGames().filter(game => game.slug !== 'pivot')
+  const getNightGames = () => getMultiplayerGames()
 
   const getAllCategories = () => categories
 

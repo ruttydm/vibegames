@@ -4,7 +4,7 @@ VibeGames is a set of small browser games built with Nuxt 4, Vue, Tailwind CSS, 
 
 Open [the TV page](https://games.gingermedia.biz/tv) on a shared display and scan its code once with each phone, or type the code at `/multiplayer`. That starts a game night: everybody goes along from game to game and votes for the next one, and the TV can pick one with the arrow keys and Enter. Without a TV, start one at `/night`. Every room you open also becomes a game night, so its code keeps working for the games after it. The display takes no player slot. The first player can configure battle rooms. In Lunar each pilot launches separately. Midnight Fever has its own show setup.
 
-To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay, Miracast or a cable) and choose Laptop and TV in Snake, Liquid War, Waterloo, Mud & Crowns or Deep Furrow. In an open room, Add a TV does the same, also during a battle. Chrome and Edge can send the window to the TV; in other browsers, drag it there and click Full screen. A TV with its own browser can show a room from `/tv` with the room code.
+To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay, Miracast or a cable) and choose Laptop and TV in Snake, Liquid War, Waterloo or Mud & Crowns. In an open room, Add a TV does the same, also during a battle; in Heavy Starch and Deep Furrow choose Two laptops and a TV. Chrome and Edge can send the window to the TV; in other browsers, drag it there and click Full screen. A TV with its own browser can show a room from `/tv` with the room code.
 
 | Game | How to play |
 | --- | --- |
@@ -16,12 +16,19 @@ To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay
 | Lunar | Land on a deck, lift off, reach orbit and land again, on nine worlds. Up to eight pilots in a room. |
 | Waterloo Mini | Play solo or share command with up to eight generals online. |
 | Mud & Crowns | Grow a medieval town and take the other halls, alone or with up to eight on their own phones. Tap to give orders, hold and drag to pick a group, pinch to zoom. |
+| Over the Top | A trench war from 1914 on in pixels, alone or with up to six on two sides. Build up a town behind the front; the front itself hardly moves for years, until tanks break it. Only all of the ground wins. |
+| What Goes Around | A space war for one to six, each with a planet round the same sun, on real orbits: launch windows, fuel, slingshots, air brakes and asteroids that come back. Alone, in a room or on a shared display with phones. Hold every world to win. |
 | Deep Furrow | Two potato clans under one hill, for two laptops and a TV. Hold the mouse to dig in secret, grow troops, bluff with fake leaves, then sink the harvester together. Solo against the computer works too. |
 | Auld Lang Sea | One to eight pirate captains. Open it on a shared display and join with phones, or open a room without a TV. Computer captains fill the table. |
 | Matchstick Poker | Twenty-one kinds of poker and four mixes for up to eight players, for matches and never for money. Open it on a shared display and hold your cards on your phone, open a table without a TV, or play against the computer. |
+| Gut Feeling | A guessing party for one to twelve people: count the sheep after a five-second look, find the mistake, feel the seconds, measure by eye and guess numbers nobody knows. On a shared display with phones, in a room without a TV, or alone. |
 | Bright Spark | An IQ test for one to twelve people: patterns, numbers, space, memory, words and knowledge. Open it on a shared display and join with phones, open a room without a TV, or take the test alone. |
 | One More Rule | Chess that keeps adding rules until somebody loses track. Alone against the computer, one against one, or two teams of up to four, online or on a shared display with phones. |
+| Heavy Starch | Two potatoes, each inside half of a walking war machine. Duel your brother from your own laptop while the TV shows what is coming, then clamp the halves together against one boss. Also without a TV, or with a computer brother. |
+| Escargo! | A Grand Prix for one to four snails. Crawl a square or put a match in somebody's way as a fence, slide on slime and open matchboxes. Alone against the computer, online or on a shared display with phones. |
 | PIVOT! | Two rival startups racing to $1B on a shared TV with one microphone. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch, or tap any yellow bubble. |
+| Not My Mess | The TV is a street and every phone is a room under it. Flick junk out through the top of your phone into somebody else's, for up to eight. Open it on a shared display and join with phones, or play alone with the street on the same screen. |
+| Tread Lightly | Two tinkers carry copper pots home over the sand while something underneath goes for the loudest one. Two on one keyboard, online or on a shared display with phones, or alone against the computer. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
 
 ## Development
@@ -37,13 +44,14 @@ bun test
 bun run build
 ```
 
-With a built instance running, use `node tests/smoke.mjs <base-url>` to check the catalog, thumbnails and multiplayer flows. The test briefly opens rooms and fills one public battle.
+With a built instance running, use `node tests/smoke.mjs <base-url>` to check the catalog, thumbnails and multiplayer flows. The test briefly opens rooms and plays two public matches. With `DATABASE_URL` set it also saves a star rating, so don't set it for the real site.
 
 ## Architecture
 
 - The catalog lives in `app/composables/useGames.ts`. Game components live in `app/components/game`, with simulation and rendering code in `app/games`. Each catalog entry needs label art in `public/games/<slug>` (drawn by `scripts/labels.mjs`) and a working game on the play stage in `app/pages/games/[slug].vue`.
-- Snake, Asteroids fleets, Liquid War, Mud & Crowns, Waterloo and Deep Furrow battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
+- Snake, Asteroids fleets, Deep Furrow, Heavy Starch, Liquid War, Mud & Crowns, Over the Top, Tread Lightly and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. Public matches (`server/utils/matches.ts`) keep coming in several games at once; `/api/matches` lists them. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
 - Party players use the controller route under `/party/[room]/play`. The host display coordinates prompts and timers. The server tracks players, rounds and scores. If the host leaves, another device takes over in the lobby.
+- Star ratings (`server/utils/ratings.ts`) go to PostgreSQL when `DATABASE_URL` is set. The server makes its own table. Without a database everything else works and the stars don't show. `bun run ratings` prints the ranking.
 - Room state lives in one server process. Restarting it clears active rooms. Use one instance and a proxy that forwards WebSocket upgrades. All devices need access to the same origin.
 
 ## Licences

@@ -5,28 +5,35 @@ const games = useGames().getMultiplayerGames()
 const how: Record<string, [string, string, string]> = {
   asteroids: ['Open a room', '/games/asteroids?create=1', 'Fly up to four ships together. Share the score and keep your fleet alive.'],
   snake: ['Open a room', '/games/snake?create=1', 'Up to 16 snakes on one field. The last one moving wins.'],
+  heavystarch: ['Open a room', '/games/heavystarch?create=1', 'Two laptops and a TV. Duel inside two halves of one war machine, then join them against the county.'],
   evosim: ['Open a room', '/games/evosim?create=1', 'Share one ocean, or race two designs in a two-minute arena. Pick which inside the game.'],
   antcolony: ['Open a room', '/games/antcolony?create=1', 'Everyone runs the same colony: paint, dig and defend together.'],
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
   waterloo: ['Open a room', '/games/waterloo?create=1', 'Up to eight generals share two armies. Fight each other, or together against the computer.'],
+  overthetop: ['Open a room', '/games/overthetop?create=1', 'Two armies, up to six generals. Share a trench with your friends, or sit in the one across.'],
   mudcrowns: ['Open a room', '/games/mudcrowns?create=1', 'Up to eight towns on one map, each on its own phone. Alone, in two sides, or together against the computer.'],
   deepfurrow: ['Open a room', '/games/deepfurrow?create=1', 'Two laptops dig in secret, the TV shows the hill. Fight each other, then sink the machine together.'],
+  whatgoesaround: ['Open a room', '/games/whatgoesaround?create=1', 'Up to six players, each with a planet round the same sun. Real orbits, real fuel, and everything you throw comes back.'],
   auldlangsea: ['Open a room', '/games/auldlangsea?create=1', 'Up to eight pirate captains bluff for islands with a hand of poker. Your cards stay secret on your own phone.'],
   poker: ['Open a table', '/games/poker?create=1', 'Up to eight people, twenty-one kinds of poker and a box of matches each. Computer players fill the empty chairs.'],
   brightspark: ['Open a room', '/games/brightspark?create=1', 'Up to twelve people take the same IQ test. Everyone answers on their own screen, and the fastest right answer earns the most.'],
+  gutfeeling: ['Open a room', '/games/gutfeeling?create=1', 'Up to twelve people guess the same sheep, seconds and strange numbers. Nobody has to know anything, and the closest guess gets the most.'],
+  notmymess: ['Play on TV', '/games/notmymess?create=1&tv=1', 'Your phone is a room under the TV. Flick your junk out through the top and it lands in somebody else’s phone. Up to eight.'],
   onemorerule: ['Open a room', '/games/onemorerule?create=1', 'Chess that keeps adding rules. One against one, or two teams of up to four who take turns. The first side to lose track loses.'],
+  escargo: ['Open a room', '/games/escargo?create=1', 'Two to four snails race across the garden, fence each other in with matches and open matchboxes full of tricks. Computer snails fill the grid.'],
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],
-  pivot: ['Play on TV', '/games/pivot?play=1', 'Two rival startups on one shared screen with one mic. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch — no phones needed.'],
+  treadlightly: ['Open a room', '/games/treadlightly?create=1', 'Two tinkers fetch pots off the sand while the Landlady listens underneath. One phone or computer each, or two on one keyboard.'],
+  pivot: ['Open a room', '/games/pivot?create=1', 'Two rival startups on a TV with one mic, or on two phones. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch, or tap commands on your phone.'],
   party: ['Play on TV', '/party', 'Best in one room, with a TV or laptop as the screen and a phone each.']
 }
 
 usePageTheme('sulphur')
-useSiteMeta('Play together', 'Join a friend with a room code or open a room yourself. Multiplayer games free in your browser.')
+useSiteMeta('Play together', 'Join a friend with a room code or open a room yourself. Alone? Join a public match that starts within seconds. Free in your browser.')
 </script>
 
 <template>
   <div>
-    <NextMatch />
+    <MatchBoard />
     <div class="wrap">
       <section class="find">
         <h1>Find a match</h1>
@@ -36,7 +43,7 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
         </div>
         <div>
           <h2>No code?</h2>
-          <p>Join the public battle above. A new one opens as soon as the last one starts, and computer players fill the empty places.</p>
+          <p>Join a public match above, or press Play now. You play with whoever is here, and computer players fill the empty places.</p>
         </div>
         <div class="evening">
           <h2>More than one game?</h2>
@@ -54,8 +61,8 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
               <h3>{{ game.title }}</h3>
               <p class="range">{{ playerRange(game) }}</p>
               <p>{{ how[game.slug]?.[2] }}</p>
-              <Button v-if="game.slug !== 'party' && game.slug !== 'pivot'" :to="`/games/${game.slug}?create=1&tv=1`" icon="mdi:television">Play on TV</Button>
-              <Button :to="how[game.slug]?.[1]" :icon="game.slug === 'pivot' ? 'mdi:microphone' : game.slug === 'party' ? 'mdi:television' : 'mdi:account-multiple-plus'">{{ how[game.slug]?.[0] }}</Button>
+              <Button v-if="game.slug !== 'party'" :to="`/games/${game.slug}?create=1&tv=1`" icon="mdi:television">Play on TV</Button>
+              <Button :to="how[game.slug]?.[1]" :icon="game.slug === 'party' ? 'mdi:television' : 'mdi:account-multiple-plus'">{{ how[game.slug]?.[0] }}</Button>
             </div>
           </li>
         </ul>

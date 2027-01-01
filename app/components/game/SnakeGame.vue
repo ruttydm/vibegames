@@ -36,6 +36,7 @@ const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, 
     battle.step()
   },
   played: () => battle?.tick,
+  standing: () => ({ free: table.value.filter(({ alive }) => alive).map(({ team }) => team), out: lost.value }),
   stop: toSetup,
   changed(room, joined) {
     if (joined) playSfx('ui.click')
@@ -316,7 +317,7 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
             <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="(!!room && players < 2) || room?.running" @click="start">Start</Button>
             <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
             <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join the public battle</Button>
+            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
           </div>
           <p v-if="room?.running" role="status">A round is on. You’re in the next one.</p>
           <p v-else-if="room && !hosting" role="status">The host picks the field and starts.</p>
@@ -371,7 +372,7 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
     <PlayCard v-if="phase === 'over'" over :title="outcome.title">
       <p>{{ outcome.text }}</p>
       <template v-if="open" #actions>
-        <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
+        <NextUp />
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>

@@ -297,7 +297,7 @@ defineExpose({
       <canvas ref="canvasRef" :width="config.width * sharp" :height="config.height * sharp" role="img" aria-label="Asteroid field" />
 
       <CountIn v-if="countingDown" :count="count"><p class="keys">Arrow keys or WASD to fly, Space to fire</p></CountIn>
-      <PlayCard v-else-if="gameState?.isGameOver" title="Out of ships">
+      <PlayCard v-else-if="gameState?.isGameOver" over title="Out of ships">
         <p>You scored {{ score }} and reached level {{ level }}.</p>
         <template #actions>
           <Button icon="mdi:replay" @click="restartGame">Play again</Button>

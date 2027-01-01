@@ -31,6 +31,10 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
             <dd>Ant Colony Tycoon and EvoSim save in this browser, on this device. Clearing your browser data clears them too.</dd>
           </div>
           <div>
+            <dt>Stars</dt>
+            <dd>Rate a game and we keep your stars and your words, next to a random number from your browser. We don’t keep your player name or your address.</dd>
+          </div>
+          <div>
             <dt>Rooms</dt>
             <dd>A room exists while people are in it. When the last one leaves, it’s gone.</dd>
           </div>

@@ -1,4 +1,5 @@
-import { PUBLIC, type Beat, type BattleSetup, type FromRoom, type RoomState, type RoundStart } from '~/games/battle'
+import type { Beat, BattleSetup, FromRoom, RoomState, RoundStart } from '~/games/battle'
+import { PUBLIC } from '~/utils/matches'
 
 const SEAT = 'vibegames.seat'
 const PATIENCE = 5 * 60000
@@ -12,6 +13,8 @@ interface Hooks<S extends BattleSetup, O> {
   played: () => number | undefined
   /** Back to the setup screen. */
   stop: () => void
+  /** For public matches: teams that are still in it, the best one for a newcomer first, and whether yours is out. */
+  standing?: () => { free: number[]; out: boolean }
   /** The room, or its settings, changed. */
   changed?: (room: RoomState<S>, joined: boolean) => void
 }
@@ -23,8 +26,9 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   const tv = useTv(true)
   const big = useBigScreen()
   const evening = useNight()
+  const { met } = useRatings()
   const room = shallowRef<RoomState<S> | null>(null)
-  /** Set in the public battle, where nobody is the host. */
+  /** Set in a public match, where nobody is the host. */
   const open = computed(() => room.value?.open)
   const hosting = computed(() => !room.value || (!open.value && room.value.host === room.value.you))
   const starts = ref(0)
@@ -42,6 +46,9 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   let seat: { code: string; key: string } | undefined
   let beats: Beat<O>[] = []
   let sent = '', heard = 0, awaySince = 0, due = 0
+  /** Everybody's names, which the game shows too */
+  let names: string[] = []
+  let told = '', tellAt = 0
   let retry: ReturnType<typeof setTimeout> | undefined, relief: ReturnType<typeof setTimeout> | undefined
   let creating: (() => void) | undefined
   /** The seed of the last round, and for a TV: the room it shows and whether it saw the end. */
@@ -71,6 +78,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       }
       const joined = !!room.value && message.room.people.length > room.value.people.length
       room.value = message.room
+      met(message.room.people.length)
       if (message.room.open) starts.value = Date.now() + message.room.open.starts
       hooks.changed?.(message.room, joined)
       if (adding) {
@@ -85,6 +93,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       // A reload goes back to this room instead of opening another one.
       if (made) history.replaceState(history.state, '', `?${tv ? 'tv=1&' : ''}join=${room.value!.code}`)
       seed = message.start.seed
+      names = message.start.names
+      told = ''
       ended = false
       online.value = true
       beats = []
@@ -92,6 +102,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       due = 0
       heard = Infinity
       hooks.begin(message.start, away.value || !!message.start.late)
+      // The tab was already hidden in the lobby: the computer plays until you look.
+      if (document.hidden && !tv) link.send({ away: true })
     } else if ('missed' in message) {
       const { beats: count, log } = message.missed, from = beats.length
       for (let i = 0; i < count; i++) beats.push({ orders: [] })
@@ -104,13 +116,15 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       heard = performance.now()
       beats.push(message.beat)
       if (document.hidden && beats.length < 50 && hooks.played() !== undefined) while (beats.length) hooks.play(beats.shift()!)
+    } else if ('named' in message) {
+      names[message.named[0]] = message.named[1]
     } else if ('moved' in message) {
       link.close()
       void navigateTo(`/games/${message.moved}?join=${PUBLIC}`, { replace: true })
     }
   })
 
-  /** Follow the address: a code, the public battle, or a new room. Goes back into a round that is still yours. */
+  /** Follow the address: a code, a public match, or a new room. Goes back into a round that is still yours. */
   function enter(create?: () => S) {
     if (create) creating = () => {
       const setup = create()
@@ -126,7 +140,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   }
   function follow() {
     made = false
-    if (typeof route.query.join === 'string') link.open({ game: slug, join: route.query.join.toUpperCase(), tv, name: playerName.value })
+    if (typeof route.query.join === 'string') link.open({ game: slug, join: route.query.join.toUpperCase(), tv, name: playerName.value, fresh: wantsFresh() })
     else if (route.query.create === '1') creating?.()
   }
   function openRoom(setup: S) {
@@ -146,7 +160,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     made = false
     room.value = null
     if (route.query.join !== PUBLIC) await navigateTo({ path: route.path, query: { join: PUBLIC } }, { replace: true })
-    link.open({ game: slug, join: PUBLIC, name: playerName.value })
+    link.open({ game: slug, join: PUBLIC, name: playerName.value, fresh: true })
   }
 
   watch(link.status, (status) => {
@@ -217,6 +231,15 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     forget()
     online.value = false
   }
+  /** This screen can't show the game: step out, so nobody waits for it or looks at it. */
+  function giveUp(why: string) {
+    resign()
+    shown = undefined
+    room.value = null
+    link.close()
+    hooks.stop()
+    trouble.value = why
+  }
   /** Your browser saw the end. */
   function done() {
     link.send({ done: true, seed })
@@ -252,9 +275,17 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     due += ticks
     if (heard === Infinity) heard = now
     const until = performance.now() + 14
+    // Before the first old beat, or its bangs still sound.
+    behind.value = beats.length > 60 ? beats.length : 0
     for (; beats.length && (due >= 1 || (beats.length > 4 && performance.now() < until)); due = Math.max(0, due - 1)) hooks.play(beats.shift()!)
     if (!beats.length) due = Math.min(due, 1)
     behind.value = beats.length > 60 ? beats.length : 0
+    if (open.value && seat && !behind.value && !away.value && now > tellAt) {
+      // The server doesn't know the battle, so the browsers say which places a newcomer can take.
+      tellAt = now + 2000
+      const news = JSON.stringify(hooks.standing?.())
+      if (news && news !== told) link.send(JSON.parse(told = news))
+    }
     // A phone that was locked may still think it is connected.
     if ((seat || (shown && !ended)) && !away.value && now - heard > 5000) {
       lose()
@@ -293,7 +324,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   return {
     tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
-    enter, create: openRoom, createWithTv, joinPublic, resign, done, order, advance, part,
+    enter, create: openRoom, createWithTv, joinPublic, resign, giveUp, done, order, advance, part,
     start: () => link.send({ start: true }),
     settle: (setup: S) => link.send({ setup })
   }

@@ -1,12 +1,14 @@
 import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RendererUtils, RenderPipeline, type RenderTarget, WebGPURenderer, type DirectionalLight, type Object3D, type Scene, type Node } from 'three/webgpu'
-import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
+import { builtinAOContext, convertToTexture, float, int, mix, mrt, normalView, packNormalToRGB, pass, roughness, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js'
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js'
 import { film } from 'three/addons/tsl/display/FilmNode.js'
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js'
+import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js'
 import { godrays } from 'three/addons/tsl/display/GodraysNode.js'
+import { ssr } from 'three/addons/tsl/display/SSRNode.js'
 import { ssgi } from 'three/addons/tsl/display/SSGINode.js'
 import { temporalDenoise } from 'three/addons/tsl/display/DenoiseNode.js'
 import { traa } from 'three/addons/tsl/display/TRAANode.js'
@@ -37,6 +39,10 @@ export interface Look {
   lights: string
   vignette: number
   grain: number
+  /** Motion blur, for slow motion: 0 is off, 1 a long shutter. Leave it out if you never use it. */
+  smear?: number
+  /** Reflections on wet and polished things, 0 to 1. Roughness decides what is polished. Give it to `createStage` or never. */
+  gloss?: number
 }
 const LOOK: Look = {
   exposure: 1, bloom: .22, rays: .35, raysColor: '#ffdca8', blur: 0, focus: 10, depth: 8, contact: .6,
@@ -69,7 +75,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   // Everything in Look that is a plain number or colour in the shader
   const u = {
     bloom: uniform(0), rays: uniform(0), raysColor: uniform(new Color()), blur: uniform(0), focus: uniform(1), depth: uniform(1),
-    saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
+    saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), smear: uniform(0), gloss: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
   }
   /** Everything after the scene itself: the passes and the grade. Scenes share it, so a cut costs nothing. */
   interface Chain { pipeline: RenderPipeline; owned: { dispose?: () => void }[]; passes: { scene: Object3D; compileAsync: (renderer: WebGPURenderer) => Promise<void> }[] }
@@ -81,7 +87,8 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   // The passes that draw the scene are the same for every tier and every scene. New ones would be new shaders for everything in view: a freeze of more than a second.
   const main = pass(scene, lens), pre = pass(scene, lens)
   pre.transparent = false
-  pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), 1), velocity }))
+  const polished = look.gloss !== undefined
+  pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), polished ? roughness : 1), velocity }))
   const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
   const normal = sample(uv => unpackRGBToNormal(packed.sample(uv).rgb)), shade = ao(depth, normal as never, lens)
   main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r)
@@ -107,8 +114,8 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
 
   /** Picks the chain for this scene, and builds it when it is the first of its kind. */
   function build() {
-    const shafts = look.rays > 0 && sun?.castShadow ? sun : undefined, soft = look.blur > 0, key = `${shafts?.uuid}/${soft}`
-    chain = chains.get(key) ?? link(shafts, soft)
+    const shafts = look.rays > 0 && sun?.castShadow ? sun : undefined, soft = look.blur > 0, smear = look.smear !== undefined, key = `${shafts?.uuid}/${soft}/${smear}`
+    chain = chains.get(key) ?? link(shafts, soft, smear)
     chains.delete(key)
     chains.set(key, chain)
     // The sun of an old scene won't come back.
@@ -122,7 +129,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   function drop() {
     for (const [key, one] of chains) free(one, key)
   }
-  function link(rays: DirectionalLight | undefined, soft: boolean): Chain {
+  function link(rays: DirectionalLight | undefined, soft: boolean, smear: boolean): Chain {
     const pipeline = new RenderPipeline(renderer), owned: Chain['owned'] = [], passes: Chain['passes'] = []
     const camera = lens
     const keep = <T>(node: T) => {
@@ -150,6 +157,15 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
         const clean = keep(temporalDenoise(gi.getGINode(), { depth, normal, camera, velocity: motion } as never))
         color = vec4(color.rgb.add((clean as unknown as Node<'vec4'>).rgb), color.a)
       }
+      if (fancy && polished) {
+        const rough = packed.sample(screenUV).a, mirror = keep(ssr(beauty, depth, normal as never, { roughnessNode: rough, reflectNonMetals: true, camera } as never))
+        mirror.resolutionScale = .5
+        mirror.maxDistance.value = 6
+        mirror.thickness.value = .25
+        mirror.quality.value = .5
+        const facing = normal.sample(screenUV).z.clamp(0, 1), polish = smoothstep(.75, .2, rough).mul(facing.oneMinus().pow(3).mul(.65).add(.35)), seen = mirror as unknown as Node<'vec4'>
+        color = vec4(color.rgb.add(seen.rgb.mul(polish).mul(u.gloss)), color.a)
+      }
       if (fancy && rays) {
         const shafts = keep(godrays(depth, camera, rays))
         shafts.density.value = .5
@@ -161,6 +177,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
         color = keep(traa(color as never, depth, motion, camera)) as unknown as Node<'vec4'>
         const blurred = keep(dof(color as never, pre.getViewZNode(), u.focus as never, u.depth as never, u.blur as never))
         if (soft) color = blurred as unknown as Node<'vec4'>
+        if (smear) color = motionBlur(keep(convertToTexture(color as never)), (motion as unknown as Node<'vec2'>).mul(u.smear) as never, int(9) as never) as unknown as Node<'vec4'>
       }
     }
     const halo = keep(bloom(color as never, 1, .65, 1.05))
@@ -184,13 +201,16 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   function apply() {
     renderer.toneMappingExposure = look.exposure
     for (const key of ['bloom', 'rays', 'blur', 'focus', 'depth', 'saturation', 'contrast', 'vignette', 'grain'] as const) u[key].value = look[key]
+    u.smear.value = look.smear ?? 0
+    u.gloss.value = look.gloss ?? 0
     for (const key of ['raysColor', 'shadows', 'lights'] as const) u[key].value.set(look[key])
     shade.radius.value = look.contact
   }
 
   // Resolution follows the frame time: first fewer pixels, then a lower tier.
   const most = Math.min(globalThis.devicePixelRatio || 1, tv ? 1.25 : 1.75)
-  let ratio = most, width = 0, height = 0, slow = 0, quick = 0, frames = 0
+  const start = tier
+  let ratio = most, best = most, width = 0, height = 0, usual = 16, quick = 0, frames = 0, grew = false, climbs = 1, slow = 20.5
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h || (w === width && h === height)) return
@@ -214,19 +234,40 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   }
   function judge(ms: number) {
     // The first frames compile shaders; a long frame is a tab that was away.
-    if (fixed || ++frames < 90 || ms > 200) return
-    slow = ms > 21 ? slow + 1 : Math.max(0, slow - 1)
-    quick = ms < 17.5 ? quick + 1 : 0
-    if (slow > 45) {
-      slow = 0
-      frames = 30
+    if (fixed || ++frames < 240 || ms > 200) return
+    // The usual frame, not the worst: half the frames late already looks like half the speed.
+    usual += (ms - usual) * .012
+    quick = usual < 17.4 ? quick + 1 : 0
+    if (quick > 600) slow = 20.5
+    if (usual > slow && tier === 'low' && ratio <= .8 && start !== 'low' && slow < 21) {
+      // As plain as it gets and still no faster: the browser holds every page at 30 a second, as Chrome does on a low battery.
+      // Then the good picture costs nothing. From here on only slower than that counts as slow.
+      slow = 38
+      usual = 16
+      frames = 120
+      setTier(start)
+      scale(most)
+    } else if (usual > slow) {
+      usual = 16
+      quick = 0
+      frames = 120
+      // It grew and couldn't keep it up: stay at this size.
+      if (grew) best = Math.max(.6, ratio * .9)
+      grew = false
       if (ratio > .8) scale(ratio * .82)
       else if (tier !== 'low') {
         setTier(TIERS[TIERS.indexOf(tier) + 1]!)
         scale(most * .8)
       }
-    } else if (quick > 1200 && ratio < most) {
+    } else if (quick > 1200 && tier !== start && climbs) {
+      // Something else kept the computer busy, such as loading. One try at the better picture.
+      climbs--
       quick = 0
+      frames = 120
+      setTier(start)
+    } else if (quick > 1200 && ratio < best) {
+      quick = 0
+      grew = true
       scale(ratio * 1.1)
     }
   }
@@ -278,17 +319,25 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     chain.pipeline.render()
   }
 
-  build()
-  apply()
-  size()
-  let flash = 0
+  try {
+    build()
+    apply()
+    size()
+  } catch (error) {
+    renderer.dispose()
+    throw error
+  }
+  let flash = 0, flashed = 0
   return {
     renderer, look, native,
     get tier() { return tier },
     setTier,
     cut,
-    /** Blink the whole picture, for a big hit. Keep `strength` at .5 or lower, and off with reduced motion. */
+    /** Blink the whole picture, for a big hit. Keep `strength` at .5 or lower, and off with reduced motion. Never more than two in a second. */
     flash(strength = .35, color = '#fff6e0') {
+      const now = performance.now()
+      if (now - flashed < 500) return
+      flashed = now
       flash = strength
       u.flashColor.value.set(color)
     },

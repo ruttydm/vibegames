@@ -1,4 +1,5 @@
 import { loadModel, vocabulary } from './local'
+import { commandExpander } from './level'
 import { resultStream, type Emit } from './results'
 import type { Grammar, VoiceController, VoiceEvents, VoiceStatus } from './types'
 
@@ -56,6 +57,10 @@ export function createVoice(): VoiceController {
     const decoder = grammar.mode === 'command' && grammar.commands.length === 0
       ? undefined
       : new engine.model.KaldiRecognizer(ctx.sampleRate, vocabulary(grammar))
+    const expand = decoder && grammar.mode === 'command' ? commandExpander() : undefined
+    // The worker replies once per buffer, in order. Match its result to
+    // the room level when that audio arrived, even if decoding lags.
+    const foreground: boolean[] = []
     let active = true
     let level = 0
     let lastCapture = performance.now()
@@ -80,12 +85,12 @@ export function createVoice(): VoiceController {
     decoder?.on('partialresult', (message) => {
       if (message.event !== 'partialresult') return
       lastResponse = performance.now()
-      results.update(message.result.partial, false)
+      results.update(message.result.partial, false, foreground.shift())
     })
     decoder?.on('result', (message) => {
       if (message.event !== 'result') return
       lastResponse = performance.now()
-      results.update(message.result.text, true)
+      results.update(message.result.text, true, foreground.shift())
     })
     decoder?.on('error', (message) => {
       if (active && message.event === 'error') reconnect(message.error)
@@ -98,7 +103,9 @@ export function createVoice(): VoiceController {
       lastCapture = performance.now()
       let power = 0
       for (const sample of data) power += sample * sample
-      level = Math.max(level * 0.83, Math.min(1, Math.sqrt(power / data.length) * 9))
+      const rms = Math.sqrt(power / data.length)
+      level = Math.max(level * 0.83, Math.min(1, rms * 9))
+      if (expand) foreground.push(expand(data, rms))
       decoder?.acceptWaveformFloat(data, ctx.sampleRate)
       emit('level', { value: level })
     }

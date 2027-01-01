@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="A walking machine sawn in two: a potato on the red half and a potato on the blue half shout at each other">
+<path fill="#e58a1f" d="M0 0h320v180H0z"/>
+<g fill="#d92b1e" opacity=".34"><path d="M-690 160L-678 92H-574L-560 160Z"/><path d="M-470 160L-458 76H-374L-360 160Z"/><path d="M-270 160L-258 100H-134L-120 160Z"/><path d="M-60 160L-48 84H16L30 160Z"/><path d="M212 160L224 78H318L332 160Z"/></g>
+<circle cx="160" cy="58" r="44" fill="#ffcf21"/>
+<path d="M-760 156h1100v60h-1100z" fill="#8a3f16"/><path d="M-760 156h1100" stroke="#151a2e" stroke-width="4"/>
+<g transform="translate(136 0) translate(0 20) scale(.9)"><g stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-46 122L-56 146L-42 164" fill="none" stroke-width="15"/><path d="M-46 122L-56 146L-42 164" fill="none" stroke="#ffcf5e" stroke-width="8"/>
+<path d="M-62 176V168Q-60 160-44 160Q-28 160-26 168V176Z" fill="#9c1713"/>
+<path d="M0 34L-8 42L0 50L-8 58L0 66L-8 74L0 82L-8 90L0 98L-8 106L0 114V124H-34Q-74 120-76 80Q-76 38-36 32Z" fill="#151a2e" transform="translate(0 4)"/><path d="M0 34L-8 42L0 50L-8 58L0 66L-8 74L0 82L-8 90L0 98L-8 106L0 114V124H-34Q-74 120-76 80Q-76 38-36 32Z" fill="#d92b1e"/>
+<path d="M-1 52H-4L-8 58L0 66L-8 74L0 82V84H-62" fill="none" stroke="#ffcf5e" stroke-width="5"/>
+<circle cx="-34" cy="62" r="17" fill="#ffcf5e"/><circle cx="-34" cy="62" r="11" fill="#fdfaf0"/><circle cx="-30" cy="63" r="5" fill="#151a2e"/>
+<path d="M-54 44L-18 52" stroke-width="6"/>
+<path d="M-64 94Q-44 112-2 112V98Q-36 98-56 88Z" fill="#151a2e"/><path d="M-52 95V103M-40 99V108M-27 101V111M-14 101V112" stroke="#fdfaf0" stroke-width="6" stroke-linecap="butt"/>
+<path d="M-80 66H-104V84H-80Z" fill="#9c1713"/><path d="M-104 62H-112V88H-104Z" fill="#ffcf5e"/>
+<path d="M-66 34V14H-54V32Z" fill="#ffcf5e"/>
+<path d="M-34 34Q-44 24-41 10Q-38-4-26-4Q-13-4-11 10Q-9 26-20 34Z" fill="#d9a05a"/><path d="M-42 2Q-40-13-25-13Q-11-13-10 1Q-24-4-42 2Z" fill="#ffcf21"/><path d="M-12 0L-1 1" stroke-width="5"/>
+<path d="M-12 16L4 8M-40 18L-50 8" fill="none" stroke-width="4.500"/></g>
+<g fill="#151a2e"><circle cx="-26" cy="9" r="2.400"/><circle cx="-17" cy="9" r="2.400"/></g><path d="M-27 17q5 5 10 0" fill="none" stroke="#151a2e" stroke-width="3" stroke-linecap="round"/></g>
+<g transform="translate(184 0) translate(0 20) scale(-.9 .9)"><g stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-46 122L-56 146L-42 164" fill="none" stroke-width="15"/><path d="M-46 122L-56 146L-42 164" fill="none" stroke="#ffcf5e" stroke-width="8"/>
+<path d="M-62 176V168Q-60 160-44 160Q-28 160-26 168V176Z" fill="#123f7c"/>
+<path d="M0 34L-8 42L0 50L-8 58L0 66L-8 74L0 82L-8 90L0 98L-8 106L0 114V124H-34Q-74 120-76 80Q-76 38-36 32Z" fill="#151a2e" transform="translate(0 4)"/><path d="M0 34L-8 42L0 50L-8 58L0 66L-8 74L0 82L-8 90L0 98L-8 106L0 114V124H-34Q-74 120-76 80Q-76 38-36 32Z" fill="#2166b8"/>
+<path d="M-1 52H-4L-8 58L0 66L-8 74L0 82V84H-62" fill="none" stroke="#ffcf5e" stroke-width="5"/>
+<circle cx="-34" cy="62" r="17" fill="#ffcf5e"/><circle cx="-34" cy="62" r="11" fill="#fdfaf0"/><circle cx="-30" cy="63" r="5" fill="#151a2e"/>
+<path d="M-54 50L-18 46" stroke-width="6"/>
+<path d="M-64 94Q-44 112-2 112V98Q-36 98-56 88Z" fill="#151a2e"/><path d="M-52 95V103M-40 99V108M-27 101V111M-14 101V112" stroke="#fdfaf0" stroke-width="6" stroke-linecap="butt"/>
+<path d="M-80 66H-104V84H-80Z" fill="#123f7c"/><path d="M-104 62H-112V88H-104Z" fill="#ffcf5e"/>
+<path d="M-66 34V14H-54V32Z" fill="#ffcf5e"/>
+<path d="M-34 34Q-44 24-41 10Q-38-4-26-4Q-13-4-11 10Q-9 26-20 34Z" fill="#d9a05a"/><path d="M-40-1Q-40-18-26-18Q-12-18-12-1Z" fill="#151a2e"/><path d="M-46-1H-6" stroke-width="5"/>
+<path d="M-12 16L4 8M-40 18L-50 26" fill="none" stroke-width="4.500"/></g>
+<g fill="#151a2e"><circle cx="-26" cy="9" r="2.400"/><circle cx="-17" cy="9" r="2.400"/></g><path d="M-27 19q5 -5 10 0" fill="none" stroke="#151a2e" stroke-width="3" stroke-linecap="round"/></g>
+<path d="M160 75L163.3 84.1L172 80L167.9 88.7L177 92L167.9 95.3L172 104L163.3 99.9L160 109L156.7 99.9L148 104L152.1 95.3L143 92L152.1 88.7L148 80L156.7 84.1Z" fill="#fdfaf0" stroke="#151a2e" stroke-width="3" stroke-linejoin="round"/>
+<g fill="#fdfaf0"><path d="M28 22q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1ZM276 14q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1Z"/></g>
+</svg>

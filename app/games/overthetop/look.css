@@ -1,0 +1,188 @@
+/* The whole game in pixels: thick frames, hard edges, no curves. Loaded by OverTheTopGame.vue; everything is inside .trenches. */
+.trenches {
+  --px-ink: #1a1326;
+  --px-night: #241c3b;
+  --px-panel: #342a58;
+  --px-line: #4a3f78;
+  --px-gold: #ffcf21;
+  --px-dim: #c3b8de;
+  --px-paper: #fff6e0;
+  --color-stage: var(--px-night);
+  --color-stage-panel: var(--px-panel);
+  --color-stage-line: var(--px-line);
+  --color-stage-text: var(--px-paper);
+  --color-stage-dim: var(--px-dim);
+  --color-sulphur: var(--px-gold);
+  --font-display: 'Pixelify Sans', monospace;
+  --font-body: 'Jersey 20', 'Pixelify Sans', monospace;
+  --font-label: 'Jersey 20', 'Pixelify Sans', monospace;
+  --panel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%23c98a1e' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23ffcf21' d='M1 1h9v1H2v8H1z'/%3E%3Cpath fill='%231a1326' d='M2 2h8v8H2z'/%3E%3Cpath fill='%23342a58' d='M3 3h6v6H3z'/%3E%3C/svg%3E");
+  --card: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%236a5ca6' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23312752' d='M2 2h9v9H1v-1h1z'/%3E%3Cpath fill='%233f3470' d='M2 2h8v8H2z'/%3E%3C/svg%3E");
+  --blue: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%237fb2ff' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23203c86' d='M2 10h9V2H1v9h1z' /%3E%3Cpath fill='%237fb2ff' d='M1 1h10v1H1z'/%3E%3Cpath fill='%23345fc4' d='M2 2h8v8H2z'/%3E%3C/svg%3E");
+  --red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%237c1a20' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23ff9a78' d='M1 1h10v1H1z'/%3E%3Cpath fill='%23cf3426' d='M2 2h8v8H2z'/%3E%3C/svg%3E");
+  --gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%23b06f14' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23fff3a8' d='M1 1h10v1H1z'/%3E%3Cpath fill='%23ffcf21' d='M2 2h8v8H2z'/%3E%3C/svg%3E");
+  --grey: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%23453c60' d='M1 1h10v10H1z'/%3E%3Cpath fill='%232c2446' d='M2 2h8v8H2z'/%3E%3C/svg%3E");
+  --letter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%231a1326' d='M1 0h10v1h1v10h-1v1H1v-1H0V1h1z'/%3E%3Cpath fill='%23c9a468' d='M1 1h10v10H1z'/%3E%3Cpath fill='%23f7e6bd' d='M1 1h9v9H1z'/%3E%3C/svg%3E");
+  color: var(--px-paper);
+  font-family: var(--font-body);
+  font-size: 20px;
+  line-height: 1.15;
+
+  img {
+    image-rendering: pixelated;
+  }
+  .ticket p {
+    margin-inline: auto;
+  }
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0;
+    text-shadow: 0 3px 0 var(--px-ink);
+  }
+  .panel,
+  .tile,
+  .letter {
+    border: 12px solid transparent;
+    border-image: var(--panel) 40 fill / 12px;
+  }
+  .tile {
+    border-width: 6px;
+    border-image: var(--card) 20 fill / 6px;
+  }
+  .letter {
+    border-width: 9px;
+    border-image: var(--letter) 30 fill / 9px;
+    color: var(--px-ink);
+  }
+  .push {
+    position: relative;
+    flex: none;
+    border: 6px solid transparent;
+    border-image: var(--blue) 20 fill / 6px;
+    border-radius: 0;
+    color: var(--px-paper);
+    font: 400 20px/1 var(--font-label);
+    text-shadow: 0 2px 0 var(--px-ink);
+    text-align: left;
+
+    &.red {
+      border-image-source: var(--red);
+    }
+    &.gold {
+      border-image-source: var(--gold);
+      color: var(--px-ink);
+      text-shadow: none;
+    }
+    &:hover:enabled {
+      filter: brightness(1.18);
+    }
+    &:active:enabled {
+      translate: 0 2px;
+    }
+    &:disabled {
+      border-image-source: var(--grey);
+      color: #a79dc4;
+      text-shadow: none;
+      img {
+        opacity: 0.45;
+      }
+    }
+    &:focus-visible {
+      outline: 3px solid var(--px-gold);
+      outline-offset: 1px;
+    }
+  }
+  /* The site's own buttons, in these clothes */
+  .btn {
+    min-height: 52px;
+    border: 9px solid transparent;
+    border-image: var(--card) 30 fill / 9px;
+    border-radius: 0;
+    color: var(--px-paper);
+    font: 400 22px/1 var(--font-body);
+    overflow: visible;
+    &.solid {
+      background: none;
+      border-image-source: var(--red);
+      text-shadow: 0 2px 0 var(--px-ink);
+    }
+    &:hover:not(:disabled) {
+      background: none;
+      color: var(--px-gold);
+      filter: brightness(1.15);
+    }
+    &:disabled {
+      box-shadow: none;
+      border-image-source: var(--grey);
+    }
+    .strike {
+      width: 40px;
+      margin: 0 0 0 4px;
+      background: none !important;
+      color: inherit;
+    }
+    .text {
+      padding: 4px 14px 4px 8px;
+    }
+    &.lg {
+      min-height: 66px;
+      font-size: 28px;
+    }
+  }
+  .card:has(> .actions) {
+    max-width: 540px;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 10px 18px 14px;
+    border: 12px solid transparent;
+    border-image: var(--panel) 40 fill / 12px;
+  }
+}
+.trenches .shelf {
+  position: absolute;
+  inset: 6px;
+  z-index: 2;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 6px 8px;
+  user-select: text;
+  background: var(--px-panel) content-box;
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 16px;
+    padding-right: 56px;
+  }
+  header h2 {
+    font-size: 36px;
+    color: var(--px-gold);
+  }
+  header p,
+  li p {
+    color: var(--px-dim);
+  }
+  header .push {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    min-height: 0;
+    padding: 0;
+  }
+  ul {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  h3 {
+    font-size: 23px;
+    line-height: 1.1;
+  }
+}

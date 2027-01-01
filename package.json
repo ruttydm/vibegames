@@ -9,6 +9,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
+    "ratings": "node --env-file-if-exists=.env scripts/ratings.mjs",
     "lint": "eslint . --max-warnings 0",
     "test": "bun test",
     "typecheck": "nuxt typecheck"
@@ -23,6 +24,7 @@
     "crossws": "^0.4.17",
     "nuxt": "^4.7.1",
     "pixi.js": "^8.24.0",
+    "postgres": "4.4.0",
     "qrcode": "^1.5.4",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",

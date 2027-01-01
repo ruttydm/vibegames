@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { playerRange, seats } from '~/composables/useGames'
+import { publicPath, type Matches } from '~/utils/matches'
 
 const route = useRoute()
 const slug = String(route.params.slug)
@@ -7,6 +8,20 @@ const found = useGames().getGameBySlug(slug)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Game not found' })
 const game = found
 if (slug === 'party') await navigateTo('/party', { replace: true })
+
+/** The public match of this game that you would get */
+const { data: board } = await useFetch<Matches>('/api/matches')
+const { news, matches, seconds } = useMatches(board)
+const open = computed(() => news.value?.games.includes(slug))
+const waiting = computed(() => {
+  const match = matches.value.find(match => match.game === slug), left = match && seconds(match)
+  if (!match) return 'A public match starts 20 seconds after you join.'
+  const who = match.people ? match.people === 1 ? '1 person is' : `${match.people} people are` : 'Nobody is'
+  return left === undefined ? `${who} playing in public now, and you can still get in.` : `${who} in the public match, which starts ${left ? `in ${left} s` : 'now'}.`
+})
+const { open: rateable, look, knows, begin, spent } = useRatings()
+/** The same game once more starts from nothing. */
+const round = useState('another-round', () => 0)
 
 const spark = useState('spark', () => ({ x: 50, y: 50 }))
 
@@ -19,11 +34,9 @@ const primary = computed(() => {
   if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : slug === 'pivot' ? 'Continue your match' : 'Continue your world'
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
-/** These take turns as the public battle. */
-const battles = ['snake', 'liquidwar', 'mudcrowns', 'waterloo']
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', deepfurrow: 'FURR-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', onemorerule: 'RULE-7Q2B', poker: 'CARD-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', deepfurrow: 'FURR-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B', whatgoesaround: 'ORB-7Q2B' }
 /** You can add a TV to an open room of these. */
-const tvs = [...battles, 'asteroids', 'deepfurrow']
+const tvs = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo', 'asteroids', 'treadlightly', 'heavystarch', 'deepfurrow']
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -50,6 +63,31 @@ function leave() {
   }
   return navigateTo(route.query.tv === '1' ? '/tv' : route.path, { replace: true })
 }
+
+// Not every game has an end, and not everybody stays for it. After a few minutes of play the stars are on this page too.
+let since = 0
+function clock(on: boolean) {
+  if (since) spent(slug, (performance.now() - since) / 1000)
+  since = on ? performance.now() : 0
+}
+const watching = route.query.tv === '1' && route.query.play !== '1'
+const seen = () => clock(solo.value && !document.hidden && !watching)
+watch(solo, (now) => {
+  if (now) begin()
+  seen()
+})
+onMounted(() => {
+  void look()
+  if (solo.value) begin()
+  seen()
+  document.addEventListener('visibilitychange', seen)
+  window.addEventListener('pagehide', seen)
+})
+onBeforeUnmount(() => {
+  clock(false)
+  document.removeEventListener('visibilitychange', seen)
+  window.removeEventListener('pagehide', seen)
+})
 
 onMounted(async () => {
   try {
@@ -88,23 +126,31 @@ useHead({
     v-slot="{ isFullscreen, toggleFullscreen }"
     :title="game.title"
     :score="score"
+    :low="slug === 'notmymess' && route.query.tv !== '1'"
     @exit="leave"
   >
-    <LazySnakeGame v-if="slug === 'snake'" @score="score = $event" @exit="leave" />
+    <LazySnakeGame v-if="slug === 'snake'" :key="round" @score="score = $event" @exit="leave" />
     <LazyAsteroidsCrew v-else-if="slug === 'asteroids' && (route.query.join || route.query.create)" @score="score = $event" />
     <AsteroidsGame v-else-if="slug === 'asteroids'" @score="score = $event" @exit="leave" />
     <LazyEvoSimGame v-else-if="slug === 'evosim'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
     <LazyAntColonyGame v-else-if="slug === 'antcolony'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" />
-    <LazyLiquidWarGame v-else-if="slug === 'liquidwar'" @exit="leave" />
+    <LazyLiquidWarGame v-else-if="slug === 'liquidwar'" :key="round" @exit="leave" />
+    <LazyHeavyStarchGame v-else-if="slug === 'heavystarch'" @exit="leave" />
     <LazyLunarGame v-else-if="slug === 'lunar'" @score="score = $event" @exit="leave" />
-    <LazyAuldLangSeaGame v-else-if="slug === 'auldlangsea'" @exit="leave" />
-    <LazyPokerGame v-else-if="slug === 'poker'" @score="score = $event" @exit="leave" />
+    <LazyAuldLangSeaGame v-else-if="slug === 'auldlangsea'" :key="round" @exit="leave" />
+    <LazyPokerGame v-else-if="slug === 'poker'" :key="round" @score="score = $event" @exit="leave" />
     <LazyBrightSparkGame v-else-if="slug === 'brightspark'" @score="score = $event" @exit="leave" />
-    <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" @exit="leave" />
     <LazyDeepFurrowGame v-else-if="slug === 'deepfurrow'" @exit="leave" />
-    <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" @exit="leave" />
-    <LazyPivotGame v-else-if="slug === 'pivot'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
-    <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
+    <LazyEscargoGame v-else-if="slug === 'escargo'" :key="round" @score="score = $event" @exit="leave" />
+    <LazyGutFeelingGame v-else-if="slug === 'gutfeeling'" @score="score = $event" @exit="leave" />
+    <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" :key="round" @exit="leave" />
+    <LazyWhatGoesAroundGame v-else-if="slug === 'whatgoesaround'" :key="round" @exit="leave" />
+    <LazyNotMyMessGame v-else-if="slug === 'notmymess'" :key="round" @fullscreen="toggleFullscreen" @exit="leave" />
+    <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" :key="round" @exit="leave" />
+    <LazyOverTheTopGame v-else-if="slug === 'overthetop'" :key="round" @exit="leave" />
+    <LazyPivotGame v-else-if="slug === 'pivot'" :key="route.query.create || route.query.join ? 'room' : 'local'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
+    <LazyTreadLightlyGame v-else-if="slug === 'treadlightly'" @exit="leave" />
+    <LazyWaterlooGame v-else-if="slug === 'waterloo'" :key="round" @exit="leave" />
   </PlayStage>
 
   <div v-else>
@@ -120,10 +166,12 @@ useHead({
           <div class="actions">
             <Button size="lg" icon="mdi:play" @click="play">{{ primary }}</Button>
             <Button v-if="online" size="lg" variant="line" icon="mdi:television" :to="route.path + '?create=1&tv=1'">Play on TV</Button>
-            <Button v-if="battles.includes(slug)" size="lg" variant="line" icon="mdi:sword-cross" :to="route.path + '?join=PUBLIC'">Join the public battle</Button>
+            <Button v-if="open" size="lg" variant="line" icon="mdi:fire" :to="publicPath(slug)">Join a public match</Button>
             <Button v-if="online" size="lg" variant="line" icon="mdi:account-multiple-plus" :to="route.path + '?create=1'">Open a room</Button>
           </div>
+          <p v-if="open" class="note">{{ waiting }} Computer players fill the empty places.</p>
           <p v-if="saved" class="note">Saved in this browser. Your progress is where you left it.</p>
+          <RateGame v-if="rateable && knows(slug)" />
         </div>
       </div>
     </section>
@@ -132,7 +180,7 @@ useHead({
       <div class="wrap cols">
         <div>
           <h2>How to play</h2>
-          <p v-if="online" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone, and stays in for the next game.</p>
+          <p v-if="online && slug !== 'pivot'" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone, and stays in for the next game.</p>
           <p v-if="tvs.includes(slug)" class="touch">Rather play on your laptop? Open a room and choose Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
           <dl>
             <div v-for="control in game.controls" :key="control.key">
@@ -143,7 +191,7 @@ useHead({
           <p v-if="slug === 'snake'" class="touch">On a phone, swipe anywhere on the board and hold the button to sprint.</p>
           <p v-if="slug === 'asteroids'" class="touch">On a phone, use the buttons under the screen.</p>
           <p v-if="slug === 'lunar'" class="touch">On a phone, use the buttons on the screen. Pause shows every key on a computer.</p>
-          <p v-if="slug === 'pivot'" class="touch">Built for two players sharing one screen and one microphone — speech runs locally on your device, or tap any yellow bubble instead.</p>
+          <p v-if="slug === 'pivot'" class="touch">Play by voice on one shared screen, or open a room so each founder can tap commands from their phone.</p>
         </div>
         <div>
           <h2>In the box</h2>

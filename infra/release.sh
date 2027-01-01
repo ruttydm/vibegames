@@ -29,7 +29,7 @@ value REGISTRY_PASSWORD | docker --config "$login" login "$registry" --username 
   fail "could not log in to $registry"
 
 tag="$registry/apps/vibegames:$commit"
-docker build --platform linux/amd64 --tag "$tag" .
+docker build --platform linux/amd64 --build-arg "VERSION=$commit" --tag "$tag" .
 docker --config "$login" push --quiet "$tag" >/dev/null
 image="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | grep -m1 "^$registry/apps/vibegames@sha256:")"
 printf 'Image %s\n' "$image"
@@ -42,7 +42,7 @@ index="$(sed -n 's/^Job Modify Index: //p' <<<"$plan")"
 nomad job run -check-index "$index" -var "image=$image" "$FILE"
 
 if [[ "${1:-}" != --no-live ]]; then
-  for path in /up / /games /multiplayer /api/next; do
+  for path in /up / /games /multiplayer /api/next /api/matches; do
     curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 --max-time 20 --output /dev/null "$SITE$path"
     printf 'ok %s\n' "$SITE$path"
   done

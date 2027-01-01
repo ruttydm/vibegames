@@ -138,6 +138,9 @@ export class Poker {
   player(id: number | null) {
     return this.view.players.find(player => player.id === id)
   }
+  has(id: number) {
+    return this.player(id)?.bot === false
+  }
   private get game() {
     return variant(this.view.variant)
   }
@@ -152,12 +155,16 @@ export class Poker {
   private get able() {
     return this.view.players.filter(({ state }) => state === 'in')
   }
+  /** Too far into a knockout for a newcomer with one box */
+  get late() {
+    return this.view.format === 'knockout' && this.view.level >= LATE
+  }
   add(name: string, bot = false) {
     const { view } = this, { players, phase } = view
     const playing = phase !== 'lobby' && phase !== 'final'
     // In a running game a newcomer takes an empty chair.
     if (players.length >= SEATS) return 'full' as const
-    if (playing && view.format === 'knockout' && view.level >= LATE) return 'late' as const
+    if (playing && this.late) return 'late' as const
     let id = 0
     while (this.player(id) || this.secrets.has(id)) id++
     let free = name

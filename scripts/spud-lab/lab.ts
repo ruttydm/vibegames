@@ -1,13 +1,13 @@
 /** Shows one scene in the browser. `?shot=1` renders it for a while and sends a PNG to the lab server. */
 import type { DirectionalLight, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu'
-import { createStage, type Look, type Tier } from '../../app/games/spud/stage'
+import { createStage, type Look, type Stage, type Tier } from '../../app/games/spud/stage'
 
 export interface LabScene {
   scene: Scene
   camera: PerspectiveCamera
   sun?: DirectionalLight
   look?: Partial<Look>
-  ready?: (renderer: WebGPURenderer) => void
+  ready?: (renderer: WebGPURenderer, stage: Stage) => void
   update?: (dt: number, t: number) => void
 }
 export async function lab(scenes: Record<string, () => LabScene | Promise<LabScene>>) {
@@ -28,7 +28,7 @@ export async function lab(scenes: Record<string, () => LabScene | Promise<LabSce
   addEventListener('unhandledrejection', e => fail(e.reason))
   const canvas = document.querySelector('canvas')!, it = await scenes[name]!()
   const stage = await createStage({ canvas, scene: it.scene, camera: it.camera, sun: it.sun, look: it.look, tier: (query.get('tier') ?? (shot ? 'high' : undefined)) as Tier | undefined })
-  it.ready?.(stage.renderer)
+  it.ready?.(stage.renderer, stage)
   stage.renderer.info.autoReset = false
   const frames = Number(query.get('frames') ?? 60), started = performance.now()
   let n = 0, last = started, work = 0
