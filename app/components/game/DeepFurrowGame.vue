@@ -356,8 +356,9 @@ function heard(item: News, now: number) {
     const cry = crier.cry(item, now)
     if (cry) {
       shout.value = { ...cry, id: ++serial }
-      // In the lesson, and while somebody explains what to do, the shouts are only written.
-      if (f.stage.act && now > story) speak(cry.who, cry.line)
+      // In the lesson, and while somebody explains what to do, the shouts are only written. Nobody talks all the time
+      // or breaks off a word, except for a warning.
+      if (f.stage.act && now > story && (WARNINGS.includes(type) || now > talked + (cry.loud ? 1200 : 5000))) talked = now + speak(cry.who, cry.line) * 1000
     }
   }
   if (!tv && (own || (type === 'bump' && item.team < 0)) && BELOW[type]) playSfx(BELOW[type])
@@ -380,7 +381,8 @@ function heard(item: News, now: number) {
     wanted = undefined
   }
 }
-let song = '', spoke = '', story = 0
+const WARNINGS: NewsType[] = ['headlights', 'radiator', 'boulder']
+let song = '', spoke = '', story = 0, talked = 0
 /** Out loud, from the TV, or from a laptop without one. Gives back how many seconds it takes. */
 function speak(who: Voice, line: string) {
   const clip = clipOf(who, line)
