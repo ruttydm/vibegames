@@ -1,9 +1,11 @@
 import { BUILD, CHARGING, DIG, FIRE, HOLDING, INVENT, LEAVE, STRING, TRAIN, WHISTLE, type Player, type War } from './engine'
-import { AIRSHIPS, ALL_ARMS, ANTITANK, BARRACKS, BARRAGE, BIG_GUN, BOMBS, CHRISTMAS, CONCRETE, CREEPING, CURTAIN, DUGOUTS, FACTORY, FAST, FIELDGUN, GAS, GASSING, GUN_PARK, GUNNERS, HEAVY, HELMETS, HIGHEST, HORSE, HOSPITAL, KINDS, KITCHENS, LABORATORY, LANDSHIP, LANDSHIPS, LORRIES, MACHINE_GUN, MASKS, MINE, MINING, NIGHTS, PLANES, POWERS, RADIO, RAID, RATE, RIFLES, SAPPERS, SHELLING, SITES, STATION, STORM, STORMING, TANK, TANKS, TUNNELS, WHIPPET, WIRE, WIRE_COST, WORKS } from './rules'
+import { AIRSHIPS, ALL_ARMS, ANTITANK, BARRACKS, BARRAGE, BIG_GUN, BOMBS, CHRISTMAS, CONCRETE, CREEPING, CURTAIN, DUGOUTS, FACTORY, FAST, FIELDGUN, GAS, GASSING, GUN_PARK, GUNNERS, HEAVY, HELMETS, HIGHEST, HORSE, HOSPITAL, IDEAS, KINDS, KITCHENS, LABORATORY, LANDSHIP, LANDSHIPS, LORRIES, MACHINE_GUN, MASKS, MINE, MINING, NIGHTS, PLANES, POWERS, RADIO, RAID, RATE, RIFLES, SAPPERS, SHELLING, SITES, STATION, STORM, STORMING, TANK, TANKS, TUNNELS, WHIPPET, WIRE, WIRE_COST, WORKS } from './rules'
 import { lowest, roomFor } from './town'
 
 /** What the computer wants to invent first. */
 const WANTED = [MACHINE_GUN, WIRE, TANKS, MINING, MASKS, HEAVY, CREEPING, FAST, NIGHTS, LORRIES, DUGOUTS, RADIO, ALL_ARMS, LANDSHIPS, STORMING, KITCHENS, GAS, CONCRETE, HELMETS, ANTITANK, BIG_GUN, TUNNELS, AIRSHIPS, PLANES]
+/** What it saves for, because the front won't break without it */
+const BIG = [TANKS, RADIO, ALL_ARMS]
 /** How many steps of every building it wants, compared with the others */
 const TOWN: [number, number][] = [[FACTORY, 5], [BARRACKS, 3], [LABORATORY, 1], [STATION, 1], [HOSPITAL, 1.3], [GUN_PARK, 1.6], [WORKS, 1.8]]
 
@@ -40,10 +42,15 @@ export function think(war: War, team: number) {
     const gassed = other.ideas[GAS], tanks = other.ideas[TANKS] || other.idea === TANKS
     const next = WANTED.filter(id => war.canInvent(side, id)).sort((a, b) => rank(a) - rank(b))[0]
     function rank(id: number) {
+      if (BIG.includes(id)) return -2
       if ((id === MASKS && gassed) || (id === ANTITANK && tanks)) return -1
       return WANTED.indexOf(id)
     }
-    if (next !== undefined && (skill || war.rnd() < 0.25)) {
+    // The ideas that decide the war are saved for, even a few months before anybody has thought of them. A slow general only thinks of it when they are long there.
+    const big = BIG.find(id => !army.ideas[id] && (IDEAS[id]!.after === undefined || army.ideas[IDEAS[id]!.after]) && IDEAS[id]!.from - war.month() < [-5, 8, 5][skill]!)
+    if (big !== undefined && big !== next && next !== undefined && player.money < war.ideaCost(side, big) + war.ideaCost(side, next)) {
+      if (war.count(team) > war.share(side) * 0.45) return
+    } else if (next !== undefined && (skill || big === next || war.rnd() < 0.25)) {
       if (!order(INVENT, next) && player.money > war.ideaCost(side, next) * 0.4 && war.count(team) > war.share(side) * 0.45) return
     }
   }

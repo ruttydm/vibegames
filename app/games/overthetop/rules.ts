@@ -67,30 +67,30 @@ export interface Idea {
   after?: number
 }
 export const IDEAS: Idea[] = [
-  { name: 'Barbed wire', about: 'Put wire in front of a trench. Whoever charges gets stuck in it.', from: 1, cost: 50, time: 60 },
-  { name: 'Machine guns', about: 'Train gunners. Two of them stop a whole company.', from: 2, cost: 80, time: 80 },
-  { name: 'Sappers', about: 'They cut wire, dig twice as fast and may hear a tunnel. Trenches can creep closer to the enemy.', from: 5, cost: 90, time: 100 },
-  { name: 'Poison gas', about: 'It goes where the wind goes. Look at the flag first.', from: 8, cost: 130, time: 100 },
-  { name: 'Gas masks', about: 'Gas hardly hurts your men any more.', from: 10, cost: 90, time: 80 },
-  { name: 'Deep dugouts', about: 'Dig a trench to its third level, out of reach of most shells.', from: 12, cost: 120, time: 100 },
-  { name: 'Steel helmets', about: 'A quarter fewer men lost to shells.', from: 14, cost: 100, time: 80 },
-  { name: 'Heavy guns', about: 'Barrages twice as long, with bigger shells.', from: 18, cost: 180, time: 120 },
-  { name: 'Tunnels', about: 'Dig a mine under their front trench. It takes a while, then it takes the trench.', from: 21, cost: 150, time: 120, after: MINING },
-  { name: 'Tanks', about: 'Slow, often stuck, but rifles do nothing to them and wire does nothing either.', from: 25, cost: 280, time: 150 },
-  { name: 'Creeping barrage', about: 'A curtain of shells walks ahead of your men and keeps their heads down.', from: 29, cost: 180, time: 120, after: HEAVY },
-  { name: 'Storm troops', about: 'Small groups that run from hole to hole. Hard to hit, deadly in a trench.', from: 32, cost: 200, time: 120 },
-  { name: 'Anti-tank guns', about: 'A field gun in the front trench. Knocks out tanks.', from: 31, cost: 150, time: 100 },
-  { name: 'Ground attack', about: 'A plane comes over low. Whoever is not in a trench regrets it.', from: 36, cost: 180, time: 120 },
-  { name: 'Fast tanks', about: 'Twice as quick, seldom stuck, and cheaper.', from: 42, cost: 260, time: 150, after: TANKS },
-  { name: 'Lorries', about: 'New men ride to the front, and a trench you take gets help at once.', from: 48, cost: 200, time: 120 },
-  { name: 'Field kitchens', about: 'Warm soup. Your men slowly get their heart back when the front is quiet.', from: 7, cost: 90, time: 80 },
-  { name: 'Airships', about: 'It floats over the front and drops bombs on a building. Slow, huge and full of gas.', from: 11, cost: 140, time: 110 },
-  { name: 'Concrete', about: 'Pour bunkers into a deep trench, and later a whole fortress.', from: 17, cost: 200, time: 140, after: DUGOUTS },
-  { name: 'Night shifts', about: 'Factories never sleep. They make half as much again.', from: 22, cost: 220, time: 120 },
-  { name: 'Railway gun', about: 'It hits any place on the map, far behind their lines too.', from: 34, cost: 280, time: 150, after: HEAVY },
-  { name: 'Land ships', about: 'A tank the size of a house. It crushes whatever it reaches, if it gets there.', from: 58, cost: 420, time: 180, after: TANKS },
-  { name: 'Radio', about: 'The second trench hears the whistle too, so two trenches go at once.', from: 52, cost: 260, time: 140 },
-  { name: 'All together', about: 'Tanks, planes, shells and men in one plan. Bunkers no longer help, and whoever is fit storms on to the next trench.', from: 78, cost: 500, time: 200, after: RADIO }
+  { name: 'Barbed wire', about: 'Put wire in front of a trench. Whoever charges gets stuck in it.', from: 1, cost: 120, time: 90 },
+  { name: 'Machine guns', about: 'Train gunners. Two of them stop a whole company.', from: 2, cost: 200, time: 120 },
+  { name: 'Sappers', about: 'They cut wire, dig twice as fast and may hear a tunnel. Trenches can creep closer to the enemy.', from: 5, cost: 240, time: 150 },
+  { name: 'Poison gas', about: 'It goes where the wind goes. Look at the flag first.', from: 8, cost: 340, time: 150 },
+  { name: 'Gas masks', about: 'Gas hardly hurts your men any more.', from: 10, cost: 220, time: 120 },
+  { name: 'Deep dugouts', about: 'Dig a trench to its third level, out of reach of most shells.', from: 12, cost: 340, time: 150 },
+  { name: 'Steel helmets', about: 'A quarter fewer men lost to shells.', from: 14, cost: 300, time: 120 },
+  { name: 'Heavy guns', about: 'Barrages twice as long, with bigger shells.', from: 18, cost: 520, time: 180 },
+  { name: 'Tunnels', about: 'Dig a mine under their front trench. It takes a while, then it takes the trench.', from: 21, cost: 450, time: 180, after: MINING },
+  { name: 'Tanks', about: 'Slow, often stuck, but rifles do nothing to them and wire does nothing either.', from: 25, cost: 500, time: 150 },
+  { name: 'Creeping barrage', about: 'A curtain of shells walks ahead of your men and keeps their heads down.', from: 29, cost: 550, time: 180, after: HEAVY },
+  { name: 'Storm troops', about: 'Small groups that run from hole to hole. Hard to hit, deadly in a trench.', from: 32, cost: 600, time: 180 },
+  { name: 'Anti-tank guns', about: 'A field gun in the front trench. Knocks out tanks.', from: 31, cost: 450, time: 150 },
+  { name: 'Ground attack', about: 'A plane comes over low. Whoever is not in a trench regrets it.', from: 36, cost: 550, time: 180 },
+  { name: 'Fast tanks', about: 'Twice as quick, seldom stuck, and cheaper.', from: 42, cost: 650, time: 220, after: TANKS },
+  { name: 'Lorries', about: 'New men ride to the front, and a trench you take gets help at once.', from: 48, cost: 600, time: 180 },
+  { name: 'Field kitchens', about: 'Warm soup. Your men slowly get their heart back when the front is quiet.', from: 7, cost: 280, time: 120 },
+  { name: 'Airships', about: 'It floats over the front and drops bombs on a building. Slow, huge and full of gas.', from: 11, cost: 420, time: 160 },
+  { name: 'Concrete', about: 'Pour bunkers into a deep trench, and later a whole fortress.', from: 17, cost: 600, time: 210, after: DUGOUTS },
+  { name: 'Night shifts', about: 'Factories never sleep. They make half as much again.', from: 22, cost: 700, time: 180 },
+  { name: 'Railway gun', about: 'It hits any place on the map, far behind their lines too.', from: 34, cost: 850, time: 220, after: HEAVY },
+  { name: 'Land ships', about: 'A tank the size of a house. It crushes whatever it reaches, if it gets there.', from: 58, cost: 1200, time: 270, after: TANKS },
+  { name: 'Radio', about: 'The second trench hears the whistle too, so two trenches go at once.', from: 52, cost: 600, time: 140 },
+  { name: 'All together', about: 'Tanks, planes, shells and men in one plan. Bunkers no longer help, and whoever is fit storms on to the next trench.', from: 78, cost: 1000, time: 200, after: RADIO }
 ]
 
 export const KINDS: Kind[] = [
@@ -137,16 +137,16 @@ export interface Site {
   idea?: number
 }
 export const SITES: Site[] = [
-  { name: 'Factory', about: 'More supplies every second. Each next one adds less.', cost: 60 },
-  { name: 'Station', about: 'New men get off the train here, not at headquarters, and they come sooner.', cost: 60 },
-  { name: 'Barracks', about: 'Three more squads for every step, more in training at once, and more volunteers.', cost: 60 },
-  { name: 'Hospital', about: 'Squads in a trench slowly get their wounded back.', cost: 60 },
-  { name: 'Gun park', about: 'Guns are ready sooner, reach further and fire longer.', cost: 80 },
-  { name: 'Tank works', about: 'Tanks get cheaper, tougher, and are mended behind the front.', cost: 90, idea: TANKS },
-  { name: 'Laboratory', about: 'Ideas cost less and come sooner.', cost: 60 }
+  { name: 'Factory', about: 'More supplies every second. Each next one adds less.', cost: 150 },
+  { name: 'Station', about: 'New men get off the train here, not at headquarters, and they come sooner.', cost: 150 },
+  { name: 'Barracks', about: 'Three more squads for every step, more in training at once, and more volunteers.', cost: 150 },
+  { name: 'Hospital', about: 'Squads in a trench slowly get their wounded back.', cost: 150 },
+  { name: 'Gun park', about: 'Guns are ready sooner, reach further and fire longer.', cost: 200 },
+  { name: 'Tank works', about: 'Tanks get cheaper, tougher, and are mended behind the front.', cost: 230, idea: TANKS },
+  { name: 'Laboratory', about: 'Ideas cost less and come sooner.', cost: 150 }
 ]
 /** What every next step costs, times the first, and how long it takes. */
-export const STEP_COST = [1, 1.8, 3, 5, 8], STEP_TIME = [80, 110, 140, 180, 220], HIGHEST = 5
+export const STEP_COST = [1, 1.8, 3, 5, 8], STEP_TIME = [120, 170, 220, 280, 350], HIGHEST = 5
 /** What a factory makes in a second, by its steps */
 export const MAKES = [0, 1.8, 4.2, 7.2, 11, 16]
 export const BUNKS = 3
@@ -167,7 +167,7 @@ export const PURSE = 200
 /** What a side earns in a second: to start with, more every month, and for every place it holds. */
 export const PAY = 8.5, PAY_MONTH = 0.3, PAY_PLACE = 0.03
 
-/** A side with fewer squads than this gets a squad of riflemen for free, this many ticks apart. It takes longer as the army loses heart. */
+/** A side with fewer squads than this gets a squad of riflemen for free, this many ticks apart. In the last years it takes longer as the army loses heart. */
 export const THIN = 9, CALL_UP = 45
 /** Until the last years nobody is left with less than this part of what they face: at home they send whoever can hold a rifle. */
 export const EVEN = 0.6
