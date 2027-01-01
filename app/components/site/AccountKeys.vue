@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { SHORTEST } from '~/utils/accounts'
 
-/** Your account: a new password, logging out, and leaving for good. */
-const { account, check, setPassword, logOut, remove } = useAccount()
+/** Your account: a new password, a recovery code, logging out, and leaving for good. */
+const { account, code, check, setPassword, makeCode, logOut, remove } = useAccount()
 const doing = ref<'password' | 'delete'>()
 const password = ref(''), problem = ref(''), said = ref(''), busy = ref(false)
 watch(doing, () => {
@@ -25,6 +25,11 @@ async function run() {
   doing.value = undefined
   if (fresh) said.value = 'Your new password works. Everywhere else you have to log in again.'
 }
+async function spare() {
+  doing.value = undefined
+  said.value = await makeCode() ?? ''
+}
+onBeforeUnmount(() => code.value = undefined)
 async function out() {
   const text = await logOut()
   if (text) said.value = text
@@ -37,9 +42,11 @@ async function out() {
     <p><slot /></p>
     <div class="row">
       <Button variant="line" icon="mdi:key-variant" :aria-expanded="doing === 'password'" @click="turn('password')">New password</Button>
+      <Button variant="line" icon="mdi:lifebuoy" @click="spare">New recovery code</Button>
       <Button variant="line" icon="mdi:logout" @click="out">Log out</Button>
       <Button variant="line" icon="mdi:delete-outline" :aria-expanded="doing === 'delete'" @click="turn('delete')">Delete my account</Button>
     </div>
+    <div v-if="code" class="spare"><RecoveryCode :code="code" @kept="code = undefined" /><p>The code you had before doesn’t work any more.</p></div>
     <form v-if="doing" :key="doing" novalidate @submit.prevent="run">
       <!-- So the browser knows whose password it saves. -->
       <input class="sr-only" type="text" name="username" autocomplete="username" :value="account?.name" tabindex="-1" aria-hidden="true" readonly>
@@ -67,7 +74,7 @@ p {
   gap: 10px;
   margin-block: 18px;
 }
-form {
+form, .spare {
   max-width: 460px;
   margin-top: 24px;
 }

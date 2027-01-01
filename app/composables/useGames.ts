@@ -232,6 +232,32 @@ const games: Game[] = [
     company: 'Solo or online'
   },
   {
+    slug: 'auralis',
+    title: 'Auralis',
+    label: 'Auralis',
+    tagline: 'One painted world, always open',
+    description: 'Nine lands that used to be one, painted by hand and full of creatures. Pick a fire mage, a gladiator, a tidecaller or a beastwarden, walk the maps, tame what you beat, forge your own gear and find out who broke the world. Alone or together, and your hero keeps hunting while you are away.',
+    thumbnail: '/games/auralis/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Walk there, or pick a place, a beast or a person' },
+      { key: 'Drag', action: 'Look around the map' },
+      { key: '1 to 6', action: 'Use a skill right now' },
+      { key: 'Q / E', action: 'Drink a health or a mana potion' },
+      { key: 'Tab', action: 'Go for the other one' },
+      { key: 'H B F K J L', action: 'Hero, beasts, forge, book, quests and lands' },
+      { key: 'Escape', action: 'Back to the map, while the world goes on' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 200,
+    ground: '#7a2e1d',
+    on: 'paper',
+    plays: ['keyboard', 'touch', 'mouse'],
+    company: 'Alone, or in one world with everybody',
+    endless: true
+  },
+  {
     slug: 'whatgoesaround',
     title: 'What Goes Around',
     label: 'Goes Around',

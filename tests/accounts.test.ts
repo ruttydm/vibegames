@@ -88,6 +88,20 @@ describe.skipIf(!url)('with a database', () => {
     expect([(await accounts.find(here.token))?.name, await accounts.find(there.token), (await again().find(here.token))?.name]).toEqual(['Kestrel', undefined, 'Kestrel'])
     expect([await accounts.login('Kestrel', 'nine lives'), typeof await accounts.login('Kestrel', 'ten lives now')]).toEqual(['wrong', 'object'])
   })
+  test('the recovery code opens the account once, sets a new password, and logs everybody else out', async () => {
+    const { code, token } = made(await accounts.create('Heron', 'nine lives'))
+    expect(code).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/)
+    expect(await accounts.recover('Heron', 'AAAA-AAAA-AAAA-AAAA', 'ten lives now')).toBe('wrong')
+    expect(await accounts.recover('Kestrel', code, 'ten lives now')).toBe('wrong')
+    expect(await accounts.recover('Heron', code, 'short')).toBe('password')
+    // However they wrote it down
+    const back = made(await accounts.recover(' heron', code!.toLowerCase().replaceAll('-', ' ').replaceAll('0', 'o').replaceAll('1', 'l'), 'ten lives now'))
+    expect(back.code).not.toBe(code)
+    expect([await accounts.find(token), (await again().find(back.token))?.name]).toEqual([undefined, 'Heron'])
+    expect([await accounts.recover('Heron', code, 'ten lives now'), await accounts.login('Heron', 'nine lives'), typeof await accounts.login('Heron', 'ten lives now')]).toEqual(['wrong', 'wrong', 'object'])
+    const fresh = await accounts.spare(back.account)
+    expect([await accounts.recover('Heron', back.code, 'nine lives more'), typeof await accounts.recover('Heron', fresh, 'nine lives more')]).toEqual(['wrong', 'object'])
+  })
   test('another copy of the site soon notices a logout, and asks first when it matters', async () => {
     const other = again(), { token } = made(await accounts.login('Kestrel', 'ten lives now'))
     expect((await other.find(token))?.name).toBe('Kestrel')

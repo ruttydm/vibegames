@@ -1,3 +1,4 @@
+import { auralisSongs } from '~/games/auralis/audio'
 import { createColonySong } from '~/games/antcolony/audio'
 import { createSeaSong, createSyneSong } from '~/games/auldlangsea/audio'
 import { createSparkSong } from '~/games/brightspark/audio'
@@ -30,6 +31,7 @@ const songs = {
   antcolony: createColonySong,
   auldlangsea: createSeaSong,
   auldlangsyne: createSyneSong,
+  ...auralisSongs,
   brightspark: createSparkSong,
   ...furrowSongs,
   ...starchSongs,
