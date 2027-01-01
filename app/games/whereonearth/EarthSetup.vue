@@ -41,7 +41,7 @@ const flip = (kind: Kind) => {
 .setup {
   display: grid;
   gap: 14px;
-  font-size: 17px;
+  font-size: max(17px, 1.25vw);
   line-height: 1.35;
   text-align: left;
 }

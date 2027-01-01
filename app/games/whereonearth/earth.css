@@ -266,6 +266,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
+.three {
+  grid-template-columns: minmax(0, 1fr);
+}
+.three.flags {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .option {
   display: flex;
   align-items: center;
@@ -464,6 +470,9 @@
   padding: 8px;
   pointer-events: none;
 }
+.round:has(footer) .print {
+  padding-bottom: clamp(50px, 7cqh, 84px);
+}
 .round footer .btn {
   pointer-events: auto;
 }
@@ -558,8 +567,36 @@
   .hold {
     order: 3;
   }
+  .panel {
+    gap: clamp(8px, 1.8cqh, 22px);
+    font-size: clamp(16px, min(1.65cqw, 2.9cqh), 28px);
+  }
+  .panel h2 {
+    font-size: clamp(21px, min(2.5cqw, 4.6cqh), 50px);
+  }
+  .panel .answer h2 {
+    font-size: clamp(26px, min(3.4cqw, 6.4cqh), 70px);
+  }
+  .panel .option {
+    min-height: clamp(44px, 8.4cqh, 90px);
+    font-size: clamp(16px, min(1.8cqw, 3.2cqh), 30px);
+  }
   .hand {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Flags are the picture themselves, so they get the room of the map. */
+  .flat .panel {
+    grid-column: 1 / -1;
+    justify-items: center;
+    border-left: 0;
+  }
+  .flat .options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.4cqw;
+    width: min(100%, 150cqh);
+  }
+  .flat .flags img {
+    height: clamp(56px, 22cqh, 300px);
   }
   .shared .panel {
     font-size: clamp(18px, 2.7cqmin, 34px);

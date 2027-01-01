@@ -55,7 +55,7 @@ const inks = [1, 5, 4].map(id => seat(id).ink)
       </g>
     </svg>
 
-    <div v-else-if="picture.t === 'flag'" class="flag">
+    <div v-else-if="picture.t === 'flag'" class="cloth">
       <img :src="ownUrl(`/api/whereonearth/${picture.src}`)" alt="A flag, piece by piece" width="640" height="480">
       <i v-for="i in 12" :key="i" :class="{ gone: pieces.has(i - 1) }" />
     </div>
@@ -125,7 +125,7 @@ svg {
 .fill {
   transition: opacity 0.4s;
 }
-.flag {
+.cloth {
   position: relative;
   display: grid;
   grid-template: repeat(3, 1fr) / repeat(4, 1fr);
@@ -134,19 +134,19 @@ svg {
   border: 3px solid var(--color-ink);
   background: var(--color-paper);
 }
-.flag img {
+.cloth img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.flag i {
+.cloth i {
   position: relative;
   background: var(--color-ink);
   border: 1px solid #3a4160;
   transition: transform 0.35s cubic-bezier(0.5, 0, 0.8, 0.4), opacity 0.35s;
 }
-.flag .gone {
+.cloth .gone {
   transform: translateY(18%) rotate(9deg) scale(0.5);
   opacity: 0;
 }

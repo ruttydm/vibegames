@@ -6,14 +6,14 @@ export interface Look { title: string; icon: string; ground: string; on: 'ink' |
 export const KINDS: Record<Kind, Look> = {
   lit: { title: 'Who is this?', icon: 'mdi:map-marker-question', ground: '#d92b1e', on: 'paper', how: 'A country lights up on the map. What is it called?', about: 'Name the lit country', award: 'Calls everybody by name' },
   find: { title: 'Where is it?', icon: 'mdi:crosshairs-gps', ground: '#14508c', on: 'paper', how: 'Move the map and tap the country. Right next door still gives you something.', about: 'Tap the country', award: 'Living compass' },
-  shape: { title: 'Out of shape', icon: 'mdi:shape-polygon-plus', ground: '#151a2e', on: 'paper', how: 'Only its form is left, and it arrives in a strange way. The sooner you know it, the more you get.', about: 'Shapes', award: 'Eye for an outline' },
+  shape: { title: 'Out of shape', icon: 'mdi:shape-polygon-plus', ground: '#151a2e', on: 'paper', how: 'Only its form is left, and it arrives in a strange way.', about: 'Shapes', award: 'Eye for an outline' },
   pieces: { title: 'In pieces', icon: 'mdi:view-grid', ground: '#f58220', on: 'ink', how: 'A flag opens piece by piece. The sooner you know whose it is, the more you get.', about: 'Flags in pieces', award: 'Needs only half a flag' },
   flags: { title: 'Pick the flag', icon: 'mdi:flag-variant', ground: '#ffcf21', on: 'ink', how: 'One country, a handful of flags. Which one is right?', about: 'Pick the flag', award: 'Flag collector' },
   capital: { title: 'Capital!', icon: 'mdi:city-variant', ground: '#4a1c9c', on: 'paper', how: 'Not always the biggest city. Careful.', about: 'Capitals', award: 'Head full of capitals' },
   drop: { title: 'Drop the pin', icon: 'mdi:map-marker-down', ground: '#0b6f78', on: 'paper', how: 'Put the city where it belongs. The closer, the more you get.', about: 'Put a capital on the map', award: 'Steady hand' },
   missing: { title: 'Blank spot', icon: 'mdi:puzzle', ground: '#8a4b25', on: 'paper', how: 'Somebody fell off the map. You only see the neighbours.', about: 'The missing neighbour', award: 'Knows the neighbours' },
   bigger: { title: 'Size matters', icon: 'mdi:arrow-expand-all', ground: '#4fc06a', on: 'ink', how: 'All drawn equally large, and that is not fair. Which one is really the biggest?', about: 'Which is the biggest', award: 'Measured the world' },
-  plan: { title: 'Street plan', icon: 'mdi:map-legend', ground: '#a5cdea', on: 'ink', how: 'A city from above: first the water, then the big roads, then the small ones. The sooner you know it, the more you get.', about: 'Cities by their streets', award: 'Finds the way home' },
+  plan: { title: 'Street plan', icon: 'mdi:map-legend', ground: '#a5cdea', on: 'ink', how: 'A city from above: first the water, then the big roads, then the small ones.', about: 'Cities by their streets', award: 'Finds the way home' },
   post: { title: 'Postcard', icon: 'mdi:postage-stamp', ground: '#ff9ccb', on: 'ink', how: 'You choose a country that somebody else has to find. They don’t? Then it is yours.', about: 'Postcards', award: 'Nasty postcards' },
   route: { title: 'The long way', icon: 'mdi:map-marker-path', ground: '#a9d13c', on: 'ink', how: 'Go from one country to the other, border by border. Take as few countries as you can.', about: 'A trip across borders', award: 'Born to travel' }
 }

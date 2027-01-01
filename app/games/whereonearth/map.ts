@@ -390,7 +390,7 @@ export class Atlas {
   private rings(seen: (readonly [Shape, number])[], u: number) {
     const { ctx, scene, cam } = this, r = clamp(cam.k * 0.55, 3.2, 10) * u
     for (const [shape, i] of seen) {
-      if (!this.small(shape) || (scene.only && !scene.only.includes(i))) continue
+      if (!this.small(shape) || (scene.only && !scene.only.includes(i)) || (scene.known && !scene.known[i])) continue
       const { x, y } = this.project(shape.lon, shape.lat), owner = scene.owned?.[i], known = scene.known?.[i]
       ctx.beginPath()
       ctx.arc(x, y, r, 0, 7)
@@ -460,8 +460,9 @@ export class Atlas {
     ctx.fillText(text, x, y + size * 0.04)
   }
   private label({ lon, lat, text, strong, of }: Label, u: number) {
-    const { ctx } = this, { x, y: middle } = this.project(lon, lat), size = (strong ? 24 : 15) * u, y = of !== undefined && this.world.shapes[of]!.size * this.cam.k < 90 * u ? middle + 44 * u : middle
+    const { ctx } = this, { x, y: middle } = this.project(lon, lat), size = (strong ? 24 : 15) * u
     ctx.font = strong ? `400 ${size}px "Dela Gothic One", sans-serif` : `700 ${size}px "Sofia Sans", sans-serif`
+    const wide = of === undefined ? 0 : this.world.shapes[of]!.size * this.cam.k, y = of !== undefined && wide < ctx.measureText(text).width * 1.25 ? middle + Math.max(38 * u, wide * 0.42 + size) : middle
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
@@ -504,6 +505,6 @@ export class Atlas {
       ctx.fillText(letter, 12.5, -26.5)
     }
     ctx.restore()
-    if (label && fall === 1) this.label({ lon, lat, text: label }, u * 1.1)
+    if (label && fall === 1) this.label({ ...this.place(x, y + 25 * u), text: label }, u * 1.2)
   }
 }

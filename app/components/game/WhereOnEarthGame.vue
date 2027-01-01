@@ -282,7 +282,8 @@ const scene = computed<Scene>(() => {
 const aim = computed<Aim>(() => {
   const its = picture.value, out = result.value, key = view.value?.serial ?? 0, here = trip.value?.stops.at(-1)?.at[0]
   if (!view.value) return { key: 'door' }
-  if (phase.value === 'lobby' || phase.value === 'final') return { key: phase.value, lon: phase.value === 'final' ? here : undefined }
+  if (phase.value === 'lobby') return { key: 'lobby' }
+  if (phase.value === 'final') return trip.value ? { key: 'final', near: trip.value.stops.map(({ shape }) => shape), air: 4 } : { key: 'final' }
   if (phase.value === 'choose') return card.value === undefined ? { key, lon: 12 } : { key: `${key}/${card.value}`, near: [mine.value!.hand![card.value]!.shape], air: 4 }
   if (phase.value === 'card') return { key, lon: here, large: tall.value }
   if (out?.cards) return { key, near: out.cards.map(({ shape }) => shape), with: pins.value.map(({ lon, lat }) => [lon, lat]), air: 3 }
@@ -313,7 +314,7 @@ const verdict = computed(() => {
 const headline = computed(() => {
   const out = result.value
   if (!out) return
-  if (kind.value === 'capital' || kind.value === 'drop') return { big: out.truth!, small: `The capital of ${out.name}` }
+  if (kind.value === 'capital' || kind.value === 'drop') return { big: out.truth!, small: out.name }
   if (kind.value === 'plan') return { big: out.truth!, small: out.name }
   if (kind.value === 'route') {
     const least = picture.value?.t === 'route' ? picture.value.least ?? 1 : 1
@@ -443,7 +444,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
         <p v-else class="small">Round {{ view.round + 1 }} of {{ view.rounds }}<b v-if="last">Counts double</b></p>
         <Icon :name="look.icon" class="sign" />
         <h2>{{ look.title }}</h2>
-        <p v-if="view.fresh" class="how">{{ look.how }}</p>
+        <p v-if="view.fresh" class="how">{{ look.how }}{{ shrinks(kind!) && !view.solo ? ' The sooner you know it, the more you get.' : '' }}</p>
       </div>
       <Button v-if="leading && view.solo" icon="mdi:arrow-right" @click="skip">Go</Button>
     </div>
@@ -480,7 +481,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
     </div>
 
     <!-- A round -->
-    <div v-else-if="look" class="round" :class="{ shared: tv, flat: kind === 'flags' && !result }">
+    <div v-else-if="look" class="round" :class="{ shared: tv, flat: kind === 'flags' && !result && !tv }">
       <header ref="head">
         <p class="tab" :data-on="look.on" :style="{ background: look.ground }">{{ look.title }}</p>
         <template v-if="trip">
@@ -548,7 +549,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
           <p v-if="mine?.sender !== undefined" class="sender"><i v-bind="chip(mine.sender)">{{ letters.get(mine.sender) }}</i> A postcard from {{ named(mine.sender) }}</p>
           <h2>{{ mine?.ask ?? view.ask }}</h2>
           <template v-if="input && me">
-            <div v-if="input.t === 'choice'" class="options" :class="{ flags: !!input.flags }">
+            <div v-if="input.t === 'choice'" class="options" :class="{ flags: !!input.flags, three: input.options.length === 3 }">
               <button v-for="(option, i) in input.options" :key="i" class="option" :disabled="!open || input.out?.includes(i)" :class="{ mine: mine?.pick === i, out: input.out?.includes(i) }" @click="choose(i)">
                 <template v-if="input.flags"><img :src="ownUrl(`/api/whereonearth/${input.flags[i]!.src}`)" :alt="option" width="160" height="120"><small>{{ input.flags[i]!.inks.join(', ') }}</small></template>
                 <b v-else>{{ option }}</b>
