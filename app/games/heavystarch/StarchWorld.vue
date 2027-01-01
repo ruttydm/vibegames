@@ -4,11 +4,18 @@ import { PART_WORDS } from './script'
 import { BROTHERS, INKS } from './room'
 
 /** The words over the shared picture. Read from three metres away: every size follows the height of the screen. */
-defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; still: boolean }>()
+const props = defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; still: boolean }>()
+/** At most two lines, broken near the middle */
+const lines = computed(() => {
+  const text = props.words.caption?.text ?? ''
+  if (text.length < 27) return [text]
+  const spaces = [...text.matchAll(/ /g)].map(m => m.index), cut = spaces.reduce((best, at) => Math.abs(at - text.length / 2) < Math.abs(best - text.length / 2) ? at : best, 0)
+  return [text.slice(0, cut), text.slice(cut + 1)]
+})
 </script>
 
 <template>
-  <div class="world" :class="{ big }">
+  <div class="world" :class="{ big, boss: words.pips }">
     <template v-if="big">
       <i v-if="words.skips" class="bar top" /><i v-if="words.skips" class="bar low" />
       <p v-if="words.aim && !words.title" class="aim">{{ words.aim.tv }}</p>
@@ -29,9 +36,9 @@ defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; 
       <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" /><circle class="left" cx="50" cy="50" r="43" pathLength="100" :stroke-dasharray="`${sign.left * 100} 100`" /></svg>
       <Icon :name="sign.icon" />
     </div>
-    <p v-if="words.caption && big && !words.bench" class="caption" :class="{ story: words.caption.story }">
+    <p v-if="words.caption && big && !words.bench && !words.shout" class="caption" :class="{ story: words.caption.story }">
       <b v-if="words.caption.name" :style="{ color: words.caption.ink }">{{ words.caption.name }}</b>
-      <span>{{ words.caption.text }}</span>
+      <span v-for="line in lines" :key="line">{{ line }}</span>
     </p>
   </div>
 </template>
@@ -56,6 +63,7 @@ defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; 
 }
 .bar.low {
   bottom: 0;
+  height: 15cqh;
 }
 .aim {
   position: absolute;
@@ -91,6 +99,11 @@ defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; 
   background: #ffc629;
   color: #17110c;
 }
+.boss .aim,
+.boss .pips {
+  left: 2.4cqh;
+  translate: 0;
+}
 .title {
   position: absolute;
   inset: 0;
@@ -118,11 +131,11 @@ defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; 
 }
 .shout {
   position: absolute;
-  top: 15cqh;
+  bottom: 5cqh;
   left: 50%;
   translate: -50%;
   width: max-content;
-  max-width: 92cqw;
+  max-width: 94cqw;
   padding: 0.16em 0.5em;
   background: var(--tone);
   color: #17110c;
@@ -131,9 +144,6 @@ defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; 
   font: 400 8cqh/1.08 var(--font-display);
   text-align: center;
   animation: slam 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-.world:has(.pips) .shout {
-  top: 21cqh;
 }
 .still {
   animation: none;
@@ -216,12 +226,23 @@ defineProps<{ words: Words; big: boolean; spots: (readonly [number, number])[]; 
   border-radius: 4px;
   font: 700 5.6cqh/1.15 var(--font-body);
   text-align: center;
-  text-wrap: balance;
-}
-.caption span {
-  max-width: 24ch;
+  white-space: nowrap;
 }
 .caption b {
   font: 400 5cqh/1.2 var(--font-display);
+}
+.story {
+  bottom: 1.2cqh;
+  align-content: center;
+  min-height: 12.6cqh;
+  background: none;
+}
+.story b {
+  position: absolute;
+  bottom: 100%;
+  margin-bottom: 1.2cqh;
+  padding: 0.05em 0.5em;
+  background: #0d0a08;
+  border-radius: 4px;
 }
 </style>

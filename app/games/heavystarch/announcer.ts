@@ -80,7 +80,7 @@ export class Announcer {
   }
   private bark(list: string, who: Speaker, chance = 1) {
     const now = performance.now()
-    if (now < this.barkNext || Math.random() > chance) return
+    if (now < this.barkNext || this.words.shout || Math.random() > chance) return
     const all = BARKS[list]!, [text, mood] = all[Math.floor(Math.random() * all.length)]!
     this.say([who, text, mood], false)
     this.barkOver = now + 2300

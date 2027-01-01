@@ -8,8 +8,13 @@ function play(name: string, pause: number, life: number, make: (out: Tone.InputN
   const engine = getAudioEngine(), out = engine.getMasterOutput(), at = Date.now()
   if (!out || !engine.isInitialized() || at - (last[name] ?? 0) < pause) return
   last[name] = at
-  const parts = make(out, Tone.now() + .01)
-  setTimeout(() => parts.forEach(part => part.dispose()), life)
+  // A browser that was busy for a moment may refuse a note. The game goes on.
+  try {
+    const parts = make(out, Tone.now() + .01)
+    setTimeout(() => parts.forEach(part => part.dispose()), life)
+  } catch {
+    last[name] = 0
+  }
 }
 type Wave = 'triangle' | 'square' | 'sawtooth' | 'sine'
 const tone = (out: Tone.InputNode, type: Wave, volume: number, { attack = .003, decay = .14, sustain = 0, release = .06 } = {}) => {
@@ -390,9 +395,11 @@ function band(t: Tune) {
     hat.volume.value = -27
     things = [bass, lead, box, kick, snare, hat, thin, iron, soft, warm, bus]
     const T = { bass: track(t.bass), lead: track(t.lead), box: track(t.box), kick: track(t.kick), snare: track(t.snare), hat: track(t.hat), iron: track(t.iron) }, step = 60 / t.bpm / 4
-    let i = 0
+    let i = 0, before = 0
     const at = (notes: string[]) => notes.length ? notes[i % notes.length]! : '.'
-    loop = new Tone.Loop((time) => {
+    loop = new Tone.Loop((now) => {
+      // After a stall two steps may share a moment, and a synth can't start twice at once.
+      const time = before = Math.max(now, before + .012)
       const b = at(T.bass), l = at(T.lead), c = at(T.box)
       if (b !== '.') bass.triggerAttackRelease(b, step * 1.7, time)
       if (l !== '.' && (!t.rest || Math.floor(i / T.lead.length) % t.rest)) lead.triggerAttackRelease(l, step * (t.leadLong ?? 1.6), time)

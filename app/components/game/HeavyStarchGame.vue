@@ -247,7 +247,7 @@ function loop(now: number) {
   }
   if (inside && !full) {
     const body = ahead.body(game, ms)
-    inside.draw(ms, game, { me: body, part: between })
+    inside.draw(ms, game, { me: body, part: between, beside: above.value === 'corner' })
     const next = prompt(game, team.value, body)
     if (next || badge.value) badge.value = next
     if (next) at.value = inside.spot(body.x, body.y + 3)
@@ -414,7 +414,7 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
   </div>
 
   <div v-else class="match" :class="{ blue: team }">
-    <canvas v-show="!tv && above !== 'full'" ref="house" role="img" :aria-label="`The inside of ${BROTHERS[team]}’s machine`" />
+    <canvas v-show="!tv" ref="house" :class="{ away: above === 'full' }" role="img" :aria-label="`The inside of ${BROTHERS[team]}’s machine`" />
     <div v-show="tv || !shared" class="land" :class="{ corner: !tv && above === 'corner', look: !tv && above === 'corner' && words?.look }">
       <canvas ref="land" role="img" aria-label="The two machines outside" />
       <StarchWorld v-if="words && phase !== 'over'" :words="words" :big="tv || above === 'full'" :spots="spots" :still="calm" />
@@ -563,13 +563,17 @@ kbd {
   font: 400 16px/1 var(--font-display);
 }
 .match {
-  --corner-wide: clamp(260px, 31vw, 620px);
+  --corner-wide: clamp(240px, 28vw, 620px);
   --corner-high: calc(var(--corner-wide) * 9 / 16);
   position: relative;
   height: 100%;
   overflow: hidden;
   background: #17110c;
   user-select: none;
+}
+/* Out of sight, but it keeps its size: a picture of nothing by nothing can't be drawn. */
+.away {
+  visibility: hidden;
 }
 canvas {
   display: block;

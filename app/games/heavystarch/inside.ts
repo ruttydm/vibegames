@@ -30,6 +30,8 @@ export interface InsideFrame {
   /** How far we are between two ticks */
   part: number
   mood?: Mood
+  /** The small picture of the world takes the outer top corner, so the machine moves over. */
+  beside?: boolean
 }
 
 /** What you see on your laptop: your half of the walker, cut open. */
@@ -56,6 +58,7 @@ export class Inside {
   private seals = new Map<StationId, Group>()
   private parts = new Map<Part, Group>()
   private beltRun = uniform(0)
+  private room = 0
   private wounds = new Map<number, { o: Group; kind: string; x: number; deck: number; seen: number }>()
   private scars: Group[] = []
   private items = new Map<number, { o: Group; x: number; y: number; px: number; py: number; spin: number; thing: Thing }>()
@@ -597,7 +600,7 @@ export class Inside {
     this.paint(ms, game, frame)
     this.stage.render(ms)
   }
-  paint(ms: number, game: HeavyStarch, { me, part, mood }: InsideFrame) {
+  paint(ms: number, game: HeavyStarch, { me, part, mood, beside = false }: InsideFrame) {
     const dt = Math.min(.05, ms / 1000), t = this.clock += dt, { side, team, puffs } = this, m = game.machines[team]!, c = game.core(team), p = game.pilots[team]!, giant = game.giant
     const X = (x: number) => side * (x - 8)
 
@@ -773,7 +776,7 @@ export class Inside {
     }
     this.portholes.level.value = .9 + this.bang * 1.4
     this.guide(game, me, dt)
-    this.look(dt, me, giant)
+    this.look(dt, me, giant, beside)
     puffs.update(dt, this.camera)
   }
   private fizz(at: Vector3, fuse: number, dt: number) {
@@ -810,13 +813,14 @@ export class Inside {
       }
     })
   }
-  private look(dt: number, me: Body, giant: boolean) {
+  private look(dt: number, me: Body, giant: boolean, beside: boolean) {
     const { camera, side } = this, aspect = camera.aspect, tan = Math.tan(camera.fov * Math.PI / 360)
     // Fit the height of three decks, or the width on a narrow screen
-    const high = Math.max(13.9, 20.2 / aspect), far = high / 2 / tan, wide = high * aspect
+    this.room = damp(this.room, beside ? 1 : 0, 4, dt)
+    const high = Math.max(13.9 + this.room, 20.2 / aspect), far = high / 2 / tan, wide = high * aspect
     // In the last fight the hatch sits right at the edge of the screen, so a shell flies out of it.
     this.edge = damp(this.edge, giant ? 1 : 0, 1.6, dt)
-    const middle = lerp(7.2, Math.max(HATCH_X - wide / 2, 4.2), this.edge) + (me.x - 8) * .035 * (1 - this.edge)
+    const middle = lerp(lerp(7.2, Math.max(HATCH_X + .9 - wide / 2, 4.2), this.room), Math.max(HATCH_X - wide / 2, 4.2), this.edge) + (me.x - 8) * .035 * (1 - this.edge)
     camera.position.set(damp(camera.position.x, side * (middle - 8), 5, dt || 1), 5.05 + 3.1 + (me.y - 3.6) * .05, far - this.punch * (this.calm ? 0 : 1.1))
     camera.lookAt(camera.position.x, 4.95, 0)
     this.stage.look.focus = far - .5

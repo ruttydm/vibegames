@@ -65,7 +65,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
   group.add(floor)
 
   const stone = strata('#b0603a'), towers: [BufferGeometry, Matrix4][] = []
-  for (const [x, z, r, h] of [[-120, -70, 34, 62], [-70, -118, 42, 88], [-15, -140, 30, 66], [34, -100, 17, 44], [70, -138, 46, 96], [122, -112, 20, 58], [150, -160, 40, 84], [205, -150, 34, 108], [255, -122, 18, 60], [292, -150, 42, 82], [345, -170, 30, 70], [400, -128, 34, 92], [455, -90, 30, 64],
+  for (const [x, z, r, h] of [[-120, -70, 34, 62], [-70, -118, 42, 88], [-15, -140, 30, 66], [34, -100, 17, 44], [70, -138, 46, 96], [122, -112, 20, 58], [150, -160, 40, 84], [181, -184, 13, 62], [224, -190, 10, 46], [262, -150, 24, 66], [296, -168, 26, 54], [345, -170, 30, 70], [400, -128, 34, 92], [455, -90, 30, 64],
     [-150, 20, 30, 70], [470, 20, 34, 76], [-60, 110, 40, 60], [60, 130, 44, 70], [190, 120, 46, 64], [330, 130, 44, 72], [18, -72, 6, 30], [110, -74, 7, 36], [268, -70, 6, 27]] as const) towers.push(mesa(x, z, r, h * (r > 10 ? .66 : .9), x * .13 + z))
   // An arch over the road
   const far = new Mesh(fuse(towers), stone)
@@ -83,7 +83,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
   // ------------------------------------------------------------ loose stones, brush and grass
   const pebbles: Matrix4[][] = [[], [], []]
   for (let i = 0; i < (lean ? 700 : 1500); i++) {
-    const x = roll(-90, 430), z = roll(-60, 34), near = abs(z) < 15, k = near ? roll(.08, .32) : roll(.1, 1) ** 2.4 * 3 + .15
+    const x = roll(-90, 430), z = roll(-60, 34), near = abs(z) < 15, k = near ? roll(.08, .32) : roll(.1, 1) ** 2.4 * (z > 0 ? .9 : 3) + .15
     if (ground(x, z) < -6) continue
     pebbles[i % 3]!.push(matrix([x, ground(x, z) + k * .15, z], [roll(0, 6), roll(0, 6), roll(0, 6)], [k * roll(.8, 1.4), k * roll(.5, .9), k]))
   }
@@ -214,8 +214,9 @@ export function canyon(scene: Scene, lean = false): Canyon {
   // Telegraph poles along the road. Two are missing, and you know where they went.
   const posts: V[] = []
   for (let i = 0; i < 24; i++) {
-    const x = -75 + i * 21, z = -13 - (x > 120 && x < 275 ? -30 : 0) * 1
-    const gone = i === 3 || i === 5
+    const x = -75 + i * 21, z = -13, gone = i === 3 || i === 5
+    // None at the crate: they would stand in front of it, or in the gorge.
+    if (abs(x - SPOTS.cliff) < 50 || abs(x - SPOTS.town) < 26) continue
     f.add(still, s.pole, rod(.24, gone ? 1.3 : 12, .19, 8), { at: [x, ground(x, z) + (gone ? .5 : 5.8), z], turn: [0, 0, gone ? .2 : 0] })
     if (gone) continue
     posts.push([x, ground(x, z) + 11, z])
@@ -224,7 +225,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
   }
   for (let i = 1; i < posts.length; i++) {
     const a = posts[i - 1]!, b = posts[i]!
-    if (abs(a[2] - b[2]) > 5) continue
+    if (b[0] - a[0] > 50) continue
     for (const dz of [-1.2, 1.2]) f.add(still, s.iron, pipe([[a[0], a[1] + .2, a[2] + dz], [(a[0] + b[0]) / 2, a[1] - 1.1, a[2] + dz], [b[0], b[1] + .2, b[2] + dz]], .03, 4, 12))
   }
 
@@ -251,7 +252,7 @@ export function canyon(scene: Scene, lean = false): Canyon {
   crate.add(lidOfCrate)
   for (let i = 0; i < 6; i++) f.add(lidOfCrate, s.plankX, box(5.7, .2, .52, .04), { at: [0, .05, .25 + i * .54] })
   for (const x of [-2.5, 2.5]) f.add(lidOfCrate, s.brass, box(.34, .14, 3.3, .04), { at: [x, .18, 1.55] })
-  f.add(crate, s.brass, lathe([[0, 0], [.5, .05], [.5, .2], [0, .25]], 20), { at: [0, 4.2, 1.72], turn: [PI / 2, 0, 0] }).add(crate, s.iron, box(.9, 1, .4, .12), { at: [0, 3.5, 1.86] })
+  f.add(crate, s.brass, lathe([[0, 0], [.5, .05], [.5, .2], [0, .25]], 20), { at: [0, 5.05, 1.72], turn: [PI / 2, 0, 0] }).add(crate, s.iron, box(.9, 1, .4, .12), { at: [0, 4.5, 1.86] })
   const stamp = sign(['YUKON', 'do not open. I mean it.'], { wide: 760, high: 260, tone: '#3a1c10', font: '900 100px "Dela Gothic One", Impact, sans-serif', tilt: -.03 })
   stamp.scale.setScalar(1.35)
   stamp.position.set(0, 2.15, 1.68)

@@ -1,4 +1,4 @@
-import { Group, MathUtils, Mesh, PerspectiveCamera, PointLight, Quaternion, Scene, Vector3 } from 'three/webgpu'
+import { Group, MathUtils, Mesh, PerspectiveCamera, PointLight, Scene, Vector3 } from 'three/webgpu'
 import { Scraps, Shocks, Sparks } from '../spud/fx'
 import { Potato, dice, type Mood } from '../spud/potato'
 import { createStage, type Look, type Stage, type Tier } from '../spud/stage'
@@ -42,6 +42,8 @@ export class Outside {
   private lights = [new PointLight('#fff', 0, 26, 1.7), new PointLight('#fff', 0, 30, 1.7)]
   private blaze = [0, 0]
   private bench = new Group()
+  /** The shell an open drawer asks for hangs in front of it, big enough to read from the couch. */
+  private asks = new Map<string, { o: Group; k: number }>()
   private benchParts = new Map<Part, Group>()
   private chain = new Group()
   private mood: [Mood, Mood] = ['smug', 'angry']
@@ -266,7 +268,7 @@ export class Outside {
     if (wood) this.scraps.throw(0, wood, p, { go: [0, 9, 5], spread: 8 })
     if (bolts) this.scraps.throw(1, bolts, p, { go: [0, 8, 4], spread: 9, size: 1.3 })
     this.shocks.ring(p, 11 * power, { life: .42, tone, turn: this.camera.quaternion })
-    this.blaze[1] = 900 * power
+    this.blaze[1] = 420 * power
     this.lights[1]!.position.copy(at).add(new Vector3(0, 1, 3))
     this.lights[1]!.color.set(tone)
   }
@@ -446,8 +448,8 @@ export class Outside {
   private onto(team: number, kind: number): Eye {
     const w = this.walkers[team]!, a = this.actors[team]!.getWorldPosition(new Vector3()), turn = w.rotation.y, side = team ? 1 : -1, front = new Vector3(Math.sin(turn), 0, Math.cos(turn)), right = new Vector3(front.z, 0, -front.x)
     if (kind === 1) return { at: w.position.clone().addScaledVector(front, 16).addScaledVector(right, -side * 3.5).setY(6.4), to: w.position.clone().addScaledVector(right, side * .5).setY(13.6), fov: 38, blur: .9 }
-    if (kind === 2) return { at: a.clone().addScaledVector(front, 11).addScaledVector(right, side * 4.5).add(new Vector3(0, 2.3, 0)), to: a.clone().add(new Vector3(0, 1, 0)).addScaledVector(right, side * 1.2), fov: 27, blur: 1.2 }
-    return { at: a.clone().addScaledVector(front, 8.2).addScaledVector(right, -side * 1.7).add(new Vector3(0, 1.7, 0)), to: a.clone().add(new Vector3(0, 1.45, 0)).addScaledVector(right, -side * .9), fov: 30, blur: 1.3 }
+    if (kind === 2) return { at: a.clone().addScaledVector(front, 11).addScaledVector(right, side * 4.5).add(new Vector3(0, 2.3, 0)), to: a.clone().add(new Vector3(0, 1, 0)).addScaledVector(right, side * 1.2), fov: 36, blur: 1.2 }
+    return { at: a.clone().addScaledVector(front, 8.2).addScaledVector(right, -side * 1.7).add(new Vector3(0, 1.7, 0)), to: a.clone().add(new Vector3(0, 1.45, 0)).addScaledVector(right, -side * .9), fov: 38, blur: 1.3 }
   }
   private wide(cx: number, t: number): Eye {
     return { at: new Vector3(cx + Math.sin(t * .13) * 3, 6.5, 48), to: new Vector3(cx, 9.6, 0), fov: 30 }
@@ -457,10 +459,12 @@ export class Outside {
     const v = (x: number, y: number, z: number) => new Vector3(cx + x, y, z), eye = (at: Vector3, to: Vector3, fov = 30, blur?: number): Eye => ({ at, to, fov, blur })
     const bossFace = (close = 1): Eye => {
       const b = this.boss.position, f = new Vector3(Math.sin(this.boss.rotation.y), 0, Math.cos(this.boss.rotation.y))
+      // With the walker in front of it there is less room, so the camera comes closer with a wider lens.
+      if (game.giant) return eye(b.clone().addScaledVector(f, 21 * close).add(new Vector3(-8, 19, 0)), b.clone().add(new Vector3(0, 30, 0)), 50, .8)
       return eye(b.clone().addScaledVector(f, 34 * close).add(new Vector3(-5, 15, 0)), b.clone().add(new Vector3(0, 31.5, 0)), 32, .8)
     }
     if (id === 'prologue') {
-      if (i < 1) return { key: 'p0', eye: eye(v(lerp(-16, -9, t / 5), lerp(2.2, 4, t / 5), lerp(30, 23, t / 5)), v(0, lerp(4, 10, smoothstep(t, 0, 4)), 0), 34) }
+      if (i < 1) return { key: 'p0', eye: eye(v(lerp(-16, -9, t / 5), lerp(2.2, 4, t / 5), lerp(30, 23, t / 5)), v(0, lerp(4, 11, smoothstep(t, 0, 4)), 0), 40) }
       if (i === 1) return { key: 'p1', eye: eye(v(lerp(5, 2, k), 11.5, 17), v(0, 12.5, 0), 34, .9) }
       if (i === 4) return { key: 'p4', eye: eye(v(0, 9, 30 + k * 6), v(0, 9.5, 0), 34) }
       if (i === 5) return { key: 'p5', eye: eye(v(0, lerp(3, 6.5, k), lerp(42, 50, k)), v(0, 9.5, 0), 30) }
@@ -478,10 +482,11 @@ export class Outside {
     if (id === 'epilogue') {
       if (i < 1) return { key: 'e0', eye: eye(v(lerp(-24, -17, clamp(t / 6, 0, 1)), 9, 32), v(3, 14, -26), 38) }
       if (who === 'garnet' || i === 1) {
+        // The giant stands right in front of the cab: further off than this and the camera is inside it.
         const at = this.boss.garnet.getWorldPosition(new Vector3()), f = this.boss.garnet.getWorldDirection(new Vector3())
-        return { key: 'e' + (i === 1 ? 'cab' : 'garnet' + i % 2), eye: eye(at.clone().addScaledVector(f, i === 1 ? 24 : i % 2 ? 9 : 12).add(new Vector3(i % 2 ? 2 : -3, 2, 0)), at.clone().add(new Vector3(0, 1.3, 0)), 30, 1.1) }
+        return { key: 'e' + (i === 1 ? 'cab' : 'garnet' + i % 2), eye: eye(at.clone().addScaledVector(f, i === 1 ? lerp(10, 8, k) : 9).add(new Vector3(i % 2 ? 2 : -2.4, i === 1 ? 3.4 : 2, 0)), at.clone().add(new Vector3(0, 1.3, 0)), i === 1 ? 42 : 30, 1.1) }
       }
-      if (who === 'grandpa') return { key: 'e9', eye: eye(v(lerp(-14, 14, (i - 8 + k) / 2), 8, -27), v(0, 12, 0), 36) }
+      if (who === 'grandpa') return { key: 'e9', eye: eye(v(lerp(-19, -7, (i - 8 + k) / 2), 8, -27), v(0, 12, 0), 36) }
     }
     if (id === 'duel2_intro' && i < 1) return { key: 'd2', eye: eye(v(lerp(-9, -3, clamp(t / 4, 0, 1)), 4.5, 15), v(0, 4.4, -5.5), 32, .8) }
     if (id.startsWith('duel2_') && id !== 'duel2_intro') {
@@ -506,6 +511,8 @@ export class Outside {
       const s = this.story(game, cx)
       key = game.scene + s.key
       eye = s.eye
+      // The words sit in the lower bar, so the faces sit a little higher.
+      eye.to.y -= Math.tan(eye.fov * Math.PI / 360) * eye.at.distanceTo(eye.to) * .07
       pace = 7
     } else if (game.phase === 'pick') {
       key = 'pick' + cx
@@ -528,7 +535,7 @@ export class Outside {
       } else if (s.kind === MASH && s.to <= 1) eye.to.y += Math.sin(clamp(s.t / s.flight, 0, 1) * Math.PI) * 2.4
     }
     if (game.phase === 'duel' && game.duelling === 2) eye.at.y += 4.5
-    if (key !== this.cutOn && (game.phase === 'scene' || this.cutOn.includes('_') || this.cutOn.startsWith('prologue') || Math.abs(this.eye.at.x - eye.at.x) > 60 || key.startsWith('pick') || this.cutOn.startsWith('pick') || this.cutOn.startsWith('clamp') || this.cutOn.startsWith('epilogue'))) this.eye = { ...eye, at: eye.at.clone(), to: eye.to.clone() }
+    if (key !== this.cutOn && (!this.cutOn || game.phase === 'scene' || this.cutOn.includes('_') || this.cutOn.startsWith('prologue') || Math.abs(this.eye.at.x - eye.at.x) > 60 || key.startsWith('pick') || this.cutOn.startsWith('pick') || this.cutOn.startsWith('clamp') || this.cutOn.startsWith('epilogue'))) this.eye = { ...eye, at: eye.at.clone(), to: eye.to.clone() }
     this.cutOn = key
     const e = this.eye, near = 1 - Math.exp(-pace * dt)
     e.at.lerp(eye.at, near)
@@ -633,9 +640,7 @@ export class Outside {
     // The clamp: two halves of a grin meet.
     const shut = phase === 'scene' && game.scene === 'clamp' && game.t / 30 > 2.9 ? 1 : 0
     if (shut && !this.joined) {
-      const at = new Vector3(cx, 11, -1)
       for (const y of [6, 11, 16]) this.sparks.burst({ at: [cx, y, 0], go: [0, 5, -9], spread: 20, count: 420, size: .24, life: 1.8, tone: y === 11 ? '#fff0c0' : ORANGE })
-      this.shocks.ring([at.x, at.y, at.z], 15, { life: .55, turn: new Quaternion() })
       this.shocks.ring([cx, .4, 0], 26, { life: .9 })
       this.scraps.throw(0, 16, [cx, 10, -1], { go: [0, 8, -7], spread: 9 })
       this.scraps.throw(2, 7, [cx, 10, -1], { go: [0, 9, -7], spread: 9, size: 1.5 })
@@ -705,6 +710,27 @@ export class Outside {
       ship.pose(dt, { hull: fighting ? game.carrier / CARRIER_HULL : 1, wind: own ? { kind: own.kind as Shell, k: 1 - own.wind / own.windFor } : undefined })
       if (gone || (fighting && game.carrier < 5)) if (this.dice() < dt * 24) this.puffs.puff({ at: [ship.position.x + this.dice(-5, 5), ship.position.y, ship.position.z], go: [0, 2, 0], spread: 1, count: 1, size: [1, 4.4], life: [.9, 2], tone: '#3e3632', hot: '#ffa040', glow: gone ? 4 : 0, alpha: .7 })
     }
+    for (const d of phase === 'boss' ? game.drawers : []) {
+      const key = `${d.side}${d.deck}${d.kind}`
+      if (!this.asks.has(key)) {
+        const o = thing(d.kind)
+        this.scene.add(o)
+        this.asks.set(key, { o, k: 0 })
+      }
+    }
+    for (const [key, ask] of this.asks) {
+      const d = phase === 'boss' ? game.drawers.find(d => `${d.side}${d.deck}${d.kind}` === key) : undefined, hurry = d && d.open < 150 ? 1 + Math.sin(t * 16) * .12 : 1
+      ask.k = damp(ask.k, d ? 1 : 0, d ? 6 : 14, dt)
+      if (!d && ask.k < .03) {
+        this.scene.remove(ask.o)
+        this.asks.delete(key)
+        continue
+      }
+      const at = this.drawerSpot(Number(key[1]), Number(key[0]))
+      ask.o.position.set(at.x - 1.2, at.y + Math.sin(t * 2.4) * .25, at.z + 7)
+      ask.o.rotation.set(0, t * 1.6, 0)
+      ask.o.scale.setScalar(Math.max(.01, ask.k) * hurry * 3.9)
+    }
     for (const d of game.drones) {
       let it = this.drones.get(d.id)
       if (!it) {
@@ -759,7 +785,7 @@ export class Outside {
     this.sparks.update(this.stage.renderer, this.slow)
     this.lights.forEach((l, i) => {
       l.intensity = this.blaze[i]!
-      this.blaze[i] = damp(this.blaze[i]!, 0, 9, dt)
+      this.blaze[i] = damp(this.blaze[i]!, 0, 9, real)
     })
   }
   dispose() {
