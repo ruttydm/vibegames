@@ -1,5 +1,5 @@
-import { Color, DataTexture, LinearFilter, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RedFormat, RenderPipeline, WebGPURenderer, type DirectionalLight, type Object3D, type Scene, type Node } from 'three/webgpu'
-import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, texture, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
+import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RendererUtils, RenderPipeline, type RenderTarget, WebGPURenderer, type DirectionalLight, type Object3D, type Scene, type Node } from 'three/webgpu'
+import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js'
@@ -15,13 +15,6 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js'
 export type Tier = 'film' | 'high' | 'medium' | 'low'
 const TIERS: Tier[] = ['film', 'high', 'medium', 'low']
 
-/** One white dot in the same form as the contact shadows */
-function unshaded() {
-  const white = new DataTexture(new Uint8Array([255]), 1, 1, RedFormat)
-  white.magFilter = white.minFilter = LinearFilter
-  white.needsUpdate = true
-  return white
-}
 /** What a scene looks like through the lens. Change the numbers at any time; they are live. */
 export interface Look {
   exposure: number
@@ -79,11 +72,38 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
   }
   /** Everything after the scene itself: the passes and the grade. Scenes share it, so a cut costs nothing. */
-  interface Chain { pipeline: RenderPipeline; owned: { dispose?: () => void }[]; passes: { scene: Object3D; compileAsync: (renderer: WebGPURenderer) => Promise<void> }[]; contact?: { value: number } }
+  interface Chain { pipeline: RenderPipeline; owned: { dispose?: () => void }[]; passes: { scene: Object3D; compileAsync: (renderer: WebGPURenderer) => Promise<void> }[] }
   const chains = new Map<string, Chain>()
   let chain!: Chain
   /** The passes look through this one; before each frame it takes the place of the scene's own camera. */
   const lens = new PerspectiveCamera()
+
+  // The passes that draw the scene are the same for every tier and every scene. New ones would be new shaders for everything in view: a freeze of more than a second.
+  const main = pass(scene, lens), pre = pass(scene, lens)
+  pre.transparent = false
+  pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), 1), velocity }))
+  const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
+  const normal = sample(uv => unpackRGBToNormal(packed.sample(uv).rgb)), shade = ao(depth, normal as never, lens)
+  main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r)
+  {
+    // Every material asks for the contact shadows, and each time three.js would write their shader anew: once is enough.
+    const first = shade as unknown as { setup: (builder: unknown) => unknown }, write = first.setup.bind(shade)
+    let written: unknown
+    first.setup = builder => written ??= write(builder)
+  }
+  // On `low` there are none, but the materials keep asking: then the answer is a white picture, and the pass in front of it rests.
+  let blank = false
+  const darken = shade.updateBefore.bind(shade)
+  shade.updateBefore = (frame) => {
+    if (tier !== 'low') return darken(frame)
+    if (blank) return
+    blank = true
+    const state = RendererUtils.resetRendererState(renderer, {} as never)
+    renderer.setClearColor(0xffffff, 1)
+    renderer.setRenderTarget((shade as unknown as { _aoRenderTarget: RenderTarget })._aoRenderTarget)
+    renderer.clear()
+    RendererUtils.restoreRendererState(renderer, state)
+  }
 
   /** Picks the chain for this scene, and builds it when it is the first of its kind. */
   function build() {
@@ -104,37 +124,20 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   }
   function link(rays: DirectionalLight | undefined, soft: boolean): Chain {
     const pipeline = new RenderPipeline(renderer), owned: Chain['owned'] = [], passes: Chain['passes'] = []
-    let contact: Chain['contact']
     const camera = lens
     const keep = <T>(node: T) => {
       owned.push(node as { dispose?: () => void })
       return node
     }
     const fancy = tier === 'film' || tier === 'high'
-    const main = keep(pass(scene, camera))
     passes.push(main)
+    shade.resolutionScale = fancy ? 1 : .5
+    shade.useTemporalFiltering = fancy
+    blank = false
     let color: Node<'vec4'>
-    if (tier === 'low') {
-      // No contact shadows, but the materials keep asking for them: another question would be another shader for each, and a freeze of seconds on the very computers that need this.
-      main.contextNode = builtinAOContext(texture(keep(unshaded())).sample(screenUV).r)
-      color = main.getTextureNode() as unknown as Node<'vec4'>
-    }
+    if (tier === 'low') color = main.getTextureNode() as unknown as Node<'vec4'>
     else {
-      const pre = keep(pass(scene, camera))
       passes.push(pre)
-      pre.transparent = false
-      pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), 1), velocity }))
-      const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
-      const normal = sample(uv => unpackRGBToNormal(packed.sample(uv).rgb))
-      const shade = keep(ao(depth, normal as never, camera))
-      shade.resolutionScale = fancy ? 1 : .5
-      shade.useTemporalFiltering = fancy
-      // Every material asks for the shadows, and each time three.js would write their shader anew: once is enough.
-      const first = shade as unknown as { setup: (builder: unknown) => unknown }, write = first.setup.bind(shade)
-      let written: unknown
-      first.setup = builder => written ??= write(builder)
-      contact = shade.radius as { value: number }
-      main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r)
       const beauty = main.getTextureNode()
       color = beauty as unknown as Node<'vec4'>
       if (tier === 'film') {
@@ -175,14 +178,14 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     pipeline.outputColorTransform = false
     pipeline.outputNode = film(out as never, u.grain as never) as never
     pipeline.needsUpdate = true
-    return { pipeline, owned, passes, contact }
+    return { pipeline, owned, passes }
   }
 
   function apply() {
     renderer.toneMappingExposure = look.exposure
     for (const key of ['bloom', 'rays', 'blur', 'focus', 'depth', 'saturation', 'contrast', 'vignette', 'grain'] as const) u[key].value = look[key]
     for (const key of ['raysColor', 'shadows', 'lights'] as const) u[key].value.set(look[key])
-    if (chain.contact) chain.contact.value = look.contact
+    shade.radius.value = look.contact
   }
 
   // Resolution follows the frame time: first fewer pixels, then a lower tier.
@@ -212,7 +215,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   function judge(ms: number) {
     // The first frames compile shaders; a long frame is a tab that was away.
     if (fixed || ++frames < 90 || ms > 200) return
-    slow = ms > 21 ? slow + 1 : Math.max(0, slow - 2)
+    slow = ms > 21 ? slow + 1 : Math.max(0, slow - 1)
     quick = ms < 17.5 ? quick + 1 : 0
     if (slow > 45) {
       slow = 0
@@ -260,8 +263,18 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     lens.updateMatrixWorld()
     for (const pass of chain.passes) pass.scene = scene
   }
+  /** The sun's shadows are redrawn every second frame: nobody sees the difference, and it is a third of the work. */
+  let turn = 0, lit = sun
+  function shadows() {
+    if (sun !== lit) turn = 0
+    lit = sun
+    if (!sun?.castShadow) return
+    sun.shadow.autoUpdate = tier === 'film'
+    if (turn++ % 2 === 0) sun.shadow.needsUpdate = true
+  }
   function draw() {
     aim()
+    shadows()
     chain.pipeline.render()
   }
 
@@ -306,6 +319,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     },
     dispose() {
       drop()
+      for (const node of [main, pre, shade]) node.dispose()
       renderer.dispose()
     }
   }
