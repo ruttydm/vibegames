@@ -3,12 +3,13 @@ import { PUBLIC, rollCall, WAIT, type BattleGame, type BattleSetup, type Beat, t
 import { asteroids } from '../../app/games/asteroids/room'
 import { liquidwar } from '../../app/games/liquidwar/room'
 import { mudcrowns } from '../../app/games/mudcrowns/room'
+import { overthetop } from '../../app/games/overthetop/room'
 import { snake } from '../../app/games/snake/room'
 import { waterloo } from '../../app/games/waterloo/room'
 
-const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns } as unknown as Record<string, BattleGame>
+const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop } as unknown as Record<string, BattleGame>
 /** The public battle takes turns between these. */
-const ROTATION = ['liquidwar', 'snake', 'mudcrowns', 'waterloo']
+const ROTATION = ['liquidwar', 'snake', 'mudcrowns', 'overthetop', 'waterloo']
 
 // The server only deals out what every player wants. Every browser runs the same battle from them.
 interface Seat { id: number; name: string; team: number; key: string; away: boolean }

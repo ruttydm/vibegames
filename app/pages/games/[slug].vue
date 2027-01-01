@@ -20,8 +20,8 @@ const primary = computed(() => {
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
 /** These take turns as the public battle. */
-const battles = ['snake', 'liquidwar', 'mudcrowns', 'waterloo']
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', poker: 'CARD-7Q2B', waterloo: 'WAT-7Q2B' }
+const battles = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo']
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', poker: 'CARD-7Q2B', waterloo: 'WAT-7Q2B' }
 /** You can add a TV to an open room of these. */
 const tvs = [...battles, 'asteroids']
 
@@ -104,6 +104,7 @@ useHead({
     <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" @exit="leave" />
     <LazyNotMyMessGame v-else-if="slug === 'notmymess'" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" @exit="leave" />
+    <LazyOverTheTopGame v-else-if="slug === 'overthetop'" @exit="leave" />
     <LazyPivotGame v-else-if="slug === 'pivot'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
   </PlayStage>

@@ -136,7 +136,7 @@ let usePlayerName = () => ''
 function target({ game, room }: NightView) {
   const path = room && roomPath(room)
   if (!path || !tv.value) return path
-  return ['snake', 'liquidwar', 'waterloo', 'mudcrowns', 'asteroids'].includes(game!) ? path + '&tv=1' : undefined
+  return ['snake', 'liquidwar', 'waterloo', 'mudcrowns', 'overthetop', 'asteroids'].includes(game!) ? path + '&tv=1' : undefined
 }
 async function follow() {
   const now = night.value
