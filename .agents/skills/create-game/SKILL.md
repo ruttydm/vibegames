@@ -1,4 +1,9 @@
-# Create Game Skill
+---
+name: create-game
+description: Add a new game to VibeGames, from the catalog entry and the engine to the label art, rooms, public matches, sound and stars. Use when building a new game in this repository or wiring an existing one into the site.
+---
+
+# Create a game
 
 Complete guide for adding a new game to VibeGames.
 
@@ -384,13 +389,25 @@ teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
 
 ## Multiplayer
 
-Two ways, both with an example in the repository:
+Three ways, each with examples in the repository:
 
 1. **In step** (Snake, Liquid War): the server sends a seed and everybody's orders, and every browser runs the same battle.
    Use whole numbers and a seeded random in the engine. Describe the game in `app/games/[slug]/room.ts` (`BattleGame`), add it
-   to `GAMES` in `server/routes/battle.ts` (for public matches, see "A public game needs" in CLAUDE.md), and use `useBattle()` with `BattleLobby` and
+   to `GAMES` in `server/routes/battle.ts` (for public matches, see "A public game needs" in AGENTS.md), and use `useBattle()` with `BattleLobby` and
    `BattleNotes` in the component. Rooms, rejoining and the computer taking over then work by themselves.
-2. **Reported positions** (Lunar): each browser runs its own player and tells the others where it is. See `server/routes/moonroom.ts`.
+2. **The server runs it** (Matchstick Poker, Escargo!, Gut Feeling): for a game with secrets, or with turns and questions. Call
+   `defineTable()` from `server/utils/table.ts` in a route of its own, and `useTable()` in the component. `view` is what everybody may
+   see, `mine` is for one player only.
+3. **Reported positions** (Lunar): each browser runs its own player and tells the others where it is. See `server/routes/moonroom.ts`.
+
+A game with rooms also needs:
+
+- [ ] Its code shape in `app/utils/rooms.ts` and its slug in `playsFromUrl()` in `app/composables/useStage.ts`
+- [ ] A place on the Play together page and in `README.md`
+- [ ] Game night: `<NightNext big />` on its result, and `ticket(code)` instead of its own code (see "Game night" in AGENTS.md)
+- [ ] A TV that gives no secrets away, when it has one
+- [ ] Public matches, when it has computer players and is fun with strangers: a line in `PUBLIC_GAMES`
+- [ ] A test in `tests/` of the rules, and its room in `tests/smoke.mjs`
 
 ---
 
