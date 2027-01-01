@@ -22,6 +22,20 @@ test('each listed game has a thumbnail and a playable category', async () => {
   expect(catalog.getNightGames().map(game => game.slug)).toEqual(catalog.getMultiplayerGames().map(game => game.slug))
 })
 
+test('a browser can read every label: each tag that opens also closes', async () => {
+  for (const { slug } of useGames().getAllGames()) {
+    for (const name of ['thumbnail', 'hero']) {
+      const file = Bun.file(`public/games/${slug}/${name}.svg`), open: string[] = []
+      if (!await file.exists()) continue
+      for (const [, end, tag, alone] of (await file.text()).matchAll(/<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g)) {
+        if (end) expect([slug, name, open.pop()]).toEqual([slug, name, tag])
+        else if (!alone) open.push(tag!)
+      }
+      expect([slug, name, ...open]).toEqual([slug, name])
+    }
+  }
+})
+
 test('every kind of room code opens its own game', () => {
   expect(roomPath('rock-7q2b')).toBe('/games/asteroids?join=ROCK-7Q2B')
   expect(roomPath(' snak-7q2b ')).toBe('/games/snake?join=SNAK-7Q2B')

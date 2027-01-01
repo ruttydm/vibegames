@@ -483,7 +483,7 @@ ${one('sheep', 20, 158, 3.1)}${one('sheep', 96, 164, 3.3)}${one('sheep', 288, 16
   mkdirSync(`${out}/whatgoesaround`, { recursive: true })
   save('whatgoesaround', 'A yellow planet looks over its shoulder at the rock it threw, which comes back round the sun', `
 <path fill="${G}" d="M0 0h320v180H0z"/>
-<g data-hero><path fill="${G}" d="M-700-20H1V200H-700z"/><g fill="${LINE}">${far.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.200"/>`).join('')}</g></g>
+<g data-hero fill="${LINE}"><path fill="${G}" d="M-700-20H1V200H-700z"/>${far.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.200"/>`).join('')}</g>
 <g fill="${LINE}">${dust.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.200"/>`).join('')}</g>
 <g fill="none" stroke="${LINE}" stroke-width="2.500"><ellipse cx="104" cy="92" rx="66" ry="62"/><circle cx="104" cy="92" r="128"/></g>
 <path d="M214 62C196 4 92-6 52 40C18 80 30 150 88 162C128 170 160 160 178 142" fill="none" stroke="${SUN}" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 11.500"/>
