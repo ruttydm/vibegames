@@ -1,4 +1,4 @@
-import { BLUE, BLUE2, GREEN2, INK, IRON, IRON2, LEAF, LEATHER, LEATHER2, ORANGE, ORANGE2, PAPER, PINK, RED, RED2, SKY, STEEL, STEEL2, STRAW, STRAW2, SUN, SUN2, VIOLET, VIOLET2, WOOD, WOOD2, GREEN, OLIVE, OLIVE2, bar, box, dot, eye, flat, line, oval, put, shape, speckle, star, times, tube, type Picture } from './ink'
+import { BLUE, BLUE2, GREEN2, INK, IRON, IRON2, LEAF, LEATHER2, ORANGE, ORANGE2, PAPER, PINK, RED, RED2, SKY, STEEL, STEEL2, STRAW, SUN, SUN2, VIOLET, VIOLET2, WOOD, WOOD2, GREEN, OLIVE, OLIVE2, bar, box, dot, eye, flat, line, oval, put, shape, speckle, star, times, tube, type Picture } from './ink'
 
 const pine = (x: number, y: number, size: number) => put(`translate(${x} ${y}) scale(${size})`, flat('M-5 0V-14H5V0Z', '#241a2c') + flat('M0-96L22-58H14L30-32H20L36-8H-36L-20-32H-30L-14-58H-22Z', '#132a33') + flat('M0-96L22-58H14L30-32H20L36-8H8L4-40Z', '#0e2028'))
 const grave = (x: number, y: number, size: number) => put(`translate(${x} ${y}) scale(${size})`, flat('M-62 18Q-50 0 0 0T62 18Q50 36 0 36T-62 18Z', '#3b2418') + flat('M-48 18Q-36 7 0 7T48 18Q36 30 0 30T-48 18Z', '#1b1018')
