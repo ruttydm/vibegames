@@ -394,6 +394,14 @@ Two ways, both with an example in the repository:
 
 ---
 
+## Finds
+
+Boxes after a game hold finds that belong in a picture (`app/finds/`). Add the slug to the `games` of the picture where it fits. When none
+fits, add it to `TABLE` in `tests/finds.test.ts`: its boxes then come from the picture somebody has on the table. Don't draw a new picture
+for it without asking; a picture is twelve drawings.
+
+---
+
 ## Audio Integration
 
 ### Step 1: Add useAudio composable
