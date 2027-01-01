@@ -474,6 +474,41 @@ ${one('sun', 52, 72, 1.5)}${one('sun', 262, 66, 1.5)}
 ${one('sheep', 20, 158, 3.1)}${one('sheep', 96, 164, 3.3)}${one('sheep', 288, 164, 3.3, { f: true })}${one('penguin', 190, 170, 4.3, { hat: true })}`, 720)
 }
 
+// What Goes Around: a planet watches its own rock come back round the sun.
+{
+  const G = '#5c1a3c', FIRE = '#f58220', LINE = '#8d3a63', SKY = '#a5cdea'
+  const rays = Array.from({ length: 14 }, (_, i) => `<path d="M-6-45L0-62L6-45Z" transform="rotate(${f(i * 360 / 14)})"/>`).join('')
+  const dust = [[20, 30], [64, 14], [120, 26], [176, 12], [300, 24], [306, 112], [26, 150], [136, 166], [290, 168], [14, 88]]
+  const far = [[-40, 40], [-92, 120], [-150, 22], [-210, 90], [-260, 150], [-330, 40]]
+  mkdirSync(`${out}/whatgoesaround`, { recursive: true })
+  save('whatgoesaround', 'A yellow planet looks over its shoulder at the rock it threw, which comes back round the sun', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g data-hero><path fill="${G}" d="M-700-20H1V200H-700z"/><g fill="${LINE}">${far.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.200"/>`).join('')}</g></g>
+<g fill="${LINE}">${dust.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.200"/>`).join('')}</g>
+<g fill="none" stroke="${LINE}" stroke-width="2.500"><ellipse cx="104" cy="92" rx="66" ry="62"/><circle cx="104" cy="92" r="128"/></g>
+<path d="M214 62C196 4 92-6 52 40C18 80 30 150 88 162C128 170 160 160 178 142" fill="none" stroke="${SUN}" stroke-width="5" stroke-linecap="round" stroke-dasharray=".1 11.500"/>
+<g transform="translate(104 92)" fill="${FIRE}"><circle r="38"/>${rays}</g>
+<g transform="translate(44 62)"><circle r="12" fill="${SKY}"/><path d="M-9-7Q0-2 9-8M-11 3Q0 8 11 2" stroke="${INK}" stroke-opacity=".3" stroke-width="3.500" fill="none"/></g>
+<g transform="translate(244 96)">
+<g transform="rotate(-24)" fill="${PAPER}"><path d="M-10-50V-66L0-76L10-66V-50Z"/></g>
+<g transform="rotate(14)" fill="${PAPER}"><path d="M-15-50V-62H15V-50ZM-5-60V-80H11V-73H4V-60Z"/></g>
+<g transform="rotate(52)" fill="${PAPER}"><path d="M-9-50V-66A9 8 0 0 1 9-66V-50Z"/></g>
+<circle r="54" fill="${INK}" cy="5"/><circle r="54" fill="${SUN}"/>
+<path d="M12-52.600A54 54 0 0 1 12 52.600A66 66 0 0 0 12-52.600Z" fill="#e0a800"/>
+<g fill="#e0a800"><ellipse cx="2" cy="-34" rx="17" ry="6"/><ellipse cx="20" cy="36" rx="14" ry="5"/></g>
+<circle cx="-26" cy="-6" r="14" fill="${PAPER}"/><circle cx="6" cy="-4" r="14" fill="${PAPER}"/>
+<circle cx="-33" cy="-1" r="6.500" fill="${INK}"/><circle cx="-1" cy="1" r="6.500" fill="${INK}"/>
+<path d="M-42-25Q-30-31-19-26M-4-25Q7-31 19-22" fill="none" stroke="${INK}" stroke-width="4.500" stroke-linecap="round"/>
+<ellipse cx="-12" cy="26" rx="8" ry="10" fill="${INK}"/>
+</g>
+<g transform="translate(176 138) rotate(-12)">
+<path d="M-20-6L-8-20L12-17L22-1L13 17L-10 18Z" fill="${INK}" transform="translate(0 4)"/>
+<path d="M-20-6L-8-20L12-17L22-1L13 17L-10 18Z" fill="${RED}"/>
+<path d="M-7-12l11 5M15-11l-8 5" stroke="${INK}" stroke-width="3.500" stroke-linecap="round"/>
+<circle cx="0" cy="-1" r="3.400" fill="${PAPER}"/><circle cx="11" cy="-1" r="3.400" fill="${PAPER}"/><path d="M0 10Q6 5 12 9" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+</g>`, 620)
+}
+
 // Tread Lightly: the Landlady comes up in her curlers, and a tinker with too many pots pretends not to be there.
 {
   const G = '#f3d9a0', D = '#dcb878', F = '#5a3a66', FL = '#75507f', N = '#ff8fc0', C = '#7fd8be', K = '#c8622a', T = '#0f7f8a'

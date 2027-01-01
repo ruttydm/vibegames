@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'heavystarch']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -114,6 +114,43 @@ async function throwJunk() {
   }
 }
 const street = throwJunk()
+
+// What Goes Around: a plan is a secret, and the server checks every trip by itself.
+async function orbits() {
+  const ann = await simulationPeer('/orbit'), bo = await simulationPeer('/orbit')
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (test(message)) return message
+    }
+  }
+  try {
+    ann.send({ create: true, name: 'Ann' })
+    const { view: { code } } = await ann.read()
+    assert.match(code, /^ORB-[A-Z0-9]{4}$/)
+    bo.send({ join: code, name: 'Bo' })
+    await until(ann, ({ view }) => view.people.length === 2)
+    ann.send({ start: true, serial: 0 })
+    const { view, mine, you } = await until(ann, ({ view }) => view.phase === 'play')
+    const { view: { serial } } = await until(bo, ({ view }) => view.phase === 'play')
+    const { key, places } = view.worlds.find(({ who }) => who === you)
+    assert.equal(places.filter(Boolean).length, 3)
+    // A trip that nobody can pay, and a yard that belongs to somebody else
+    const other = view.worlds.find(({ who }) => who !== you && who !== null).key
+    ann.send({ send: { from: key, crew: { raider: 1, lander: 1, tug: 0 }, to: { world: other }, leave: 1.5, arrive: 7, end: 'brake' }, serial })
+    ann.send({ make: 'raider', world: other, serial })
+    ann.send({ build: 'mine', world: key, spot: 3, serial })
+    const built = await until(ann, ({ view }) => view.worlds.find(world => world.key === key).places[3])
+    assert.ok(built.mine.metal < mine.metal)
+    assert.ok(Object.values(built.mine.fleets).every(({ next, course }) => !next && !course))
+    const seen = await until(bo, ({ view }) => view.worlds.find(world => world.key === key).places[3])
+    assert.ok(Object.keys(seen.mine.fleets).every(id => seen.view.fleets.find(fleet => fleet.id === Number(id)).who !== you))
+    console.log('What Goes Around builds a mine, refuses a trip without fuel and keeps plans secret.')
+  } finally {
+    for (const peer of [ann, bo]) peer.close()
+  }
+}
+const system = orbits()
 
 // A game night: one code, a vote, a game on the TV, and everybody back for the next one.
 async function gameNight() {
@@ -794,3 +831,4 @@ try {
 await evening
 await alone
 await street
+await system
