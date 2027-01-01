@@ -1,6 +1,8 @@
 import type { Peer } from 'crossws'
 import { validBrush, type Brush } from '../../app/games/evosim/engine'
 import { validDNA, type DNA } from '../../app/games/evosim/genome'
+import { freeCode } from '../utils/roomCode'
+import { defineRooms } from '../utils/rooms'
 
 interface Room {
   screen?: Peer

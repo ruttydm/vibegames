@@ -67,7 +67,7 @@ export class Database {
     if (!url) return
     try {
       this.sql = postgres(url, {
-        max: 1, idle_timeout: 30, connect_timeout: Math.ceil(patience / 1000), prepare: false, onnotice: () => {},
+        max: 1, idle_timeout: 5, connect_timeout: Math.ceil(patience / 1000), prepare: false, onnotice: () => {},
         connection: { application_name: 'vibegames', search_path: schema, statement_timeout: patience, lock_timeout: patience }
       })
     } catch {
@@ -81,7 +81,7 @@ export class Database {
     clearTimeout(this.timer)
     if (!sql || this.ended) return
     try {
-      await this.inTime(this.migrate(sql))
+      await this.inTime(this.patient(() => this.migrate(sql)))
       if (!this.open) this.say('open')
       this.open = true
     } catch (error) {
@@ -95,7 +95,7 @@ export class Database {
     if (!sql || !this.open || this.busy >= 20) return
     this.busy++
     try {
-      return await this.inTime(Promise.resolve(work(sql)))
+      return await this.inTime(this.patient(() => work(sql)))
     } catch (error) {
       // Something about this one question (bad data, a broken rule) says nothing about the database: nobody else may notice.
       if (/^2[23]/.test(String((error as { code?: unknown }).code))) this.say('dropped one: ' + (error as { code: string }).code)
@@ -121,6 +121,20 @@ export class Database {
         await sql`insert into migrations (name) values (${name})`
       }
     })
+  }
+  /**
+   * Three copies of the site share two connections (DEPLOYMENT.md), so each gives its own back after a few seconds. When
+   * both are taken, wait for one. That answer comes before any work has begun, so asking again does nothing twice.
+   */
+  private async patient<T>(work: () => PromiseLike<T>) {
+    for (const end = Date.now() + this.patience; ;) {
+      try {
+        return await work()
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== '53300' || Date.now() > end) throw error
+        await new Promise(resolve => setTimeout(resolve, 150 + Math.random() * 200))
+      }
+    }
   }
   private async inTime<T>(work: Promise<T>) {
     let timer: ReturnType<typeof setTimeout> | undefined

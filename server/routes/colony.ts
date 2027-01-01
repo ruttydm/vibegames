@@ -1,5 +1,7 @@
 import type { Peer } from 'crossws'
 import { valid, type Command } from '../../app/games/antcolony/engine'
+import { freeCode } from '../utils/roomCode'
+import { defineRooms } from '../utils/rooms'
 
 // A room has one ordered stream of commands and simulation ticks. Clients
 // need neither a per-ant stream nor a connection to a particular host player.

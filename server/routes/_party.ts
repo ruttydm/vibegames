@@ -1,6 +1,8 @@
 import type { Peer } from 'crossws'
 import { reactions, type Command, type Update } from '../../app/games/party/protocol'
 import { Party } from '../utils/partyManager'
+import { freeCode, fourLetters } from '../utils/roomCode'
+import { defineRooms } from '../utils/rooms'
 
 interface Seat {
   id: string

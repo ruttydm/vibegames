@@ -53,7 +53,7 @@ With a built instance running, use `node tests/smoke.mjs <base-url>` to check th
 - Snake, Asteroids fleets, Deep Furrow, Heavy Starch, Liquid War, Mud & Crowns, Over the Top, Tread Lightly and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. Public matches (`server/utils/matches.ts`) keep coming in several games at once; `/api/matches` lists them. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
 - Party players use the controller route under `/party/[room]/play`. The host display coordinates prompts and timers. The server tracks players, rounds and scores. If the host leaves, another device takes over in the lobby.
 - Star ratings (`server/utils/ratings.ts`) go to PostgreSQL when `DATABASE_URL` is set. The server makes its own table. Without a database everything else works and the stars don't show. `bun run ratings` prints the ranking.
-- Room state lives in one server process. Restarting it clears active rooms. Use one instance and a proxy that forwards WebSocket upgrades. All devices need access to the same origin.
+- Room state lives in one server process. Restarting it clears active rooms. Use one instance, or several behind a router that keeps each room in its own (`DEPLOYMENT.md`), and a proxy that forwards WebSocket upgrades. All devices need access to the same origin.
 
 ## Licences
 

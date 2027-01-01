@@ -2,13 +2,14 @@ import type { Hooks, Peer } from 'crossws'
 
 /** Whoever said nothing for this long doesn't hold up a release: a TV that was left on, or a tab somebody forgot. */
 const QUIET = 30 * 60000
+/** Who is here, and until when they count */
 const heard = new Map<string, number>()
 
-/** Somebody is playing in this copy. */
-export const stir = (who: string) => void heard.set(who, Date.now())
+/** Somebody is playing in this copy. An agent says it with each call, and its war is on disk anyway, so it counts for less long. */
+export const stir = (who: string, quiet = QUIET) => void heard.set(who, Date.now() + quiet)
 /** How many people are playing here. A release only takes the place of a copy where nobody is. */
 export function playing(now = Date.now()) {
-  for (const [who, at] of heard) if (now - at > QUIET) heard.delete(who)
+  for (const [who, until] of heard) if (now > until) heard.delete(who)
   return heard.size
 }
 

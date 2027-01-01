@@ -22,8 +22,10 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - Look at what you changed in a browser, at a laptop's and a phone's size, upright and sideways
 - Add what the next agent must know about a game to its line below, in the same pull request. A new game or a new way to play also goes
   in `README.md`
-- Merging doesn't release. `DEPLOYMENT.md` says how a release works. It stops the games that are being played, so one session, the
-  Game Orchestrator, merges, releases and checks the real site: hand it your green pull request, with what to check live
+- Merging releases, whoever does it: what is on `main` with a green check goes live by itself within minutes, next to the version that
+  people are playing, so no game stops (`DEPLOYMENT.md`). Merge only what may go live. The commit status `live` shows when yours is there.
+  The session called Game Orchestrator merges for the other sessions and checks the real site: hand it your green pull request, with what to check live
+- Versions run next to each other. A migration or a changed answer of `/api/` must leave the version before it working
 
 ## Project Structure
 
@@ -36,6 +38,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/components/party/shared/`, `app/composables/usePartyGame.ts`, `server/utils/partyManager.ts`, `server/routes/_party.ts` - Midnight Fever, the party game: the TV is `/party`, a phone `/party/XXXX/play`
 - `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, usePlayer, useAudio, useMatches, useBigScreen)
 - `app/composables/useGameRoom.ts` - Socket and invite link for a game with its own room route
+- `app/utils/copies.ts`, `app/composables/useCopies.ts`, `server/utils/rooms.ts` - Several copies of the site run at once, and a game stays in its own. Open every socket with `socketUrl()` and make it with `defineRooms()`, take new codes from `roomCode()` or `freeCode()`, and use `ownUrl()` for an address that remembers something about a game
 - `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
 - `server/utils/night.ts`, `server/routes/_night.ts`, `app/composables/useNight.ts` - Game night: the rules, the sockets and this screen's side; `/night/CODE` is the phone's page, `/tv` the TV's
 - `server/utils/ratings.ts`, `app/composables/useRatings.ts`, `app/utils/ratings.ts` - Star ratings in PostgreSQL; `scripts/ratings.mjs` makes the ranking (`bun run ratings`)

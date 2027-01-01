@@ -15,6 +15,7 @@ import type { Match } from '../utils/matches'
 import { guestName, publicName } from '../utils/names'
 import { matches } from '../utils/publicGames'
 import { roomCode } from '../utils/roomCode'
+import { defineRooms } from '../utils/rooms'
 
 export const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly, heavystarch, deepfurrow } as unknown as Record<string, BattleGame>
 

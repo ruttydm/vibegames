@@ -84,7 +84,7 @@ export function usePlays() {
       ...place && of && { place, of }, ...score !== undefined && { score: Math.round(score) }
     }
   }
-  const post = (deed: string, body: object) => $fetch<{ id?: string; gone?: 'here' | 'elsewhere'; settled?: Settled }>(`/api/play/${deed}`, { method: 'POST', keepalive: true, retry: 0, body })
+  const post = (deed: string, body: object) => $fetch<{ id?: string; gone?: 'here' | 'elsewhere'; settled?: Settled }>(ownUrl(`/api/play/${deed}`), { method: 'POST', keepalive: true, retry: 0, body })
 
   async function open(play: Current) {
     if (!account.value) return

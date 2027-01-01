@@ -1,5 +1,6 @@
 import type { Peer } from 'crossws'
 import { isBody, isReport, isShot, PILOTS, type FromMoon } from '../../app/games/lunar/room'
+import { defineRooms } from '../utils/rooms'
 
 // Every pilot flies their own lander and tells the others where it is; the server passes it on.
 interface Pilot { id: number; name: string; said: number; shot: number }
