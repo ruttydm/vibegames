@@ -1,5 +1,5 @@
 import { think } from './generals'
-import { BARRAGE, BLAST, CALL_UP, CHRISTMAS, COVER, CURTAIN, DIG_COST, DIG_TIME, DUGOUTS, FIELDGUN, GAP, GASSING, GROUNDS, HEAVY, HELMETS, HORSE, IDEAS, KINDS, LONG, MASKS, MINE, MINE_TIME, MINING, MONTH, MOST, MUD, PAY, PAY_MONTH, PAY_PLACE, PIN, PLANES, POWERS, PURSE, QUEUE, RATE, RIFLES, ROOM, SAPPERS, SLOTS, spot, THIN, TIRED, TIRED_RATE, TRUCE, VILLAGE, WATER, WHIPPET, WILL, WILL_LOST, WILL_MAN, WILL_TOOK, WILL_TRUCE, WIRE, WIRE_COST, WOOD, type Ground } from './rules'
+import { BARRAGE, BLAST, CALL_UP, CHRISTMAS, COVER, CURTAIN, DIG_COST, DIG_TIME, DUGOUTS, FIELDGUN, GAP, GASSING, GROUNDS, HEAVY, HELMETS, HORSE, IDEAS, KINDS, LONG, LORRIES, MASKS, MINE, MINE_TIME, MINING, MONTH, MOST, MUD, PAY, PAY_MONTH, PAY_PLACE, PIN, PLANES, POWERS, PURSE, QUEUE, RATE, RIFLES, ROOM, SAPPERS, SLOTS, spot, THIN, TRUCE, VILLAGE, WATER, WHIPPET, WILL, WILL_LOST, WILL_MAN, WILL_TOOK, WILL_TRUCE, WIRE, WIRE_COST, WOOD, type Ground } from './rules'
 
 /** What a squad is doing: on its way to its trench, in it, going for theirs, or running back. */
 export const MARCHING = 0, HOLDING = 1, CHARGING = 2, RUNNING = 3
@@ -100,8 +100,6 @@ export class War {
   tick = 0
   /** The side that won, or -1 */
   won = -1
-  /** How it ended: their headquarters fell, or they had enough */
-  end: 'broken' | 'enough' = 'broken'
   readonly ground: Ground
   readonly high: number[]
   readonly kind: number[]
@@ -344,7 +342,7 @@ export class War {
     player.queue.shift()
     this.muster(team, first.kind, spot(this.home(player.side)))
   }
-  /** What goes on at home: inventing, and getting tired of it. */
+  /** What goes on at home: inventing, and sending men when the line gets thin. */
   private atHome(side: number) {
     const army = this.armies[side]!
     if (army.idea >= 0 && --army.left <= 0) {
@@ -360,11 +358,9 @@ export class War {
       const crew = this.players.flatMap((p, i) => p.side === side ? [i] : []), squads = (team: number) => own.filter(s => s.owner === team).length
       this.muster(crew.reduce((a, b) => squads(b) < squads(a) ? b : a), RIFLES, spot(this.home(side)))
     }
-    const late = this.tick / MONTH - TIRED
-    // Whoever holds less ground tires sooner.
-    if (late > 0) army.will -= TIRED_RATE * late * (this.held(side) < this.held(1 - side) ? 1.3 : 1)
   }
-  held = (side: number) => Math.abs(this.front(side) - this.home(side))
+  /** How much of the whole front this side holds, from 0 to 1. All of it wins the war, and nothing else does. */
+  holds = (side: number) => this.trenches[this.home(side)]!.side === side ? (Math.abs(this.front(side) - this.home(side)) + 1) / SLOTS : 0
 
   /** Everybody who isn't charging gets a place, the front trench first. */
   private assign() {
@@ -374,7 +370,7 @@ export class War {
       own.sort((a, b) => (b.x - a.x) * way || a.id - b.id)
       let slot = this.front(side)
       // A trench that was just taken is on its own until it faces the other way. That is the moment to hit back.
-      const fresh = this.trenches[slot]!.turned < 50 ? slot : -1, rear = fresh < 0 ? slot : Math.max(0, this.behind(side, slot))
+      const fresh = this.trenches[slot]!.turned < 50 && !this.knows(side, LORRIES) ? slot : -1, rear = fresh < 0 ? slot : Math.max(0, this.behind(side, slot))
       const room = new Map<number, number>(), seats = new Map<number, number>()
       for (const s of own) {
         const waits = KINDS[s.kind]!.machine || s.kind === HORSE
@@ -548,7 +544,7 @@ export class War {
       if (Math.abs(gap) <= speed + 1) {
         s.x = to
         s.task = HOLDING
-      } else s.x += Math.sign(gap) * speed * (s.task === RUNNING ? 1.25 : 1)
+      } else s.x += Math.sign(gap) * speed * (s.task === RUNNING ? 1.25 : this.knows(s.side, LORRIES) && !kind.machine ? 1.8 : 1)
       return
     }
     // Over the top.
@@ -590,7 +586,7 @@ export class War {
 
   private take(s: Squad, slot: number) {
     const trench = this.trenches[slot]!, side = s.side, army = this.armies[side]!, other = this.armies[1 - side]!
-    if (slot === this.home(1 - side)) return this.finish(side, 'broken')
+    if (slot === this.home(1 - side)) return this.finish(side)
     Object.assign(trench, { side, work: 0, turned: 0, wire: 0, whole: Math.max(25, trench.whole - 15) })
     // Whatever they were still digging in front of it is ours to fill in.
     for (let i = 0; i < SLOTS; i++) if (this.trenches[i]?.side === 1 - side && (i - slot) * this.way(side) < 0) this.trenches[i] = null
@@ -696,16 +692,18 @@ export class War {
   }
   private judge(side: number) {
     const army = this.armies[side]!
-    if (army.will < 30 && army.will + 0.2 >= 30 && !this.warned[side]) {
+    if (army.will < 50 && !this.warned[side]) {
       this.warned[side] = true
       this.news.push({ type: 'shaky', side })
     }
-    if (army.will <= 0 && this.won < 0) this.finish(this.armies[1 - side]!.will > army.will ? 1 - side : side, 'enough')
+    army.will = Math.max(0, army.will)
   }
   private readonly warned = [false, false]
-  private finish(side: number, how: 'broken' | 'enough') {
+  private finish(side: number) {
+    const all = this.home(1 - side)
+    this.trenches[all]!.side = side
+    this.story.push([all, all])
     this.won = side
-    this.end = how
     this.news.push({ type: 'peace' })
   }
 }

@@ -1,8 +1,8 @@
 import { CHARGING, DIG, FIRE, HOLDING, INVENT, LEAVE, STRING, TRAIN, WHISTLE, type Player, type War } from './engine'
-import { ANTITANK, BARRAGE, CHRISTMAS, CREEPING, CURTAIN, DUGOUTS, FAST, FIELDGUN, GAS, GASSING, GUNNERS, HEAVY, HELMETS, HORSE, IDEAS, KINDS, MACHINE_GUN, MASKS, MINE, MINING, PLANES, POWERS, RAID, RATE, RIFLES, SAPPERS, STORM, STORMING, TANK, TANKS, TUNNELS, WHIPPET, WIRE, WIRE_COST } from './rules'
+import { ANTITANK, BARRAGE, CHRISTMAS, CREEPING, CURTAIN, DUGOUTS, FAST, FIELDGUN, GAS, GASSING, GUNNERS, HEAVY, HELMETS, HORSE, IDEAS, KINDS, LORRIES, MACHINE_GUN, MASKS, MINE, MINING, PLANES, POWERS, RAID, RATE, RIFLES, SAPPERS, STORM, STORMING, TANK, TANKS, TUNNELS, WHIPPET, WIRE, WIRE_COST } from './rules'
 
 /** What the computer wants to invent first. */
-const WANTED = [MACHINE_GUN, WIRE, TANKS, MINING, MASKS, HEAVY, CREEPING, FAST, DUGOUTS, STORMING, GAS, HELMETS, ANTITANK, TUNNELS, PLANES]
+const WANTED = [MACHINE_GUN, WIRE, TANKS, MINING, MASKS, HEAVY, CREEPING, FAST, LORRIES, DUGOUTS, STORMING, GAS, HELMETS, ANTITANK, TUNNELS, PLANES]
 
 /** How strong those are who can go now, and how strong the trench they go for. */
 export function odds(war: War, side: number) {
@@ -100,8 +100,8 @@ function attack(war: War, team: number, player: Player) {
   // Straight back at a trench that was just lost, before they turn it around.
   if (tick - army.lost < 22 * RATE && war.trenches[goal]!.turned < 90 && ours > theirs * (skill ? 0.6 : 1.1)) return void war.lead(team, [WHISTLE])
   if (!skill) {
-    if (ours > 14 && war.rnd() < 0.02) {
-      if (war.rnd() < 0.4 && can(BARRAGE)) fire(BARRAGE)
+    if (ours > 14 && war.rnd() < (war.knows(side, LORRIES) ? 0.15 : war.knows(side, FAST) ? 0.06 : 0.02)) {
+      if (war.rnd() < (war.knows(side, LORRIES) ? 0.8 : 0.4) && can(BARRAGE)) fire(BARRAGE)
       war.lead(team, [WHISTLE])
     }
     if (can(BARRAGE) && player.money > 200 && war.rnd() < 0.03) fire(BARRAGE)
@@ -120,7 +120,7 @@ function attack(war: War, team: number, player: Player) {
   // Nobody much in the way: no need to wait for the guns.
   if (ours > theirs * 1.5 && ours > 12) return void war.lead(team, [WHISTLE])
   // Now and then headquarters orders a big push, whatever the odds.
-  const push = war.rnd() < (skill > 1 ? 0.012 : 0.025) && ours > (skill > 1 ? theirs * 0.6 : 17), armour = war.squads.filter(s => s.side === side && KINDS[s.kind]!.machine && s.task === HOLDING).length, nerve = armour > 1 ? 0.65 : skill > 1 ? 1.15 : 1
+  const push = war.rnd() < (skill > 1 ? 0.016 : 0.025) && ours > (skill > 1 ? theirs * 0.6 : 17), armour = war.squads.filter(s => s.side === side && KINDS[s.kind]!.machine && s.task === HOLDING).length, nerve = armour > 1 ? 0.65 : skill > 1 ? 1.15 : 1
   if (can(CURTAIN) && ours > theirs * Math.min(0.8, nerve)) return void fire(CURTAIN)
   if (can(BARRAGE) && (push || (ours > theirs * nerve && !can(CURTAIN)))) {
     fire(BARRAGE)

@@ -50,7 +50,7 @@ function read() {
   const spade = slot >= 0 ? slot : suggest(w, side), canDig = spade >= 0 && w.canDig(side, spade), wireAt = trench?.side === side ? slot : front
   const aim = slot >= 0 && (slot - front) * way > 0 && trench?.side === 1 - side ? slot : goal
   return {
-    wills: [side, 1 - side].map(s => Math.max(0, w.armies[s]!.will / WILL)),
+    ground: [side, 1 - side].map(s => w.holds(s)), hearts: [side, 1 - side].map(s => Math.round(w.armies[s]!.will / WILL * 100)),
     date: monthName(w.month()), money, pay: w.pay(side) / w.crew(side), wind: w.wind * way, truce: w.truce > 0,
     squads: w.count(me), share: w.share(side), men: Math.ceil(ready.reduce((sum, s) => sum + (KINDS[s.kind]!.machine ? 0 : s.men), 0)), tanks: ready.filter(s => KINDS[s.kind]!.machine).length, ready: ready.length,
     troops: KINDS.map((kind, id) => ({ id, ...kind, can: w.canTrain(side, id), queued: player.queue.filter(q => q.kind === id).length, done: player.queue[0]?.kind === id ? 1 - player.queue[0].left / kind.time : 0 })).filter(k => k.can),
@@ -234,7 +234,7 @@ function heard(item: News, now: number) {
     } else telegram(`${tv ? `${ARMIES[item.side]} has something new` : 'They have something new'}: ${name.toLowerCase()}.`)
   } else if (item.type === 'digging' && !ours && !tv) telegram('There is digging under our front trench. Send sappers to find it, or fall back before it blows.')
   else if (item.type === 'found') telegram(ours ? 'Our sappers found their tunnel.' : 'They found our tunnel.')
-  else if (item.type === 'shaky') telegram(tv ? `${ARMIES[item.side]} is losing heart.` : ours ? 'People at home have had enough, and the men know it.' : 'Their men have had enough. Now is the time to push.')
+  else if (item.type === 'shaky') telegram(tv ? `${ARMIES[item.side]} is losing heart.` : ours ? 'Your men are losing heart and shoot badly. Taking a trench helps.' : 'Their men are losing heart. Now is the time to push.')
   else if (item.type === 'dug' && ours) playSfx('overthetop.spade')
 }
 /** Rifles and machine guns: a sound when somebody near the middle of it shoots. */
@@ -273,19 +273,19 @@ function coach(w: War) {
 /** The end: who, when, and how little the line moved for years. */
 function decide() {
   if (!war || phase.value === 'over') return
-  const { won, end, armies, story } = war, ours = won === mySide.value, months = war.month(), years = Math.floor(months / 12), rest = months % 12
+  const { won, armies, story } = war, ours = won === mySide.value, months = war.month(), years = Math.floor(months / 12), rest = months % 12
   phase.value = 'over'
   thinking.value = false
   wire.value = ''
   stopSong()
   if (online.value) done()
   playSfx(ours || tv ? 'overthetop.victory' : 'overthetop.defeat')
-  const loser = tv ? `The ${ARMIES[1 - won]} army` : ours ? 'Their army' : 'Your army', middle = (month: number) => (story[Math.min(month, story.length - 1)]![0] + story[Math.min(month, story.length - 1)]![1]) / 2
+  const winner = tv ? ARMIES[won] : ours ? 'You' : 'They', middle = (month: number) => (story[Math.min(month, story.length - 1)]![0] + story[Math.min(month, story.length - 1)]![1]) / 2
   const long = [years && `${years} ${years === 1 ? 'year' : 'years'}`, rest && `${rest} ${rest === 1 ? 'month' : 'months'}`].filter(Boolean).join(' and '), crept = Math.round(Math.abs(middle(28) - middle(5)))
   const flip = !tv && mySide.value === 1, x = (i: number) => i / Math.max(1, story.length - 1) * 300, y = (slot: number) => (flip ? SLOTS - 1 - slot : slot) / (SLOTS - 1) * 100
   outcome.value = {
-    title: tv ? `${ARMIES[won]} wins` : ours ? 'The line broke. You won.' : end === 'enough' ? 'Your people had enough' : 'They broke through',
-    text: `${loser} ${end === 'broken' ? 'lost its headquarters' : 'laid down its arms'} in ${monthName(months)}, after ${long}.${months > 30 ? ` In all of 1915 and 1916 the front moved ${crept ? `${crept} ${crept === 1 ? 'trench' : 'trenches'}` : 'nowhere'}.` : ''}`,
+    title: tv ? `${ARMIES[won]} wins` : ours ? 'All of it is yours' : 'They took all of it',
+    text: `${winner} took the last trench in ${monthName(months)}, after ${long || 'a few weeks'}.${months > 30 ? ` In all of 1915 and 1916 the front moved ${crept ? `${crept} ${crept === 1 ? 'trench' : 'trenches'}` : 'nowhere'}.` : ''}`,
     // The land between the two front trenches, month by month.
     line: `M${story.map(([a], i) => `${x(i).toFixed(1)} ${y(a).toFixed(1)}`).join('L')}L${story.map(([, b], i) => `${x(i).toFixed(1)} ${y(b).toFixed(1)}`).reverse().join('L')}Z`,
     held: `M0 0L${story.map(([a, b], i) => `${x(i).toFixed(1)} ${y(flip ? b : a).toFixed(1)}`).join('L')}L300 0Z`,
@@ -479,10 +479,10 @@ const windIcon = (wind: number) => wind > 0 ? 'mdi:arrow-right-bold' : wind < 0 
     <div class="den">
       <section class="plans" aria-label="War settings">
         <h2 v-if="away">Getting you back into your war…</h2>
-        <BattleLobby v-else-if="room" :room="room" slug="overthetop" title="Over the Top" :left="left" :inks="room.people.map((_, i) => ink(i))" rule="The side whose line breaks loses. Computer generals fill the empty places." />
+        <BattleLobby v-else-if="room" :room="room" slug="overthetop" title="Over the Top" :left="left" :inks="room.people.map((_, i) => ink(i))" rule="Take all the ground to win. There is no clock. Computer generals fill the empty places." />
         <template v-else>
           <h2>Over by Christmas?</h2>
-          <p class="tip">Dig to the middle, then hold on. Running at machine guns costs you a company every time. Shells, tunnels and gas win you a trench, and mostly you lose it again. Tanks come in 1916, and then the line slowly gives way.</p>
+          <p class="tip">Dig to the middle, then hold on. Running at machine guns costs you a company every time. Shells, tunnels and gas win you a trench, and mostly you lose it again. Tanks come in 1916, and then the line slowly gives way. Whoever takes all the ground wins.</p>
         </template>
         <template v-if="!open && !away">
           <fieldset :disabled="!hosting">
@@ -515,7 +515,7 @@ const windIcon = (wind: number) => wind > 0 ? 'mdi:arrow-right-bold' : wind < 0 
           <p v-if="room?.running" role="status">A war is on. You’re in the next one.</p>
           <p v-else-if="room && !hosting" role="status">The host picks the ground and starts.</p>
           <p v-else-if="total < 2" role="status">You need an opponent. Add a computer general or wait for a friend.</p>
-          <p v-else class="tip">A war takes 10 to 12 minutes.</p>
+          <p v-else class="tip">There is no clock: a war ends when one side holds everything. Most take 10 to 15 minutes.</p>
         </template>
         <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
       </section>
@@ -548,7 +548,8 @@ const windIcon = (wind: number) => wind > 0 ? 'mdi:arrow-right-bold' : wind < 0 
     <div class="hud">
       <p v-for="(side, i) in [mySide, 1 - mySide]" :key="side" class="army" :class="{ theirs: i }">
         <span>{{ tv ? ARMIES[side] : i ? 'Them' : 'You' }}</span>
-        <span class="will" role="img" :title="i && !tv ? 'How much their people still believe in it' : 'How much people at home still believe in it. Every man lost costs some.'" :aria-label="`${ARMIES[side]} will to fight ${Math.round((desk?.wills[i] ?? 1) * 100)}%`"><i :style="{ width: (desk?.wills[i] ?? 1) * 100 + '%', background: COATS[side]![0] }" /></span>
+        <span class="heart" title="Heart: men and trenches lost take it away. Without it an army fights badly."><Icon name="mdi:heart" />{{ desk?.hearts[i] ?? 100 }}<span class="sr-only">% heart</span></span>
+        <span class="will" role="img" title="Ground held. All of it wins the war." :aria-label="`${ARMIES[side]} holds ${Math.round((desk?.ground[i] ?? 0) * 100)}% of the ground`"><i :style="{ width: (desk?.ground[i] ?? 0) * 100 + '%', background: COATS[side]![0] }" /><b>{{ Math.round((desk?.ground[i] ?? 0) * 100) }}%</b></span>
       </p>
       <p class="date">{{ desk?.date.slice(0, 3) }}<span>{{ desk?.date.slice(3, -5) }}</span> {{ desk?.date.slice(-4) }}</p>
       <p v-if="!tv" class="purse" :title="`Supplies, and ${desk?.pay.toFixed(1)} more every second`"><Icon name="mdi:package-variant-closed" /> <b>{{ desk?.money ?? PURSE }}</b> <span>+{{ desk?.pay.toFixed(0) }}</span><span class="sr-only"> supplies</span></p>
@@ -820,8 +821,9 @@ button {
 .will {
   display: flex;
   flex: 1;
+  position: relative;
   min-width: 40px;
-  height: 14px;
+  height: 22px;
   overflow: hidden;
   background: var(--color-stage-panel);
   border-radius: 2px;
@@ -831,6 +833,22 @@ button {
 }
 .will i {
   transition: width 0.3s;
+}
+.will b {
+  position: absolute;
+  inset: 0 8px;
+  font: 700 16px/22px var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.theirs .will b {
+  text-align: right;
+}
+.heart {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--color-stage-dim);
+  font-variant-numeric: tabular-nums;
 }
 .date {
   order: 1;

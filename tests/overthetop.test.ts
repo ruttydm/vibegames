@@ -30,7 +30,7 @@ const SEEDS = Array.from({ length: 24 }, (_, i) => i * 7919 + 13)
 /** A whole war between computers; what it says about each half year. */
 function fight(ground: string, seed: number, skill: number, teams = 2) {
   const war = new War(ground, teams, 0, seed, false, skill), attacks: Record<number, number> = {}
-  while (war.won < 0 && war.tick < MONTH * 96) {
+  while (war.won < 0 && war.tick < MONTH * 160) {
     war.step()
     const year = 1914 + Math.floor((war.month() + 7) / 12)
     for (const { type } of war.news.splice(0)) if (type === 'whistle') attacks[year] = (attacks[year] ?? 0) + 1
@@ -76,14 +76,13 @@ test('both halves of every battlefield are the same', () => {
 })
 
 test('the front freezes for years although they keep attacking, and breaks once there are tanks', () => {
-  let stuck = 0, late = 0, attacks = 0, broken = 0, first = 0
+  let stuck = 0, late = 0, attacks = 0, first = 0
   const wars = SEEDS.slice(0, 12).flatMap(seed => ['meadow', 'bog'].map(ground => fight(ground, seed, 2)))
   for (const { war, moved, attacks: by } of wars) {
     expect(war.won).toBeGreaterThanOrEqual(0)
     stuck += moved(12, 26)
     late += moved(38, 52)
     attacks += (by[1915] ?? 0) + (by[1916] ?? 0)
-    broken += Number(war.end === 'broken')
     first += Number(war.won === 0)
     // The war is never over by Christmas, and never before the tanks.
     expect(war.month()).toBeGreaterThan(24)
@@ -92,10 +91,26 @@ test('the front freezes for years although they keep attacking, and breaks once 
   expect(attacks / n).toBeGreaterThan(2)
   expect(stuck / n).toBeLessThan(1)
   expect(late / n).toBeGreaterThan(stuck / n * 2)
-  expect(broken / n).toBeGreaterThan(0.6)
   expect(first).toBeGreaterThan(4)
   expect(first).toBeLessThan(20)
 }, 30000)
+
+test('only all of the ground wins: every war gets there, at every level', () => {
+  for (const [skill, teams] of [[0, 2], [1, 2], [2, 2], [1, 4]] as const) for (const ground of ['ridge', 'river']) for (const seed of SEEDS.slice(12, 15)) {
+    const { war } = fight(ground, seed, skill, teams)
+    expect(war.won).toBeGreaterThanOrEqual(0)
+    expect(war.holds(war.won)).toBe(1)
+    expect(war.holds(1 - war.won)).toBe(0)
+  }
+}, 30000)
+
+test('neither time nor losing heart ends a war', () => {
+  const war = quiet(3)
+  for (const army of war.armies) army.will = 0
+  run(war, MONTH * 150)
+  expect(war.won).toBe(-1)
+  expect(war.holds(0)).toBe(war.holds(1))
+})
 
 test('men who run at machine guns do not get there; with shells on the trench and a tank some do', () => {
   const attack = (help: boolean) => {
