@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { BUILD, CHARGING, DIG, FIRE, HOLDING, INVENT, LEAVE, RAZE, sides, STRING, TRAIN, War, WHISTLE, type Order, type Squad } from '../app/games/overthetop/engine'
 import { GENERALS, overthetop, validOrder, validSetup } from '../app/games/overthetop/room'
-import { ALL_ARMS, BARRACKS, BARRAGE, BOMBS, CHRISTMAS, CONCRETE, CURTAIN, DEEPEST, DUGOUTS, FACTORY, FAST, FIELDGUN, GASSING, GROUNDS, GUN_PARK, GUNNERS, IDEAS, KINDS, LABORATORY, LANDSHIP, MASKS, MINE, MINE_TIME, MINING, MONTH, MOST, places, POWERS, QUEUE, RIFLES, SAPPERS, SHELLING, SITES, spot, STATION, STEP_TIME, TANK, TANKS, TRUCE, TUNNELS, WINTER, WIDEST, WIRE, WORKS } from '../app/games/overthetop/rules'
+import { ALL_ARMS, BARRACKS, BARRAGE, BOMBS, CHRISTMAS, CONCRETE, CURTAIN, DEEPEST, DUGOUTS, FACTORY, FAST, FIELDGUN, GASSING, GROUNDS, GUN_PARK, GUNNERS, HANDS, HIGHEST, IDEAS, KINDS, LABORATORY, LANDSHIP, LOAN, MASKS, MINE, MINE_TIME, MINING, MONTH, MOST, places, POWERS, QUEUE, RIFLES, SAPPERS, SHELLING, SITES, spot, STATION, STEP_TIME, TANK, TANKS, TRUCE, TUNNELS, WINTER, WIDEST, WIRE, WORKS } from '../app/games/overthetop/rules'
 import { arrange, chord, length, read } from '../app/games/overthetop/score'
 import { Teller } from '../app/games/overthetop/teller'
 import { TUNES } from '../app/games/overthetop/tunes'
@@ -387,7 +387,7 @@ test('behind the front you build, step by step, and it pays', () => {
   raise(war, 2, FACTORY, 4)
   expect(war.sites[2]!.level).toBe(5)
   expect(war.canBuild(0, 2, FACTORY)).toBe(false)
-  expect(war.pay(0)).toBeGreaterThan(pay * 2)
+  expect(war.pay(0)).toBeGreaterThan(pay * 1.9)
   const share = war.share(0), desks = war.desks(0), cost = war.ideaCost(0, TUNNELS), reach = war.reach(0)
   raise(war, 3, BARRACKS, 3)
   raise(war, 4, LABORATORY, 2)
@@ -411,6 +411,63 @@ test('behind the front you build, step by step, and it pays', () => {
   expect(war.sites[2]).toBeNull()
   expect(war.players[0]!.money).toBeGreaterThan(money)
   expect(war.lead(1, [RAZE, 3])).toBe(false)
+})
+
+test('two building crews, dearer every time, and factories that run out of hands', () => {
+  const war = builder(), price = war.siteCost(0, 2, FACTORY)
+  for (const slot of [2, 3]) expect(war.lead(0, [BUILD, slot, FACTORY])).toBe(true)
+  expect(war.lead(0, [BUILD, 4, FACTORY])).toBe(false)
+  expect(war.lead(1, [BUILD, 18, FACTORY])).toBe(true)
+  run(war, STEP_TIME[0]! + 1)
+  expect(war.siteCost(0, 4, FACTORY)).toBe(price * 2)
+  expect(war.siteCost(0, 4, BARRACKS)).toBe(SITES[BARRACKS]!.cost)
+  // Every next one adds less, and all of them together never more than there are hands.
+  const second = war.makes(0)
+  raise(war, 4, FACTORY)
+  const third = war.makes(0) - second
+  raise(war, 5, FACTORY)
+  expect(war.makes(0) - second - third).toBeLessThan(third)
+  for (const slot of [2, 3, 4, 5]) war.sites[slot]!.level = HIGHEST
+  expect(war.makes(0)).toBeLessThan(HANDS)
+})
+
+test('whoever is behind gets help, until somebody has everything in one plan', () => {
+  const war = builder()
+  raise(war, 2, FACTORY, 3)
+  expect(war.loan(0)).toBe(0)
+  expect(war.loan(1)).toBeCloseTo(war.makes(0) * LOAN)
+  const before = war.grit(0)
+  // Pushed back towards home, they fight harder.
+  for (let slot = 1; slot < 9; slot++) war.trenches[slot] = null
+  war.trenches[3] = { ...war.trenches[0]! }
+  expect(war.front(0)).toBe(3)
+  expect(war.grit(0)).toBeGreaterThan(before + 0.5)
+  expect(war.ahead(1)).toBeGreaterThan(2)
+  war.armies[1]!.ideas[ALL_ARMS] = true
+  expect(war.loan(1)).toBe(0)
+  expect(war.grit(0)).toBe(1)
+  // And once the front breaks, it runs.
+  war.armies[0]!.ideas[ALL_ARMS] = true
+  war.tick = 110 * MONTH
+  expect(war.drive(1)).toBeGreaterThan(war.drive(0) * 2)
+})
+
+test('grabbing factories or barracks does not win a war, and does not move the front before the tanks', () => {
+  for (const kind of [FACTORY, BARRACKS]) {
+    let moved = 0
+    for (const { id } of GROUNDS) {
+      const war = new War(id, 2, 0, 982, false, 1)
+      for (let i = 0; i < 26 * MONTH; i++) {
+        if (i % 3 === 0) for (let slot = 1; slot < war.slots; slot++) if (!war.sites[slot]) war.lead(0, [BUILD, slot, kind])
+        war.step()
+        war.news.length = 0
+      }
+      expect(war.pay(0)).toBeLessThan(war.pay(1) * 1.5)
+      expect(war.won).toBe(-1)
+      moved += Math.abs(war.ahead(0))
+    }
+    expect(moved / GROUNDS.length).toBeLessThan(3)
+  }
 })
 
 test('shells, bombs and a lost line take a town down again', () => {

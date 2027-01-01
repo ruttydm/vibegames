@@ -1,5 +1,5 @@
 import { think } from './generals'
-import { ALL_ARMS, BARRACKS, BARRAGE, BLAST, BOMBS, BUNKS, CAKE, CALL_UP, CHRISTMAS, CONCRETE, COUSINS, COVER, CROWD, CURTAIN, dark, DEEPEST, DIG_COST, DIG_TIME, DUGOUTS, FACTORY, FIELDGUN, GAP, GASSING, GROUNDS, GUN_PARK, HEAVY, HELMETS, HIGHEST, HORSE, HOSPITAL, IDEAS, KINDS, KITCHENS, LABORATORY, LANDSHIP, LORRIES, MAKES, MASKS, MERRY, MINE, MINE_TIME, MINING, MONTH, MOST, MUD, NIGHTS, PARCELS, PAY, PAY_MONTH, PAY_PLACE, PIN, places, PLANES, POWERS, PRESENTS, PURSE, QUEUE, RADIO, RATE, REACH, RIFLES, ROOM, SAPPERS, SEASONS, seasonOf, SHELLING, SITES, SOCKS, spot, STATION, STEP_COST, STEP_TIME, THIN, TRUCE, VILLAGE, WATER, WHIPPET, WILL, WILL_LOST, WILL_MAN, WILL_TOOK, WILL_TRUCE, WIRE, WIRE_COST, WOOD, WORKS, type Ground } from './rules'
+import { ALL_ARMS, BARRACKS, BARRAGE, BLAST, BOMBS, BUNKS, CAKE, CALL_UP, CHRISTMAS, CONCRETE, COUSINS, COVER, CREWS, CROWD, CURTAIN, dark, DEEPEST, DIG_COST, DIG_TIME, DUGOUTS, EVEN, FACTORY, FIELDGUN, GAP, GASSING, GRIT, GROUNDS, GUN_PARK, GUNNERS, HANDS, HEAVY, HELMETS, HIGHEST, HORSE, HOSPITAL, IDEAS, KINDS, KITCHENS, LABORATORY, LANDSHIP, LOAN, LORRIES, MACHINE_GUN, MAKES, MASKS, MERRY, MINE, MINE_TIME, MINING, MONTH, MOST, MUD, NEXT_ONE, NIGHTS, PARCELS, PAY, PAY_MONTH, PAY_PLACE, PIN, places, PLANES, POWERS, PRESENTS, PURSE, QUEUE, RADIO, RATE, REACH, RIFLES, ROOM, RUN, SAPPERS, seasonOf, SEASONS, SHELLING, SITES, SOCKS, spot, STATION, STEP_COST, STEP_TIME, THIN, TRUCE, VILLAGE, WATER, WHIPPET, WILL, WILL_LOST, WILL_MAN, WILL_TOOK, WILL_TRUCE, WIRE, WIRE_COST, WOOD, WORKS, type Ground } from './rules'
 
 /** What a squad is doing: on its way to its trench, in it, going for theirs, or running back. */
 export const MARCHING = 0, HOLDING = 1, CHARGING = 2, RUNNING = 3
@@ -233,15 +233,17 @@ export class War {
     if (!this.hasPlace(side, slot) || (idea !== undefined && !this.knows(side, idea))) return false
     return !site || (site.kind === kind && !site.work && site.level < HIGHEST)
   }
-  /** What the next step here costs */
-  siteCost = (slot: number, kind: number) => Math.round(SITES[kind]!.cost * STEP_COST[Math.min(HIGHEST - 1, this.sites[slot]?.level ?? 0)]! / 5) * 5
+  /** What the next step here costs. Another one of the same kind is dearer than the last. */
+  siteCost = (side: number, slot: number, kind: number) => Math.round(SITES[kind]!.cost * (this.sites[slot] ? STEP_COST[Math.min(HIGHEST - 1, this.sites[slot]!.level)]! : 1 + NEXT_ONE * this.sites.filter(s => s?.side === side && s.kind === kind).length) / 5) * 5
+  /** Builders who have nothing to do */
+  builders = (side: number) => CREWS - this.sites.filter(s => s?.side === side && s.work).length
   ideaCost = (side: number, id: number) => Math.round(IDEAS[id]!.cost / (1 + this.steps(side, LABORATORY) * 0.06) / 5) * 5
   ideaTime = (side: number, id: number) => Math.round(IDEAS[id]!.time / (1 + this.steps(side, LABORATORY) * 0.1))
   kindCost = (side: number, kind: number) => KINDS[kind]!.machine ? Math.round(KINDS[kind]!.cost / (1 + this.steps(side, WORKS) * 0.05) / 5) * 5 : KINDS[kind]!.cost
   /** What a squad starts with: a tank works makes them tougher. */
   strength = (side: number, kind: number) => KINDS[kind]!.men * (KINDS[kind]!.machine ? 1 + Math.min(10, this.steps(side, WORKS)) * 0.06 : 1)
   /** Once everything works together an attack is stronger, and every month they get better at it. So no war lasts for ever. */
-  drive = (side: number) => this.knows(side, ALL_ARMS) ? 1.5 + Math.max(0, this.month() - 84) * 0.055 : 1
+  drive = (side: number) => this.knows(side, ALL_ARMS) ? 1.5 + Math.max(0, this.month() - 84) * 0.055 * clamp(1 + this.ahead(side) * RUN, this.knows(1 - side, ALL_ARMS) ? 0.2 : 1, 4) : 1
   powerWait = (side: number, power: number) => Math.round(POWERS[power]!.wait * this.crew(side) / (1 + this.steps(side, GUN_PARK) * 0.06))
   reach = (side: number) => REACH + this.steps(side, GUN_PARK)
   /** Where new men come in: the station closest to the front, or headquarters. */
@@ -281,13 +283,22 @@ export class War {
   }
   /** What a side earns in a second */
   pay(side: number) {
-    return PAY + PAY_MONTH * this.tick / MONTH + PAY_PLACE * Math.abs(this.front(side) - this.home(side)) + this.makes(side)
+    return PAY + PAY_MONTH * this.tick / MONTH + PAY_PLACE * Math.abs(this.front(side) - this.home(side)) + this.makes(side) + this.loan(side)
   }
-  /** What the factories add to that */
-  makes(side: number) {
-    let sum = 0
+  /** What friends overseas send to whoever makes less. Once one side has everything in one plan, they wait and see who wins. */
+  loan = (side: number) => this.knows(0, ALL_ARMS) || this.knows(1, ALL_ARMS) ? 0 : Math.max(0, this.makes(1 - side) - this.makes(side)) * LOAN
+  /** How many places this side has pushed the front past the middle */
+  ahead = (side: number) => this.way(side) * (this.front(0) + this.front(1) - this.slots + 1) / 2
+  /** How much better this side fights from a trench because it is so close to home: 1 in the middle or beyond. */
+  grit(side: number) {
+    const half = (this.slots - 1) / 2
+    return this.knows(1 - side, ALL_ARMS) ? 1 : 1 + GRIT * Math.max(0, half - 1 - Math.abs(this.front(side) - this.home(side))) / half
+  }
+  /** What the factories add to that. Each next one adds less: somebody has to work there. */
+  makes(side: number, extra = 0) {
+    let sum = extra
     for (const site of this.sites) if (site?.side === side && site.kind === FACTORY) sum += MAKES[site.level]!
-    return sum * (this.knows(side, NIGHTS) ? 1.5 : 1)
+    return sum * HANDS / (sum + HANDS) * (this.knows(side, NIGHTS) ? 1.5 : 1)
   }
   /** Those who go along when this player whistles */
   ready(team: number) {
@@ -351,7 +362,7 @@ export class War {
       return true
     }
     if (what === BUILD) {
-      if (!SITES[b] || !(a in this.sites) || !this.canBuild(side, a, b) || !spend(this.siteCost(a, b))) return false
+      if (!SITES[b] || !(a in this.sites) || this.builders(side) < 1 || !this.canBuild(side, a, b) || !spend(this.siteCost(side, a, b))) return false
       const site = this.sites[a] ??= { side, kind: b, level: 0, work: 0, whole: 100 }
       site.work = STEP_TIME[site.level]!
       return true
@@ -495,7 +506,7 @@ export class War {
   }
 
   private train(player: Player, team: number) {
-    const pay = this.pay(player.side) / this.crew(player.side) / RATE * (player.computer ? [0.62, 0.85, 1.05][this.skill]! : 1)
+    const pay = this.pay(player.side) / this.crew(player.side) / RATE * (player.computer ? [0.6, 0.78, 1][this.skill]! : 1)
     player.money += pay
     player.fund = player.computer ? Math.min(700, player.money, player.fund + pay * [0.22, 0.38, 0.45][this.skill]!) : 0
     for (let i = 0; i < player.wait.length; i++) if (player.wait[i]) player.wait[i]!--
@@ -515,12 +526,15 @@ export class War {
     const own = this.squads.filter(s => s.side === side)
     // With the enemy at the gates, everybody who can hold a broom comes too.
     const bunks = this.steps(side, BARRACKS), close = Math.abs(this.front(side) - this.home(side)) < 4 && !this.knows(1 - side, ALL_ARMS) && this.front(1 - side) !== this.home(1 - side) + this.way(1 - side) * this.camp
-    if (own.length >= THIN + bunks * 2 + (close ? 7 : 0)) army.call = 0
-    else if (++army.call > CALL_UP / (1 + bunks * 0.1) / (close ? 2.5 : 1) * 10000 / Math.max(400, army.will * army.will)) {
+    // Whoever is outnumbered calls up more, and faster the closer it gets. Once the other side has everything in one plan there is nobody left to call.
+    const last = this.knows(1 - side, ALL_ARMS), grit = this.grit(side)
+    const wanted = Math.max(THIN + bunks * 2 + (close ? 7 : 0), last ? 0 : (this.squads.length - own.length) * EVEN)
+    if (own.length >= wanted) army.call = 0
+    else if (++army.call > CALL_UP / (1 + bunks * 0.1) / (close ? Math.max(2.5, grit) : grit) * 10000 / Math.max(400, army.will * army.will)) {
       army.call = 0
       // To whoever in the team has the fewest.
       const crew = this.players.flatMap((p, i) => p.side === side ? [i] : []), squads = (team: number) => own.filter(s => s.owner === team).length
-      this.muster(crew.reduce((a, b) => squads(b) < squads(a) ? b : a), RIFLES, spot(this.gate(side)))
+      this.muster(crew.reduce((a, b) => squads(b) < squads(a) ? b : a), this.knows(side, MACHINE_GUN) && own.filter(s => s.kind === GUNNERS).length < 3 ? GUNNERS : RIFLES, spot(this.gate(side)))
     }
     if (this.knows(side, KITCHENS) && army.will < WILL) army.will = Math.min(WILL, army.will + 0.012)
   }
@@ -647,7 +661,7 @@ export class War {
       foes[1 - s.side]!.push(s)
     }
     if (this.truce) return
-    const night = dark(tick).much
+    const night = dark(tick).much, grit = [this.grit(0), this.grit(1)]
     for (const s of squads) {
       s.melee = Math.max(0, s.melee - 1)
       if (s.pin && --s.pin && s.low) continue
@@ -687,8 +701,10 @@ export class War {
         // At a trench far away they mostly waste bullets; a tank on the parapet doesn't.
         else if (foe.low) hit *= kind.machine && near < 110 ? 5 : 0.45
         dealt = rate * hit * (1 + clamp(slope, -2, 2) * 0.12) * (s.task === HOLDING ? 1 : 0.35)
+        if (foe.low) dealt /= grit[foe.side]!
         if (kind.machine && near < 110 && foe.low) foe.pin = Math.max(foe.pin, 12)
       }
+      if (trench) dealt *= grit[s.side]!
       foe.hurt += dealt * this.spirit(s.side) * (0.5 + this.rnd()) / RATE
       s.foe = foe.id
       s.shot = tick
@@ -779,7 +795,7 @@ export class War {
     for (let i = 0; i < this.slots; i++) if (this.trenches[i]?.side === 1 - side && (i - slot) * this.way(side) < 0) this.trenches[i] = null
     army.will = Math.min(WILL, army.will + WILL_TOOK)
     army.took++
-    other.will -= WILL_LOST
+    other.will -= WILL_LOST * (this.knows(side, ALL_ARMS) ? 2 : 1)
     if (this.sites[slot]) this.news.push({ type: 'wrecked', side: 1 - side, slot, kind: this.sites[slot]!.kind })
     this.sites[slot] = null
     this.lose(1 - side, this.front(1 - side))
