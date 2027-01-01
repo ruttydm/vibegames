@@ -1,5 +1,5 @@
-import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RenderPipeline, WebGPURenderer, type DirectionalLight, type Object3D, type Scene, type Node } from 'three/webgpu'
-import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
+import { Color, DataTexture, LinearFilter, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RedFormat, RenderPipeline, WebGPURenderer, type DirectionalLight, type Object3D, type Scene, type Node } from 'three/webgpu'
+import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, texture, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js'
@@ -15,6 +15,13 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js'
 export type Tier = 'film' | 'high' | 'medium' | 'low'
 const TIERS: Tier[] = ['film', 'high', 'medium', 'low']
 
+/** One white dot in the same form as the contact shadows */
+function unshaded() {
+  const white = new DataTexture(new Uint8Array([255]), 1, 1, RedFormat)
+  white.magFilter = white.minFilter = LinearFilter
+  white.needsUpdate = true
+  return white
+}
 /** What a scene looks like through the lens. Change the numbers at any time; they are live. */
 export interface Look {
   exposure: number
@@ -107,7 +114,11 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     const main = keep(pass(scene, camera))
     passes.push(main)
     let color: Node<'vec4'>
-    if (tier === 'low') color = main.getTextureNode() as unknown as Node<'vec4'>
+    if (tier === 'low') {
+      // No contact shadows, but the materials keep asking for them: another question would be another shader for each, and a freeze of seconds on the very computers that need this.
+      main.contextNode = builtinAOContext(texture(keep(unshaded())).sample(screenUV).r)
+      color = main.getTextureNode() as unknown as Node<'vec4'>
+    }
     else {
       const pre = keep(pass(scene, camera))
       passes.push(pre)
