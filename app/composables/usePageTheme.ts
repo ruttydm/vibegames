@@ -8,7 +8,7 @@ const grounds = {
 } as const
 
 /** Paints the whole page, header included, in one flat ground. */
-export function usePageTheme(theme: keyof typeof grounds | Game) {
+export function usePageTheme(theme: keyof typeof grounds | Pick<Game, 'ground' | 'on'>) {
   const [ground, on] = typeof theme === 'string' ? grounds[theme] : [theme.ground, theme.on]
   useHead({
     bodyAttrs: { 'data-on': on, 'style': `--ground:${ground}` },
