@@ -1,6 +1,6 @@
 import { whole, type BattleGame, type BattleSetup } from '../battle'
-import { LEAVE, TRAIN, type Order } from './engine'
-import { GROUNDS, RATE, SLOTS } from './rules'
+import { RAZE, TRAIN, type Order } from './engine'
+import { GROUNDS, RATE, WIDEST } from './rules'
 
 export interface Setup extends BattleSetup {
   ground: string
@@ -16,7 +16,7 @@ export const GENERALS = ['General Bluster', 'Marshal Moustache', 'Colonel Porrid
 
 /** What to do, and at most two whole numbers. The engine drops what can't be done. */
 export const validOrder = (value: unknown): value is Order => Array.isArray(value) && value.length > 0 && value.length <= 3
-  && whole(value[0], TRAIN, LEAVE) && value.every(n => whole(n, 0, SLOTS - 1))
+  && whole(value[0], TRAIN, RAZE) && value.every(n => whole(n, 0, WIDEST - 1))
 
 export function validSetup(value: unknown): Setup | null {
   if (!value || typeof value !== 'object') return null

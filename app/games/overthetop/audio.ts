@@ -1,186 +1,116 @@
-import { getAudioEngine, Tone } from '~/audio/engine'
+import { createTopSong, endTune } from './band'
+import { any, burst, clang, play, slide } from './noise'
 
-/** Short sounds for a busy front: each has its own pause, so a thousand rifles don't turn into noise. */
-const last: Record<string, number> = {}
-function play(name: string, pause: number, life: number, make: (out: Tone.InputNode, now: number) => { dispose: () => unknown }[]) {
-  const engine = getAudioEngine(), out = engine.getMasterOutput(), at = Date.now()
-  if (!out || !engine.isInitialized() || at - (last[name] ?? 0) < pause) return
-  last[name] = at
-  const parts = make(out, Tone.now())
-  setTimeout(() => parts.forEach(part => part.dispose()), life)
-}
-const pluck = (out: Tone.InputNode, type: 'triangle' | 'square' | 'sawtooth' | 'sine', volume: number, decay = 0.12, sustain = 0) => {
-  const synth = new Tone.Synth({ oscillator: { type }, envelope: { attack: 0.004, decay, sustain, release: 0.08 } }).connect(out)
-  synth.volume.value = volume
-  return synth
-}
-const thud = (out: Tone.InputNode, volume: number, decay = 0.3) => {
-  const synth = new Tone.MembraneSynth({ pitchDecay: 0.05, octaves: 4, oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay, sustain: 0, release: 0.08 } }).connect(out)
-  synth.volume.value = volume
-  return synth
-}
-const hiss = (out: Tone.InputNode, type: 'white' | 'pink' | 'brown', volume: number, decay: number, attack = 0.001) => {
-  const synth = new Tone.NoiseSynth({ noise: { type }, envelope: { attack, decay, sustain: 0, release: 0.05 } }).connect(out)
-  synth.volume.value = volume
-  return synth
-}
-const tune = (synth: { triggerAttackRelease: (note: string, length: string, time: number) => unknown }, now: number, notes: [string, number, string?][]) =>
-  notes.forEach(([note, at, length]) => synth.triggerAttackRelease(note, length ?? '16n', now + at))
+export { createTopSong }
 
+/** The war, heard from a few hundred metres away: a crack close by, and a long rumble that comes back from the hills. */
 export const topSfx = {
-  'overthetop.pick': () => play('pick', 60, 300, (out, now) => {
-    const s = pluck(out, 'triangle', -14, 0.06)
-    tune(s, now, [['C5', 0, '32n']])
-    return [s]
-  }),
-  'overthetop.order': () => play('order', 80, 400, (out, now) => {
-    const s = pluck(out, 'triangle', -12, 0.07)
-    tune(s, now, [['G4', 0, '32n'], ['C5', 0.06, '32n']])
-    return [s]
-  }),
-  'overthetop.no': () => play('no', 200, 500, (out, now) => {
-    const s = pluck(out, 'square', -22, 0.1)
-    tune(s, now, [['E3', 0], ['C3', 0.1]])
-    return [s]
-  }),
-  'overthetop.spade': () => play('spade', 150, 500, (out, now) => {
-    const s = hiss(out, 'brown', -14, 0.09), k = thud(out, -16, 0.1)
-    s.triggerAttackRelease(0.08, now)
-    s.triggerAttackRelease(0.08, now + 0.17)
-    k.triggerAttackRelease('C2', '32n', now + 0.17)
-    return [s, k]
-  }),
+  'overthetop.pick': () => play('pick', 50, 300, (near, _, now) => slide([[near, 0.336]], now, { shape: 'triangle', from: 740, to: 690, decay: 0.07 })),
+  'overthetop.order': () => play('order', 80, 400, (near, _, now) => [
+    ...slide([[near, 0.13]], now, { shape: 'triangle', from: 392, decay: 0.07 }),
+    ...slide([[near, 0.15]], now + 0.06, { shape: 'triangle', from: 587, decay: 0.1 })
+  ]),
+  'overthetop.no': () => play('no', 200, 500, (near, _, now) => [
+    ...slide([[near, 0.119]], now, { shape: 'square', from: 165, decay: 0.09 }),
+    ...slide([[near, 0.119]], now + 0.1, { shape: 'square', from: 123, decay: 0.14 })
+  ]),
+  /** In it goes, and the earth lands next to it */
+  'overthetop.spade': () => play('spade', 150, 900, (near, far, now) => [0, 0.34].flatMap(at => [
+    ...burst([[near, 0.338]], now + at, { ink: 'pink', kind: 'bandpass', from: 1400, to: 3200, q: 1.2, attack: 0.02, decay: 0.09 }),
+    ...burst([[near, 0.442], [far, 0.065]], now + at + 0.16, { ink: 'brown', from: 900, to: 160, decay: 0.13 })
+  ])),
+  'overthetop.hammer': () => play('hammer', 120, 1300, (near, far, now) => [0, 0.19, 0.38].flatMap((at, i) => [
+    ...clang([[near, 0.07], [far, 0.03]], now + at, 1150 + i * 40, 0.16),
+    ...burst([[near, 0.2]], now + at, { kind: 'bandpass', from: 520, q: 3, decay: 0.05 })
+  ])),
+  /** One more step ready: a last blow, and a small cheer of brass */
+  'overthetop.built': () => play('built', 350, 1900, (near, far, now) => [
+    ...clang([[near, 0.12], [far, 0.075]], now, 980, 0.3),
+    ...[[262, 0.1], [330, 0.1], [392, 0.1], [523, 0.24], [659, 0.24]].flatMap(([from, at]) => slide([[near, 0.0675], [far, 0.045]], now + at!, { shape: 'sawtooth', from: from!, attack: 0.02, decay: 0.5 }))
+  ]),
   /** The officer's whistle, with the pea in it */
-  'overthetop.whistle': () => play('whistle', 900, 1400, (out, now) => {
-    const wobble = new Tone.Vibrato({ frequency: 27, depth: 0.35 }).connect(out), s = pluck(wobble, 'sine', -15, 0.1, 0.9)
-    s.triggerAttackRelease('B6', 0.72, now)
-    return [s, wobble]
+  'overthetop.whistle': () => play('whistle', 900, 1700, (near, far, now) => [[2780, 0.075], [3120, 0.05], [5560, 0.012]].flatMap(([from, volume]) => slide([[near, volume!], [far, volume! * 0.9]], now, { from: from! * 0.94, to: from, bend: 0.06, attack: 0.02, hold: 0.62, decay: 0.12, tremble: 31, deep: 0.75 }))
+    .concat(burst([[near, 0.04]], now, { kind: 'bandpass', from: 3000, q: 4, attack: 0.02, hold: 0.6, decay: 0.1 }))),
+  'overthetop.rifles': () => play('rifles', 150, 900, (near, far, now) => Array.from({ length: 1 + Math.floor(Math.random() * 3) }, (_, i) => now + i * any(0.05, 0.13)).flatMap((at) => {
+    const close = any(0.35, 1)
+    return [
+      ...burst([[near, 0.304 * close], [far, 0.19]], at, { kind: 'highpass', from: any(1500, 2600), decay: 0.035 }),
+      ...burst([[near, 0.38 * close], [far, 0.304]], at, { ink: 'pink', kind: 'bandpass', from: any(700, 1000), to: 260, q: 0.9, decay: 0.11 })
+    ]
+  })),
+  'overthetop.gunners': () => play('gunners', 620, 1500, (near, far, now) => {
+    const pitch = any(0.85, 1.15), close = any(0.5, 1)
+    return Array.from({ length: 7 }, (_, i) => now + i * 0.118).flatMap(at => [
+      ...burst([[near, 0.374 * close], [far, 0.176]], at, { ink: 'pink', kind: 'bandpass', from: 1250 * pitch, to: 420, q: 1.1, decay: 0.065 }),
+      ...slide([[near, 0.22 * close]], at, { shape: 'triangle', from: 190 * pitch, to: 90, decay: 0.05 })
+    ])
   }),
-  'overthetop.rifles': () => play('rifles', 170, 300, (out, now) => {
-    const s = hiss(out, 'white', -33 - Math.random() * 5, 0.05)
-    s.triggerAttackRelease(0.04, now)
-    if (Math.random() < 0.5) s.triggerAttackRelease(0.03, now + 0.07)
-    return [s]
+  /** It comes down, and everybody knows that sound */
+  'overthetop.guns': () => play('guns', 900, 3400, (near, far, now) => [
+    ...[0, 0.16, 0.37].flatMap(at => burst([[near, 0.192], [far, 0.48]], now + at, { ink: 'brown', from: 420, to: 60, decay: 0.5 })),
+    ...slide([[near, 0.045], [far, 0.048]], now + 0.5, { from: 2300, to: 620, bend: 1.1, attack: 0.5, hold: 0.45, decay: 0.15 })
+  ]),
+  'overthetop.shell': () => play('shell', 95, 2200, (near, far, now) => {
+    const close = any(0.45, 1), low = any(0.8, 1.2)
+    return [
+      ...burst([[near, 1.155 * close], [far, 0.462]], now, { from: 5200 * close, to: 130, attack: 0.003, decay: 0.42 }),
+      ...slide([[near, 1.26 * close], [far, 0.252]], now, { from: 118 * low, to: 31, bend: 0.22, decay: 0.5 }),
+      // What went up comes down again
+      ...Array.from({ length: 4 }, () => burst([[near, 0.105 * close]], now + any(0.2, 0.75), { ink: 'pink', kind: 'bandpass', from: any(500, 1900), q: 2, decay: 0.05 })).flat()
+    ]
   }),
-  'overthetop.gunners': () => play('gunners', 420, 700, (out, now) => {
-    const s = hiss(out, 'pink', -27, 0.035)
-    for (let i = 0; i < 5; i++) s.triggerAttackRelease(0.03, now + i * 0.075)
-    return [s]
-  }),
-  'overthetop.shell': () => play('shell', 110, 900, (out, now) => {
-    const s = thud(out, -13 - Math.random() * 4, 0.35), n = hiss(out, 'brown', -19, 0.4)
-    s.triggerAttackRelease(['E1', 'F1', 'D1'][Math.floor(Math.random() * 3)]!, '8n', now)
-    n.triggerAttackRelease(0.3, now)
-    return [s, n]
-  }),
-  'overthetop.mine': () => play('mine', 800, 3600, (out, now) => {
-    const s = thud(out, -3, 1.4), n = hiss(out, 'brown', -7, 2)
-    tune(s, now, [['C1', 0, '2n'], ['A0', 0.22, '2n']])
-    n.triggerAttackRelease(1.8, now)
-    return [s, n]
-  }),
-  'overthetop.gas': () => play('gas', 900, 2400, (out, now) => {
-    const n = hiss(out, 'white', -30, 1.7, 0.25)
-    n.triggerAttackRelease(1.6, now)
-    return [n]
-  }),
-  'overthetop.plane': () => play('plane', 1200, 3400, (out, now) => {
-    const s = new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.8, decay: 0.2, sustain: 0.8, release: 1.2 } }).connect(out)
-    s.volume.value = -30
-    s.triggerAttackRelease('D2', 1.6, now)
-    s.frequency.rampTo('B1', 1.8, now + 0.6)
-    return [s]
-  }),
-  'overthetop.took': () => play('took', 500, 1600, (out, now) => {
-    const s = pluck(out, 'sawtooth', -19, 0.2, 0.3)
-    tune(s, now, [['G4', 0, '16n'], ['C5', 0.14, '16n'], ['E5', 0.28, '16n'], ['G5', 0.42, '4n']])
-    return [s]
-  }),
-  'overthetop.lost': () => play('lost', 500, 1600, (out, now) => {
-    const s = pluck(out, 'sawtooth', -20, 0.2, 0.3)
-    tune(s, now, [['G4', 0, '8n'], ['Eb4', 0.2, '8n'], ['C4', 0.4, '4n']])
-    return [s]
-  }),
-  'overthetop.telegram': () => play('telegram', 700, 900, (out, now) => {
-    const s = pluck(out, 'square', -28, 0.05)
-    for (const [at, long] of [[0, 0.03], [0.09, 0.03], [0.18, 0.1], [0.34, 0.03]] as const) s.triggerAttackRelease('A5', long, now + at)
-    return [s]
-  }),
-  'overthetop.idea': () => play('idea', 500, 1400, (out, now) => {
-    const s = pluck(out, 'triangle', -11, 0.25)
-    tune(s, now, [['C5', 0], ['E5', 0.1], ['G5', 0.2], ['C6', 0.34, '8n']])
-    return [s]
-  }),
-  /** A bit of a carol, far away */
-  'overthetop.truce': () => play('truce', 5000, 8000, (out, now) => {
-    const s = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'sine' }, envelope: { attack: 0.06, decay: 0.2, sustain: 0.5, release: 0.5 } }).connect(out)
-    s.volume.value = -15
-    for (const [chord, at, length] of [[['G4', 'E4'], 0, 0.75], [['A4', 'F4'], 0.75, 0.25], [['G4', 'E4'], 1, 0.5], [['E4', 'C4'], 1.5, 1.4], [['G4', 'E4'], 3, 0.75], [['A4', 'F4'], 3.75, 0.25], [['G4', 'E4'], 4, 0.5], [['E4', 'C4'], 4.5, 1.8]] as const) s.triggerAttackRelease([...chord], length, now + at)
-    return [s]
-  }),
-  'overthetop.victory': () => play('victory', 500, 4200, (out, now) => {
-    const s = new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'sawtooth' }, envelope: { attack: 0.03, decay: 0.15, sustain: 0.45, release: 0.5 } }).connect(out)
-    s.volume.value = -18
-    for (const [chord, at, length] of [[['C4', 'E4', 'G4'], 0, '8n'], [['C4', 'F4', 'A4'], 0.3, '8n'], [['D4', 'G4', 'B4'], 0.6, '4n'], [['C4', 'E4', 'G4', 'C5'], 1.2, '1n']] as const) s.triggerAttackRelease([...chord], length, now + at)
-    return [s]
-  }),
-  /** The last bugle call, for the side that lost; nobody really won */
-  'overthetop.defeat': () => play('defeat', 500, 5200, (out, now) => {
-    const s = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.04, decay: 0.2, sustain: 0.6, release: 0.5 } }).connect(out)
-    s.volume.value = -9
-    tune(s, now, [['G4', 0, '8n'], ['G4', 0.32, '16n'], ['C5', 0.5, '2n'], ['G4', 1.7, '8n'], ['C5', 2.02, '16n'], ['E5', 2.2, '2n']])
-    return [s]
-  })
-}
-
-/** A tired march in A minor: a muffled drum, low brass and a harmonica that comes and goes. Quiet, because a war takes a while. */
-export function createTopSong() {
-  const out = getAudioEngine().getMasterOutput()
-  let parts: { stop: () => unknown; dispose: () => unknown }[] = [], synths: { dispose: () => unknown }[] = [], on = false
-  const BASS = ['A2', null, 'E2', null, 'A2', null, 'E2', null, 'F2', null, 'C2', null, 'G2', null, 'E2', null,
-    'A2', null, 'E2', null, 'D2', null, 'A2', null, 'E2', null, 'B2', null, 'A2', null, 'E2', null]
-  const MOUTH = ['A4', null, null, 'B4', 'C5', null, 'E5', null, 'D5', null, 'C5', null, 'B4', null, null, null,
-    'A4', null, null, 'C5', 'F5', null, 'E5', null, 'D5', null, 'B4', null, 'A4', null, null, null]
-
-  function start() {
-    if (on || !out) return
-    on = true
-    const clock = Tone.getTransport()
-    clock.stop()
-    clock.position = 0
-    clock.bpm.value = 78
-    const brass = pluck(out, 'triangle', -17, 0.3), drum = hiss(out, 'pink', -36, 0.07), boom = thud(out, -22, 0.25)
-    const mouth = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.05, decay: 0.1, sustain: 0.6, release: 0.2 } }), sway = new Tone.Vibrato({ frequency: 5, depth: 0.12 }).connect(out)
-    mouth.connect(sway)
-    mouth.volume.value = -23
-    synths = [brass, drum, boom, mouth, sway]
-    let round = 0
-    const bass = new Tone.Sequence((time, note: string | null) => {
-      if (note) brass.triggerAttackRelease(note, '8n', time)
-    }, BASS, '8n')
-    const song = new Tone.Sequence((time, note: string | null) => {
-      if (note && round % 3 !== 1) mouth.triggerAttackRelease(note, '8n', time)
-    }, MOUTH, '8n')
-    const roll = new Tone.Sequence((time, hit: number | null) => {
-      if (hit) drum.triggerAttackRelease(0.05, time, hit)
-    }, [1, null, 0.5, 0.5, 1, null, 0.6, null, 1, null, 0.5, 0.5, 1, 0.5, 0.6, 0.5], '16n')
-    const step = new Tone.Loop(time => void boom.triggerAttackRelease('A1', '8n', time), '2n')
-    const count = new Tone.Loop(() => void round++, '4m')
-    parts = [bass, song, roll, step, count]
-    for (const part of [bass, song, roll, step, count]) part.start(0)
-    setTimeout(() => {
-      if (on) clock.start()
-    }, 100)
-  }
-  function stop() {
-    if (!on) return
-    on = false
-    Tone.getTransport().stop()
-    Tone.getTransport().position = 0
-    for (const part of parts) part.stop()
-    for (const thing of [...parts, ...synths]) thing.dispose()
-    parts = []
-    synths = []
-  }
-  return { start, stop, dispose: stop }
+  'overthetop.mine': () => play('mine', 800, 6000, (near, far, now) => [
+    ...burst([[near, 0.5], [far, 0.5]], now, { from: 3800, to: 60, attack: 0.02, hold: 0.2, decay: 2.6 }),
+    ...burst([[near, 0.6], [far, 0.3]], now + 0.06, { ink: 'brown', from: 500, to: 45, hold: 0.5, decay: 3.2 }),
+    ...slide([[near, 0.85], [far, 0.2]], now, { from: 74, to: 22, bend: 1.4, decay: 2.8 }),
+    ...Array.from({ length: 16 }, () => burst([[near, 0.09]], now + any(0.7, 3.4), { ink: 'pink', kind: 'bandpass', from: any(240, 1500), q: 2, decay: any(0.05, 0.14) })).flat()
+  ]),
+  /** The rattle that means: masks on. And then the hiss. */
+  'overthetop.gas': () => play('gas', 900, 3600, (near, far, now) => [
+    ...Array.from({ length: 20 }, (_, i) => burst([[near, 0.288], [far, 0.09]], now + i * 0.043, { kind: 'bandpass', from: i % 2 ? 1500 : 1900, q: 5, decay: 0.022 })).flat(),
+    ...burst([[near, 0.09], [far, 0.09]], now + 0.5, { kind: 'bandpass', from: 5200, to: 2300, q: 0.8, attack: 0.5, hold: 0.7, decay: 1.5 })
+  ]),
+  'overthetop.plane': () => play('plane', 1200, 4600, (near, far, now) => [[96, 0.085], [145, 0.04], [193, 0.03]].flatMap(([from, volume]) => slide([[near, volume!], [far, volume! * 0.5]], now, { shape: 'sawtooth', from: from! * 1.1, to: from! * 0.78, bend: 3.2, attack: 1.3, hold: 0.5, decay: 2, tremble: 23, deep: 0.6 }))),
+  'overthetop.airship': () => play('airship', 3000, 7000, (near, far, now) => [[55, 0.15], [56.6, 0.15], [110.7, 0.06]].flatMap(([from, volume]) => slide([[near, volume!], [far, volume! * 0.5]], now, { shape: 'sawtooth', from: from! * 0.96, to: from, bend: 3, attack: 2, hold: 1.4, decay: 3, tremble: 7, deep: 0.35 }))),
+  'overthetop.burning': () => play('burning', 1000, 5200, (near, far, now) => [
+    ...burst([[near, 0.36], [far, 0.3]], now, { from: 240, to: 2600, attack: 0.5, hold: 0.3, decay: 2.8 }),
+    ...slide([[near, 0.4]], now + 0.3, { from: 90, to: 28, decay: 1.4 }),
+    ...Array.from({ length: 22 }, () => burst([[near, 0.07]], now + any(0.4, 3.4), { kind: 'highpass', from: any(1800, 4200), decay: 0.02 })).flat()
+  ]),
+  /** You hear it fire, far away. A while later it arrives by itself. */
+  'overthetop.biggun': () => play('biggun', 900, 6000, (near, far, now) => [
+    ...burst([[near, 0.391], [far, 0.632]], now, { ink: 'brown', from: 900, to: 48, hold: 0.1, decay: 1.9 }),
+    ...slide([[near, 0.805], [far, 0.287]], now, { from: 62, to: 21, bend: 0.6, decay: 1.5 }),
+    ...slide([[near, 0.034], [far, 0.057]], now + 0.7, { from: 1500, to: 300, bend: 1.9, attack: 0.9, hold: 0.8, decay: 0.2 })
+  ]),
+  'overthetop.wrecked': () => play('wrecked', 500, 4200, (near, far, now) => [
+    ...burst([[near, 0.63], [far, 0.42]], now, { ink: 'brown', from: 1500, to: 70, attack: 0.05, hold: 0.25, decay: 1.6 }),
+    ...Array.from({ length: 18 }, () => burst([[near, 0.182], [far, 0.042]], now + any(0.05, 1.7), { ink: 'pink', kind: 'bandpass', from: any(350, 1300), q: 2.5, decay: any(0.04, 0.1) })).flat()
+  ]),
+  'overthetop.razed': () => topSfx['overthetop.wrecked'](),
+  'overthetop.wreck': () => play('wreck', 400, 3200, (near, far, now) => [
+    ...burst([[near, 0.7], [far, 0.35]], now, { from: 4200, to: 90, decay: 0.7 }),
+    ...slide([[near, 0.7]], now, { from: 100, to: 28, decay: 0.7 }),
+    ...clang([[near, 0.168], [far, 0.14]], now + 0.05, 210, 0.9),
+    ...clang([[near, 0.084], [far, 0.07]], now + 0.55, 330, 0.5)
+  ]),
+  /** A heavy engine in low gear */
+  'overthetop.engine': () => play('engine', 1500, 3200, (near, _, now) => [
+    ...slide([[near, 0.13]], now, { shape: 'sawtooth', from: 41, to: 44, attack: 0.5, hold: 0.8, decay: 0.8, tremble: 11, deep: 0.7 }),
+    ...burst([[near, 0.09]], now, { ink: 'brown', from: 360, attack: 0.5, hold: 0.8, decay: 0.8 }),
+    ...Array.from({ length: 9 }, (_, i) => burst([[near, 0.035]], now + 0.2 + i * 0.17, { kind: 'bandpass', from: 1700, q: 6, decay: 0.03 })).flat()
+  ]),
+  'overthetop.took': () => play('took', 500, 2600, (near, far, now) => [[392, 0], [523, 0.13], [659, 0.26], [784, 0.39], [659, 0.56], [784, 0.69]].flatMap(([from, at], i) => slide([[near, 0.105], [far, 0.105]], now + at!, { shape: 'sawtooth', from: from!, attack: 0.015, hold: i === 5 ? 0.35 : 0.03, decay: i === 5 ? 0.4 : 0.12 }))),
+  'overthetop.lost': () => play('lost', 500, 2600, (near, far, now) => [[392, 0], [370, 0.22], [349, 0.44], [330, 0.66]].flatMap(([from, at], i) => slide([[near, 0.09], [far, 0.09]], now + at!, { shape: 'sawtooth', from: from!, to: i === 3 ? 311 : from, attack: 0.03, hold: i === 3 ? 0.5 : 0.08, decay: i === 3 ? 0.5 : 0.12, tremble: i === 3 ? 5.5 : 0, deep: 0.4 }))),
+  /** Morse: dot dash, dash dash dash */
+  'overthetop.telegram': () => play('telegram', 700, 900, (near, _, now) => [[0, 0.035], [0.1, 0.11], [0.27, 0.11], [0.44, 0.11]].flatMap(([at, hold]) => slide([[near, 0.035]], now + at!, { from: 880, attack: 0.003, hold, decay: 0.012 }))),
+  'overthetop.idea': () => play('idea', 500, 2400, (near, far, now) => [[1047, 0], [1319, 0.09], [1568, 0.18], [2093, 0.3]].flatMap(([from, at]) => clang([[near, 0.06], [far, 0.06]], now + at!, from!, 0.9))),
+  /** Sleigh bells, closer and closer */
+  'overthetop.truce': () => play('truce', 5000, 6500, (near, far, now) => Array.from({ length: 20 }, (_, i) => i).flatMap(i => [4300, 5150, 6400].flatMap(from => slide([[near, 0.014 + i * 0.003], [far, 0.025]], now + 0.4 + i * 0.21 + (i % 2) * 0.03, { from: from * any(0.98, 1.02), decay: 0.09 })))),
+  'overthetop.presents': () => play('presents', 2000, 3000, (near, far, now) => [784, 988, 1175, 1568].flatMap((from, i) => clang([[near, 0.05], [far, 0.06]], now + i * 0.12, from, 0.8))),
+  /** Somebody from very far away */
+  'overthetop.ufo': () => play('ufo', 9000, 9000, (near, far, now) => [[520, 1040, 0], [780, 620, 1.7], [900, 1250, 3.4]].flatMap(([from, to, at]) => slide([[near, 0.045], [far, 0.06]], now + at!, { from: from!, to, bend: 1.6, attack: 0.35, hold: 1, decay: 0.6, tremble: 7, deep: 0.5 }))),
+  'overthetop.victory': () => endTune('victory'),
+  /** Nobody really won. */
+  'overthetop.defeat': () => endTune('defeat')
 }

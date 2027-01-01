@@ -325,7 +325,8 @@ async function publicMatch() {
   const { matches, games } = JSON.parse(await get('/api/matches'))
   assert.ok(matches.length >= 3 && matches.every(({ game, people, size }) => games.includes(game) && people >= 0 && size > 1))
   assert.ok(!JSON.stringify(matches).includes('code'))
-  const { game, name } = matches.find(({ starts }) => starts !== null), path = ROUTES[game] ?? '/battle'
+  // The crowd below counts heads in the Waterloo match, so stay out of that one.
+  const { game, name } = matches.find(({ game, starts }) => starts !== null && game !== 'waterloo'), path = ROUTES[game] ?? '/battle'
   const [ann, bo] = await Promise.all([simulationPeer(path), simulationPeer(path)])
   const until = async (peer, good) => {
     for (;;) {

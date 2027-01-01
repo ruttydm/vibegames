@@ -54,7 +54,9 @@ export default defineNuxtConfig({
       { name: 'Sofia Sans', provider: 'google', weights: ['400 800'] },
       { name: 'Sofia Sans Condensed', provider: 'google', weights: ['400 800'] },
       { name: 'Bowlby One', provider: 'google' },
-      { name: 'Archivo', provider: 'google', weights: ['700 900'] }
+      { name: 'Archivo', provider: 'google', weights: ['700 900'] },
+      { name: 'Pixelify Sans', provider: 'google', weights: ['400 700'] },
+      { name: 'Jersey 20', provider: 'google' }
     ]
   },
 
