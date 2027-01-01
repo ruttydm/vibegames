@@ -3,7 +3,9 @@ import { rollCall, type RoundStart } from '~/games/battle'
 import { Furrow, type Clan, type News, type NewsType } from '~/games/deepfurrow/engine'
 import { CLANS, deepfurrow, TURN, type Order, type Setup } from '~/games/deepfurrow/room'
 import { KINDS, LANDMARKS, RATE, SEAM, WATER, WIDE } from '~/games/deepfurrow/rules'
-import { HINTS, LESSON, LORE, RESULTS, SCENES, TITLES, UNITS } from '~/games/deepfurrow/script'
+import { clipOf, HINTS, LESSON, LORE, RESULTS, SCENES, TITLES, UNITS, type SceneId, type Voice } from '~/games/deepfurrow/script'
+import { CLIPS } from '~/games/deepfurrow/voices'
+import { voices } from '~/games/deepfurrow/audio'
 import { rehearse, Theatre } from '~/games/deepfurrow/theatre'
 import { Under } from '~/games/deepfurrow/under'
 import { aim, Crier, show, type Show } from '~/games/deepfurrow/words'
@@ -49,7 +51,7 @@ const presses = { space: 0, fake: 0, pop: 0, pause: 0 }
 let kind = 0
 const pointer = { x: 0, y: 0, hold: false }
 
-const { tv, room, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, giveUp, alone: practise, done, order, advance, settled, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
+const { tv, room, hosting, left, online, waiting: held, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, giveUp, ready: loaded, alone: practise, done, order, advance, settled, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
   begin,
   play({ orders, hands }) {
     if (!f) return
@@ -113,6 +115,7 @@ function begin(round: RoundStart<Setup>) {
   kind = 0
   Object.assign(presses, { space: 0, fake: 0, pop: 0, pause: 0 })
   crier = new Crier()
+  spoke = ''
   shout.value = undefined
   ready.value = false
   wanted = undefined
@@ -131,6 +134,8 @@ function begin(round: RoundStart<Setup>) {
     }
     if (f !== next) return
     ready.value = true
+    // The server holds the first tick until every screen has its picture, so nobody misses the first words.
+    if (online.value) loaded()
     last = performance.now()
     due = 0
     frame = requestAnimationFrame(loop)
@@ -145,7 +150,13 @@ function fail(from: Furrow, error: unknown) {
 async function raise() {
   if (!hill.value || !f || theatre) return
   const one = theatre = new Theatre(f, hill.value, { tv, reduced, tier: query.tier as Tier | undefined })
+  prepare(f.stage.scene)
   await one.open()
+}
+/** Gets the recordings in: this scene first, then the rest of the story, then what the storyteller shouts. */
+function prepare(first: SceneId = 'prologue') {
+  const ids = Object.keys(SCENES) as SceneId[], from = ids.indexOf(first), files = ids.slice(from).flatMap(id => SCENES[id]).flatMap(({ who, line }) => clipOf(who, line)?.[0] ?? [])
+  voices.rehearse([...new Set([...files, ...Object.values(CLIPS).map(([file]) => file)])])
 }
 // A TV that joins or leaves halfway
 watch(alone, (now) => {
@@ -156,6 +167,7 @@ watch(alone, (now) => {
     theatre?.dispose()
     theatre = undefined
     large.value = false
+    voices.silence()
   }
 })
 /** New soil has its own scene. */
@@ -185,6 +197,7 @@ function halt() {
   soil = undefined
   under = undefined
   song = ''
+  voices.silence()
   stopSong()
 }
 function toSetup() {
@@ -341,7 +354,11 @@ function heard(item: News, now: number) {
     const sound = type === 'heroDown' ? item.n ? undefined : 'deepfurrow.dive' : ABOVE[type]
     if (sound) playSfx(sound)
     const cry = crier.cry(item, now)
-    if (cry) shout.value = { ...cry, id: ++serial }
+    if (cry) {
+      shout.value = { ...cry, id: ++serial }
+      // In the lesson, and while somebody explains what to do, the shouts are only written.
+      if (f.stage.act && now > story) speak(cry.who, cry.line)
+    }
   }
   if (!tv && (own || (type === 'bump' && item.team < 0)) && BELOW[type]) playSfx(BELOW[type])
   if (!tv && !alone.value) {
@@ -363,7 +380,13 @@ function heard(item: News, now: number) {
     wanted = undefined
   }
 }
-let song = '', spoke = ''
+let song = '', spoke = '', story = 0
+/** Out loud, from the TV, or from a laptop without one. Gives back how many seconds it takes. */
+function speak(who: Voice, line: string) {
+  const clip = clipOf(who, line)
+  if (clip) voices.say(...clip)
+  return clip?.[1] ?? 0
+}
 function music() {
   if (!f || (!tv && !alone.value)) {
     if (song) stopSong()
@@ -383,7 +406,7 @@ let told = { text: '', until: 0 }
 const say = (text: string) => {
   told = { text, until: performance.now() + 3800 }
 }
-let stuck = { beat: -1, since: 0 }, water = 0
+let stuck = { beat: -1, since: 0 }, water = 0, stopped = false
 function refresh(now: number) {
   if (!f) return
   refreshed = now
@@ -393,10 +416,17 @@ function refresh(now: number) {
   words.value = next
   fresh.value = now - news < 5000
   music()
-  if (next.caption && next.key !== spoke) {
+  // Not before the first tick: the curtain is still shut.
+  if (next.key !== spoke && f.beats && !behind.value) {
     spoke = next.key
-    if (tv || alone.value) playSfx(next.caption.who === 'narrator' ? 'deepfurrow.page' : next.caption.who === 'both' ? 'deepfurrow.cross' : `deepfurrow.${next.caption.who}`)
+    // Whoever skips a scene also skips what they were saying.
+    if (tv || alone.value) {
+      if (next.say) story = now + speak(next.caption?.who ?? 'narrator', next.say) * 1000
+      else voices.silence()
+    }
   }
+  if (next.paused && !stopped) voices.silence()
+  stopped = next.paused
   if (next.left !== undefined && next.left <= 9 && next.left > 0 && next.mode === 'play' && !f.paused && (tv || alone.value)) playSfx('deepfurrow.tick')
   if (tv) return
   if (clan.water > water && f.playing) playSfx('deepfurrow.drop')
@@ -580,7 +610,7 @@ function decide() {
     </template>
 
     <div class="wipe" :class="{ shut: words.wipe || staging }" aria-hidden="true"><i /><i /></div>
-    <div v-if="!ready" class="curtain" role="status"><FurrowTroop :kind="0" :team="0" /><FurrowTroop :kind="1" :team="1" /><p>Warming up the soil…</p></div>
+    <div v-if="!ready || (online && held)" class="curtain" role="status"><FurrowTroop :kind="0" :team="0" /><FurrowTroop :kind="1" :team="1" /><p>{{ ready ? 'Ready. Waiting for the other screens…' : 'Warming up the soil…' }}</p></div>
     <PlayCard v-if="words.paused && phase === 'play'" title="Paused">
       <p v-if="tv">Press P on a laptop to go on.</p>
       <dl v-else class="keys">

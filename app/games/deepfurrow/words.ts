@@ -1,6 +1,6 @@
 import type { Furrow, News } from './engine'
 import { ROUND, RATE, TRUCE } from './rules'
-import { BETWEEN, LESSON, OBJECTIVES, RESULTS, SCENES, SHOUTS, TITLES, type Shout, type Voice } from './script'
+import { aftermath, JINGLE, LESSON, OBJECTIVES, RESULTS, SCENES, SHOUTS, TITLES, type Shout, type Voice } from './script'
 import { Theatre } from './theatre'
 
 /** Everything the shared picture says, as plain values for the page. */
@@ -10,6 +10,8 @@ export interface Show {
   /** Changes with every shot, so the words fade in again */
   key: string
   caption?: { who: Voice; line: string }
+  /** Said out loud when `key` changes, by whoever the caption names or else the storyteller */
+  say?: string
   title?: string
   objective?: string
   result?: string
@@ -37,25 +39,23 @@ export function show(f: Furrow): Show {
   const { stage, clans: [a, b] } = f, { mode, act } = stage, over = stage.length - stage.t, base = { mode, act, paused: f.paused, wipe: (mode === 'result' || (mode === 'play' && act === 0)) && stage.length > 0 && over < .6 * RATE || (mode === 'scene' && !!stage.scene?.startsWith('act') && stage.t < 8) || (mode === 'play' && stage.round > 1 && act < 3 && stage.t < 8) }
   if (mode === 'scene') {
     const shot = Theatre.shot(f)!, { who, line } = SCENES[shot.scene][shot.n]!, first = shot.n === 0 && shot.scene !== 'prologue' && shot.scene.startsWith('act')
-    return { ...base, key: `${shot.scene}${shot.n}`, caption: { who, line }, title: first ? TITLES[act] : undefined }
+    return { ...base, key: `${shot.scene}${shot.n}`, caption: { who, line }, say: line, title: first ? TITLES[act] : undefined }
   }
   if (mode === 'result') {
-    const t = stage.t / RATE, side = f.won === 0 ? 'red' : f.won === 1 ? 'gold' : 'even', words = act === 1 || act === 2 ? BETWEEN[`act${act}`][side] : []
-    const n = t < 2 ? -1 : t < 4.2 ? 0 : 1, said = words[n]
+    const t = stage.t / RATE, { result, talks } = aftermath(act, f.won), n = talks.findLastIndex(({ from }) => t >= from), said = talks[n]
     return {
       ...base, key: `result${act}${stage.round}${n}`, wins: act === 1 || act === 2 ? [a.wins, b.wins] : undefined,
-      result: act === 3 ? f.won === 2 ? RESULTS.held : RESULTS.broken : act === 4 && f.won >= 0 ? f.won ? RESULTS.leadGold : RESULTS.leadRed : RESULTS[side],
-      caption: said && { who: said[0], line: said[1] }
+      result, caption: said && { who: said.who, line: said.line }, say: said?.line ?? result
     }
   }
-  if (mode === 'end') return { ...base, key: 'end', result: RESULTS.end }
+  if (mode === 'end') return { ...base, key: 'end', result: RESULTS.end, say: RESULTS.end }
   const left = stage.length ? Math.max(0, Math.ceil((stage.length - stage.t) / RATE)) : undefined, timed = act > 0 && act < 5 ? { left, clock: Math.max(0, 1 - stage.t / (act === 3 ? TRUCE : ROUND)) } : {}
   if (act === 0) {
-    const beat = Math.min(a.lesson, b.lesson), now = LESSON[Math.min(3, beat)]!
-    return { ...base, key: `lesson${beat}`, lesson: { text: beat > 3 ? now.done : now.tv, done: [a.lesson > beat || beat > 3, b.lesson > beat || beat > 3], beat } }
+    const beat = Math.min(a.lesson, b.lesson), now = LESSON[Math.min(3, beat)]!, text = beat > 3 ? now.done : now.tv
+    return { ...base, key: `lesson${beat}`, say: text, lesson: { text, done: [a.lesson > beat || beat > 3, b.lesson > beat || beat > 3], beat } }
   }
   return {
-    ...base, ...timed, key: `play${act}${stage.round}${f.step5}${f.zone}`, objective: aim(f)?.[0],
+    ...base, ...timed, key: `play${act}${stage.round}${f.step5}${f.zone}`, objective: aim(f)?.[0], say: aim(f)?.[0],
     race: act === 1 || act === 2 || act === 4 ? [a.meter / 100, b.meter / 100] : undefined, wins: act === 1 || act === 2 ? [a.wins, b.wins] : undefined,
     shared: act === 3 ? { icon: 'mdi:waves', left: f.gates.reduce((sum, { hp }) => sum + Math.max(0, hp), 0) / (f.gates.length * 140), danger: !!f.lights }
       : act === 5 && f.step5 !== 'join' && f.machine ? { icon: 'mdi:tractor', left: f.step5 === 'boulder' ? 0 : Math.max(0, Math.min(1, (f.machine.support - f.firm) / (1 - f.firm))), danger: f.machine.radiator > f.tick } : undefined
@@ -71,7 +71,8 @@ export class Crier {
   private until = 0
   private weight = 0
   private turn = 0
-  cry(item: News, now: number): { text: string; team: number; x: number; loud: boolean } | undefined {
+  /** `who` says `line`; the screen shows `text`. */
+  cry(item: News, now: number): { text: string; who: Voice; line: string; team: number; x: number; loud: boolean } | undefined {
     const type = (item.type === 'geyser' ? 'flood' : item.type === 'heave' ? 'cracked' : item.type) as Shout, lines: string[] | undefined = SHOUTS[type]
     if (!lines || (item.type === 'flood') || (item.type === 'heroDown')) return
     const loud = LOUD.includes(type), rest = REST[type] ?? 4
@@ -79,6 +80,7 @@ export class Crier {
     this.said.set(type, now)
     this.until = now + 1500
     this.weight = loud ? 1 : 0
-    return { text: lines[this.turn++ % lines.length]!, team: item.team, x: item.x, loud }
+    const n = this.turn++, text = lines[n % lines.length]!
+    return { text, ...(type === 'honk' ? { who: 'thresher', line: JINGLE[n % JINGLE.length]! } : { who: 'narrator', line: text }), team: item.team, x: item.x, loud }
   }
 }
