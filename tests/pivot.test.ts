@@ -1,3 +1,4 @@
+import { createVoice } from '../app/games/pivot/voice/index'
 import { describe, expect, it, mock } from 'bun:test'
 import { HOME, NEIGHBOURS } from '../app/games/pivot/engine/board'
 import { RULES, apply, canDo, chain, crashRisk, newGame, targets, type Action, type Card, type State } from '../app/games/pivot/engine/engine'
@@ -31,6 +32,15 @@ const PROVE: Action = { type: 'prove' }
 const PIVOT: Action = { type: 'pivot' }
 
 describe('PIVOT! rules', () => {
+  it('excludes the crashed market even after losing every market', () => {
+    const game = newGame(7)
+    Object.assign(game.tiles[home]!, { owner: null, users: 0 })
+    const { s } = run(game, [3, 'crash', 1], pick(home), PUSH, PUSH, PIVOT)
+    expect(s.phase).toBe('repick')
+    expect(targets(s)).not.toContain(home)
+    expect(canDo(s, pick(next))).toBe(true)
+  })
+
   it('launches the pot on an empty market and passes the turn', () => {
     const { s } = run(newGame(1), [3, 2, 1, 1], pick(next), PUSH, PUSH, SHIP, TIMEOUT)
     expect(s.tiles[next]).toMatchObject({ owner: 0, users: 5 })
@@ -133,7 +143,7 @@ describe('PIVOT! rules', () => {
     expect(new Set(s.tiles.map(t => t.market)).size).toBe(18)
   })
 
-  it('holds invariants over 300 random games and names every market pair', () => {
+  it.each([0, 50, 100, 150, 200, 250])('holds invariants over 50 games starting at seed %i', (start) => {
     const broken = (s: State): string | null => {
       for (const t of s.tiles) {
         if (t.users < 0 || t.users > RULES.cap) return `users ${t.users}`
@@ -143,7 +153,7 @@ describe('PIVOT! rules', () => {
       if (s.phase !== 'crash' && !(crashRisk(s) > 0)) return `risk ${crashRisk(s)}`
       return null
     }
-    for (let seed = 0; seed < 300; seed++) {
+    for (let seed = start; seed < start + 50; seed++) {
       let s = newGame(seed)
       let r = seed
       let problem: string | null = null
@@ -157,6 +167,9 @@ describe('PIVOT! rules', () => {
       }
       expect(problem).toBe(null)
     }
+  })
+
+  it('names every market pair', () => {
     const names = MARKETS.flatMap((a, i) => MARKETS.slice(i + 1).map(b => mashup(b, a)))
     expect(names).toHaveLength(153)
     expect(new Set(names).size).toBe(153)
@@ -215,4 +228,53 @@ describe('PIVOT! voice matching', () => {
     ])
     stream.close()
   })
+})
+
+it('stops failed model workers and falls back to taps after three retries', async () => {
+  let stopped = 0
+  let terminated = 0
+  const stream = { getTracks: () => [{ stop() { stopped++ } }] }
+  const globals = {
+    location: { href: 'https://example.test/' },
+    navigator: { mediaDevices: { getUserMedia: async () => stream } },
+    AudioContext: class {
+      audioWorklet = { addModule() {} }
+      createMediaStreamSource() { return { mediaStream: stream } }
+      resume() {}
+      close() {}
+    },
+    AudioWorkletNode: mock(() => { throw new Error('Model never loaded') }),
+    Worker: class extends EventTarget {
+      postMessage({ action }: { action: string }) {
+        if (action === 'load') queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', {
+          data: { event: 'error', error: 'model unavailable' }
+        })))
+      }
+
+      terminate() { terminated++ }
+    }
+  }
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const voice = createVoice()
+  try {
+    for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, value })
+    const fallback = new Promise<void>((resolve) => {
+      voice.on('status', ({ status }) => {
+        if (status === 'error') resolve()
+      })
+    })
+    await voice.start()
+    expect(voice.status).toBe('reconnecting')
+    await fallback
+    expect(voice.status).toBe('error')
+    expect(terminated).toBe(4)
+    expect(stopped).toBe(4)
+  } finally {
+    voice.stop()
+    for (const key of Object.keys(globals)) {
+      const descriptor = Reflect.get(previous, key)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
 })

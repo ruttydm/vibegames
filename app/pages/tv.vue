@@ -4,7 +4,7 @@ import { roomPath } from '~/utils/rooms'
 const games = useGames().getMultiplayerGames()
 const grid = ref<HTMLElement>()
 usePageTheme('drawer')
-useSiteMeta('Play on TV', 'Choose a game on the big screen, scan with your phones and play together.')
+useSiteMeta('Play on TV', 'Choose a game on the big screen, then play together with phones or a shared microphone.')
 
 function move(event: KeyboardEvent) {
   const links = [...grid.value!.querySelectorAll('a')]
@@ -32,7 +32,7 @@ onMounted(() => grid.value?.querySelector('a')?.focus({ preventScroll: true }))
       <h1>Play on TV</h1>
       <NuxtLink to="/">Exit <Icon name="mdi:close" /></NuxtLink>
     </header>
-    <p>Pick a game. Scan the QR code on each phone to join.</p>
+    <p>Scan the QR code on each phone to join, or play PIVOT! together on one screen with a shared mic.</p>
     <nav ref="grid" aria-label="Choose a TV game" @keydown="move">
       <NuxtLink
         v-for="game in games"

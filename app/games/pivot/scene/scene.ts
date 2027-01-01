@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { CELLS } from '../engine/board'
 import type { PlayerId, State, Tile } from '../engine/engine'
 import { COLORS } from '../theme'
-import { makeProp } from './props'
+import { makeProp, disposePropMaterials } from './props'
 import { ease, tick, tween, wait } from './tween'
 
 const CHIP_H = 0.1
@@ -67,7 +67,9 @@ export class Scene {
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = 1.05
     const env = new THREE.PMREMGenerator(this.renderer)
-    this.envTex = env.fromScene(new RoomEnvironment(), 0.04)
+    const room = new RoomEnvironment()
+    this.envTex = env.fromScene(room, 0.04)
+    room.dispose()
     env.dispose()
     this.scene.environment = this.envTex.texture
     this.scene.environmentIntensity = 0.45
@@ -111,20 +113,44 @@ export class Scene {
     this.disposed = true
     this.ro.disconnect()
     this.renderer.setAnimationLoop(null)
+    this.clearBoard()
+    disposePropMaterials()
     this.chipGeo.dispose()
     this.tileGeo.dispose()
     this.envTex.dispose()
-    for (const pair of this.chipMats) {
-      for (const m of pair) m.dispose()
+    for (const material of new Set(this.chipMats.flat())) {
+      if (material instanceof THREE.MeshStandardMaterial) material.map?.dispose()
+      material.dispose()
     }
+    this.scene.traverse((object) => {
+      if (object instanceof THREE.DirectionalLight) object.dispose()
+      if (object instanceof THREE.InstancedMesh) object.dispose()
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose()
+        object.material.map?.dispose()
+        object.material.dispose()
+      }
+    })
     this.renderer.dispose()
+  }
+
+  private clearBoard() {
+    // Chip and tile geometries and prop materials are shared across deals.
+    for (const piece of this.pieces) {
+      piece.base.material.dispose()
+      piece.prop.traverse((object) => {
+        if (object instanceof THREE.Mesh) object.geometry.dispose()
+      })
+    }
+    this.board.clear()
+    this.pieces = []
   }
 
   // ---------------------------------------------------------- state
 
   /** Deal a fresh board; tiles drop in from the middle out. */
   async deal(tiles: Tile[], animate = true) {
-    this.board.clear()
+    this.clearBoard()
     this.pieces = tiles.map((t, i) => {
       const root = new THREE.Group()
       const cell = CELLS[i]!

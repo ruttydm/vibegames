@@ -37,6 +37,7 @@
 
 /* The HUD is laid out in 1080p TV pixels and scaled as one piece. Nothing below 30px. */
 .pivot-stage .p-hud {
+  pointer-events: none;
   position: absolute;
   left: 0;
   top: 0;
@@ -47,6 +48,11 @@
   font-size: 34px;
   font-weight: 700;
   line-height: 1.1;
+}
+
+.pivot-stage .p-hud [data-cmd],
+.pivot-stage .p-hud button {
+  pointer-events: auto;
 }
 
 .pivot-stage .p-hud > * {

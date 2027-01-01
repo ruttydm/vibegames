@@ -14,6 +14,7 @@ export function createVoice(): VoiceController {
   let source: MediaStreamAudioSourceNode | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
   let attempts = 0
+  let stable: ReturnType<typeof setTimeout> | undefined
   let disconnect: (() => void) | undefined
 
   function report(next: VoiceStatus, detail?: string) {
@@ -23,22 +24,25 @@ export function createVoice(): VoiceController {
 
   function release() {
     clearTimeout(retry)
+    clearTimeout(stable)
     disconnect?.()
     disconnect = undefined
     source?.mediaStream.getTracks().forEach(t => t.stop())
     source = undefined
     void context?.close()
     context = undefined
-    // The worker throws if it is torn down before its model has loaded.
-    const old = engine
-    void old?.ready.catch(() => {}).then(() => old.model.terminate())
+    engine?.dispose()
     engine = undefined
     emit('level', { value: 0 })
   }
 
   function reconnect(detail: string) {
     release()
-    retry = setTimeout(start, Math.min(4000, 250 * 2 ** Math.min(attempts++, 4)))
+    if (attempts >= 3) {
+      report('error', 'Voice unavailable. Click or tap to play.')
+      return
+    }
+    retry = setTimeout(start, 250 * 2 ** attempts++)
     report('reconnecting', detail)
   }
 
@@ -142,8 +146,8 @@ export function createVoice(): VoiceController {
       ctx.onstatechange = () => {
         if (context === ctx && ctx.state !== 'running') void ctx.resume()
       }
-      attempts = 0
       listen()
+      stable = setTimeout(() => { attempts = 0 }, 30_000)
     } catch (error) {
       if (context !== ctx) return
       if (error instanceof DOMException && error.name === 'NotAllowedError') {
@@ -166,6 +170,7 @@ export function createVoice(): VoiceController {
     },
     start,
     stop() {
+      attempts = 0
       release()
       report('idle')
     },

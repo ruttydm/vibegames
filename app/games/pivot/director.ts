@@ -1,3 +1,4 @@
+import { readStorage, writeStorage, removeStorage, readSave, readHints } from './storage'
 import { RULES, apply, newGame, rival, score, targets, tileOf, type Action, type GameEvent, type PlayerId, type State } from './engine/engine'
 import { marketName, type MarketId } from './engine/markets'
 import { NEXT, SKIP, practice } from './onboarding'
@@ -69,30 +70,6 @@ const SHEET: [string, string][] = [
 
 class Restart extends Error {}
 class Disposed extends Error {}
-
-function readStorage(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function writeStorage(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // Storage unavailable; game keeps running without persistence.
-  }
-}
-
-function removeStorage(key: string) {
-  try {
-    localStorage.removeItem(key)
-  } catch {
-    // Ignore storage errors.
-  }
-}
 
 export interface PivotMountOptions {
   muted?: boolean
@@ -204,7 +181,7 @@ export function mountPivot(host: HTMLElement, options: PivotMountOptions = {}): 
   const guided = (commands: CommandSpec[], urgent = false) =>
     withHelp(`Try saying "${commands[0]!.say.replace('!', '')}" clearly`, () => listen(commands, urgent))
 
-  const seen = new Set<string>(JSON.parse(readStorage(HINTS) ?? '[]'))
+  const seen = new Set<string>(readHints(HINTS))
   function once(id: HintId): string {
     if (seen.has(id)) return ''
     seen.add(id)
@@ -245,37 +222,33 @@ export function mountPivot(host: HTMLElement, options: PivotMountOptions = {}): 
     ms /= pace.speed
     const end = performance.now() + ms
     let tickAt = ms
-    let stop = false
+    let frame = 0
     let grace: ReturnType<typeof setTimeout> | undefined
-    const timer = new Promise<null>((resolve, reject) => {
-      const abort = () => {
-        stop = true
-        clearTimeout(grace)
-        reject(new Disposed())
-      }
-      abortListeners.add(abort)
-      const step = () => {
-        if (stop || disposed) return
-        const left = end - performance.now()
-        fuse(Math.max(0, left / ms))
-        if (left < tickAt) {
-          sound.tick()
-          tickAt -= left < 2000 ? 250 : 500
+    const cancel = () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(grace)
+    }
+    abortListeners.add(cancel)
+    let id: string | null
+    try {
+      const timer = new Promise<null>((resolve) => {
+        const step = () => {
+          const left = end - performance.now()
+          fuse(Math.max(0, left / ms))
+          if (left < tickAt) {
+            sound.tick()
+            tickAt -= left < 2000 ? 250 : 500
+          }
+          if (left <= 0) grace = setTimeout(() => resolve(null), 500 / pace.speed)
+          else frame = requestAnimationFrame(step)
         }
-        if (left <= 0) {
-          grace = setTimeout(() => {
-            abortListeners.delete(abort)
-            resolve(null)
-          }, 500 / pace.speed)
-        } else {
-          requestAnimationFrame(step)
-        }
-      }
-      step()
-    })
-    const id = await Promise.race([listen([cmd], true), timer])
-    stop = true
-    clearTimeout(grace)
+        step()
+      })
+      id = await Promise.race([listen([cmd], true), timer])
+    } finally {
+      abortListeners.delete(cancel)
+      cancel()
+    }
     pending = null
     voice.setGrammar(SILENT)
     if (id) await wait(260)
@@ -665,7 +638,7 @@ export function mountPivot(host: HTMLElement, options: PivotMountOptions = {}): 
   async function title(): Promise<{ state: State; intro: boolean }> {
     titleTable()
     const teach = (back: boolean) => practice({ scene, hud, guided, play, setGame: (s) => { game = s } }, back)
-    const saved = JSON.parse(readStorage(SAVE) ?? 'null') as { state: State; names: [string, string] } | null
+    const saved = readSave(SAVE)
     for (;;) {
       checkAlive()
       const known = readStorage(ONBOARDED) === '1'

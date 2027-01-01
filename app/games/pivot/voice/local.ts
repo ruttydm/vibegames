@@ -6,7 +6,15 @@ import type { Grammar } from './types'
 // as a tar.gz with the original top-level folder for vosk-browser.
 export function loadModel() {
   const model = new Model(new URL('/games/pivot/en.tar.gz', location.href).href, -1)
+  // vosk-browser 0.0.8's public terminate() posts a message that dereferences
+  // an uninitialized model on load failure. Stop its dedicated worker directly.
+  const worker = (model as unknown as { worker: Worker }).worker
+  let timeout: ReturnType<typeof setTimeout>
+  let cancel: () => void
   const ready = new Promise<void>((resolve, reject) => {
+    cancel = () => reject(new Error('Speech model stopped'))
+    timeout = setTimeout(() => reject(new Error('Speech model timed out')), 60_000)
+    worker.addEventListener('error', cancel, { once: true })
     model.on('load', (event) => {
       if (event.event === 'load' && event.result) resolve()
       else reject(new Error('Could not load English speech model'))
@@ -14,8 +22,14 @@ export function loadModel() {
     model.on('error', (event) => {
       if (event.event === 'error') reject(new Error(event.error))
     })
-  })
-  return { model, ready }
+  }).finally(() => clearTimeout(timeout))
+  // Also handle synchronous setup failures before start() can await ready.
+  void ready.catch(() => {})
+  function dispose() {
+    cancel()
+    worker.terminate()
+  }
+  return { model, ready, dispose }
 }
 
 // Vosk treats these as a vocabulary with phrase probabilities. Include

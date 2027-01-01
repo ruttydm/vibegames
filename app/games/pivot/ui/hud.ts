@@ -317,7 +317,7 @@ export class Hud {
     let text: string
     if (t.owner === s.active) text = pot ? `${name} grows ${t.users} → ${Math.min(RULES.cap, t.users + pot)}` : `Growing ${name}, now ${t.users}`
     else if (t.owner === null) text = pot ? `Launches ${name} with ${Math.min(RULES.cap, pot)}` : `Launching ${name}`
-    else if (pot > t.users) text = `Captures ${name} with ${pot - t.users} left`
+    else if (pot > t.users) text = `Captures ${name} with ${Math.min(RULES.cap, pot - t.users)} left`
     else if (pot === t.users && pot) text = `Wipes out ${name}, 1 more to capture`
     else text = `${t.users - pot + 1} ${pot ? 'more ' : ''}to capture ${name}`
     if (pot && (t.owner === null || (t.owner !== s.active && pot > t.users))) {

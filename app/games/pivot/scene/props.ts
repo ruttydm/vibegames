@@ -10,6 +10,11 @@ const mat = (color: string, glow = 0) => {
   return mats.get(key)!
 }
 
+export function disposePropMaterials() {
+  for (const material of mats.values()) material.dispose()
+  mats.clear()
+}
+
 class Toy extends THREE.Group {
   put(geo: THREE.BufferGeometry, color: string, at: V3 = [0, 0, 0], rot: V3 = [0, 0, 0], scale: V3 | number = 1, glow = 0) {
     const m = new THREE.Mesh(geo, mat(color, glow))

@@ -119,12 +119,14 @@ export const crashRisk = (s: State) => s.deck.filter((c) => c === 'crash').lengt
 /** Markets the active founder can name now. */
 export function targets(s: State, p: PlayerId = s.active): number[] {
   const mine = owned(s, p)
+  let open: number[]
   if (!mine.length) {
     const empty = s.tiles.flatMap((t, i) => (t.owner === null ? [i] : []))
-    return empty.length ? empty : s.tiles.map((_, i) => i)
+    open = empty.length ? empty : s.tiles.map((_, i) => i)
+  } else {
+    const reach = new Set(mine.flatMap((i) => [i, ...NEIGHBOURS[i]!]))
+    open = [...reach].filter((i) => !(s.tiles[i]!.owner === p && s.tiles[i]!.users >= RULES.cap))
   }
-  const reach = new Set(mine.flatMap((i) => [i, ...NEIGHBOURS[i]!]))
-  const open = [...reach].filter((i) => !(s.tiles[i]!.owner === p && s.tiles[i]!.users >= RULES.cap))
   return (s.phase === 'repick' ? open.filter((i) => i !== s.target) : open).sort((a, b) => a - b)
 }
 
