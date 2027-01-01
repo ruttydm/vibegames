@@ -122,9 +122,9 @@ export function outdoors(scene: Scene, weather: Weather, reach = 40) {
   }
 }
 
-export interface GrassOptions { count?: number; place: (roll: (a?: number, b?: number) => number) => [x: number, y: number, z: number] | undefined; tone?: ColorRepresentation; tip?: ColorRepresentation; height?: number; wind?: number; seed?: number; /** How flat the grass lies at a place in the world, 0 to 1: footsteps, wheels, craters */ press?: (at: Node<'vec2'>) => Node<'float'> }
+export interface GrassOptions { count?: number; place: (roll: (a?: number, b?: number) => number) => [x: number, y: number, z: number] | undefined; tone?: ColorRepresentation; tip?: ColorRepresentation; height?: number; wind?: number; seed?: number; /** How flat the grass lies at a place in the world, 0 to 1: footsteps, wheels, craters */ press?: (at: Node<'vec2'>) => Node<'float'>; /** How far the ground under it has sunk */ drop?: (at: Node<'vec2'>) => Node<'float'> }
 /** Blades that bow in gusts. `place` gives a spot, or undefined to skip one. */
-export function grass({ count = 20000, place, tone = '#3f6b24', tip = '#a9c94a', height = .7, wind = 1, seed = 1, press }: GrassOptions) {
+export function grass({ count = 20000, place, tone = '#3f6b24', tip = '#a9c94a', height = .7, wind = 1, seed = 1, press, drop }: GrassOptions) {
   const roll = dice(seed), blade = new BufferGeometry(), spots: number[] = []
   blade.setAttribute('position', new BufferAttribute(new Float32Array([-.035, 0, 0, .035, 0, 0, -.028, .4, .02, .028, .4, .02, -.016, .75, .08, .016, .75, .08, 0, 1, .18]), 3))
   blade.setAttribute('normal', new BufferAttribute(new Float32Array(Array.from({ length: 7 }, () => [0, .8, .6]).flat()), 3))
@@ -147,7 +147,7 @@ export function grass({ count = 20000, place, tone = '#3f6b24', tip = '#a9c94a',
   const root = instancedBufferAttribute(blade.attributes.root as never) as unknown as Node<'vec3'>, stand = positionLocal.add(vec3(sway, sway.abs().mul(-.35), sway.mul(.4)))
   // Pressed blades lie down to one side, each a little differently.
   const flat = press?.(root.xz) ?? float(0), lie = flat.mul(y), turned = root.x.mul(7.1).add(root.z.mul(3.3)).sin()
-  m.positionNode = moved(vec3(stand.x.add(lie.mul(height * .8).mul(turned)), mix(stand.y, root.y.add(y.mul(height * .1)).add(.02), flat.mul(.92)), stand.z.add(lie.mul(height * .55))) as never) as never
+  m.positionNode = moved(vec3(stand.x.add(lie.mul(height * .8).mul(turned)), mix(stand.y, root.y.add(y.mul(height * .1)).add(.02), flat.mul(.92)).sub(drop?.(root.xz) ?? 0), stand.z.add(lie.mul(height * .55))) as never) as never
   const own = instancedBufferAttribute(blade.attributes.shade as never) as unknown as Node<'float'>
   m.colorNode = mix(ink(new Color(tone).multiplyScalar(.45)), mix(ink(tone), ink(tip), own.mul(.6).add(gust.mul(.35)).clamp(0, 1)), y.pow(.8)).mul(flat.mul(.35).oneMinus()) as never
   m.normalNode = transformNormalToView(vec3(0, 1, 0)) as never
