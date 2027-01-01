@@ -109,7 +109,7 @@ export function stageShot(view: PeelView, w: World, swap: boolean): { eye: Eye; 
       break
     case 'clap':
       set(mid.clone().add(w.act === 3 ? v(-1.5, 2.6, 7) : v(0, 1.2, 8)), mid.clone().add(v(0, 3.4 - ease * 2.6, 0)), 46)
-      roll = k > .5 ? Math.sin(t * 40) * .02 * (1 - k) : 0
+      roll = k > .5 && !view.options.calm ? Math.sin(t * 40) * .02 * (1 - k) : 0
       for (const o of view.heroes) o.part = { mood: 'scared', gaze: [0, 1] }
       break
     case 'hat':

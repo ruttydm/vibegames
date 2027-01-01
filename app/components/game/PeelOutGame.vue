@@ -21,7 +21,7 @@ const INKS = ['#b06cd8', '#ffb02e']
 const canvas = ref<HTMLCanvasElement>(), hud = ref<HTMLElement>()
 /** '' while the kitchen is being built, or why that can't */
 const ready = ref(false)
-const broken = ref(false)
+const broken = ref('')
 /** A round without a room: this browser plays it alone, with the computer as the friend. */
 const alone = ref(false)
 const swap = ref(false)
@@ -325,7 +325,7 @@ function plan(peel: Peel) {
   copy.s.spuds[i ? 0 : 1].bot = true
   const todo = ROOMS[s.act]!.plan(copy, i)
   // The order of the pumps, hot plates and thin ice: with a TV in the room only the TV may tell
-  const secret = !needsInset.value && (s.act === 1 && s.step === 1 || s.act === 2 && !s.step || s.act === 4 && o.x < 4)
+  const secret = !needsInset.value && (s.act === 1 && s.step === 1 || s.act === 2 && (!s.step || o.x < .8 && o.y < 3) || s.act === 4 && o.x < 4)
   if (o.hands === FRIEND) {
     // Play on with a copy to see where a throw ends
     const play = peel.ahead(), q = play.s.spuds[i ? 0 : 1]
@@ -575,6 +575,14 @@ watch([needsInset, large, ready, phase], () => {
   else if (large.value) box.set(.13, .1, .74, .74)
   else box.set(.735, .03, .25, .25)
 })
+/** Nothing to see here any more. Out of the room too: nobody should wait for this screen, and laptops get the TV's picture back. */
+function fail(why: string) {
+  if (gone || broken.value) return
+  cancelAnimationFrame(frame)
+  broken.value = why
+  ready.value = false
+  giveUp(why)
+}
 onMounted(async () => {
   initPlayer()
   touch.value = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches
@@ -589,9 +597,9 @@ onMounted(async () => {
     if (gone) return
     idle = new Peel(5, 2, 0, false)
     for (const [i, x] of [[0, -11.6], [1, -10.1]] as const) Object.assign(idle.s.spuds[i]!, { x, y: .34, z: 3.8, on: 0, fx: 0, fz: 1 })
-    made = new PeelView(canvas.value!, { tv, team: tv ? -1 : seat.value, swap: swap.value, calm })
+    made = new PeelView(canvas.value!, { tv, team: tv ? -1 : seat.value, swap: swap.value, calm, lost: () => fail('The picture stopped. Reload the page to play on.') })
     await made.ready(game?.peel.s ?? idle.s)
-    if (gone) return made.dispose()
+    if (gone || broken.value) return made.dispose()
     view = made
     view.cast(tv ? -1 : seat.value, swap.value)
     ready.value = true
@@ -601,10 +609,7 @@ onMounted(async () => {
   } catch (error) {
     console.error(error)
     made?.dispose()
-    if (gone) return
-    // Out of the room too: nobody should wait for somebody who sees nothing
-    broken.value = true
-    giveUp('This screen can’t draw the kitchen.')
+    fail('This browser can’t draw the kitchen. Try a recent Chrome, Edge or Safari on a computer.')
   }
 })
 onBeforeUnmount(() => {
@@ -621,7 +626,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="peel" :class="{ tv, touch }" data-on="paper" @pointermove="drag" @pointerdown="down" @pointerup="up" @pointercancel="up">
     <canvas ref="canvas" aria-label="A kitchen from a potato’s height" />
-    <p v-if="broken" class="middle">This browser can’t draw the kitchen. Try a recent Chrome, Edge or Safari on a computer.</p>
+    <p v-if="broken" class="middle" role="alert">{{ broken }}</p>
     <p v-else-if="!ready" class="middle" role="status">Setting the table…</p>
 
     <TvLobby v-if="tv && !online && !broken" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="swap ? [...INKS].reverse() : INKS" tip="Two players, each on a laptop or a phone. This screen shows the cook.">

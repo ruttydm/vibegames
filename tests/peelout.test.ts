@@ -203,6 +203,17 @@ test('the words and the computer agree on who lifts whom', () => {
   }
 })
 
+test('the TV has words for every step, also when a computer plays along', () => {
+  for (const act of [0, 1, 2, 3, 4, 5]) for (const bot of [0, 1]) {
+    const p = new Peel(3, 2, act, false)
+    p.hand(bot, true)
+    for (let step = 0; step < 5; step++) {
+      p.s.step = step
+      expect([act, step, goal(p, -1).tv.length > 0]).toEqual([act, step, true])
+    }
+  }
+})
+
 test('with somebody who only stands there the computer still knocks the hat off in time', () => {
   for (const [seed, x, z] of [[1, -3, 5], [2, -9, 5], [3, 9, 6], [4, 0, 0], [5, 9, -4], [6, -9, -4]] as const) {
     const p = new Peel(seed, 2, 5, false)

@@ -35,6 +35,8 @@ export const closest = (x: number, z: number, all: Place[]) => all.reduce((a, b)
  * itself when nothing happens; sooner while the cook hangs over the counter, because he is up again in eleven seconds.
  */
 export function leads(p: { s: World }, i: number) {
+  // The TV has no potato
+  if (i < 0) return false
   const { s } = p, [a, b] = s.spuds
   if (a.bot === b.bot) return Math.floor(s.st / 1500) % 2 === i
   return s.spuds[i as 0 | 1].bot === s.st > (s.act === 5 ? 240 : 720)

@@ -27,6 +27,8 @@ export interface ViewOptions {
   swap: boolean
   /** Less movement of the camera, no slow motion */
   calm?: boolean
+  /** The graphics card gave up */
+  lost?: () => void
   tier?: Tier
 }
 
@@ -118,7 +120,7 @@ export class PeelView {
 
   async ready(world: World) {
     this.furnish(world)
-    this.stage = await createStage({ canvas: this.canvas, scene: this.scene, camera: this.camera, sun: this.sun, look: { ...LOOK, ...this.around?.look }, tier: this.options.tier, tv: this.options.tv, thrifty: true })
+    this.stage = await createStage({ canvas: this.canvas, scene: this.scene, camera: this.camera, sun: this.sun, look: { ...LOOK, ...this.around?.look }, tier: this.options.tier, tv: this.options.tv, thrifty: true, lost: this.options.lost })
     this.reflect()
     await this.compile()
     return this

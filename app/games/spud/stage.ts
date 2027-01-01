@@ -61,10 +61,12 @@ export interface StageOptions {
   tv?: boolean
   /** For a game that draws a lot, or two windows on one computer: cheaper contact shadows and shafts of light that look nearly the same */
   thrifty?: boolean
+  /** The graphics card gave up while playing. Nothing is drawn from here on. */
+  lost?: () => void
 }
 
 /** Renderer, post-processing and quality control for one canvas. */
-export async function createStage({ canvas, scene: first, camera: eye, sun: shine, look: wanted, tier: fixed, tv, thrifty }: StageOptions) {
+export async function createStage({ canvas, scene: first, camera: eye, sun: shine, look: wanted, tier: fixed, tv, thrifty, lost }: StageOptions) {
   let scene = first, camera = eye, sun = shine
   const look: Look = { ...LOOK, ...wanted }
   const renderer = new WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -72,6 +74,13 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   renderer.shadowMap.type = PCFShadowMap
   renderer.toneMapping = NeutralToneMapping
   await renderer.init()
+  if (lost) {
+    const tell = renderer.onDeviceLost.bind(renderer)
+    renderer.onDeviceLost = (info) => {
+      tell(info)
+      lost()
+    }
+  }
   const native = 'isWebGPUBackend' in renderer.backend, { device } = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone: () => Promise<void> } } }
   let tier: Tier = fixed ?? (native ? 'high' : 'medium')
   // Everything in Look that is a plain number or colour in the shader
@@ -141,6 +150,8 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   /** A second camera, for a picture in the picture */
   let second: PerspectiveCamera | undefined
   const frame = uniform(new Vector4(0, 0, .25, .25))
+  /** Its own kind of target. Otherwise the two passes share their shaders, and each throws away those of the other in every frame. One for good: three.js remembers every one it sees. */
+  const apart = mrt({ output })
 
   /** Picks the chain for this scene, and builds it when it is the first of its kind. */
   function build() {
@@ -220,8 +231,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
       const other = keep(pass(scene, second))
       passes.push(other)
       other.setResolutionScale(.5)
-      // Its own kind of target. Otherwise the two passes share their shaders, and each throws away those of the other in every frame.
-      other.setMRT(mrt({ output }))
+      other.setMRT(apart)
       // No size, no work
       const update = other.updateBefore.bind(other)
       other.updateBefore = at => frame.value.z ? update(at) : undefined
