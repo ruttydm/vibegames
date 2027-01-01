@@ -5,7 +5,7 @@ import { Dark, glow } from './dark'
 import type { Body, Dig, News } from './engine'
 import { boss, COAT, companion, dog, FIRE, GLOW, GOLD, hero, LIVE, RED, zed, type Pose } from './figures'
 import { Ground } from './ground'
-import { bank, boom, brick, built, car, CELL, crate, door, fence, fire, grave, hand, hedge, hill, hotwire, lamp, oak, own, ride, rock, roof, shed, turret, wire } from './kit'
+import { bank, boom, brick, built, car, CELL, crate, door, fence, fire, grave, hand, hedge, hill, hotwire, lamp, oak, own, ride, rock, roof, shed, turret, wire, roots } from './kit'
 import { COS, far, SIN } from './math'
 import { C, DEAD, EARTHEN, flies, G, GRASS, H, HEDGE, isBoss, M, P, PARTS, RIDE, ROCK, SAND, SEA, SHED, TREE, W, WATER, WRECK, Z } from './rules'
 
@@ -566,7 +566,7 @@ export class NightView {
       if (game.plan[i]) this.site(c, stage, i, x, y)
       if (thing && thing !== EARTHEN) {
         const shaken = now - (this.struck.get(i) ?? -1e6) < 120 ? 1 : 0
-        const made = thing === TREE ? oak(i, Math.min(5, game.left[i]!)) : thing === WRECK ? car(Math.floor(hash(i) * 4)) : thing === HEDGE ? hedge(i) : thing === ROCK ? rock(i) : thing === SHED ? shed(i) : ride(i)
+        const made = thing === TREE ? game.setup.map === M.downstairs ? roots(i) : oak(i, Math.min(5, game.left[i]!)) : thing === WRECK ? car(Math.floor(hash(i) * 4)) : thing === HEDGE ? hedge(i) : thing === ROCK ? rock(i) : thing === SHED ? shed(i) : ride(i)
         stand(made, mx + shaken, my + 1, thing === WRECK && hash(i * 3) < 0.5 ? -1 : 1)
       }
       if (kind) this.thing(c, stage, i, x, y, lights, now)

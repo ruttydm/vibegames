@@ -175,11 +175,11 @@ h3 {
   .tonight {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    align-content: start;
+    grid-template-rows: auto auto 1fr;
     gap: 0 12px;
   }
   header {
-    grid-column: 1 / -1;
+    grid-column: 1;
   }
   h2 {
     font-size: 26px;
@@ -190,7 +190,7 @@ h3 {
     line-height: 1.1;
   }
   .how {
-    grid-row: 2 / 4;
+    grid-row: 1 / 4;
     grid-column: 2;
   }
   h3 {
@@ -202,7 +202,12 @@ h3 {
     font-size: 17px;
     line-height: 1.05;
   }
+  .bell {
+    margin-top: 5px;
+    padding-block: 2px;
+  }
   .wait {
+    margin-top: 2px;
     font-size: 18px;
   }
 }

@@ -437,6 +437,11 @@
   text-shadow: 0 2px 0 var(--px-ink), 2px 0 0 var(--px-ink), -2px 0 0 var(--px-ink);
   pointer-events: none;
 }
+/* Whoever lies down, or draws, needs to see the grass and not what a gun does. */
+.field:has(.downed) .side li .hint,
+.drawing .side li .hint {
+  display: none;
+}
 .downed span {
   display: block;
   color: var(--px-gold);
@@ -756,15 +761,27 @@ dt {
   .belt {
     width: 100%;
   }
-  /* All of them in sight, in two rows when there are many */
+  /* All you can throw in one row, and the rest below it */
   .belt {
-    align-items: end;
-  }
-  .throws {
-    flex: 1;
     flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .belt .throws {
+    order: -1;
+    flex-basis: 100%;
     justify-content: center;
     overflow: visible;
+  }
+  .belt .throws .push {
+    flex: 0 1 58px;
+    grid-template-rows: 1fr;
+    min-width: 0;
+    height: 50px;
+    padding: 0;
+  }
+  /* What it costs stands in its name; grey means you can't. */
+  .throws .cost {
+    display: none;
   }
   .bite {
     display: none !important;
@@ -906,7 +923,7 @@ dt {
     max-height: calc(100% - 78px);
   }
   .boss {
-    top: 74px;
+    top: 84px;
     width: 33%;
   }
   .pad {
@@ -933,14 +950,21 @@ dt {
   }
   .field :deep(.card h2) {
     margin-bottom: 0;
-    font-size: 30px;
+    font-size: 26px;
+    line-height: 1;
   }
   .field :deep(.card) {
     max-width: 680px !important;
     padding-block: 2px 6px !important;
   }
   .field :deep(.card .actions) {
-    margin-top: 6px;
+    margin-top: 4px;
+  }
+  .field :deep(.card .rate) {
+    margin-top: 4px;
+  }
+  .arms {
+    margin-block: 2px;
   }
 }
 @media (max-height: 480px) {

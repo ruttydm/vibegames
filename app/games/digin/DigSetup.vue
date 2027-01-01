@@ -33,7 +33,7 @@ function pick(i: number) {
         <BattleLobby v-else-if="room" :room="room" slug="digin" title="Dig In" :left="left" :inks="room.people.map((_, i) => COAT[i % 4]![0])" :rule="`You are all on the same side. Close every grave to win. ${open ? 'The days are short here.' : 'There is no clock.'}`" />
         <template v-else>
           <h2>It gets dark early here</h2>
-          <p class="tip">At night they come up, and your guns fire by themselves. By day you dig, build and mend, for as long as you like. Close every grave, and the field is yours.</p>
+          <p class="tip">At night they come up, and your guns fire by themselves. By day you dig and build. Close every grave, and the field is yours.</p>
         </template>
 
         <template v-if="!away">
@@ -68,9 +68,9 @@ function pick(i: number) {
               <p v-else-if="room && !hosting" role="status">The host picks the place and starts.</p>
               <p v-else-if="room && total < 2" role="status">Wait for a friend, or add a helper.</p>
               <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="(room && total < 2) || room?.running" @click="emit('start')">Dig in</Button>
-              <div v-if="!room" class="go">
-                <button class="push" :disabled="opening" @click="emit('create')">{{ opening ? 'Opening room…' : 'With friends' }}</button>
-                <button class="push" :disabled="opening" @click="emit('join')">With strangers</button>
+              <div v-if="!room" class="go" role="group" aria-label="Play with others">
+                <button class="push" :disabled="opening" @click="emit('create')">{{ opening ? 'Opening room…' : 'Friends' }}</button>
+                <button class="push" :disabled="opening" @click="emit('join')">Strangers</button>
                 <button v-if="roomy" class="push" :disabled="opening" @click="emit('createTv')">Laptop and TV</button>
               </div>
             </div>
@@ -117,18 +117,18 @@ function pick(i: number) {
 }
 h2 {
   color: var(--px-gold);
-  font-size: clamp(32px, 3.2vw, 44px);
+  font-size: 28px;
   line-height: 1.05;
 }
 .tip {
-  margin-top: 8px;
+  margin-top: 4px;
   color: var(--px-dim);
 }
 .plans fieldset {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 legend {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   font: 400 26px/1.1 var(--font-label);
   text-shadow: 0 3px 0 var(--px-ink);
 }
@@ -152,7 +152,7 @@ legend {
 .faces .push {
   display: grid;
   place-items: end center;
-  height: 60px;
+  height: 54px;
   padding: 0;
   border-image-source: var(--card);
 }
@@ -166,14 +166,14 @@ legend {
   filter: grayscale(0.8) brightness(0.45);
 }
 .about {
-  min-height: 3.4em;
+  min-height: 2.6em;
   margin-top: 4px;
   color: var(--px-dim);
 }
 .about b {
-  display: block;
+  margin-right: 4px;
   color: var(--px-paper);
-  font: 400 25px/1.2 var(--font-label);
+  font: 400 23px/1.2 var(--font-label);
 }
 .chips {
   display: flex;
@@ -222,8 +222,8 @@ legend {
   z-index: 2;
   display: grid;
   gap: 6px;
-  margin-block: 12px 8px;
-  padding-block: 8px;
+  margin-block: 8px;
+  padding-block: 6px;
   background: var(--px-panel);
 }
 .go {

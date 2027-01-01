@@ -96,6 +96,7 @@ export function grow(map: number, rnd: () => number) {
     scatter(TREE, 95)
     scatter(WRECK, 18, 11)
   } else {
+    ground.fill(MUD)
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) set(x, y, EARTHEN)
     const carve = (i: number) => {
       thing[i] = left[i] = 0

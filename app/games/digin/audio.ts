@@ -106,8 +106,9 @@ export function createDigSong() {
   const hat = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.025, sustain: 0, release: 0.01 }, volume: -32 }).connect(out)
   let step = 0, piece = PIECES[mood], playing = mood, lines: string[][] = [], before = 0
   const loop = new Tone.Loop((due) => {
-    // After a change of speed or a stall two steps can land on the same moment, and one voice can't start twice at once.
-    const time = before = Math.max(due, before + 0.003)
+    // After a change of speed or a stall two steps can land on the same moment, and whatever is late plays now.
+    // One voice can't start twice at once.
+    const time = before = Math.max(due, Tone.immediate() + 0.003, before + 0.003)
     const at = step % 16
     if (!at) {
       if (playing !== mood) {
