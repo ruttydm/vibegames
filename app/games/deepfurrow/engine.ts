@@ -115,7 +115,6 @@ export class Furrow {
   constructor(seed: number, readonly people: number, readonly setup: Setup) {
     this.s = Math.abs(Math.floor(seed)) % 2147483646 + 1
     this.clans = [this.clan(RED), this.clan(GOLD)]
-    this.lay(0)
     if (setup.act) this.scene(`act${setup.act}` as SceneId, setup.act)
     else this.scene('prologue', 0)
   }
@@ -178,7 +177,8 @@ export class Furrow {
     this.tell('stage')
   }
   private play(act: number, round = 1) {
-    this.lay(act)
+    // The scene before the first round already has its soil.
+    if (round > 1) this.lay(act)
     this.stage = { mode: 'play', act, t: 0, length: act === 3 ? TRUCE : act === 0 || act === 5 ? 0 : ROUND, round }
     this.ahead = -1
     for (const clan of this.clans) if (this.won === clan.team && round > 1) clan.water = WATER.edge
@@ -406,7 +406,7 @@ export class Furrow {
     return (HERO.free * (1 - dense) + (hard > 1 ? HERO.clay : HERO.loam) * dense) * (helper ? 1.25 : 1)
   }
   /** Stones don't give way: slide around them. Stay in the field and under the grass. */
-  push(at: { x: number; y: number; state?: HeroState }, size = 1.55) {
+  push(at: { x: number; y: number; state?: HeroState | number }, size = 1.55) {
     const { ground } = this
     for (const rock of ground.rocks) {
       const reach = rock.r + size

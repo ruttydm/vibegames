@@ -1,6 +1,7 @@
 import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
+import { furrowSfx } from '~/games/deepfurrow/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
 import { ruleSfx } from '~/games/onemorerule/audio'
@@ -225,6 +226,7 @@ const sfxRegistry: Record<string, () => void> = {
   // Auld Lang Sea, Bright Spark, Mud & Crowns, One More Rule, Matchstick Poker, Liquid War and Lunar
   ...seaSfx,
   ...sparkSfx,
+  ...furrowSfx,
   ...pokerSfx,
   ...mudSfx,
   ...ruleSfx,

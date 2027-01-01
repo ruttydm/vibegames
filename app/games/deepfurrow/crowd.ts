@@ -99,7 +99,7 @@ export class Crowd extends Mesh<InstancedBufferGeometry, MeshPhysicalNodeMateria
   begin() {
     this.n = 0
   }
-  add({ x, y, z, yaw, size, phase, move, act, squash = 0, tilt = 0, kind, team, hurt = 0, seed, px = x, py = y }: Extra) {
+  put({ x, y, z, yaw, size, phase, move, act, squash = 0, tilt = 0, kind, team, hurt = 0, seed, px = x, py = y }: Extra) {
     if (this.n >= this.most) return
     const [a, b, c, d] = this.data, i = this.n++
     a!.setXYZW(i, x, y, z, yaw)

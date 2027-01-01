@@ -2,11 +2,12 @@ import type { Peer } from 'crossws'
 import { PUBLIC, rollCall, WAIT, type BattleGame, type BattleSetup, type Beat, type FromRoom, type NextBattle, type RoundStart } from '../../app/games/battle'
 import { asteroids } from '../../app/games/asteroids/room'
 import { liquidwar } from '../../app/games/liquidwar/room'
+import { deepfurrow } from '../../app/games/deepfurrow/room'
 import { mudcrowns } from '../../app/games/mudcrowns/room'
 import { snake } from '../../app/games/snake/room'
 import { waterloo } from '../../app/games/waterloo/room'
 
-const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns } as unknown as Record<string, BattleGame>
+const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, deepfurrow } as unknown as Record<string, BattleGame>
 /** The public battle takes turns between these. */
 const ROTATION = ['liquidwar', 'snake', 'mudcrowns', 'waterloo']
 

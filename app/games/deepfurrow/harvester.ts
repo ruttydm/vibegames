@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, SphereGeometry, TorusGeometry, type Node } from 'three/webgpu'
+import { AdditiveBlending, BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, SphereGeometry, TorusGeometry, type Mesh, type Node } from 'three/webgpu'
 import { float, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, positionWorld, smoothstep, time, uniform, uv, vec3, vec4 } from 'three/tsl'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { ink, metal, paint, soil } from '../spud/materials'
@@ -193,7 +193,7 @@ export class Harvester extends Group {
     this.cone.value = night * alive * (stalled ? .25 : 1)
     for (const beam of this.beams) beam.visible = this.cone.value > .02
   }
-  dispose() {
+  override dispose() {
     this.traverse((o) => {
       const { geometry, material } = o as Mesh
       geometry?.dispose()

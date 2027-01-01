@@ -87,8 +87,8 @@ void lab({
     return { ...it.lab, update(_, t) {
       crowd.begin()
       bugs.begin()
-      for (let i = 0; i < 18; i++) crowd.add({ x: (i % 6 - 2.5) * 2, y: 0, z: 2 - Math.floor(i / 6) * 2.6, yaw: (i % 3 - 1) * .4, size: 1, phase: t * 9 + i, move: i % 5 ? 0 : 1, act: [0, 1, 2, -1][i % 4]!, kind: i % 4, team: Math.floor(i / 3) % 2, seed: i * .618 % 1 })
-      for (let i = 0; i < 3; i++) bugs.add({ x: (i - 1) * 3, y: 0, z: 4.6, yaw: .5, size: .8, phase: t * 9 + i, move: 1, act: 1, kind: 0, team: 0, seed: i * .3 })
+      for (let i = 0; i < 18; i++) crowd.put({ x: (i % 6 - 2.5) * 2, y: 0, z: 2 - Math.floor(i / 6) * 2.6, yaw: (i % 3 - 1) * .4, size: 1, phase: t * 9 + i, move: i % 5 ? 0 : 1, act: [0, 1, 2, -1][i % 4]!, kind: i % 4, team: Math.floor(i / 3) % 2, seed: i * .618 % 1 })
+      for (let i = 0; i < 3; i++) bugs.put({ x: (i - 1) * 3, y: 0, z: 4.6, yaw: .5, size: .8, phase: t * 9 + i, move: 1, act: 1, kind: 0, team: 0, seed: i * .3 })
       crowd.end()
       bugs.end()
     } }

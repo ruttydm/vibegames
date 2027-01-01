@@ -411,14 +411,14 @@ export class Under {
   update(dt: number, part: number, me?: { x: number; y: number; ahead: { x: number; y: number; r: number }[] }) {
     const { f, options: { team } } = this, { ground } = f, wide = ground.wide
     this.clock += dt
-    const t = this.clock, near = (x: number, y: number) => this.field.knows(ground.at(x, y))
+    const t = this.clock, near = (x: number, y: number) => this.field.knows(ground.at(x, y)) && (team < 0 || f.truce || ground.open(x, y)), met = (x: number, y: number) => near(x, y) && (team < 0 || f.truce || (ground.by[ground.at(x, y)]! & (1 << team)) > 0 || ground.seen[team]![ground.at(x, y)] === 1)
     this.field.update(dt, me?.ahead)
     const mix1 = (a: number, b: number) => a + (b - a) * part
 
     if (!this.acting) for (const clan of f.clans) {
       const o = this.heroes[clan.team]!, lead = clan.team === team && me, x = lead ? me.x : mix1(clan.px, clan.x), y = lead ? me.y : mix1(clan.py, clan.y), up = clan.state === 'up', gone = clan.state === 'dizzy'
       // Another clan's hero only shows close to your own people, and never through soil.
-      const close = team < 0 || clan.team === team || f.truce || (near(clan.x, clan.y) && (Math.hypot(clan.x - f.clans[team]!.x, clan.y - f.clans[team]!.y) < 11 || f.units.some(u => u.team === team && u.state < HILL && Math.hypot(u.x - clan.x, u.y - clan.y) < 7)))
+      const close = team < 0 || clan.team === team || f.truce || (met(clan.x, clan.y) && (Math.hypot(clan.x - f.clans[team]!.x, clan.y - f.clans[team]!.y) < 11 || f.units.some(u => u.team === team && u.state < HILL && Math.hypot(u.x - clan.x, u.y - clan.y) < 7)))
       o.visible = close && !(up && clan.team !== team && !f.truce) && !gone
       const vx = (x - o.position.x) / Math.max(dt, .001), speed = Math.hypot(vx, (-y - 1.75 - o.position.y) / Math.max(dt, .001))
       o.position.set(x, up ? -ground.lid(x) : -y - 1.75, up ? -2.4 : LANE)
@@ -438,8 +438,12 @@ export class Under {
         if (Math.random() < .5) this.puffs.puff({ at: [x + clan.dx * 1.7, -y - clan.dy * 1.7, -.6], count: 1, spread: 1.2, size: [.25, 1.1], tone: '#b98a5c', alpha: .45, life: [.4, .9] })
       }
     }
-    this.people(dt, part, near)
+    this.people(dt, part, met)
     this.belongings(dt, near)
+    if (this.seed) {
+      this.lamps[3]!.position.copy(this.seed.position).add(blendTo.set(0, 3, 5))
+      this.lamps[3]!.intensity = 60
+    }
     this.route(t)
     this.finale(t, part)
 
@@ -479,9 +483,9 @@ export class Under {
       w.phase += dt * (3 + speed * 1.25)
       w.yaw += (unit.dir * (speed > 1 ? 1.1 : .3) - w.yaw) * (1 - Math.exp(-dt * 10))
       const age = (f.tick - unit.born + part) / RATE, grown = Math.min(1, age * 3), pop = 1 + 1.7 * (grown - 1) ** 3 + .7 * (grown - 1) ** 2
-      crowd.add({ x, y, z: w.z, yaw: w.yaw, size: 1.02 * (unit.big ? 1.3 : 1) * pop, phase: w.phase, move: Math.min(1.3, speed / 7), act: f.tick - unit.fights < 14 ? 1 : 0, kind: unit.kind, team: unit.team, hurt: Math.max(0, 1 - (f.tick - unit.hurt) / 6), seed: unit.id * .618 % 1, px: w.px, py: w.py })
+      crowd.put({ x, y, z: w.z, yaw: w.yaw, size: 1.02 * (unit.big ? 1.3 : 1) * pop, phase: w.phase, move: Math.min(1.3, speed / 7), act: f.tick - unit.fights < 14 ? 1 : 0, kind: unit.kind, team: unit.team, hurt: Math.max(0, 1 - (f.tick - unit.hurt) / 6), seed: unit.id * .618 % 1, px: w.px, py: w.py })
     }
-    for (const one of this.extras) crowd.add(one)
+    for (const one of this.extras) crowd.put(one)
     crowd.end()
     for (const id of this.walkers.keys()) if (!living.has(id)) this.walkers.delete(id)
   }
@@ -642,10 +646,9 @@ export class Under {
         mesh(o, tube([[s * from, 1, .3], [s * (from + roll(.5, 2)), roll(-2.4, 3.2), .6], [s * (from + roll(1, 4)), roll(-4, 4.6), .2]], .15, .1, 16), bark)
       }
     }
-    const glowing = halo('#ffd48a', 17, .55), lamp = new PointLight('#ffd8a0', 60, 22, 1.7)
+    const glowing = halo('#ffd48a', 17, .55)
     glowing.position.z = -.8
-    lamp.position.set(0, 3, 5)
-    o.add(glowing, lamp)
+    o.add(glowing)
     o.position.set(x, -y, 1.1)
     this.scene.add(o)
     return o
@@ -691,7 +694,7 @@ export class Under {
     })
   }
 }
-const blend = new Color()
+const blend = new Color(), blendTo = new Vector3()
 
 /** The lid as a formula for the shader: a small table, read with a straight line between. */
 function lidNode(wide: number, lid: (x: number) => number, x: F = positionWorld.x as unknown as F) {

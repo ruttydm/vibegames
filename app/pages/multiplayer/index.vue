@@ -10,6 +10,7 @@ const how: Record<string, [string, string, string]> = {
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
   waterloo: ['Open a room', '/games/waterloo?create=1', 'Up to eight generals share two armies. Fight each other, or together against the computer.'],
   mudcrowns: ['Open a room', '/games/mudcrowns?create=1', 'Up to eight towns on one map, each on its own phone. Alone, in two sides, or together against the computer.'],
+  deepfurrow: ['Open a room', '/games/deepfurrow?create=1', 'Two laptops dig in secret, the TV shows the hill. Fight each other, then sink the machine together.'],
   auldlangsea: ['Open a room', '/games/auldlangsea?create=1', 'Up to eight pirate captains bluff for islands with a hand of poker. Your cards stay secret on your own phone.'],
   poker: ['Open a table', '/games/poker?create=1', 'Up to eight people, twenty-one kinds of poker and a box of matches each. Computer players fill the empty chairs.'],
   brightspark: ['Open a room', '/games/brightspark?create=1', 'Up to twelve people take the same IQ test. Everyone answers on their own screen, and the fastest right answer earns the most.'],

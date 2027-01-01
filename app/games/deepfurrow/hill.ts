@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RedFormat, RingGeometry, Scene, SphereGeometry, SpotLight, SpriteNodeMaterial, Vector3, type Node, type WebGPURenderer } from 'three/webgpu'
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Quaternion, RedFormat, RingGeometry, Scene, SphereGeometry, SpotLight, SpriteNodeMaterial, Vector3, type Node, type WebGPURenderer, type DirectionalLight } from 'three/webgpu'
 import { float, instancedBufferAttribute, mix, mx_fractal_noise_float, mx_noise_float, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { cloth, glow, ink, moved, paint, relief, soil as loam, wood } from '../spud/materials'
@@ -66,10 +66,15 @@ export class Hill {
   private flower?: { petals: { o: Group; tone: Color; lamp: { value: Color } }[]; core: Mesh; o: Group }
   private spikes: Mesh[] = []
   private marks: Mesh[] = []
-  private beam?: { o: Mesh; spot: SpotLight; power: { value: number } }
+  private beam?: { o: Mesh; power: { value: number } }
+  // Every hill has the same lamps, used or not: then the next act can keep the shaders of this one.
+  private spot = new SpotLight('#ffe6a8', 0, 0, .075, .4, 0)
+  private lamp = new PointLight('#ffe0a0', 0, 34, 1.6)
   private clock = 0
   private shake = 0
   private cheer = [0, 0]
+  /** Middle and width of the cut below, when this is the strip on a laptop */
+  align?: [number, number]
   private pan = { x: 0, width: WIDE, y: 0 }
   private hop = [0, 0]
   private wide: number
@@ -85,16 +90,16 @@ export class Hill {
   private flakes?: InstancedMesh
   readonly reduced: boolean
 
-  constructor(private f: Furrow, { reduced = false } = {}) {
+  constructor(private f: Furrow, { reduced = false, sun }: { reduced?: boolean; sun?: DirectionalLight } = {}) {
     this.reduced = reduced
     const { scene } = this, { act } = f.stage, wide = this.wide = f.wide
     this.pan.x = wide / 2
-    this.air = outdoors(scene, SKIES[SKY[act]!]!, 52)
+    this.air = outdoors(scene, SKIES[SKY[act]!]!, 52, sun)
     this.press = new DataTexture(this.bytes, PW, PH, RedFormat)
     this.press.magFilter = this.press.minFilter = LinearFilter
     this.bits = new Bits(420, loam('#7a4c2e', { scale: 2 }))
     this.drops = new Bits(160, new MeshPhysicalNodeMaterial({ color: '#8fd8f8', roughness: .05, clearcoat: 1, transparent: true, opacity: .85 }), new SphereGeometry(.5, 8, 6))
-    scene.add(this.puffs, this.bits, this.drops, this.crowd, this.bugs)
+    scene.add(this.spot, this.spot.target, this.lamp, this.puffs, this.bits, this.drops, this.crowd, this.bugs)
     rimLight(scene, act === 4 ? '#8fb4ff' : '#ffcf9a', act === 4 ? 2.2 : 1.6, [20, 14, -40])
     this.land(act)
     for (const clan of [0, 1]) {
@@ -370,9 +375,8 @@ export class Hill {
     const o = new Mesh(new CylinderGeometry(6.4, 1, 1, 48, 1, true).rotateX(Math.PI / 2).translate(0, 0, .5), m)
     o.frustumCulled = false
     o.renderOrder = 6
-    const spot = new SpotLight('#ffe6a8', 0, 0, .075, .4, 0)
-    this.scene.add(o, spot, spot.target)
-    this.beam = { o, spot, power }
+    this.scene.add(o)
+    this.beam = { o, power }
   }
   /** Act 4 happens underground. What you see up here is the plant on top of it: one petal for each knot. */
   private bloom() {
@@ -391,9 +395,8 @@ export class Hill {
     })
     o.position.set(wide / 2, this.high(wide / 2, -3), -3)
     scene.add(o)
-    const light = new PointLight('#ffe0a0', 90, 34, 1.6)
-    light.position.set(wide / 2, this.high(wide / 2, 0) + 11, 4)
-    scene.add(light)
+    this.lamp.intensity = 90
+    this.lamp.position.set(wide / 2, this.high(wide / 2, 0) + 11, 4)
     this.flower = { petals, core, o }
   }
   private falling(count: number) {
@@ -581,7 +584,7 @@ export class Hill {
       const act = unit.team === BEETLES ? fights ? 1 : 0 : this.cheer[unit.team]! > 0 && !fights ? 2 : scared ? -1 : fights ? 1 : w.up < 1 ? 2 : 0
       w.act += (act - w.act) * (1 - Math.exp(-dt * 14))
       const one = { x, y, z, yaw: w.yaw, size, phase: w.phase, move: w.up < 1 ? .2 : Math.min(1.5, speed / 5.5), act: w.act, kind: unit.kind, team: Math.min(1, unit.team), hurt: Math.max(0, 1 - (f.tick - unit.hurt) / 6), seed: unit.id * .618 % 1, tilt: w.up < 1 ? Math.sin(w.up * Math.PI) * unit.dir * -.5 : unit.stun > 14 ? Math.sin(this.clock * 18 + unit.id) * .14 : 0, px: w.x, py: w.y || y }
-      ;(unit.team === BEETLES ? bugs : crowd).add(one)
+      ;(unit.team === BEETLES ? bugs : crowd).put(one)
       w.x = x
       w.y = y
       w.z = z
@@ -597,15 +600,15 @@ export class Hill {
       o.x += o.vx * dt
       o.y += o.vy * dt
       o.turn += o.spin * dt
-      ;(o.team === BEETLES ? bugs : crowd).add({ x: o.x, y: o.y, z: o.z + o.age * 3, yaw: .3, size: 1.35 * Math.min(1, (1.1 - o.age) * 3), phase: o.age * 30, move: 1, act: -1, kind: Math.min(3, o.kind), team: Math.min(1, Math.max(0, o.team)), tilt: o.turn, seed: o.seed, hurt: Math.max(0, .7 - o.age * 3), px, py })
+      ;(o.team === BEETLES ? bugs : crowd).put({ x: o.x, y: o.y, z: o.z + o.age * 3, yaw: .3, size: 1.35 * Math.min(1, (1.1 - o.age) * 3), phase: o.age * 30, move: 1, act: -1, kind: Math.min(3, o.kind), team: Math.min(1, Math.max(0, o.team)), tilt: o.turn, seed: o.seed, hurt: Math.max(0, .7 - o.age * 3), px, py })
       return o.age < 1.1
     })
-    for (const one of this.extras) crowd.add(one)
-    for (const one of this.swarm) bugs.add(one)
+    for (const one of this.extras) crowd.put(one)
+    for (const one of this.swarm) bugs.put(one)
     // Those who stayed home stand on both flanks and shout.
     for (let i = 0; i < 26; i++) {
       const team = i % 2, x = team ? roll(this.wide - 3, this.wide + 11) : roll(-11, 3), z = roll(-11, -3.4), glad = this.cheer[team]! > 0, seed = roll()
-      crowd.add({ x, y: this.high(x, z), z, yaw: team ? -.55 : .55, size: roll(1.1, 1.5), phase: this.clock * 3 + i, move: 0, act: glad ? 2 : Math.sin(this.clock * .5 + i * 2.1) > .8 ? 2 : 0, kind: Math.floor(roll(0, 4)), team, seed })
+      crowd.put({ x, y: this.high(x, z), z, yaw: team ? -.55 : .55, size: roll(1.1, 1.5), phase: this.clock * 3 + i, move: 0, act: glad ? 2 : Math.sin(this.clock * .5 + i * 2.1) > .8 ? 2 : 0, kind: Math.floor(roll(0, 4)), team, seed })
     }
     crowd.end()
     bugs.end()
@@ -805,9 +808,9 @@ export class Hill {
       const to = new Vector3(x, y, 1.5), long = from.distanceTo(to) + 14
       beam.o.lookAt(to)
       beam.o.scale.set(1, 1, long)
-      beam.spot.position.copy(from)
-      beam.spot.target.position.copy(to)
-      beam.spot.intensity = beam.power.value * 26
+      this.spot.position.copy(from)
+      this.spot.target.position.copy(to)
+      this.spot.intensity = beam.power.value * 26
       if (at !== undefined && Math.random() < dt * 40) this.puffs.puff({ at: [x + (Math.random() - .5) * 8, y + 1 + Math.random() * 4, 1], count: 1, spread: 1, size: [.1, .3], life: [.4, .9], tone: '#fff0c0', glow: 2.4, hot: '#ffe9a0', alpha: .9 })
     }
   }
@@ -817,6 +820,17 @@ export class Hill {
   /** Everything worth looking at, in one frame. Nothing important may fall off it. */
   frame(dt: number, aspect: number) {
     const { f, camera, pan, wide } = this, { act } = f.stage
+    if (this.align) {
+      // A strip right above the soil of a laptop: the same place above and below.
+      const [x, width] = this.align, tan = Math.tan(camera.fov * Math.PI / 360), high = width / aspect, far = high / 2 / tan, tall = act === 5 ? 1.5 : 0
+      Object.assign(pan, { x, width })
+      this.shake = Math.max(0, this.shake - dt * 1.7)
+      const s = this.reduced ? 0 : this.shake ** 2 * .3, t = this.clock * 34
+      camera.position.set(x, -7 + tall + high * .3 + far * .1 + Math.sin(t) * s, far)
+      camera.lookAt(x, -7 + tall + high * .3, 0)
+      this.air.follow(x, -8, -2)
+      return
+    }
     let left = wide / 2 - 20, right = wide / 2 + 20
     const see = (x: number, room = 7) => {
       left = Math.min(left, x - room)
@@ -846,6 +860,11 @@ export class Hill {
     camera.position.set(pan.x + Math.sin(this.clock * .13) * 1.4 + Math.sin(t) * s, ground + far * .13 + 2 + tall + Math.sin(t * 1.3) * s, far * .99)
     camera.lookAt(pan.x + Math.sin(t) * s * .5, ground + tall + pan.width * .075, 0)
     this.air.follow(pan.x, -8, -2)
+  }
+  /** From a place on the screen, -1 to 1, to a place along the hill */
+  where(nx: number) {
+    const v = new Vector3(nx, -.2, .5).unproject(this.camera).sub(this.camera.position).normalize()
+    return this.camera.position.x - v.x / v.z * this.camera.position.z
   }
   /** From a place on the hill to a place on the screen, -1 to 1 */
   at(x: number, up = 0): [number, number] {

@@ -31,8 +31,9 @@ const brawl = (house: () => Hill | undefined, middle: number) => (_: number, t: 
 })
 const talk = (x: number, side: number, far = 11.5, up = 2.9): Pick<Take, 'from' | 'to'> => ({ from: [x + side * 3, TOP + up + .6, far + 2.4, x, TOP + up, 0], to: [x + side * 2, TOP + up + .3, far, x, TOP + up + .1, 0] })
 
-let now: Theatre | undefined
-const hill = () => now?.hill
+/** The theatre that is drawing; the shots below ask it how high the grass is. */
+let now: { hill?: Hill } = {}
+const hill = () => now.hill
 const TAKES: Record<SceneId, Take[]> = {
   prologue: [
     { on: 'hill', from: [36, 19, 104, 36, 2, 0], to: [36, 5, 66, 36, -1, 0] },
@@ -198,28 +199,45 @@ export class Theatre {
   constructor(readonly f: Furrow, private canvas: HTMLCanvasElement, private options: { tv?: boolean; reduced?: boolean; tier?: Tier } = {}) {}
 
   async open() {
-    this.build()
+    this.raise()
     const { hill } = this, stage = await createStage({ canvas: this.canvas, scene: hill!.scene, camera: hill!.camera, sun: hill!.air.sun, look: hill!.look, tv: this.options.tv, tier: this.options.tier })
     if (this.closed) return stage.dispose()
     this.stage = stage
-    this.hill?.reflect(stage.renderer)
-    this.under?.reflect(stage.renderer)
+    hill!.reflect(stage.renderer)
+    await this.prepare()
   }
-  /** A new act has its own hill; a new round only has new soil. */
-  private build() {
-    const { f } = this
-    if (f.stage.act !== this.act) {
-      const old = this.hill
-      this.act = f.stage.act
-      this.hill = new Hill(f, { reduced: this.options.reduced })
-      this.hill.frame(0, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight) || 16 / 9)
-      if (this.stage) {
-        this.hill.reflect(this.stage.renderer)
-        this.show(this.hill.scene, this.hill.camera, this.hill.air.sun, this.hill.look)
-      }
-      old?.dispose()
+  /** A new act has its own hill. It takes over the sun, so the stage keeps its passes. */
+  private raise() {
+    const { f } = this, old = this.hill
+    this.act = f.stage.act
+    this.hill = new Hill(f, { reduced: this.options.reduced, sun: old?.air.sun })
+    this.hill.frame(0, this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight) || 16 / 9)
+    this.key = ''
+    old?.dispose()
+  }
+  /** Behind the curtain: everything that the next scene needs, drawn once. */
+  private async prepare() {
+    const { stage, f } = this, { scene } = f.stage
+    if (!stage) return
+    this.busy = true
+    const rest = ['act5', 'prologue', 'act4'].includes(scene ?? '') || f.stage.act === 5
+    for (const view of [rest ? this.below() : undefined, this.hill!]) {
+      if (!view || this.closed) continue
+      view.update(0, 0)
+      this.show(view.scene, view.camera, 'air' in view ? view.air.sun : view.sun, view.look)
+      await stage.warm()
     }
-    if (this.under && this.soil !== f.ground) {
+    this.busy = false
+  }
+  /** Still getting the next act ready */
+  busy = false
+  private build() {
+    if (this.f.stage.act !== this.act) {
+      this.raise()
+      this.hill!.reflect(this.stage!.renderer)
+      void this.prepare()
+    }
+    if (this.under && this.soil !== this.f.ground) {
       const old = this.under
       this.under = undefined
       old.dispose()
@@ -254,9 +272,11 @@ export class Theatre {
 
   render(ms: number, dt: number, part: number) {
     const { f, stage } = this
-    now = this
+    if (!stage || this.busy) return
     this.clock += dt
     this.build()
+    if (this.busy) return
+    now = { hill: this.hill }
     const shot = Theatre.shot(f), take = shot && TAKES[shot.scene][shot.n], hill = this.hill!, aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight)
     hill.acting = !!take
     this.bugs = []
@@ -299,7 +319,6 @@ export class Theatre {
       const speaks = line.who === 'both' || line.who === (i ? 'bramble' : 'marrow')
       if (speaks) o.mood = line.mood
       o.talk = speaks && t > .15 && k < .72 ? 1 : 0
-      o.gaze = speaks ? undefined : undefined
       if (fresh) for (let n = 0; n < 12; n++) o.update(.05)
       o.update(dt, { speed: part.go ? part.go / 2.6 : 0 })
     }
@@ -321,6 +340,6 @@ export class Theatre {
     this.stage?.dispose()
     this.hill?.dispose()
     this.under?.dispose()
-    if (now === this) now = undefined
+    now = {}
   }
 }

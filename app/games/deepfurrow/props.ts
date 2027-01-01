@@ -1,4 +1,4 @@
-import { CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Object3D, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type BufferGeometry, type ColorRepresentation, type Material, type Node } from 'three/webgpu'
+import { type MeshStandardNodeMaterial, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, Object3D, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type BufferGeometry, type ColorRepresentation, type Material, type Node } from 'three/webgpu';
 import { mix, positionGeometry, positionLocal, smoothstep, time, uniform, uv, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -9,7 +9,8 @@ export const mesh = (to: Object3D, g: BufferGeometry, m: Material, x = 0, y = 0,
   const o = new Mesh(g, m)
   o.position.set(x, y, z)
   if (turn) o.rotation.set(...turn)
-  if (size) typeof size === 'number' ? o.scale.setScalar(size) : o.scale.set(...size)
+  if (typeof size === 'number') o.scale.setScalar(size)
+  else if (size) o.scale.set(...size)
   o.castShadow = o.receiveShadow = true
   to.add(o)
   return o

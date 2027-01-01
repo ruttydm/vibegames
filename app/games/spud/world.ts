@@ -26,8 +26,8 @@ export const WEATHER = {
   noon: { top: '#1f72c8', middle: '#63b0e6', horizon: '#d8eef2', ground: '#8a7a50', sun: '#fff2d6', from: [-.4, .85, .5], power: 4, clouds: .45, cloudColor: '#ffffff', haze: [60, 320], fill: .9 }
 } satisfies Record<string, Weather>
 
-/** Sky, sun, fill light, haze and reflections that all belong together. `reach` is how far shadows go. */
-export function outdoors(scene: Scene, weather: Weather, reach = 40) {
+/** Sky, sun, fill light, haze and reflections that all belong together. `reach` is how far shadows go. Hand over the `sun` of the last scene and a stage keeps its passes. */
+export function outdoors(scene: Scene, weather: Weather, reach = 40, sun = new DirectionalLight()) {
   const { from, power = 4, clouds = .5, haze = [50, 250], fill = .8 } = weather
   const toSun = new Vector3(...from).normalize(), sunDir = uniform(toSun) as unknown as Node<'vec3'>
   // Uniforms, so the weather can turn while you play
@@ -60,7 +60,8 @@ export function outdoors(scene: Scene, weather: Weather, reach = 40) {
     sky.position.setFromMatrixPosition(camera.matrixWorld)
     sky.updateMatrixWorld()
   }
-  const sun = new DirectionalLight(weather.sun, power)
+  sun.color.set(weather.sun)
+  sun.intensity = power
   sun.castShadow = true
   sun.shadow.mapSize.set(3072, 3072)
   sun.shadow.normalBias = .035
@@ -117,7 +118,7 @@ export function outdoors(scene: Scene, weather: Weather, reach = 40) {
       reflections?.dispose()
       sky.geometry.dispose()
       sky.material.dispose()
-      sun.dispose()
+      if (sun.parent === scene || !sun.parent) sun.dispose()
     }
   }
 }

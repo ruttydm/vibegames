@@ -215,7 +215,7 @@ export class Ground {
       return unit((found % w + .5) * CELL - x, (Math.floor(found / w) + .5) * CELL - y)
     }
     if (!map[i]) return
-    let dx = 0, dy = 0
+    let dx: number, dy: number
     const from = i
     // Look a few steps ahead, or everyone walks in stairs.
     for (let n = 0; n < 5; n++) {

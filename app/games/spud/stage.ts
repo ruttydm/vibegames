@@ -1,4 +1,4 @@
-import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, RenderPipeline, WebGPURenderer, type DirectionalLight, type PerspectiveCamera, type Scene, type Node } from 'three/webgpu'
+import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, RenderPipeline, WebGPURenderer, type DirectionalLight, type Object3D, type Scene, type Node } from 'three/webgpu'
 import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -71,24 +71,41 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     bloom: uniform(0), rays: uniform(0), raysColor: uniform(new Color()), blur: uniform(0), focus: uniform(1), depth: uniform(1),
     saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
   }
-  const pipeline = new RenderPipeline(renderer)
-  let owned: { dispose?: () => void }[] = []
-  let contact: { value: number } | undefined
+  /** Everything after the scene itself: the passes and the grade. Scenes share it, so a cut costs nothing. */
+  interface Chain { pipeline: RenderPipeline; owned: { dispose?: () => void }[]; passes: { scene: Object3D; compileAsync: (renderer: WebGPURenderer) => Promise<void> }[]; contact?: { value: number } }
+  let chains = new Map<string, Chain>(), chain!: Chain
+  /** The passes look through this one; before each frame it takes the place of the scene's own camera. */
+  const lens = new PerspectiveCamera()
 
+  /** Picks the chain for this scene, and builds it when it is the first of its kind. */
   function build() {
-    for (const node of owned) node.dispose?.()
-    owned = []
-    contact = undefined
+    const shafts = look.rays > 0 && sun?.castShadow ? sun : undefined, soft = look.blur > 0, key = `${shafts?.uuid}/${soft}`
+    chain = chains.get(key) ?? link(shafts, soft)
+    chains.set(key, chain)
+  }
+  function drop() {
+    for (const { owned, pipeline } of chains.values()) {
+      for (const node of owned) node.dispose?.()
+      pipeline.dispose()
+    }
+    chains = new Map()
+  }
+  function link(rays: DirectionalLight | undefined, soft: boolean): Chain {
+    const pipeline = new RenderPipeline(renderer), owned: Chain['owned'] = [], passes: Chain['passes'] = []
+    let contact: Chain['contact']
+    const camera = lens
     const keep = <T>(node: T) => {
       owned.push(node as { dispose?: () => void })
       return node
     }
     const fancy = tier === 'film' || tier === 'high'
     const main = keep(pass(scene, camera))
+    passes.push(main)
     let color: Node<'vec4'>
     if (tier === 'low') color = main.getTextureNode() as unknown as Node<'vec4'>
     else {
       const pre = keep(pass(scene, camera))
+      passes.push(pre)
       pre.transparent = false
       pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), 1), velocity }))
       const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
@@ -96,6 +113,10 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
       const shade = keep(ao(depth, normal as never, camera))
       shade.resolutionScale = fancy ? 1 : .5
       shade.useTemporalFiltering = fancy
+      // Every material asks for the shadows, and each time three.js would write their shader anew: once is enough.
+      const first = shade as unknown as { setup: (builder: unknown) => unknown }, write = first.setup.bind(shade)
+      let written: unknown
+      first.setup = builder => written ??= write(builder)
       contact = shade.radius as { value: number }
       main.contextNode = builtinAOContext(shade.getTextureNode().sample(screenUV).r)
       const beauty = main.getTextureNode()
@@ -110,17 +131,17 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
         const clean = keep(temporalDenoise(gi.getGINode(), { depth, normal, camera, velocity: motion } as never))
         color = vec4(color.rgb.add((clean as unknown as Node<'vec4'>).rgb), color.a)
       }
-      if (fancy && sun?.castShadow) {
-        const shafts = keep(godrays(depth, camera, sun))
+      if (fancy && rays) {
+        const shafts = keep(godrays(depth, camera, rays))
         shafts.density.value = .5
         shafts.maxDensity.value = .55
-        const soft = keep(bilateralBlur(shafts.getTextureNode()))
-        color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.mul(u.rays).mul(u.raysColor)), color.a)
+        const even = keep(bilateralBlur(shafts.getTextureNode()))
+        color = vec4(color.rgb.add((even.getTextureNode() as unknown as Node<'vec4'>).r.mul(u.rays).mul(u.raysColor)), color.a)
       }
       if (fancy) {
         color = keep(traa(color as never, depth, motion, camera)) as unknown as Node<'vec4'>
-        const lens = keep(dof(color as never, pre.getViewZNode(), u.focus as never, u.depth as never, u.blur as never))
-        if (look.blur > 0) color = lens as unknown as Node<'vec4'>
+        const blurred = keep(dof(color as never, pre.getViewZNode(), u.focus as never, u.depth as never, u.blur as never))
+        if (soft) color = blurred as unknown as Node<'vec4'>
       }
     }
     const halo = keep(bloom(color as never, 1, .65, 1.05))
@@ -138,13 +159,14 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     pipeline.outputColorTransform = false
     pipeline.outputNode = film(out as never, u.grain as never) as never
     pipeline.needsUpdate = true
+    return { pipeline, owned, passes, contact }
   }
 
   function apply() {
     renderer.toneMappingExposure = look.exposure
     for (const key of ['bloom', 'rays', 'blur', 'focus', 'depth', 'saturation', 'contrast', 'vignette', 'grain'] as const) u[key].value = look[key]
     for (const key of ['raysColor', 'shadows', 'lights'] as const) u[key].value.set(look[key])
-    if (contact) contact.value = look.contact
+    if (chain.contact) chain.contact.value = look.contact
   }
 
   // Resolution follows the frame time: first fewer pixels, then a lower tier.
@@ -168,6 +190,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
   function setTier(to: Tier) {
     if (to === tier) return
     tier = to
+    drop()
     build()
   }
   function judge(ms: number) {
@@ -189,7 +212,7 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     }
   }
 
-  /** Show another scene on the same canvas: a cut. The old one keeps its own materials. */
+  /** Show another scene on the same canvas: a cut. Scenes with the same sun object, or without rays, share their passes. */
   function cut(to: { scene: Scene; camera: PerspectiveCamera; sun?: DirectionalLight; look?: Partial<Look> }) {
     Object.assign(look, LOOK, to.look)
     if (to.scene === scene && to.camera === camera) return
@@ -199,6 +222,18 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     width = 0
     build()
     size()
+  }
+
+  function aim() {
+    size()
+    apply()
+    lens.copy(camera, false)
+    lens.updateMatrixWorld()
+    for (const pass of chain.passes) pass.scene = scene
+  }
+  function draw() {
+    aim()
+    chain.pipeline.render()
   }
 
   build()
@@ -215,19 +250,31 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
       flash = strength
       u.flashColor.value.set(color)
     },
-    /** Compile the shaders before the first frame, so play doesn't start with a hitch. */
-    ready: () => renderer.compileAsync(scene, camera),
+    /** Draw everything once, also what is hidden or off screen, and wait until the graphics card is done. Otherwise the first puff or spike stops the game for a moment. */
+    async warm() {
+      const hidden: [Object3D, boolean, boolean][] = []
+      scene.traverse((o) => {
+        if ('isLight' in o || (o.visible && !o.frustumCulled)) return
+        hidden.push([o, o.visible, o.frustumCulled])
+        o.visible = true
+        o.frustumCulled = false
+      })
+      // Side by side first, and then what is left: the shadows.
+      aim()
+      await Promise.all(chain.passes.map(pass => pass.compileAsync(renderer)))
+      draw()
+      for (const [o, visible, culled] of hidden) Object.assign(o, { visible, frustumCulled: culled })
+      await (renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone: () => Promise<void> } } }).device?.queue.onSubmittedWorkDone()
+      frames = 0
+    },
     render(ms = 16) {
-      size()
       judge(ms)
       flash = Math.max(0, flash - ms / 260)
       u.flash.value = flash
-      apply()
-      pipeline.render()
+      draw()
     },
     dispose() {
-      for (const node of owned) node.dispose?.()
-      pipeline.dispose()
+      drop()
       renderer.dispose()
     }
   }
