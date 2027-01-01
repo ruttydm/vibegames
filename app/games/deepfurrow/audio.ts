@@ -1,4 +1,5 @@
 import { getAudioEngine, Tone } from '~/audio/engine'
+import { speech } from '~/audio/speech'
 
 /** Every sound has its own pause, so a crowd doesn't turn into noise. Nothing in here may sound different for a fake sprout. */
 type Thing = { dispose: () => unknown }
@@ -35,19 +36,6 @@ const chorus = (out: Tone.InputNode, type: 'triangle' | 'sawtooth' | 'square' | 
   const s = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack, decay: .2, sustain: .5, release } }).connect(out)
   s.volume.value = volume
   return s
-}
-const any = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)]!
-
-/** A voice without words: a few vowels for each line */
-const voice = (out: Tone.InputNode, now: number, low: number, high: number, type: 'sawtooth' | 'square' | 'triangle', vowels: number[], count: number, pace: number, volume: number) => {
-  const f = new Tone.Filter({ type: 'bandpass', frequency: vowels[0], Q: 3.2 }).connect(out), s = new Tone.Synth({ oscillator: { type }, envelope: { attack: .015, decay: .06, sustain: .5, release: .04 } }).connect(f)
-  s.volume.value = volume
-  for (let i = 0; i < count; i++) {
-    const at = now + i * pace + Math.random() * pace * .25
-    f.frequency.setValueAtTime(any(vowels), at)
-    s.triggerAttackRelease(low + Math.random() * (high - low) * (1 - i / count * .4), pace * .62, at)
-  }
-  return [s, f]
 }
 
 export const furrowSfx = {
@@ -274,23 +262,14 @@ export const furrowSfx = {
     const s = pluck(out, 'triangle', -9, .4)
     tune(s, now, [['G4', 0, '8n'], ['F4', .25, '8n'], ['D#4', .5, '8n'], ['D4', .8, '4n']])
     return [s]
-  }),
-  // ---- who speaks
-  'deepfurrow.marrow': () => play('marrow', 700, 2200, (out, now) => voice(out, now, 82, 128, 'sawtooth', [420, 560, 700, 900], 8, .15, -5)),
-  'deepfurrow.bramble': () => play('bramble', 700, 2200, (out, now) => voice(out, now, 230, 390, 'triangle', [900, 1300, 1700, 2100], 9, .125, 0)),
-  'deepfurrow.thresher': () => play('thresher', 700, 3400, (out, now) => {
-    // A cracked radio that still loves its jingle
-    const f = new Tone.Filter({ type: 'bandpass', frequency: 1500, Q: 2.4 }).connect(out), s = new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: .01, decay: .08, sustain: .3, release: .05 } }).connect(f)
-    s.volume.value = -9
-    for (const [i, note] of ['C5', 'C5', 'E5', 'G5', 'A5', 'G5', 'E5', 'F5', 'D5', 'C5'].entries()) s.triggerAttackRelease(note, .09, now + [0, .16, .32, .48, .64, .92, 1.08, 1.24, 1.4, 1.6][i]!)
-    return [s, f, ...hiss(out, now, { tone: 'white', from: 2400, to: 2000, time: 2.2, volume: -30 })]
-  }),
-  'deepfurrow.page': () => play('page', 400, 900, (out, now) => {
-    const s = pluck(out, 'triangle', -14, .5, .01)
-    tune(s, now, [[any(['D3', 'A3', 'F3']), 0, '4n']])
-    return [s]
   })
 }
+
+// ---------------------------------------------------------------- who speaks
+
+const { rehearse, say, silence, band, drop } = speech('/games/deepfurrow/voices')
+/** Everybody has a recorded voice. They live in `voices.ts`. */
+export const voices = { rehearse, say, silence }
 
 // ---------------------------------------------------------------- a theme for each act
 
@@ -331,9 +310,9 @@ const song = (id: keyof typeof THEMES) => () => {
     clock.stop()
     clock.position = 0
     clock.bpm.value = bpm
-    const room = new Tone.Gain(.62).connect(out), soft = new Tone.Filter({ type: 'lowpass', frequency: 2600 }).connect(room)
+    const back = band(out), room = new Tone.Gain(.62).connect(back), soft = new Tone.Filter({ type: 'lowpass', frequency: 2600 }).connect(room)
     const a = pluck(soft, tone, -19 + loud, .26, .006), b = pluck(room, 'triangle', -20, .16), c = pluck(room, 'triangle', -12, .24), kick = thud(room, -12, .18), tap = pluck(room, 'square', -32, .03)
-    synths = [a, b, c, kick, tap, soft, room]
+    synths = [a, b, c, kick, tap, soft, room, back]
     let struck = 0
     const loop = (notes: (string | null)[], s: { triggerAttackRelease: (note: string, length: string, time: number) => unknown }, length: string) => {
       // After a hiccup the clock hands out a few notes at once; the late ones stay silent.
@@ -361,7 +340,10 @@ const song = (id: keyof typeof THEMES) => () => {
     Tone.getTransport().stop()
     Tone.getTransport().position = 0
     for (const part of parts) part.stop()
-    for (const thing of [...parts, ...synths]) thing.dispose()
+    for (const thing of [...parts, ...synths]) {
+      drop(thing)
+      thing.dispose()
+    }
     parts = []
     synths = []
   }

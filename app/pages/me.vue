@@ -8,26 +8,32 @@ const { account, open, door } = useAccount()
 const level = computed(() => levelOf(account.value?.sticks ?? 0))
 const STICKS = 34
 const shelf = shallowRef<Shelf>(), away = ref(false)
-watch(account, async (now, before) => {
+async function look() {
+  const name = account.value?.name
+  if (!name) return
+  try {
+    const mine = await $fetch<Shelf>('/api/shelf', { retry: 0 })
+    if (account.value?.name === name) shelf.value = mine
+  } catch {
+    away.value = !shelf.value
+  }
+}
+watch(account, (now, before) => {
   if (import.meta.server || now?.name === before?.name) return
   shelf.value = undefined
   away.value = false
-  if (!now) return
-  try {
-    const mine = await $fetch<Shelf>('/api/shelf', { retry: 0 })
-    if (account.value?.name === now.name) shelf.value = mine
-  } catch {
-    away.value = true
-  }
+  void look()
 }, { immediate: true })
+// A box that they open here can bring an achievement.
+const { unboxing } = useFinds()
+watch(unboxing, box => box || void look())
 
 const { getAllGames } = useGames()
 const games = getAllGames().length
 /** What you have first, newest in front; then the ones you are on your way to. */
 const album = computed(() => {
   const { got, have } = shelf.value!
-  return ACHIEVEMENTS.filter(({ id, soon }) => !soon || got[id])
-    .map(one => ({ one, got: got[one.id], have: have[one.id], goal: one.goal === Infinity ? games : one.goal }))
+  return ACHIEVEMENTS.map(one => ({ one, got: got[one.id], have: have[one.id], goal: one.goal === Infinity ? games : one.goal }))
     .map((place, i) => ({ ...place, i }))
     .sort((a, b) => (b.got ?? 0) - (a.got ?? 0) || a.i - b.i)
 })
@@ -56,7 +62,7 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
             <div><dd>{{ shelf.games }}</dd><dt>of {{ games }} games tried</dt></div>
             <div><dd>{{ time }}</dd><dt>at play</dt></div>
           </dl>
-          <p class="how">Every game gives five sticks a minute, won or lost, and a few more for playing to the end, for winning and with real people. Others see your name and your level, never this page.</p>
+          <p class="how">Every game gives five sticks a minute, won or lost, and a few more for playing to the end, for winning and with real people. Others see your name, your level and the stamp you choose, never this page.</p>
         </div>
       </div>
 
@@ -66,6 +72,7 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
             <h2>Achievements</h2>
             <p>{{ earned }} of {{ album.length }}</p>
             <ul class="album"><AchievementCard v-for="{ one, got, have, goal } in album" :key="one.id" v-bind="{ one, got, have, goal }" /></ul>
+            <MyPictures />
             <h2>Last played</h2>
             <LastPlays v-if="shelf.last.length" :plays="shelf.last" />
             <p v-else>Nothing yet. <NuxtLink to="/">Pick a game</NuxtLink>, and it shows up here after half a minute of play.</p>
@@ -75,12 +82,12 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
       </section>
 
       <div class="wrap">
-        <AccountKeys>We keep your username, your password in a form nobody can read, the day you joined, where you are logged in, your achievements and the games you played: which, when, how long, with how many people and how it went. Nothing else. Only you see this page.</AccountKeys>
+        <AccountKeys>We keep your username, your password in a form nobody can read, the day you joined, where you are logged in, your achievements, your boxes, finds and stamp, and the games you played: which, when, how long, with how many people and how it went. Nothing else. Only you see this page.</AccountKeys>
       </div>
     </div>
     <section v-else class="wrap nobody">
       <h1>Nobody is logged in here</h1>
-      <p>{{ open ? 'You can play everything without an account. With one you keep your name, your sticks and your achievements, on every phone and computer.' : 'Accounts are closed for a moment. You can still play everything.' }}</p>
+      <p>{{ open ? 'You can play everything without an account. With one you keep your name, your sticks, your achievements and what you find, on every phone and computer.' : 'Accounts are closed for a moment. You can still play everything.' }}</p>
       <div v-if="open" class="row">
         <Button icon="mdi:fire" @click="door = 'new'">Make an account</Button>
         <Button variant="line" @click="door = 'login'">Log in</Button>

@@ -1,11 +1,11 @@
 import { Vector3, type PerspectiveCamera } from 'three/webgpu'
-import type { Mood, Pose } from '../spud/potato'
+import type { Mood, Pose, Potato } from '../spud/potato'
 import { createStage, type Look, type Stage, type Tier } from '../spud/stage'
 import type { Extra } from './crowd'
 import { Furrow, type News } from './engine'
 import { Hill, SKIES, SKY } from './hill'
 import { RATE } from './rules'
-import { SCENES, type SceneId } from './script'
+import { aftermath, clipOf, SCENES, type SceneId, type Voice } from './script'
 import { Under } from './under'
 
 /** x, y and z of the camera, then of what it looks at */
@@ -290,6 +290,12 @@ export class Theatre {
   private low = false
   private since = 9
 
+  /** Mouths move for as long as the recording goes on. */
+  private speaks(said: { who: Voice; line: string } | undefined, t: number, heroes: Potato[]) {
+    const on = !!said && t > .05 && t < (clipOf(said.who, said.line)?.[1] ?? 2.2)
+    for (const [i, o] of heroes.entries()) o.talk = on && (said.who === 'both' || said.who === (i ? 'bramble' : 'marrow')) ? 1 : 0
+    if (this.hill?.machine) this.hill.machine.talk = on && said.who === 'thresher'
+  }
   render(ms: number, dt: number, part: number) {
     const { f, stage } = this
     if (!stage || this.busy) return
@@ -328,6 +334,8 @@ export class Theatre {
         hill.camera.clearViewOffset()
         hill.frame(0, aspect)
       }
+      const t = f.stage.t / RATE, said = f.stage.mode === 'result' ? aftermath(f.stage.act, f.won).talks.findLast(({ from }) => t >= from) : undefined
+      this.speaks(said, said ? t - said.from : 0, hill.heroes)
       hill.update(dt, part)
       hill.frame(dt, aspect)
       stage?.render(ms)
@@ -344,6 +352,7 @@ export class Theatre {
     }
     view.acting = true
     const { k, t } = shot, ease = k * k * (3 - 2 * k), line = SCENES[shot.scene][shot.n]!
+    this.speaks(line, t, view.heroes)
     take.also?.(this, k, dt, t)
     view.extras = take.crowd?.(k, this.clock) ?? []
     if (this.bugs.length) hill.swarm = this.bugs
@@ -359,7 +368,6 @@ export class Theatre {
       o.mood = part.mood ?? 'brave'
       const speaks = line.who === 'both' || line.who === (i ? 'bramble' : 'marrow')
       if (speaks) o.mood = line.mood
-      o.talk = speaks && t > .15 && k < .72 ? 1 : 0
       if (fresh) for (let n = 0; n < 12; n++) o.update(.05)
       o.update(dt, { speed: part.go ? part.go / 2.6 : 0 })
     }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const open = defineModel<boolean>({ required: true })
-defineProps<{ title: string }>()
+defineProps<{ title: string; wide?: boolean }>()
 const el = ref<HTMLDialogElement>()
 const id = useId()
 
@@ -12,7 +12,7 @@ watch(open, (on) => {
 </script>
 
 <template>
-  <dialog ref="el" :aria-labelledby="id" data-on="ink" @close="open = false" @click.self="open = false">
+  <dialog ref="el" :aria-labelledby="id" data-on="ink" :class="{ wide }" @close="open = false" @click.self="open = false">
     <div class="body">
       <h2 :id="id">{{ title }}</h2>
       <button class="close" aria-label="Close" @click="open = false"><Icon name="mdi:close" /></button>
@@ -28,6 +28,9 @@ dialog {
   background: var(--color-paper);
   color: var(--color-ink);
   border-radius: 4px;
+}
+dialog.wide {
+  width: min(660px, calc(100vw - 32px));
 }
 dialog::backdrop {
   background: #151a2ecc;

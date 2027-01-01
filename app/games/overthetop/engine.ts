@@ -1,5 +1,5 @@
 import { think } from './generals'
-import { ALL_ARMS, BARRACKS, BARRAGE, BLAST, BOMBS, BUNKS, CAKE, CALL_UP, CHRISTMAS, CONCRETE, COUSINS, COVER, CREWS, CROWD, CURTAIN, dark, DEEPEST, DIG_COST, DIG_TIME, DUGOUTS, EVEN, FACTORY, FIELDGUN, GAP, GASSING, GRIT, GROUNDS, GUN_PARK, GUNNERS, HANDS, HEAVY, HELMETS, HIGHEST, HORSE, HOSPITAL, IDEAS, KINDS, KITCHENS, LABORATORY, LANDSHIP, LOAN, LORRIES, MACHINE_GUN, MAKES, MASKS, MERRY, MINE, MINE_TIME, MINING, MONTH, MOST, MUD, NEXT_ONE, NIGHTS, PARCELS, PAY, PAY_MONTH, PAY_PLACE, PIN, places, PLANES, POWERS, PRESENTS, PURSE, QUEUE, RADIO, RATE, REACH, RIFLES, ROOM, RUN, SAPPERS, seasonOf, SEASONS, SHELLING, SITES, SOCKS, spot, STATION, STEP_COST, STEP_TIME, THIN, TRUCE, VILLAGE, WATER, WHIPPET, WILL, WILL_LOST, WILL_MAN, WILL_TOOK, WILL_TRUCE, WIRE, WIRE_COST, WOOD, WORKS, type Ground } from './rules'
+import { ALL_ARMS, BARRACKS, BARRAGE, BLAST, BOMBS, BUNKS, CAKE, CALL_COST, CALL_UP, CHRISTMAS, CONCRETE, COUSINS, COVER, CREWS, CROWD, CURTAIN, dark, DEEPEST, DIG_COST, DIG_TIME, DRIVE, DRIVE_MONTH, DUGOUTS, EVEN, FACTORY, FIELDGUN, GAP, GASSING, GRIT, GROUNDS, GUN_PARK, GUNNERS, HANDS, HEAVY, HELMETS, HIGHEST, HORSE, HOSPITAL, IDEAS, KINDS, KITCHENS, LABORATORY, LANDSHIP, LOAN, LORRIES, MACHINE_GUN, MAKES, MASKS, MERRY, MINE, MINE_TIME, MINING, MONTH, MOST, MUD, NEXT_ONE, NIGHTS, PARCELS, PAY, PAY_MONTH, PAY_PLACE, PIN, places, PLANES, POWERS, PRESENTS, PURSE, QUEUE, RADIO, RATE, REACH, RIFLES, ROOM, RUN, SAPPERS, seasonOf, SEASONS, SHELLING, SINCE, SITES, SOCKS, spot, STATION, STEP_COST, STEP_TIME, THIN, TRUCE, VILLAGE, WATER, WEARY, WHIPPET, WILL, WILL_LEFT, WILL_LOST, WILL_MAN, WILL_TOOK, WILL_TRUCE, WIRE, WIRE_COST, WOOD, WORKS, type Ground } from './rules'
 
 /** What a squad is doing: on its way to its trench, in it, going for theirs, or running back. */
 export const MARCHING = 0, HOLDING = 1, CHARGING = 2, RUNNING = 3
@@ -80,6 +80,9 @@ export interface Army {
   lost: number
   /** Trenches taken so far */
   took: number
+  /** How far the front was from home a moment ago, and how many places of that the others have taken and still hold */
+  stood: number
+  robbed: number
   /** Ticks until home sends the next men to a thin line */
   call: number
 }
@@ -166,7 +169,7 @@ export class War {
     this.kind = both(this.ground.kind)
     const team = sides(teams, people, together)
     this.players = team.map((side, i) => ({ side, computer: i >= people, money: PURSE / team.filter(other => other === side).length, queue: [], wait: POWERS.map(() => 0), fund: 0, plan: 0, at: 0 }))
-    this.armies = [0, 1].map(() => ({ will: WILL, fallen: 0, ideas: IDEAS.map(() => false), idea: -1, left: 0, lost: -1000, took: 0, call: 0 }))
+    this.armies = [0, 1].map(() => ({ will: WILL, fallen: 0, ideas: IDEAS.map(() => false), idea: -1, left: 0, lost: -1000, took: 0, stood: camp, robbed: 0, call: 0 }))
     for (const side of [0, 1]) {
       this.trenches[this.home(side)] = { side, level: 2, work: 0, whole: 100, turned: 100, wire: 0 }
       this.trenches[this.home(side) + this.way(side) * camp] = { side, level: 1, work: 0, whole: 100, turned: 100, wire: 0 }
@@ -242,8 +245,13 @@ export class War {
   kindCost = (side: number, kind: number) => KINDS[kind]!.machine ? Math.round(KINDS[kind]!.cost / (1 + this.steps(side, WORKS) * 0.05) / 5) * 5 : KINDS[kind]!.cost
   /** What a squad starts with: a tank works makes them tougher. */
   strength = (side: number, kind: number) => KINDS[kind]!.men * (KINDS[kind]!.machine ? 1 + Math.min(10, this.steps(side, WORKS)) * 0.06 : 1)
+  /** The months that count for that, and the later it gets the more: even two worn-out armies, one of which never attacks, come to an end. */
+  private late() {
+    const months = Math.max(0, this.month() - SINCE)
+    return months * (1 + months / 60)
+  }
   /** Once everything works together an attack is stronger, and every month they get better at it. So no war lasts for ever. */
-  drive = (side: number) => this.knows(side, ALL_ARMS) ? 1.5 + Math.max(0, this.month() - 84) * 0.055 * clamp(1 + this.ahead(side) * RUN, this.knows(1 - side, ALL_ARMS) ? 0.2 : 1, 4) : 1
+  drive = (side: number) => this.knows(side, ALL_ARMS) ? DRIVE + this.late() * DRIVE_MONTH * clamp(1 + this.ahead(side) * RUN, this.knows(1 - side, ALL_ARMS) ? 0.2 : 1, 4) : 1
   powerWait = (side: number, power: number) => Math.round(POWERS[power]!.wait * this.crew(side) / (1 + this.steps(side, GUN_PARK) * 0.06))
   reach = (side: number) => REACH + this.steps(side, GUN_PARK)
   /** Where new men come in: the station closest to the front, or headquarters. */
@@ -283,16 +291,18 @@ export class War {
   }
   /** What a side earns in a second */
   pay(side: number) {
-    return PAY + PAY_MONTH * this.tick / MONTH + PAY_PLACE * Math.abs(this.front(side) - this.home(side)) + this.makes(side) + this.loan(side)
+    return PAY + PAY_MONTH * this.tick / MONTH + PAY_PLACE * this.depth(side) + this.makes(side) + this.loan(side)
   }
   /** What friends overseas send to whoever makes less. Once one side has everything in one plan, they wait and see who wins. */
   loan = (side: number) => this.knows(0, ALL_ARMS) || this.knows(1, ALL_ARMS) ? 0 : Math.max(0, this.makes(1 - side) - this.makes(side)) * LOAN
   /** How many places this side has pushed the front past the middle */
   ahead = (side: number) => this.way(side) * (this.front(0) + this.front(1) - this.slots + 1) / 2
-  /** How much better this side fights from a trench because it is so close to home: 1 in the middle or beyond. */
+  /** How many places the front is from home */
+  depth = (side: number) => Math.abs(this.front(side) - this.home(side))
+  /** How much better this side fights from a trench because they were pushed back so close to home: 1 in the middle or beyond. Ground they gave away themselves doesn't count. */
   grit(side: number) {
     const half = (this.slots - 1) / 2
-    return this.knows(1 - side, ALL_ARMS) ? 1 : 1 + GRIT * Math.max(0, half - 1 - Math.abs(this.front(side) - this.home(side))) / half
+    return this.knows(1 - side, ALL_ARMS) ? 1 : 1 + GRIT * Math.max(0, Math.min(this.armies[side]!.robbed, half - 1 - this.depth(side))) / half
   }
   /** What the factories add to that. Each next one adds less: somebody has to work there. */
   makes(side: number, extra = 0) {
@@ -308,7 +318,10 @@ export class War {
 
   hand(team: number, computer: boolean) {
     const player = this.players[team]
-    if (player) player.computer = computer
+    if (!player || player.computer === computer) return
+    player.computer = computer
+    // Whatever the other one had in mind is forgotten.
+    player.plan = player.fund = 0
   }
 
   /** An order from a player. Returns whether it could be done. */
@@ -354,8 +367,12 @@ export class War {
     if (what === LEAVE) {
       const front = this.front(side)
       if (front === this.home(side) || this.squads.some(s => s.side !== side && Math.abs(s.x - spot(front)) < 45)) return false
-      this.trenches[front] = null
-      this.lose(side, this.front(side))
+      // Nobody is left to finish what they were digging further on.
+      for (let slot = 0; slot < this.slots; slot++) if (this.trenches[slot]?.side === side && (slot - front) * this.way(side) >= 0) this.trenches[slot] = null
+      this.lose(side, this.front(side), 'razed')
+      army.will -= WILL_LEFT
+      // Nobody fights harder for what was given away.
+      army.stood = this.depth(side)
       for (const s of this.squads) if (s.side === side && s.post === front) s.task = MARCHING
       this.news.push({ type: 'abandoned', side, slot: front })
       this.assign()
@@ -371,7 +388,7 @@ export class War {
       const site = this.sites[a]
       if (site?.side !== side) return false
       // A third of it can be used again.
-      for (let i = 0; i < site.level; i++) player.money += SITES[site.kind]!.cost * STEP_COST[i]! / 3
+      for (let i = 0; i < site.level + Number(site.work > 0); i++) player.money += SITES[site.kind]!.cost * STEP_COST[i]! / 3
       this.sites[a] = null
       this.news.push({ type: 'razed', side, slot: a, kind: site.kind })
       return true
@@ -408,12 +425,12 @@ export class War {
     return true
   }
   /** Buildings in front of their own line are gone. */
-  private lose(side: number, front: number) {
+  private lose(side: number, front: number, type: 'wrecked' | 'razed' = 'wrecked') {
     for (let slot = 0; slot < this.slots; slot++) {
       const site = this.sites[slot]
       if (site?.side !== side || (slot - front) * this.way(side) <= 0) continue
       this.sites[slot] = null
-      this.news.push({ type: 'wrecked', side, slot, kind: site.kind })
+      this.news.push({ type, side, slot, kind: site.kind })
     }
   }
   /** Shells and bombs take a building down step by step. */
@@ -508,7 +525,7 @@ export class War {
   private train(player: Player, team: number) {
     const pay = this.pay(player.side) / this.crew(player.side) / RATE * (player.computer ? [0.6, 0.78, 1][this.skill]! : 1)
     player.money += pay
-    player.fund = player.computer ? Math.min(PURSE * 10, player.money, player.fund + pay * [0.22, 0.38, 0.45][this.skill]!) : 0
+    player.fund = player.computer ? Math.min(PURSE * 10, player.money, player.fund + pay * [0.22, 0.38, 0.45][this.skill]! * (this.knows(player.side, ALL_ARMS) ? 0.4 : 1)) : 0
     for (let i = 0; i < player.wait.length; i++) if (player.wait[i]) player.wait[i]!--
     for (const one of player.queue.slice(0, this.drills(player.side))) if (--one.left <= 0) {
       player.queue.splice(player.queue.indexOf(one), 1)
@@ -517,7 +534,9 @@ export class War {
   }
   /** What goes on at home: inventing, and sending men when the line gets thin. */
   private atHome(side: number) {
-    const army = this.armies[side]!
+    const army = this.armies[side]!, depth = this.depth(side)
+    army.robbed = Math.max(0, army.robbed + army.stood - depth)
+    army.stood = depth
     if (army.idea >= 0 && --army.left <= 0) {
       army.ideas[army.idea] = true
       this.news.push({ type: 'idea', side, id: army.idea })
@@ -525,21 +544,22 @@ export class War {
     }
     const own = this.squads.filter(s => s.side === side)
     // With the enemy at the gates, everybody who can hold a broom comes too.
-    const bunks = this.steps(side, BARRACKS), close = Math.abs(this.front(side) - this.home(side)) < 4 && !this.knows(1 - side, ALL_ARMS) && this.front(1 - side) !== this.home(1 - side) + this.way(1 - side) * this.camp
+    const bunks = this.steps(side, BARRACKS), close = this.depth(side) < 4 && !this.knows(1 - side, ALL_ARMS) && this.front(1 - side) !== this.home(1 - side) + this.way(1 - side) * this.camp
     // Whoever is outnumbered calls up more, and faster the closer it gets. Once the other side has everything in one plan, an army without heart gets hardly anybody.
     const last = this.knows(1 - side, ALL_ARMS), grit = this.grit(side)
     const wanted = Math.max(THIN + bunks * 2 + (close ? 7 : 0), last ? 0 : (this.squads.length - own.length) * EVEN)
     if (own.length >= wanted) army.call = 0
     else if (++army.call > CALL_UP / (1 + bunks * 0.1) / (close ? Math.max(2.5, grit) : grit) * (last ? 10000 / Math.max(400, army.will * army.will) : 1)) {
       army.call = 0
+      for (const p of this.players) if (p.side === side) p.money -= Math.min(p.money, CALL_COST / this.crew(side))
       // To whoever in the team has the fewest.
       const crew = this.players.flatMap((p, i) => p.side === side ? [i] : []), squads = (team: number) => own.filter(s => s.owner === team).length
       this.muster(crew.reduce((a, b) => squads(b) < squads(a) ? b : a), this.knows(side, MACHINE_GUN) && own.filter(s => s.kind === GUNNERS).length < 3 ? GUNNERS : RIFLES, spot(this.gate(side)))
     }
-    if (this.knows(side, KITCHENS) && army.will < WILL) army.will = Math.min(WILL, army.will + 0.012)
+    if (this.knows(side, KITCHENS) && !last && army.will < WILL) army.will = Math.min(WILL, army.will + 0.012)
   }
   /** How much of the whole front this side holds, from 0 to 1. All of it wins the war, and nothing else does. */
-  holds = (side: number) => this.trenches[this.home(side)]!.side === side ? (Math.abs(this.front(side) - this.home(side)) + 1) / this.slots : 0
+  holds = (side: number) => this.trenches[this.home(side)]!.side === side ? (this.depth(side) + 1) / this.slots : 0
 
   /** Everybody who isn't charging gets a place, the front trench first. */
   private assign() {
@@ -637,7 +657,7 @@ export class War {
     }
     if (kind.machine) return shells ? 1.6 : 0.02
     let seen = kind.seen * (this.kind[slot] === WOOD ? 0.65 : 1)
-    if (s.caught) seen *= 1.5
+    if (s.caught) seen *= 2.5
     else if (s.task === HOLDING) seen *= 0.6
     // Behind their own front men walk through communication trenches.
     else if (s.task === MARCHING && (s.x - spot(this.front(s.side))) * this.way(s.side) < 20) seen *= 0.3
@@ -649,6 +669,8 @@ export class War {
     }
     return seen
   }
+  /** How much a loss weighs for this side */
+  private weight = (side: number) => this.knows(1 - side, ALL_ARMS) ? WEARY : 1
   /** Men fight worse when nobody at home believes in it any more. */
   spirit = (side: number) => Math.min(1, 0.4 + this.armies[side]!.will / 100)
 
@@ -697,7 +719,7 @@ export class War {
         const rate = kind.machine ? kind.fire : s.men * kind.fire, slope = this.high[this.slotAt(s.x)]! - this.high[this.slotAt(foe.x)]!
         // In the dark they shoot at shadows.
         let hit = this.exposed(foe) * (foe.low ? 1 : (1 - night * 0.22) / (foe.task === CHARGING ? this.drive(foe.side) : 1))
-        if (s.kind === FIELDGUN && target.machine) hit = 9
+        if (s.kind === FIELDGUN && target.machine) hit = 14
         // At a trench far away they mostly waste bullets; a tank on the parapet doesn't.
         else if (foe.low) hit *= kind.machine && near < 110 ? 5 : 0.45
         dealt = rate * hit * (1 + clamp(slope, -2, 2) * 0.12) * (s.task === HOLDING ? 1 : 0.35)
@@ -717,7 +739,7 @@ export class War {
     const lost = machine ? s.men <= 0 ? 4 : 0 : before - s.men
     const army = this.armies[s.side]!, slot = this.slotAt(s.x)
     army.fallen += lost
-    army.will -= lost * WILL_MAN
+    army.will -= lost * WILL_MAN * this.weight(s.side)
     this.graves[slot]! += lost
     const seen = machine ? 0 : Math.ceil(before) - Math.ceil(s.men)
     if (seen > 0) this.news.push({ type: 'fell', x: s.x, side: s.side, men: seen })
@@ -795,7 +817,9 @@ export class War {
     for (let i = 0; i < this.slots; i++) if (this.trenches[i]?.side === 1 - side && (i - slot) * this.way(side) < 0) this.trenches[i] = null
     army.will = Math.min(WILL, army.will + WILL_TOOK)
     army.took++
-    other.will -= WILL_LOST * (this.knows(side, ALL_ARMS) ? 2 : 1)
+    // Our own mine under it is no use any more.
+    this.tunnels = this.tunnels.filter(t => t.slot !== slot)
+    other.will -= WILL_LOST * this.weight(1 - side)
     if (this.sites[slot]) this.news.push({ type: 'wrecked', side: 1 - side, slot, kind: this.sites[slot]!.kind })
     this.sites[slot] = null
     this.lose(1 - side, this.front(1 - side))

@@ -9,4 +9,5 @@ onMounted(look)
     <NuxtPage />
   </NuxtLayout>
   <AccountDialog />
+  <OpenBox />
 </template>

@@ -44,9 +44,9 @@ export function levelOf(sticks: number) {
 }
 
 /** What everybody in a room may see beside your name. Strangers see this and nothing else. */
-export interface Worn { level: number }
+export interface Worn { level: number; /** A find from a picture they completed */ stamp?: string }
 /** What the server answers when a play is settled: everything it brought, in one go. */
-export interface Settled { /** Sticks, after today's limit */ got: number; /** All of them together */ sticks: number; /** Achievements they didn't have before */ achievements?: string[] }
+export interface Settled { /** Sticks, after today's limit */ got: number; /** All of them together */ sticks: number; /** Achievements they didn't have before */ achievements?: string[]; /** Boxes that wait, when this play brought one */ boxes?: number }
 
 /** A result by points: everybody with the best number wins. Alone there is nothing to win. */
 export function ranked(scores: number[], score: number, low = false): Result {

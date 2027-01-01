@@ -2,7 +2,7 @@ import { think, type Mind } from './bot'
 import { FULL, gap, Ground, near, OPEN, unit, type Rock } from './ground'
 import { TURN, type Order, type Setup } from './room'
 import { BEETLE, BEETLES, CHOICE, CROWD, GATES, GOLD, HERO, HOLD, JACKET, KINDS, KNOTS, LANDMARKS, LONG, PUDDLE, RATE, RED, ROTTER, ROUND, SEAM, SPROUT, SPUDLING, TALKER, TRUCE, WALK, WATER, WIDE, ZONE, ZONES, type Team } from './rules'
-import { SCENES, type SceneId } from './script'
+import { aftermath, SCENES, type SceneId } from './script'
 
 // Every browser runs this from the same seed and orders, so there is no Math.random in here and no maths
 // that browsers round differently: only + - * / and square roots.
@@ -81,7 +81,6 @@ export type Step = 'join' | 'under' | 'jam' | 'boulder'
 export interface Stage { mode: Mode; act: number; scene?: SceneId; t: number; /** Ticks until this is over by itself, 0 when it waits */ length: number; round: number }
 
 const sceneTicks = (id: SceneId) => SCENES[id].reduce((sum, { time }) => sum + Math.round(time * RATE), 0)
-const RESULT = 6.4 * RATE
 export const WARN = 78, SWEEP = 96
 const press = (now: number, before: number) => (now - before + TURN) % TURN
 
@@ -225,7 +224,7 @@ export class Furrow {
     const { act, round } = this.stage
     this.won = won
     if (won === RED || won === GOLD) this.clans[won].wins++
-    this.stage = { mode: 'result', act, t: 0, length: RESULT, round }
+    this.stage = { mode: 'result', act, t: 0, length: Math.round(aftermath(act, won).time * RATE), round }
     for (const clan of this.clans) clan.skip = false
     this.tell('result', won)
   }

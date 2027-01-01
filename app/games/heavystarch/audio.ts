@@ -1,4 +1,5 @@
 import { getAudioEngine, Tone } from '~/audio/engine'
+import { speech } from '~/audio/speech'
 
 /** Brass, steam and boilerplate. Every shell has its own sound when it winds up, so you can hear which one comes. */
 const last: Record<string, number> = {}
@@ -331,62 +332,8 @@ export const starchSfx = {
 }
 
 // ------------------------------------------------------------ voices
-/** Music goes through here, so it can step back while somebody talks. */
-let stage: Tone.Gain | undefined, quiet = false
-const QUIET = .34
-function hush(on: boolean) {
-  quiet = on
-  stage?.gain.rampTo(on ? QUIET : 1, on ? .12 : .5)
-}
-/** Recordings as they came in: small. They become sound only when somebody says them. */
-const tapes = new Map<string, Promise<ArrayBuffer | undefined>>()
-const fetchTape = (file: string) => {
-  let tape = tapes.get(file)
-  if (!tape) tapes.set(file, tape = fetch(`/games/heavystarch/voices/${file}`).then(r => r.ok ? r.arrayBuffer() : undefined).catch(() => undefined).then((data) => {
-    // The connection was gone for a moment: ask again next time.
-    if (!data) tapes.delete(file)
-    return data
-  }))
-  return tape
-}
-/** Gets recordings in before somebody needs them, a few at a time and in this order. */
-export function rehearse(files: string[]) {
-  const todo = [...files]
-  for (let i = 0; i < 4; i++) void (async () => {
-    for (let file = todo.shift(); file; file = todo.shift()) await fetchTape(file)
-  })()
-}
-let speaking: { stop: () => void } | undefined, turn = 0
-/** One voice at a time: a new one cuts the old one short. */
-export function say(file: string, seconds: number) {
-  const engine = getAudioEngine(), out = engine.getMasterOutput(), asked = performance.now(), mine = ++turn
-  speaking?.stop()
-  if (!out || !engine.isInitialized()) return
-  void fetchTape(file).then(async (tape) => {
-    if (!tape || mine !== turn) return
-    // The browser takes the data away when it reads it, so it gets a copy.
-    const sound = await Tone.getContext().decodeAudioData(tape.slice(0)), late = (performance.now() - asked) / 1000
-    if (mine !== turn || late > seconds * .5 || !engine.sounding()) return
-    const player = new Tone.Player(new Tone.ToneAudioBuffer(sound)).connect(out)
-    player.volume.value = 5
-    player.fadeOut = .05
-    hush(true)
-    const end = () => {
-      clearTimeout(over)
-      if (speaking !== me) return
-      speaking = undefined
-      hush(false)
-      player.stop()
-      setTimeout(() => player.dispose(), 200)
-    }, over = setTimeout(end, sound.duration * 1000 + 60), me = speaking = { stop: end }
-    // A little late is fine; much later it starts where the speaker would be.
-    player.start(Tone.now() + .01, late > .35 ? late : 0)
-  }).catch(() => {})
-}
-export function silence() {
-  turn++
-  speaking?.stop()
-}
+const { rehearse, say, silence, band: stand, drop } = speech('/games/heavystarch/voices')
+export { rehearse, say, silence }
 
 // ------------------------------------------------------------ music
 interface Tune {
@@ -416,7 +363,7 @@ function band(t: Tune) {
   function start() {
     if (on || !out) return
     on = true
-    const clock = Tone.getTransport(), back = stage = new Tone.Gain(quiet ? QUIET : 1).connect(out), bus = new Tone.Gain(Tone.dbToGain(t.volume ?? 0)).connect(back)
+    const clock = Tone.getTransport(), back = stand(out), bus = new Tone.Gain(Tone.dbToGain(t.volume ?? 0)).connect(back)
     clock.stop()
     clock.position = 0
     clock.bpm.value = t.bpm
@@ -461,8 +408,10 @@ function band(t: Tune) {
     Tone.getTransport().position = 0
     loop?.stop()
     loop?.dispose()
-    if (things.includes(stage!)) stage = undefined
-    for (const thing of things) thing.dispose()
+    for (const thing of things) {
+      drop(thing)
+      thing.dispose()
+    }
     things = []
   }
   return { start, stop, dispose: stop }

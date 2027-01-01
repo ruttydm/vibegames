@@ -47,7 +47,7 @@ export function paper(w: War, team: number): [string, string] | undefined {
   if (w.month() === 12 && w.steps(side, FACTORY) < 4) return ['more', 'Keep building, but not only factories: each next one costs more and adds less. Barracks bring bigger armies.']
   // What pulls the front back to the middle, and what ends that
   if (!w.knows(0, ALL_ARMS) && !w.knows(1, ALL_ARMS)) {
-    if (w.ahead(side) <= -2) return ['home', 'They are getting close, so everybody at home comes to help. The closer to home, the harder we fight.']
+    if (w.ahead(side) <= -2) return ['home', 'They are getting close, so men from home come to help, for 45 supplies a squad. The closer to home they push us, the harder we fight.']
     if (w.ahead(side) >= 2) return ['far', 'The closer we get to their home, the harder they fight. Dig in and build before you push on.']
   } else if (w.knows(side, ALL_ARMS) && w.ahead(side) >= 1) return ['run', 'Now it breaks! Every trench we take makes the next attack stronger. Keep going.']
   else if (w.knows(1 - side, ALL_ARMS) && w.ahead(side) <= -1) return ['last', 'They have everything in one plan, and nobody is left to call up. Hit back before the front starts to run.']

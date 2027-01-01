@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CHANCES, FUSE, PRICE } from '~/utils/finds'
+
 const n = useGames().getAllGames().length
 const count = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? n
 
@@ -24,11 +26,13 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
           </div>
           <div>
             <dt>Account</dt>
-            <dd>You don’t need one: you get a random player name, and you can change it at the top of the page. Make an account if you want to keep your name and the sticks your games bring. We ask for a username and a password, no email. We keep those, the day you joined, where you are logged in, your achievements and the games you played: which game, when, how long, with how many people and how it went. Never with whom. On your own page you can delete it all.</dd>
+            <dd>You don’t need one: you get a random player name, and you can change it at the top of the page. Make an account if you want to keep your name and the sticks your games bring. We ask for a username and a password, no email. We keep those, the day you joined, where you are logged in, your achievements and the games you played: which game, when, how long, with how many people and how it went. Never with whom. We also keep your boxes and what you found in them. On your own page you can delete it all.</dd>
             <dt>What are sticks and levels?</dt>
             <dd>Every minute you play gives five sticks, won or lost. Playing to the end, winning and playing with real people each give a fifth more. Enough sticks make the next level, which others see beside your name. A level makes nobody stronger in a game.</dd>
             <dt>What are achievements?</dt>
             <dd>Things to do once and keep, like growing to 40 long in Snake or finishing a game with four real people. They are on your own page, with how far you are. Only you see them.</dd>
+            <dt>What is in the boxes?</dt>
+            <dd>Somewhere between every {{ FUSE[0] }} and {{ FUSE[1] }} sticks you get a box with a find in it: something small that fits in one of ten pictures, of twelve finds each. Of a hundred boxes {{ CHANCES.common }} hold a common find, {{ CHANCES.uncommon }} an uncommon one and {{ CHANCES.rare }} a rare one. One you already have becomes a spare, and {{ PRICE }} spares buy any find you miss. Boxes can’t be bought, they never run out, and they make nobody stronger.</dd>
           </div>
           <div>
             <dt>Saves</dt>

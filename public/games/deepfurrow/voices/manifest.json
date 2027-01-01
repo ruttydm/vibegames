@@ -1,0 +1,558 @@
+{
+  "narrator: One hill.": {
+    "file": "narrator-f2326dd7b2.mp3",
+    "seconds": 0.85
+  },
+  "narrator: Two stubborn clans underground.": {
+    "file": "narrator-e9b6ea19dd.mp3",
+    "seconds": 2.209
+  },
+  "narrator: Above, they fight for rain.": {
+    "file": "narrator-01f93ee8f7.mp3",
+    "seconds": 2.235
+  },
+  "narrator: Below, they hide their paths.": {
+    "file": "narrator-a423a01783.mp3",
+    "seconds": 1.764
+  },
+  "narrator: At dusk, the iron beast wakes.": {
+    "file": "narrator-bf09135c7d.mp3",
+    "seconds": 2.347
+  },
+  "marrow: By right of root, this hill is ours.": {
+    "file": "marrow-bdfc19ad20.mp3",
+    "seconds": 2.813
+  },
+  "bramble: A fat worm went left. You will lose.": {
+    "file": "bramble-198443f546.mp3",
+    "seconds": 3.042
+  },
+  "narrator: At last, the first rain.": {
+    "file": "narrator-e8509f00d1.mp3",
+    "seconds": 1.996
+  },
+  "marrow: Golden-Eyes drank our soil dry all summer.": {
+    "file": "marrow-d6eb3d232b.mp3",
+    "seconds": 2.88
+  },
+  "bramble: Your shiny boots packed the dirt shut!": {
+    "file": "bramble-6b4735b9f2.mp3",
+    "seconds": 2.104
+  },
+  "marrow: Form ranks! We march for the puddle.": {
+    "file": "marrow-67614271eb.mp3",
+    "seconds": 3.124
+  },
+  "bramble: Two worms crossed. That puddle is ours.": {
+    "file": "bramble-1a8749268b.mp3",
+    "seconds": 3.391
+  },
+  "narrator: The wind turns sharp. Early frost is near.": {
+    "file": "narrator-28aac3063d.mp3",
+    "seconds": 3.244
+  },
+  "narrator: Warm compost steams on the old slope.": {
+    "file": "narrator-08664dad8e.mp3",
+    "seconds": 2.653
+  },
+  "bramble: Black gold! Fetch it before Marrow sees.": {
+    "file": "bramble-7a7447f7e6.mp3",
+    "seconds": 3.022
+  },
+  "marrow: Not bad, scout. Still, the feast is mine.": {
+    "file": "marrow-dfa119e975.mp3",
+    "seconds": 3.175
+  },
+  "bramble: Careful, General. Old iron wakes at night.": {
+    "file": "bramble-1de32852a1.mp3",
+    "seconds": 2.951
+  },
+  "narrator: Dusk falls. The barn doors swing wide.": {
+    "file": "narrator-f33ded9ea6.mp3",
+    "seconds": 3.07
+  },
+  "thresher: Row one to forty. Mind your toes!": {
+    "file": "thresher-d35cf7fdd6.mp3",
+    "seconds": 2.485
+  },
+  "narrator: Its rumble shakes loose hungry beetles.": {
+    "file": "narrator-43eec61e69.mp3",
+    "seconds": 2.596
+  },
+  "bramble: Every worm just fled. Guard the trench!": {
+    "file": "bramble-7a3b52bd15.mp3",
+    "seconds": 2.967
+  },
+  "marrow: Hold the water together. We settle scores tomorrow.": {
+    "file": "marrow-a2c5a68b83.mp3",
+    "seconds": 3.25
+  },
+  "marrow: When the lights sweep, get under!": {
+    "file": "marrow-e905c88521.mp3",
+    "seconds": 2.262
+  },
+  "bramble: When the lights sweep, get under!": {
+    "file": "bramble-0374f35523.mp3",
+    "seconds": 1.945
+  },
+  "narrator: Deep below, one giant taproot stretches.": {
+    "file": "narrator-e96747251f.mp3",
+    "seconds": 2.76
+  },
+  "bramble: Wait. Your dirt runs into mine.": {
+    "file": "bramble-834918fcbb.mp3",
+    "seconds": 2.136
+  },
+  "marrow: Then we fight it from underneath.": {
+    "file": "marrow-a55a6f175a.mp3",
+    "seconds": 2.196
+  },
+  "marrow: Hold the most knots, and you lead.": {
+    "file": "marrow-a7e62768c4.mp3",
+    "seconds": 2.764
+  },
+  "bramble: Deal, General. The loser digs the flanks.": {
+    "file": "bramble-bb0bafba4a.mp3",
+    "seconds": 2.695
+  },
+  "narrator: Row thirty-eight. Two more to go.": {
+    "file": "narrator-35ccbdd705.mp3",
+    "seconds": 2.533
+  },
+  "thresher: Almost tea time. Keep limbs inside, please.": {
+    "file": "thresher-1b23bce191.mp3",
+    "seconds": 2.662
+  },
+  "bramble: Knock down the wall. One tunnel now.": {
+    "file": "bramble-a3ed7728bc.mp3",
+    "seconds": 2.592
+  },
+  "marrow: My ranks are yours. Hollow its footing!": {
+    "file": "marrow-288dfd1889.mp3",
+    "seconds": 2.982
+  },
+  "marrow: For the whole hill!": {
+    "file": "marrow-5a62bc6bbc.mp3",
+    "seconds": 1.134
+  },
+  "bramble: For the whole hill!": {
+    "file": "bramble-3cf8471ca2.mp3",
+    "seconds": 0.866
+  },
+  "thresher: Whoops! Soft patch. Trying the right side.": {
+    "file": "thresher-8e493302f5.mp3",
+    "seconds": 2.543
+  },
+  "marrow: Over to you, scout! We are right behind.": {
+    "file": "marrow-de4442fd0f.mp3",
+    "seconds": 2.968
+  },
+  "thresher: Nearly finished! This rock will hold me.": {
+    "file": "thresher-3e9e6131f1.mp3",
+    "seconds": 2.421
+  },
+  "bramble: One rock left. Push it with me.": {
+    "file": "bramble-3a44a608bb.mp3",
+    "seconds": 2.26
+  },
+  "marrow: Now!": {
+    "file": "marrow-59d1305a21.mp3",
+    "seconds": 0.85
+  },
+  "bramble: Now!": {
+    "file": "bramble-508ce5ba09.mp3",
+    "seconds": 0.447
+  },
+  "thresher: Row forty... all... done...": {
+    "file": "thresher-3c91c6c28f.mp3",
+    "seconds": 2.022
+  },
+  "narrator: Quiet falls over the hill.": {
+    "file": "narrator-bd64c4262a.mp3",
+    "seconds": 1.584
+  },
+  "narrator: Deep winter covers the hill in snow.": {
+    "file": "narrator-5a56a471fc.mp3",
+    "seconds": 2.314
+  },
+  "narrator: Below, the iron engine stays warm.": {
+    "file": "narrator-ae9f22c6b7.mp3",
+    "seconds": 2.242
+  },
+  "narrator: Both clans huddle round its heat.": {
+    "file": "narrator-39d42d602d.mp3",
+    "seconds": 2.002
+  },
+  "bramble: Wait. Look down the old tunnel.": {
+    "file": "bramble-060ca96ca8.mp3",
+    "seconds": 2.121
+  },
+  "narrator: Two winding roots meet at one skin.": {
+    "file": "narrator-83f67d3e50.mp3",
+    "seconds": 2.267
+  },
+  "marrow: Twenty seasons of war. From one dropped spud.": {
+    "file": "marrow-b1028e729d.mp3",
+    "seconds": 3.889
+  },
+  "bramble: Well. At least the earthworms knew.": {
+    "file": "bramble-c8a3e5a939.mp3",
+    "seconds": 2.794
+  },
+  "marrow: Same root, eh? Fine. You get Tuesday sun.": {
+    "file": "marrow-083d267023.mp3",
+    "seconds": 3.419
+  },
+  "marrow: A textbook conquest! The puddle is ours.": {
+    "file": "marrow-c2b278ff12.mp3",
+    "seconds": 3.822
+  },
+  "bramble: Enjoy your mud bath. Worms say rain turns.": {
+    "file": "bramble-1c865acd09.mp3",
+    "seconds": 3.062
+  },
+  "bramble: Golden-Eyes drink first. Check your map, General.": {
+    "file": "bramble-4d2e9c71d1.mp3",
+    "seconds": 2.901
+  },
+  "marrow: A minor setback. We dig deeper next!": {
+    "file": "marrow-6dea571b8a.mp3",
+    "seconds": 3.242
+  },
+  "marrow: One puddle each. This hill decides now.": {
+    "file": "marrow-f4238f9081.mp3",
+    "seconds": 3.09
+  },
+  "bramble: Dead even. My cloak is soaked already.": {
+    "file": "bramble-e8f173c795.mp3",
+    "seconds": 2.468
+  },
+  "marrow: Fine rich compost. Fit for my legion.": {
+    "file": "marrow-7106dcc7c7.mp3",
+    "seconds": 3.219
+  },
+  "bramble: You stole our heap right off the stump!": {
+    "file": "bramble-7fa95cc756.mp3",
+    "seconds": 1.962
+  },
+  "bramble: Our roots eat well tonight, General.": {
+    "file": "bramble-2d39f465ca.mp3",
+    "seconds": 2.07
+  },
+  "marrow: Thieves in petals! Guard your tunnels next.": {
+    "file": "marrow-f591cc2651.mp3",
+    "seconds": 3.27
+  },
+  "bramble: Half a feast each. Next heap settles it.": {
+    "file": "bramble-03f20b6790.mp3",
+    "seconds": 2.89
+  },
+  "marrow: Agreed, scout. May the sharpest spade win.": {
+    "file": "marrow-f08531a203.mp3",
+    "seconds": 3.382
+  },
+  "narrator: Round tied": {
+    "file": "narrator-c9347168c9.mp3",
+    "seconds": 1.134
+  },
+  "narrator: Red-Peels take the round": {
+    "file": "narrator-48d9671d0a.mp3",
+    "seconds": 1.676
+  },
+  "narrator: Golden-Eyes take the round": {
+    "file": "narrator-30440a2999.mp3",
+    "seconds": 1.507
+  },
+  "narrator: The trench fell. The machine creeps closer.": {
+    "file": "narrator-467511b029.mp3",
+    "seconds": 2.818
+  },
+  "narrator: The trench held!": {
+    "file": "narrator-7392c59cb6.mp3",
+    "seconds": 1.096
+  },
+  "narrator: Red-Peels lead. Golden-Eyes dig fast.": {
+    "file": "narrator-bf7a98077c.mp3",
+    "seconds": 3.195
+  },
+  "narrator: Golden-Eyes lead. Red-Peels dig fast.": {
+    "file": "narrator-8d0b8eb180.mp3",
+    "seconds": 2.874
+  },
+  "narrator: One root, warm winter": {
+    "file": "narrator-70e5d2106c.mp3",
+    "seconds": 1.887
+  },
+  "narrator: Lesson done": {
+    "file": "narrator-35bf8c765b.mp3",
+    "seconds": 0.833
+  },
+  "narrator: Dig up to the grass": {
+    "file": "narrator-575056a379.mp3",
+    "seconds": 1.188
+  },
+  "narrator: Grow a troop": {
+    "file": "narrator-3c7d4ef4e3.mp3",
+    "seconds": 0.835
+  },
+  "narrator: Pop up, slam your sprout": {
+    "file": "narrator-d1217e79ed.mp3",
+    "seconds": 2.105
+  },
+  "narrator: Push up a fake sprout": {
+    "file": "narrator-4ebbec492d.mp3",
+    "seconds": 1.525
+  },
+  "narrator: Hold the hilltop puddle": {
+    "file": "narrator-9fcf3ffe57.mp3",
+    "seconds": 1.522
+  },
+  "narrator: Grab three compost heaps": {
+    "file": "narrator-c367f853f2.mp3",
+    "seconds": 2.062
+  },
+  "narrator: Defend the trench. Hide from headlights.": {
+    "file": "narrator-f60a0c4010.mp3",
+    "seconds": 2.342
+  },
+  "narrator: Tap the most knots": {
+    "file": "narrator-8f977cc2cd.mp3",
+    "seconds": 1.2
+  },
+  "narrator: Dig to each other": {
+    "file": "narrator-b822453391.mp3",
+    "seconds": 1.133
+  },
+  "narrator: Dig out the soil under Thresher number nine": {
+    "file": "narrator-3e217e0e97.mp3",
+    "seconds": 2.778
+  },
+  "narrator: Jam the grille to drop it": {
+    "file": "narrator-65c11b2448.mp3",
+    "seconds": 1.546
+  },
+  "narrator: Push the boulder together": {
+    "file": "narrator-cf3843dbe5.mp3",
+    "seconds": 1.456
+  },
+  "narrator: Leaves breaking soil!": {
+    "file": "narrator-8f5cf82b28.mp3",
+    "seconds": 1.462
+  },
+  "narrator: Fresh sprout!": {
+    "file": "narrator-f0fa1e05d4.mp3",
+    "seconds": 0.99
+  },
+  "narrator: Something sprouted!": {
+    "file": "narrator-d59a0c2632.mp3",
+    "seconds": 1.334
+  },
+  "narrator: Out they come!": {
+    "file": "narrator-8e5c5b8b4b.mp3",
+    "seconds": 1.446
+  },
+  "narrator: Troops up!": {
+    "file": "narrator-fb15130779.mp3",
+    "seconds": 0.747
+  },
+  "narrator: Spuds on top!": {
+    "file": "narrator-08133535f5.mp3",
+    "seconds": 1.327
+  },
+  "narrator: Surprise burst!": {
+    "file": "narrator-f67ff663c7.mp3",
+    "seconds": 1.27
+  },
+  "narrator: Right behind them!": {
+    "file": "narrator-5eed3c23ee.mp3",
+    "seconds": 1.156
+  },
+  "narrator: Dirt ambush!": {
+    "file": "narrator-e68713cd46.mp3",
+    "seconds": 1.022
+  },
+  "narrator: Squashed flat!": {
+    "file": "narrator-baf6df71cc.mp3",
+    "seconds": 1.259
+  },
+  "narrator: Sprout crushed!": {
+    "file": "narrator-62001e859c.mp3",
+    "seconds": 1.171
+  },
+  "narrator: Fake sprout!": {
+    "file": "narrator-bd94f37b4a.mp3",
+    "seconds": 1.002
+  },
+  "narrator: Empty leaf!": {
+    "file": "narrator-9ac31331a2.mp3",
+    "seconds": 0.821
+  },
+  "narrator: Nothing under there!": {
+    "file": "narrator-b46dd28212.mp3",
+    "seconds": 1.252
+  },
+  "narrator: Flood the roots!": {
+    "file": "narrator-b3b17627e5.mp3",
+    "seconds": 1.046
+  },
+  "narrator: Water shoots up!": {
+    "file": "narrator-9710f2462a.mp3",
+    "seconds": 1.251
+  },
+  "narrator: Roots flooded!": {
+    "file": "narrator-77952c598b.mp3",
+    "seconds": 1.101
+  },
+  "narrator: Hero above!": {
+    "file": "narrator-2e6467d37d.mp3",
+    "seconds": 0.948
+  },
+  "narrator: Watch the slam!": {
+    "file": "narrator-02dc1448f7.mp3",
+    "seconds": 1.254
+  },
+  "narrator: Too much sun!": {
+    "file": "narrator-1abce4c975.mp3",
+    "seconds": 1.018
+  },
+  "narrator: Sun dizzy!": {
+    "file": "narrator-d5d8aae17f.mp3",
+    "seconds": 1.042
+  },
+  "narrator: Headlights, dig down!": {
+    "file": "narrator-6f939cdbe8.mp3",
+    "seconds": 1.361
+  },
+  "narrator: Lights coming! Hide!": {
+    "file": "narrator-5c1da6eb36.mp3",
+    "seconds": 1.556
+  },
+  "narrator: Lights passed!": {
+    "file": "narrator-1045ba7cf4.mp3",
+    "seconds": 1.113
+  },
+  "narrator: All clear!": {
+    "file": "narrator-4baa311d36.mp3",
+    "seconds": 1.001
+  },
+  "narrator: Beetles coming!": {
+    "file": "narrator-05ad1482f3.mp3",
+    "seconds": 1.125
+  },
+  "narrator: Guard the trench!": {
+    "file": "narrator-42cb03d4b7.mp3",
+    "seconds": 1.083
+  },
+  "narrator: Compost steaming!": {
+    "file": "narrator-1f7b746009.mp3",
+    "seconds": 1.574
+  },
+  "narrator: Fresh black gold!": {
+    "file": "narrator-96410166ef.mp3",
+    "seconds": 1.369
+  },
+  "narrator: That heap is taken!": {
+    "file": "narrator-fd6f776ff9.mp3",
+    "seconds": 1.358
+  },
+  "narrator: Compost stolen!": {
+    "file": "narrator-e8e2b70611.mp3",
+    "seconds": 1.513
+  },
+  "narrator: Root tapped!": {
+    "file": "narrator-16bde98eb2.mp3",
+    "seconds": 0.884
+  },
+  "narrator: Root claimed!": {
+    "file": "narrator-71a840c6fd.mp3",
+    "seconds": 0.902
+  },
+  "narrator: Lead taken!": {
+    "file": "narrator-57657a4d8b.mp3",
+    "seconds": 0.908
+  },
+  "narrator: Tables turned!": {
+    "file": "narrator-34339525f3.mp3",
+    "seconds": 1.122
+  },
+  "narrator: Ten seconds left!": {
+    "file": "narrator-60f04ec1c9.mp3",
+    "seconds": 1.141
+  },
+  "narrator: Radiator open! Hit it!": {
+    "file": "narrator-4205561360.mp3",
+    "seconds": 1.866
+  },
+  "narrator: Slam the grille!": {
+    "file": "narrator-00771578c6.mp3",
+    "seconds": 1.054
+  },
+  "narrator: Engine stalled!": {
+    "file": "narrator-de04c42181.mp3",
+    "seconds": 1.032
+  },
+  "narrator: It is choking!": {
+    "file": "narrator-77755c1dff.mp3",
+    "seconds": 1.043
+  },
+  "narrator: One tunnel now!": {
+    "file": "narrator-f5c9d84bed.mp3",
+    "seconds": 1.234
+  },
+  "narrator: Border crossed!": {
+    "file": "narrator-16118b4ac9.mp3",
+    "seconds": 0.991
+  },
+  "narrator: Into allied soil!": {
+    "file": "narrator-ab8193c57e.mp3",
+    "seconds": 1.643
+  },
+  "narrator: Both push now!": {
+    "file": "narrator-9a4077d8c5.mp3",
+    "seconds": 1.342
+  },
+  "narrator: Once more!": {
+    "file": "narrator-08b9d23229.mp3",
+    "seconds": 0.89
+  },
+  "narrator: Together!": {
+    "file": "narrator-f67711f76a.mp3",
+    "seconds": 0.745
+  },
+  "narrator: Ground giving way!": {
+    "file": "narrator-a6d44c9493.mp3",
+    "seconds": 1.263
+  },
+  "narrator: It is sinking!": {
+    "file": "narrator-f7e364133c.mp3",
+    "seconds": 1.007
+  },
+  "narrator: It stamped it shut!": {
+    "file": "narrator-4416a4ac3e.mp3",
+    "seconds": 1.208
+  },
+  "narrator: Talked over!": {
+    "file": "narrator-c37b73604c.mp3",
+    "seconds": 0.923
+  },
+  "narrator: Changed sides!": {
+    "file": "narrator-af289e88e1.mp3",
+    "seconds": 1.266
+  },
+  "thresher: Two quick honks, stand clear!": {
+    "file": "thresher-8a8c049be1.mp3",
+    "seconds": 1.869
+  },
+  "thresher: Safety blades are rolling near!": {
+    "file": "thresher-3ed73ae21b.mp3",
+    "seconds": 1.723
+  },
+  "thresher: Tidy rows where I go,": {
+    "file": "thresher-43013073e5.mp3",
+    "seconds": 1.382
+  },
+  "thresher: Mind your boots down below!": {
+    "file": "thresher-7e96cff116.mp3",
+    "seconds": 1.614
+  }
+}

@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { PICTURES, findSvg, hole, paint, rarity } from '../app/finds'
+import { PICTURES, findSvg, hole, paint } from '../app/finds'
+import { rarity } from '../app/utils/finds'
 
 // Look at the finds while you draw them: large, at 48 pixels, as a hole, and in their picture.
 // Run: bun scripts/finds.ts [picture …]    It writes node_modules/.cache/finds.html and says where. The page measures

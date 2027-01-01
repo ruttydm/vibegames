@@ -50,6 +50,26 @@ const MIGRATIONS: [string, string][] = [
     achievement text not null check (length(achievement) between 1 and 40),
     got_at timestamptz not null default now(),
     primary key (account, achievement)
+  )`],
+  ['005_finds', `alter table accounts add column stamp text;
+  create table collectors (
+    account integer primary key references accounts on delete cascade,
+    fuse integer not null default 1,
+    chosen text not null,
+    spares integer not null default 0 check (spares >= 0)
+  );
+  create table boxes (
+    id bigint generated always as identity primary key,
+    account integer not null references accounts on delete cascade,
+    game text not null,
+    made_at timestamptz not null default now()
+  );
+  create index boxes_account on boxes (account, id);
+  create table finds (
+    account integer not null references accounts on delete cascade,
+    find text not null,
+    found_at timestamptz not null default now(),
+    primary key (account, find)
   )`]
 ]
 

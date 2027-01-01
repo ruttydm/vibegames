@@ -1,9 +1,18 @@
 import type { Mood } from '../spud/potato'
+import { CLIPS } from './voices'
 
 /** The story. Everything on the TV is read from 3 metres: at most 8 words at once, 5 a line. Jokes live here, never in an instruction. */
 export type Voice = 'narrator' | 'marrow' | 'bramble' | 'thresher' | 'both'
-export interface Shot { who: Voice; line: string; mood: Mood; /** Seconds */ time: number }
-const shot = (who: Voice, line: string, mood: Mood = 'brave', time = 3.4): Shot => ({ who, line, mood, time })
+/** How somebody says it: one sentence, no capitals to shout with, and numbers as words */
+export const aloud = (line: string) => {
+  const text = line.replace(/\s+/g, ' ').replace('#9', 'number nine')
+  return text === text.toUpperCase() ? text.toLowerCase().replace(/(^|[.!?] )([a-z])/g, (_, before, letter) => before + letter.toUpperCase()) : text
+}
+export const clipOf = (who: Voice, line: string) => CLIPS[`${who}: ${aloud(line)}`]
+/** Seconds of silence after a line */
+const BREATH = .7
+export interface Shot { who: Voice; line: string; mood: Mood; /** Seconds: at least until they are done talking */ time: number }
+const shot = (who: Voice, line: string, mood: Mood = 'brave', time = 3.4): Shot => ({ who, line, mood, time: Math.max(time, (clipOf(who, line)?.[1] ?? 0) + BREATH) })
 
 export type SceneId = 'prologue' | 'act1' | 'act2' | 'act3' | 'act4' | 'act5' | 'sunk1' | 'sunk2' | 'collapse' | 'epilogue'
 export const SCENES: Record<SceneId, Shot[]> = {
@@ -77,17 +86,17 @@ export const SCENES: Record<SceneId, Shot[]> = {
   ]
 }
 
-type Talk = [who: Voice, line: string]
+type Talk = [who: 'marrow' | 'bramble', line: string, mood: Mood]
 export const BETWEEN: Record<'act1' | 'act2', Record<'red' | 'gold' | 'even', Talk[]>> = {
   act1: {
-    red: [['marrow', 'A textbook conquest!\nThe puddle is ours.'], ['bramble', 'Enjoy your mud bath.\nWorms say rain turns.']],
-    gold: [['bramble', 'Golden-Eyes drink first.\nCheck your map, General.'], ['marrow', 'A minor setback.\nWe dig deeper next!']],
-    even: [['marrow', 'One puddle each.\nThis hill decides now.'], ['bramble', 'Dead even.\nMy cloak is soaked already.']]
+    red: [['marrow', 'A textbook conquest!\nThe puddle is ours.', 'smug'], ['bramble', 'Enjoy your mud bath.\nWorms say rain turns.', 'smug']],
+    gold: [['bramble', 'Golden-Eyes drink first.\nCheck your map, General.', 'smug'], ['marrow', 'A minor setback.\nWe dig deeper next!', 'angry']],
+    even: [['marrow', 'One puddle each.\nThis hill decides now.', 'brave'], ['bramble', 'Dead even.\nMy cloak is soaked already.', 'happy']]
   },
   act2: {
-    red: [['marrow', 'Fine rich compost.\nFit for my legion.'], ['bramble', 'You stole our heap\nright off the stump!']],
-    gold: [['bramble', 'Our roots eat well\ntonight, General.'], ['marrow', 'Thieves in petals!\nGuard your tunnels next.']],
-    even: [['bramble', 'Half a feast each.\nNext heap settles it.'], ['marrow', 'Agreed, scout.\nMay the sharpest spade win.']]
+    red: [['marrow', 'Fine rich compost.\nFit for my legion.', 'smug'], ['bramble', 'You stole our heap\nright off the stump!', 'angry']],
+    gold: [['bramble', 'Our roots eat well\ntonight, General.', 'happy'], ['marrow', 'Thieves in petals!\nGuard your tunnels next.', 'angry']],
+    even: [['bramble', 'Half a feast each.\nNext heap settles it.', 'smug'], ['marrow', 'Agreed, scout.\nMay the sharpest spade win.', 'brave']]
   }
 }
 
@@ -110,15 +119,15 @@ export const SHOUTS = {
   ambush: ['SURPRISE BURST!', 'RIGHT BEHIND THEM!', 'DIRT AMBUSH!'],
   stomp: ['SQUASHED FLAT!', 'SPROUT CRUSHED!'],
   fooled: ['FAKE SPROUT!', 'EMPTY LEAF!', 'NOTHING UNDER THERE!'],
-  flood: ['FLOOD THE ROOTS!', 'GEYSER UP!', 'ROOTS FLOODED!'],
+  flood: ['FLOOD THE ROOTS!', 'WATER SHOOTS UP!', 'ROOTS FLOODED!'],
   heroUp: ['HERO ABOVE!', 'WATCH THE SLAM!'],
   green: ['TOO MUCH SUN!', 'SUN DIZZY!'],
   headlights: ['HEADLIGHTS, DIG DOWN!', 'LIGHTS COMING! HIDE!'],
   clear: ['LIGHTS PASSED!', 'ALL CLEAR!'],
   beetles: ['BEETLES COMING!', 'GUARD THE TRENCH!'],
   compost: ['COMPOST STEAMING!', 'FRESH BLACK GOLD!'],
-  grabbed: ['HEAP TAKEN!', 'COMPOST STOLEN!'],
-  knot: ['KNOT TAPPED!', 'ROOT CLAIMED!'],
+  grabbed: ['THAT HEAP IS TAKEN!', 'COMPOST STOLEN!'],
+  knot: ['ROOT TAPPED!', 'ROOT CLAIMED!'],
   lead: ['LEAD TAKEN!', 'TABLES TURNED!'],
   tenLeft: ['TEN SECONDS LEFT!'],
   honk: ['HONK! SPIKES DOWN!', 'WATCH THE SPIKES!'],
@@ -135,13 +144,24 @@ export const SHOUTS = {
 export type Shout = keyof typeof SHOUTS
 
 export const RESULTS = {
-  red: 'Red-Skins take the round', gold: 'Golden-Eyes take the round', even: 'Round tied',
+  red: 'Red-Peels take the round', gold: 'Golden-Eyes take the round', even: 'Round tied',
   held: 'The trench held!', broken: 'The trench fell.\nThe machine creeps closer.',
-  leadRed: 'Red-Skins lead.\nGolden-Eyes dig fast.', leadGold: 'Golden-Eyes lead.\nRed-Skins dig fast.',
+  leadRed: 'Red-Peels lead.\nGolden-Eyes dig fast.', leadGold: 'Golden-Eyes lead.\nRed-Peels dig fast.',
   won: ['The Summit Clod is yours. Enjoy the sunlight while the topsoil lasts.', 'That round is yours. Your roots are drinking deep tonight.', 'Well dug. They will be sweeping your dirt off their boots all week.'],
   lost: ['They took the hill, sure, but you carved an insult under their porch.', 'They got the top this time. Next round, dig smarter underneath.', 'A rough round, nothing worse. Your tunnels are still warm and dry.'],
   tied: ['Dead even on the grass. Both clans go back down muddy and proud.', 'Nobody won that round, though the worms enjoyed the show.'],
   end: 'One root, warm winter'
+}
+/** What is said after a round: the result first, and then both heroes have a word. In seconds. */
+export function aftermath(act: number, won: number) {
+  const side = won === 0 ? 'red' : won === 1 ? 'gold' : 'even', result = act === 3 ? won === 2 ? RESULTS.held : RESULTS.broken : act === 4 && won >= 0 ? won ? RESULTS.leadGold : RESULTS.leadRed : RESULTS[side]
+  let t = Math.max(2, (clipOf('narrator', result)?.[1] ?? 0) + .4)
+  const talks = (act === 1 || act === 2 ? BETWEEN[`act${act}`][side] : []).map(([who, line, mood]) => {
+    const from = t, long = clipOf(who, line)?.[1] ?? 1.6
+    t += Math.max(2.2, long + .5)
+    return { who, line, mood, from, quiet: from + long, to: t }
+  })
+  return { result, talks, time: Math.max(6.4, t + .3) }
 }
 
 export const LESSON = [
@@ -188,5 +208,19 @@ export const LORE = [
   'A potato keeps much of its fibre in its jacket, so leave yours on.',
   'Potatoes grow in red, gold, white and deep purple, depending on the clan.'
 ]
-/** What the cracked radio plays */
+/** What Thresher #9 says while its horn sounds */
 export const JINGLE = ['Two quick honks, stand clear!', 'Safety blades are rolling near!', 'Tidy rows where I go,', 'Mind your boots down below!']
+
+/** Everything that somebody says, once each: what the recordings are made from. `call` is how the storyteller shouts. */
+export function everyLine(): { who: Voice; text: string; mood: Mood | 'call' }[] {
+  const all: [who: Voice, line: string, mood: Mood | 'call'][] = []
+  for (const { who, line, mood } of Object.values(SCENES).flat()) all.push([who, line, mood])
+  for (const talks of Object.values(BETWEEN)) all.push(...Object.values(talks).flat())
+  for (const act of [1, 3, 4]) for (const won of [-1, 0, 1, 2]) all.push(['narrator', aftermath(act, won).result, 'call'])
+  all.push(['narrator', RESULTS.end, 'happy'], ['narrator', LESSON[3]!.done, 'happy'])
+  for (const { tv } of LESSON) all.push(['narrator', tv, 'happy'])
+  for (const [tv] of Object.values(OBJECTIVES)) all.push(['narrator', tv!, 'call'])
+  for (const [what, lines] of Object.entries(SHOUTS)) if (what !== 'honk') for (const line of lines) all.push(['narrator', line, 'call'])
+  for (const line of JINGLE) all.push(['thresher', line, 'happy'])
+  return [...new Map(all.map(([who, line, mood]) => [`${who}: ${aloud(line)}`, { who, text: aloud(line), mood }])).values()]
+}
