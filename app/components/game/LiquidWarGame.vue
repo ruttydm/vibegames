@@ -26,6 +26,7 @@ const setup = reactive<Setup>({ map: '2d', bots: 1, rules: { ...CLASSIC } })
 const showAll = ref(false)
 const search = ref('')
 
+const { mark } = usePlays()
 const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
   begin: (start, returning) => void begin(start, returning),
   play: playBeat,
@@ -226,6 +227,7 @@ function decide() {
   letGo()
   stopSong()
   playSfx('liquidwar.won')
+  if (won === me && !tv && battle.orders.names.length > 5) mark('six')
   done({ won: won === me })
   if (tv) {
     outcome.value = { title: battle.orders.names[won] + ' wins', text: 'One colour owns the field.' }

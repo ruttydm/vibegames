@@ -1,0 +1,35 @@
+import { BLUE, GREEN, INK, LEAF, MINT, ORANGE, PAPER, PINK, RED, SKY, SUN, VIOLET, WOOD, bar, box, dot, flat, line, oval, put, shape, times, tube, type Picture } from './ink'
+
+/** A cell with what is in it */
+const cell = (x: number, y: number, r: number, skin: string, core: string) => oval(x, y, r, r, skin) + oval(x, y, +(r * 0.55).toFixed(1), +(r * 0.55).toFixed(1), core) + dot(x, y, +(r * 0.24).toFixed(1), +(r * 0.24).toFixed(1), PAPER)
+const peeper = (x: number, y: number, r: number, look = 1.5) => oval(x, y, r, r, PAPER) + dot(x + look, y + 1, +(r * 0.55).toFixed(1), +(r * 0.55).toFixed(1), INK) + dot(x + look - r * 0.2, +(y - r * 0.2).toFixed(1), +(r * 0.17).toFixed(1), +(r * 0.17).toFixed(1), PAPER)
+const kelp = (x: number, h: number, ink: string) => line(`M${x} 610Q${x - 30} ${610 - h * 0.3} ${x} ${610 - h * 0.5}T${x} ${610 - h}`, ink, 7) + times(Math.floor(h / 50), i => put(`translate(${x + (i % 2 ? 11 : -11)} ${580 - i * 50}) rotate(${i % 2 ? 40 : -40})`, dot(0, 0, 8, 19, ink)))
+
+export const shallow: Picture = {
+  id: 'shallow',
+  title: 'The shallow end',
+  games: ['evosim'],
+  ground: '#07303a',
+  look: 'glow',
+  on: 'paper',
+  hole: [PAPER, 0.16],
+  // Far away, so it doesn't glow
+  back: (bar(0, 0, 960, 600, '#072a38') + flat('M120 0H300L60 600H-160Z', '#0b3a48') + flat('M460 0H560L380 600H220Z', '#0b3a48') + flat('M760 0H960V120L700 600H560Z', '#0a3342')
+    + kelp(60, 330, '#0f4f50') + kelp(118, 210, '#0f4f50') + kelp(420, 180, '#0d4546') + kelp(610, 250, '#0f4f50') + kelp(668, 150, '#0d4546')
+    // the beach, where it all leads to
+    + shape('M700 610Q716 520 790 498Q836 420 980 402V610Z', '#17473f') + shape('M0 560Q160 530 330 562T640 560T800 610H0Z', '#0c3a3c') + times(26, i => dot(30 + i * 173 % 900, 30 + i * 97 % 520, 2.5, 2.5, '#4fc9a0'))).replaceAll('/>', ' data-print=""/>'),
+  finds: [
+    { id: 'genone', name: 'Generation 1', text: 'Falls over. Beautifully.', place: 'on the bottom', at: [176, 522, 1.2, 74], move: 'flick', art: tube('M-12 20Q-16 36-24 45M10 20Q16 34 12 45', LEAF, 5) + oval(0, -4, 34, 36, LEAF) + cell(-12, -18, 12, GREEN, SUN) + cell(14, 12, 12, GREEN, SUN) + cell(-12, 12, 10, MINT, SUN) + peeper(12, -16, 12, 3) + line('M4 1Q10-4 18 1', INK, 3) },
+    { id: 'lightspot', name: 'The first eye', text: 'Knows light from lunch.', place: 'near the top', at: [136, 104, 1.02], move: 'bob', art: tube('M-30 20Q-44 30-36 44M0 32Q-6 42 2 54M28 22Q44 28 40 44', SKY, 4) + oval(0, -4, 40, 40, SKY) + oval(0, -4, 27, 27, PAPER) + oval(4, -2, 15, 15, BLUE) + dot(5, -1, 8, 8, INK) + dot(0, -7, 4, 4, PAPER) },
+    { id: 'wiggler', name: 'The wiggler', text: 'All tail, no plan.', place: 'passing by', at: [330, 96, 1.16], move: 'sway', art: tube('M-2 4Q10-20 20 2T38 4T52-8', VIOLET, 6) + oval(-26, 4, 28, 24, VIOLET) + cell(-16, 12, 9, PINK, SUN) + cell(-18, -8, 8, PINK, SUN) + peeper(-37, 0, 9, -2) + line('M-44 14Q-38 18-33 14', INK, 3) },
+    { id: 'kelp', name: 'Kelp', text: 'Never evolved. Never had to.', place: 'on the bottom', at: [520, 500, 1.5], move: 'sway', art: tube('M0 46Q-16 24 0 4T0-44', GREEN, 6) + [[-17, 24, 50], [15, 12, -46], [-15, -6, 44], [16, -20, -48], [-12, -36, 40]].map(([x, y, r]) => put(`translate(${x} ${y}) rotate(${r})`, oval(0, 0, 7, 17, LEAF), line('M0 12V-12', GREEN, 2.5))).join('') + oval(0, -48, 7, 7, SUN) },
+    { id: 'plankton', name: 'Food', text: 'Everybody’s favourite neighbour.', place: 'in the middle of it', at: [466, 242, 0.9], move: 'bob', art: [[-26, -22, 12], [14, -32, 9], [34, 2, 12], [-4, 4, 15], [-36, 18, 9], [12, 34, 11], [-16, 38, 7]].map(([x, y, r]) => oval(x!, y!, r!, r!, LEAF) + dot(x!, y!, r! * 0.4, r! * 0.4, SUN)).join('') },
+    { id: 'splitter', name: 'Two, nearly', text: 'Can’t agree on who stays.', place: 'on the left', at: [110, 286, 1.14], move: 'bob', art: shape('M0-14Q-18-40-42-22Q-62 4-42 26Q-20 42 0 18Q20 42 42 26Q62 4 42-22Q18-40 0-14Z', MINT) + cell(-32, 14, 9, GREEN, SUN) + cell(32, 14, 9, GREEN, SUN) + peeper(-26, -8, 11, -2.5) + peeper(26, -8, 11, -1) + line('M-32 4Q-26 0-20 4M20 4Q26 8 32 3', INK, 3) + line('M0-8V12', PAPER, 2.5, '3 5') },
+    { id: 'firstlegs', name: 'First legs', text: 'In the water. Ambitious.', place: 'on the bottom', at: [348, 506, 1.16], move: 'hop', art: tube('M-26 12L-36 30L-28 44M-9 18L-12 34L-4 44M9 18L14 34L22 44M26 12L40 28L36 44', ORANGE, 6) + oval(0, -6, 44, 26, ORANGE) + cell(-24, -4, 10, SUN, RED) + cell(-2, 4, 9, SUN, RED) + peeper(24, -12, 12, 3) + line('M20 8Q28 12 35 6', INK, 3) + times(4, i => dot([-28, -4, 22, 36][i]!, 46, 8, 3.5, PAPER)) },
+    { id: 'neurons', name: 'Nine neurons', text: 'Eight of them say eat.', place: 'in deep thought', at: [742, 116, 1.2], move: 'bob', art: line('M-32-18L-6-36L24-28L38 0L18 26L-16 30L-38 8ZM-32-18L0-2L24-28M0-2L38 0M0-2L18 26M0-2L-16 30M0-2L-38 8M0-2L-6-36', PINK, 4) + [[-32, -18], [-6, -38], [25, -29], [39, 0], [18, 27], [-16, 31], [-39, 8]].map(([x, y]) => oval(x!, y!, 9, 9, PINK) + dot(x!, y!, 4, 4, PAPER)).join('') + oval(0, -2, 15, 15, SUN) + peeper(0, -2, 9) + oval(50, 30, 6, 6, VIOLET) },
+    { id: 'spiky', name: 'The spiky one', text: 'Nobody asked. Nobody will.', place: 'on its own', at: [596, 346, 1.16], move: 'bob', art: shape(`M${Array.from({ length: 22 }, (_, i) => `${(Math.cos(i * Math.PI / 11) * (i % 2 ? 32 : 54)).toFixed(1)} ${(Math.sin(i * Math.PI / 11) * (i % 2 ? 32 : 54)).toFixed(1)}`).join('L')}Z`, RED) + oval(0, 0, 29, 29, ORANGE) + peeper(-10, -5, 9, 1) + peeper(11, -5, 9, -1) + line('M-18-17L-5-12M19-17L6-12M-8 14Q1 8 10 14', INK, 3.5) },
+    { id: 'copycopy', name: 'Copy of a copy', text: 'Slight error. We kept it.', place: 'on the right', at: [842, 258, 1.2], move: 'bob', art: tube('M-30 26Q-42 38-34 50M-6 34Q-10 44-2 53M22 30Q34 38 30 52', MINT, 4) + oval(0, 0, 42, 38, MINT) + oval(-28, -32, 11, 11, MINT) + oval(34, -28, 9, 9, MINT) + peeper(-20, -6, 10) + peeper(4, -14, 12) + peeper(25, -2, 9) + cell(-14, 20, 8, GREEN, SUN) + line('M0 12Q10 22 24 14', INK, 3.5) },
+    { id: 'ninehundred', name: 'Generation 900', text: 'Still falls over. Faster.', place: 'in the middle', at: [310, 306, 1.6], move: 'sway', art: tube('M-30 8Q-52 22-44 42M-14 20Q-26 36-14 50M10 22Q6 40 20 48M30 12Q50 22 46 42', VIOLET, 5) + oval(0, 0, 40, 30, VIOLET) + tube('M36-6Q54-16 50-34', VIOLET, 5) + oval(50, -38, 6, 6, SUN) + cell(-24, 2, 10, PINK, SUN) + cell(-6, 12, 9, BLUE, SUN) + cell(14, 14, 7, PINK, SUN) + peeper(-6, -10, 9) + peeper(16, -6, 12, 2.5) + shape('M-20-26L-24-48L-10-38L0-54L10-38L24-48L20-26Q0-34-20-26Z', SUN) + dot(0, -36, 3.5, 3.5, RED) },
+    { id: 'leaver', name: 'The one that left', text: 'Took a suitcase.', place: 'on the beach', at: [836, 430, 1.5], move: 'hop', art: shape('M-34-4L-54-24Q-58-2-54 18Z', ORANGE) + tube('M-10 18L-14 43H-4M10 18L12 43H22', ORANGE, 6) + oval(0, -2, 38, 25, ORANGE) + shape('M-8-25Q4-44 16-23Z', SUN) + line('M-20-12Q-12-2-20 10M-8-14Q0-2-8 12', SUN, 3.5) + peeper(20, -8, 10, 3) + line('M24 8Q30 10 34 5', INK, 3) + box(28, 20, 27, 21, WOOD, 3) + line('M35 20V14H47V20', INK, 3.5) + line('M28 30H55', SUN, 3) }
+  ]
+}

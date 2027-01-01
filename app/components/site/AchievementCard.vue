@@ -10,7 +10,7 @@ const day = (at: number) => new Date(at).toLocaleDateString('en-GB', { day: 'num
   <li class="achievement" :class="{ open: !got }">
     <span class="sleeve">
       <img v-if="got" :src="artOf(one)" alt="" width="320" height="180" loading="lazy">
-      <span v-else class="pic"><template v-if="goal && goal > 1"><b>{{ have ?? 0 }}</b> of {{ goal }}</template></span>
+      <span v-else class="pic"><img :src="artOf(one)" alt="" width="320" height="180" loading="lazy"><span v-if="goal && goal > 1" class="far"><b>{{ have ?? 0 }}</b> of {{ goal }}</span></span>
       <b class="name">{{ one.name }}</b>
     </span>
     <span class="how">{{ one.how }}</span>
@@ -40,10 +40,23 @@ img,
 }
 .pic {
   display: grid;
-  grid-auto-flow: column;
   place-content: center;
-  align-items: baseline;
-  gap: 5px;
+}
+.pic {
+  position: relative;
+}
+/* What it will look like */
+.pic img {
+  position: absolute;
+  inset: 0;
+  filter: grayscale(1);
+  opacity: 0.2;
+}
+.far {
+  position: relative;
+  padding: 6px 10px;
+  background: var(--color-paper);
+  border-radius: 4px;
 }
 .pic b {
   font: 400 26px/1 var(--font-display);

@@ -287,6 +287,7 @@ function frameReceived(f: Frame) {
       lastSave = w.tick
       persist('Autosave')
     }
+    if (w.awards.includes('New hunter')) plays.mark('hunter')
     const awards = w.awards.filter((a) => !remembered.value.includes(a))
     if (awards.length) {
       remembered.value.push(...awards)

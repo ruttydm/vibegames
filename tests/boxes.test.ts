@@ -120,7 +120,7 @@ describe.skipIf(!url)('with a database', () => {
     expect((await sql`select from finds where account = ${account.id}`).length).toBe(1)
   })
   test('a game without a picture, or with a complete one, fills the picture on the table', async () => {
-    for (const game of ['pivot', 'snake']) {
+    for (const game of ['gone', 'snake']) {
       const { account } = await somebody()
       await rich(account, { boxes: 8, game, have: ids('garden') })
       for (let i = 0; i < 8; i++) expect((await open(account)).picture).toBe('ship')

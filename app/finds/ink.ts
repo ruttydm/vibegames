@@ -44,6 +44,12 @@ export function speckle(n: number, [x0, y0, x1, y1]: [number, number, number, nu
 export type Move = 'sway' | 'bob' | 'hop' | 'turn' | 'puff' | 'blink' | 'flick'
 export const move = (how: Move, x: number, y: number, ...inside: string[]) => `<g class="mv-${how}" style="transform-origin:${x}px ${y}px">${inside.join('')}</g>`
 
+/**
+ * What a picture is made of, because finds look like their game: clay for the potatoes, plastic for a board game, pixels, grains that flow,
+ * cells that glow, or things that lie on soil. None is flat ink. `scripts/finds-looks.ts` has them, `scripts/finds-bake.ts` applies them.
+ */
+export type Look = 'clay' | 'toy' | 'pixel' | 'liquid' | 'glow' | 'soil'
+
 export interface Find {
   /** Kept in the database: never change one */
   id: string
@@ -55,6 +61,8 @@ export interface Find {
   /** x, y, size and turn in a picture of 960 by 600 */
   at: [number, number, number, number?]
   art: string
+  /** The flat shape of its hole, when `art` is baked */
+  cut?: string
   /** The whole of it moves in a complete picture */
   move?: Move
 }
@@ -66,6 +74,8 @@ export interface Picture {
   games: string[]
   /** The page it is shown on */
   ground: string
+  /** Not flat ink. Bake it after every change. */
+  look?: Look
   on: 'ink' | 'paper'
   /** The ink of a hole, and how strong */
   hole: [string, number]

@@ -19,7 +19,7 @@ function land() {
 }
 watch(() => props.id, load)
 watch([inside, () => props.fresh], () => props.fresh && land(), { flush: 'post' })
-// A page with ten pictures only fetches the ones you get to see.
+// A page with all pictures only fetches the ones you get to see.
 onMounted(() => {
   eye = new IntersectionObserver(([seen]) => {
     if (seen?.isIntersecting) void load()
