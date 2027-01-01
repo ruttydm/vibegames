@@ -13,7 +13,7 @@ import { ORDER, PAPERS, type Paper } from '~/games/brightspark/question'
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 const BEST = 'vibegames.brightspark.best'
 const route = useRoute()
-const { playerName, initPlayer, setPlayerName } = usePlayer()
+const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
@@ -38,7 +38,7 @@ function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
   // Tonight's guests said who they are at the door.
-  if (active.value) return enter()
+  if (active.value || known.value) return enter()
   asking.value = true
 }
 onMounted(() => {

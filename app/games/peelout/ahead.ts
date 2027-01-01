@@ -77,8 +77,12 @@ export class Ahead {
       peel.tick()
       if (team < 0 && !hurry) this.record()
     }
-    this.hurried = hurry
-    if (hurry) return this.afresh()
+    if (hurry) {
+      this.hurried = true
+      peel.news = []
+      return
+    }
+    if (this.hurried) this.afresh()
     for (const news of peel.news) this.tell(news)
     peel.news = []
     if (team < 0) return
@@ -88,7 +92,7 @@ export class Ahead {
   /** Nothing from before is worth keeping: start again from what is true now. */
   private afresh() {
     const { peel } = this
-    peel.news = []
+    this.hurried = false
     this.ghost = peel.ahead()
     this.was = this.ghost.s
     this.at = peel.s.clock + (this.team < 0 ? -3 : 6)
