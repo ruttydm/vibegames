@@ -18,13 +18,16 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 
 - On a Ginger box: `dev up`, `dev run --bg`, `dev url`. In a new worktree run `dev wt up` first. `dev` gives it a database of its own
 - Before a pull request: `bun run lint`, `bun run typecheck`, `bun test` and `bun run build`, and against the built server
-  `node tests/smoke.mjs <url>`. CI runs the same as the check `verify`. Tests that need a database skip themselves without `DATABASE_URL`
+  `node tests/smoke.mjs <url>`. CI runs the same side by side; `verify` is green when all of it is. Tests that need a database skip themselves without `DATABASE_URL`
 - Look at what you changed in a browser, at a laptop's and a phone's size, upright and sideways
 - Add what the next agent must know about a game to its line below, in the same pull request. A new game or a new way to play also goes
   in `README.md`
+- Merge your own pull request once `verify` is green. Move it onto `main` first only when GitHub sees a conflict or something you build on
+  changed: `main` is checked again before it goes live, so waiting for each other brings nothing
 - Merging releases, whoever does it: what is on `main` with a green check goes live by itself within minutes, next to the version that
-  people are playing, so no game stops (`DEPLOYMENT.md`). Merge only what may go live. The commit status `live` shows when yours is there.
-  The session called Game Orchestrator merges for the other sessions and checks the real site: hand it your green pull request, with what to check live
+  people are playing, so no game stops (`DEPLOYMENT.md`). Merges within a few minutes of each other go live as one release. Merge only what may
+  go live. The commit status `live` shows when yours is there; then look at it on the real site. When `verify` is red on `main`, fix that
+  first: until then nobody's work goes live. The session called Game Orchestrator looks after the releases themselves
 - Versions run next to each other. A migration or a changed answer of `/api/` must leave the version before it working
 
 ## Project Structure
