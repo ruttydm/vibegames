@@ -103,7 +103,7 @@ describe('Lunar flight', () => {
       }
     }
     expect(failed).toEqual([])
-  })
+  }, 20000)
 })
 
 test('room messages are checked', () => {

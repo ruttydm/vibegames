@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -22,7 +22,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'notmymess', 'treadlightly', 'heavystarch']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'notmymess', 'treadlightly', 'heavystarch']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.ok(picker.includes('/games/pivot?play=1&amp;tv=1'), 'pivot')
@@ -684,6 +684,45 @@ try {
   console.log('One More Rule plays a round in a TV room and takes a dropped player back.')
 } finally {
   for (const peer of [gallery, white, black, reseated]) peer.close()
+}
+
+const lawn = await simulationPeer('/snail'), red = await simulationPeer('/snail'), blue = await simulationPeer('/snail')
+const recrawled = await simulationPeer('/snail')
+try {
+  lawn.send({ create: true, tv: true })
+  const { view: { code } } = await lawn.read()
+  assert.match(code, /^SLOW-[A-Z0-9]{4}$/)
+  red.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await red.read()
+  blue.send({ join: code, name: 'Bo' })
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (test(message.view)) return message.view
+    }
+  }
+  let { view } = await blue.read()
+  lawn.send({ bots: 0, serial: view.serial })
+  lawn.send({ start: true, serial: view.serial })
+  view = await until(blue, ({ phase }) => phase === 'turn')
+  await until(red, ({ phase }) => phase === 'turn')
+  const mover = () => view.race.snails[view.race.turn]
+  const peers = { [you]: red, [1 - you]: blue }, first = mover().id
+  assert.equal(view.race.snails.length, 2)
+  // The first snail starts at the bottom: column 5, row 9. The second puts a fence in front of it.
+  peers[first].send({ to: 67, serial: view.serial })
+  view = await until(peers[1 - first], ({ race }) => race.turn === 1)
+  assert.equal(view.race.snails[0].cell, 67)
+  peers[1 - first].send({ slot: 104, serial: view.serial })
+  view = await until(peers[first], ({ race }) => race.fences.length === 1)
+  assert.equal(mover().id, first)
+  red.close()
+  await until(blue, ({ people }) => !people[0].online)
+  recrawled.send({ join: code, back: ticket })
+  assert.equal((await recrawled.read()).you, you)
+  console.log('Escargo! crawls, puts up a fence in a TV room and takes a dropped player back.')
+} finally {
+  for (const peer of [lawn, red, blue, recrawled]) peer.close()
 }
 
 const felt = await simulationPeer('/poker'), dealer = await simulationPeer('/poker'), caller = await simulationPeer('/poker')

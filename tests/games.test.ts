@@ -18,7 +18,7 @@ test('each listed game has a thumbnail and a playable category', async () => {
   for (const category of catalog.getAllCategories()) {
     expect(catalog.getGamesByCategory(category.slug).length).toBeGreaterThan(0)
   }
-  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'overthetop', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
+  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'overthetop', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
 })
 
 test('every kind of room code opens its own game', () => {
@@ -32,6 +32,7 @@ test('every kind of room code opens its own game', () => {
   expect(roomPath('liq-7q2b')).toBe('/games/liquidwar?join=LIQ-7Q2B')
   expect(roomPath('gut-7q2b')).toBe('/games/gutfeeling?join=GUT-7Q2B')
   expect(roomPath('rule-7q2b')).toBe('/games/onemorerule?join=RULE-7Q2B')
+  expect(roomPath('slow-7q2b')).toBe('/games/escargo?join=SLOW-7Q2B')
   expect(roomPath('mess-7q2b')).toBe('/games/notmymess?join=MESS-7Q2B')
   expect(roomPath('wat-7q2b')).toBe('/games/waterloo?join=WAT-7Q2B')
   expect(roomPath('mud-7q2b')).toBe('/games/mudcrowns?join=MUD-7Q2B')

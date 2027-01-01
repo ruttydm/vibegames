@@ -81,6 +81,9 @@ export class Match {
   person(id: number) {
     return this.view.people.find(person => person.id === id)
   }
+  has(id: number) {
+    return !!this.person(id)
+  }
   team(side: Side) {
     return this.view.people.filter(person => person.side === side)
   }

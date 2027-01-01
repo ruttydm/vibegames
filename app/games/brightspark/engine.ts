@@ -90,6 +90,9 @@ export class Exam {
   person(id: number) {
     return this.view.people.find(person => person.id === id)
   }
+  has(id: number) {
+    return !!this.person(id)
+  }
   mine(id: number): SparkMine | undefined {
     const secret = this.secrets.get(id)
     return secret && { matches: secret.matches, pick: secret.pick, struck: secret.struck }

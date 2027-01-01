@@ -532,3 +532,22 @@ ${pot(44, 128, -8)}${pot(41, 108, 6)}${pot(44, 88, -5)}${pot(40, 68, 9)}
 <path d="${star(160, 92, 17, 8, .5)}" fill="${PAPER}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
 <g fill="${PAPER}"><path d="M28 22q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1ZM276 14q-10 0-10 8t10 7h20q9 0 8-8t-10-6q-6-9-18-1Z"/></g>`, 470)
 }
+
+// Escargo!: two snails flat out, between a fence of matches and one that has caught fire.
+{
+  const G = '#d3e97a', L = '#a9cf4e', B = '#2f6fd0', F = '#f0d3a8', W = '#eec88c'
+  const snail = (x, y, s, shell, r = 0) => `<g transform="translate(${x} ${y}) scale(${s}) rotate(${r})" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40-16L52-44M56-14L74-38" stroke-width="10"/><path d="M40-16L52-44M56-14L74-38" stroke="${F}" stroke-width="4"/>
+<path d="M-66 20Q-40 2-10 6T34-6Q40-24 56-20Q72-16 68 4Q64 20 44 20Z" fill="${F}"/>
+<circle cx="-8" cy="-18" r="34" fill="${shell}"/><path d="M-8-16Q-2-24 4-14Q6 0-10 0Q-28-4-26-22Q-20-42 2-40Q20-34 20-16" fill="none" stroke-width="5"/>
+<g fill="${PAPER}"><circle cx="53" cy="-47" r="8"/><circle cx="76" cy="-41" r="8"/></g><g fill="${INK}" stroke="none"><circle cx="56" cy="-47" r="3.500"/><circle cx="79" cy="-41" r="3.500"/></g><path d="M52 4q7 5 12-2" fill="none"/></g>`
+  const match = (x, y, r, head, burns) => `<g transform="translate(${x} ${y}) rotate(${r})" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"><path d="M-5 0H5V72H-5Z" fill="${W}"/><ellipse rx="10" ry="13" fill="${burns ? INK : head}"/>${burns ? `<path d="M0-48C17-24 21-10 13 6Q0 16-13 6C-21-10-9-20 0-48Z" fill="${SUN}"/><path d="M0-22C8-10 9-2 5 5Q0 9-5 5C-9-2-4-8 0-22Z" fill="${RED}" stroke="none"/>` : ''}</g>`
+  const checks = Array.from({ length: 18 }, (_, i) => `M${i * 18} ${i % 2 ? 50 : 41}h18v9h-18z`).join('')
+  save('escargo', 'Two snails race neck and neck past a fence of matches. One match is on fire', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g data-label><path d="M0 38h320v24h-320z" fill="${INK}"/><path d="M0 41h320v18h-320z" fill="${PAPER}"/><path d="${checks}" fill="${INK}"/></g>
+<path d="M-760 96h1100v110h-1100z" fill="${L}"/>
+<path d="M-760 118H70" stroke="${PAPER}" stroke-width="15" stroke-linecap="round" opacity=".8"/><path d="M-760 166H140" stroke="${PAPER}" stroke-width="18" stroke-linecap="round" opacity=".8"/>
+${match(262, 44, 4, B)}${match(284, 42, -3, RED, true)}${match(305, 46, 5, B)}
+${snail(92, 101, .8, B, -3)}
+${snail(178, 146, 1.08, RED, -5)}`, 460)
+}
