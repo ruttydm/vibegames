@@ -28,7 +28,7 @@ export interface Kind {
 }
 const z = (id: string, name: string, from: number, points: number, hp: number, speed: number, bite: number, chew: number, way: number, what: string, answer: string, more: Partial<Kind> = {}): Kind => ({ id, name, from, points, hp, speed, bite, chew, way, what, answer, ...more })
 export const DEAD: readonly Kind[] = [
-  z('villager', 'Villager', 1, 1, 26, 1.35, 7, 1, WALK, 'Walks straight at you, falls into ditches and fills them with bodies.', 'Any gun. By day, clear the ditch.'),
+  z('villager', 'Villager', 1, 1, 21, 1.35, 7, 1, WALK, 'Walks straight at you, falls into ditches and fills them with bodies.', 'Any gun. By day, clear the ditch.'),
   z('paperboy', 'Paperboy', 2, 1, 16, 3.3, 5, 0.5, WALK, 'Runs ahead of the rest, to whoever is outside.', 'Wire, mud, or the spade.'),
   z('butcher', 'Butcher', 4, 4, 130, 1.05, 16, 2, WALK, 'Bullets from the front do a third.', 'Get behind him, or use fire.', { heavy: true }),
   z('brewer', 'Brewer', 5, 3, 55, 1.15, 8, 1, WALK, 'Bursts where he dies: a hole in your wall, a crater in the field.', 'Shoot him far out, among his friends.'),
@@ -75,16 +75,16 @@ export const flies = (k: number) => k === Z.bird || k === Z.flock
 // ---- The nights
 
 /** How many points of dead come: a few in the first night, and always a bit more than last time. */
-export const points = (night: number, people: number, hard: number) => Math.round((9 + 4.2 * (night - 1) + 0.75 * (night - 1) * (night - 1)) * (1 + 0.7 * (people - 1)) * [0.7, 1, 1.4][hard]!)
+export const points = (night: number, people: number, hard: number) => Math.round((14 + 11 * (night - 1) + 2.3 * (night - 1) * (night - 1)) * (1 + 0.7 * (people - 1)) * [0.7, 1, 1.4][hard]!)
 /** They also get a little tougher every night, and when a grave closes the others push harder. */
 export const tough = (night: number, closed: number) => (1 + 0.035 * (night - 1)) * (1 + 0.1 * closed)
 /** More than this never walk around at once; the rest waits below. */
-export const MOST = 260
+export const MOST = 300
 /** Seconds over which a night's dead come up */
 export const spread = (night: number) => Math.min(95, 34 + night * 4)
 export const BOSS_EVERY = 5, CARDS_FROM = 6
 /** Teeth for the next card, for one person */
-export const need = (level: number, people: number) => Math.round((5 + level * 2.3 + level * level * 0.035) * (1 + 0.7 * (people - 1)))
+export const need = (level: number, people: number) => Math.round((6 + level * 3.1 + level * level * 0.05) * (1 + 0.7 * (people - 1)))
 
 export interface Card { id: string; name: string; what: string; gain: string }
 export const CARDS: readonly Card[] = [
@@ -268,6 +268,9 @@ export const FOUND: readonly { name: string; gives: Cost; left: number; work: nu
   { name: 'Shed', gives: [0, 2, 1, 1], left: 3, work: 16 },
   { name: 'Ride', gives: [0, 0, 1, 1], left: 6, work: 15 }
 ]
+
+/** What a helper finds there: 0 wood, 1 scrap, 2 both */
+export const THING_WANT: Record<number, number> = { [TREE]: 0, [WRECK]: 1, [HEDGE]: 0, [SHED]: 2, [RIDE]: 1 }
 
 // ---- People
 

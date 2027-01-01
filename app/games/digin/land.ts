@@ -48,8 +48,9 @@ export function grow(map: number, rnd: () => number) {
   }
 
   if (id === 'field') {
-    clumps(TREE, 16, 7)
-    scatter(TREE, 24)
+    clumps(TREE, 20, 8)
+    clumps(TREE, 5, 6, 9)
+    scatter(TREE, 40)
     scatter(WRECK, 17, 11)
     scatter(ROCK, 14)
     for (let n = 0; n < 4; n++) patch(8 + any(80), 8 + any(80), 3, i => void (thing[i] || (ground[i] = MUD)))
@@ -115,9 +116,14 @@ export function grow(map: number, rnd: () => number) {
         for (const i of [y * W + x, y * W + x + 1, (y + 1) * W + x]) carve(i)
       }
     }
-    scatter(TREE, 40, 7)
-    scatter(WRECK, 46, 8)
-    scatter(ROCK, 60)
+    // Roots, lost things and stones, all in the earth itself
+    for (const [what, times, size] of [[TREE, 22, 5], [WRECK, 24, 4], [ROCK, 16, 5]] as const) for (let n = 0; n < times; n++) {
+      const x = 4 + any(W - 8), y = 4 + any(H - 8)
+      for (let m = 0; m < size; m++) {
+        const a = x + any(4), b = y + any(4)
+        if (clear(a, b, 7) && thing[b * W + a] === EARTHEN) set(a, b, what)
+      }
+    }
   }
   for (let i = 0; i < N; i++) {
     const x = i % W, y = floor(i / W)
