@@ -339,6 +339,29 @@ ${pig(INK, ' transform="translate(1 -5)" stroke="' + INK + '" stroke-width="7" s
 <g fill="${M}"><circle cx="282" cy="118" r="6"/><circle cx="297" cy="100" r="3.500"/><circle cx="66" cy="140" r="4"/></g>`, 460)
 }
 
+// Peel Out: a purple and a brown potato run off with the gold, and a moustache as wide as the sky is after them.
+{
+  const G = '#ff8a3c', V = '#7b3fb0', W = '#57278a', B = '#c98a4b', D = '#9a5f2c', S = '#e96f22'
+  const eye = (x, y, r, dx = 2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${PAPER}"/><circle cx="${f(x + dx)}" cy="${f(y - 1)}" r="${f(r * .5)}" fill="${INK}"/>`
+  const frill = (x, y, w, n) => Array.from({ length: n }, (_, i) => `<circle cx="${f(x - w + i * 2 * w / (n - 1))}" cy="${f(y + Math.sin(i / (n - 1) * Math.PI) * 9)}" r="7.500"/>`).join('')
+  const legs = (x, y, k = 1) => `<path d="M${x - 14} ${y}l${-16 * k} 20h-10M${x + 14} ${y}l${18 * k} 12l10-8" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`
+  const violet = 'M-40 22C-46-8-26-62 2-62C32-62 46-12 40 22C36 46-34 46-40 22Z', lump = 'M-52 14C-60-22-38-50-12-46C4-56 42-48 50-18C64-10 62 16 50 22C40 48-40 50-52 14Z'
+  save('peelout', 'Two potatoes run off with a gold sticker while a cook glares over the counter', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<path d="M76-10H244V26Q244 92 160 92Q76 92 76 26Z" fill="${S}"/><path d="M68-5V-40Q40-50 48-74Q160-130 272-74Q280-50 252-40V-5Z" fill="${INK}" transform="translate(0 4)"/><path d="M68-5V-40Q40-50 48-74Q160-130 272-74Q280-50 252-40V-5Z" fill="${PAPER}"/>
+<path d="M88 6Q112-8 140 12L136 22Q112 8 92 18ZM232 6Q208-8 180 12L184 22Q208 8 228 18Z" fill="${INK}"/>
+<circle cx="122" cy="32" r="15" fill="${PAPER}"/><circle cx="198" cy="32" r="15" fill="${PAPER}"/><circle cx="125" cy="38" r="6.500" fill="${INK}"/><circle cx="195" cy="38" r="6.500" fill="${INK}"/>
+<ellipse cx="160" cy="50" rx="19" ry="15" fill="${RED}"/>
+<path d="M160 62C140 54 108 62 92 84C80 98 62 92 60 78C50 104 78 116 104 106C128 100 148 90 160 76C172 90 192 100 216 106C242 116 270 104 260 78C258 92 240 98 228 84C212 62 180 54 160 62Z" fill="${INK}"/>
+<path d="M-760 180V150H330V180Z" fill="${INK}"/><path d="M-760 184V155H330V184Z" fill="${PAPER}"/>
+<g data-hero fill="#e6d6bb"><path d="M-700 155h4v30h-4zM-600 155h4v30h-4zM-500 155h4v30h-4zM-400 155h4v30h-4zM-300 155h4v30h-4zM-200 155h4v30h-4zM-100 155h4v30h-4z"/></g>
+<path d="M30 155h4v30h-4zM130 155h4v30h-4zM230 155h4v30h-4z" fill="#e6d6bb"/>
+${legs(98, 146)}<g transform="translate(98 110) rotate(10)"><path d="${violet}" fill="${INK}" stroke="${INK}" stroke-width="8"/><path d="${violet}" fill="${V}"/><path d="M40 22C36 46-34 46-40 22C-20 34 20 30 40 22Z" fill="${W}"/><g fill="${INK}" transform="translate(0 4)">${frill(0, 8, 42, 9)}</g><g fill="${PAPER}">${frill(0, 7, 42, 9)}</g>${eye(-8, -26, 9.5, 3)}${eye(17, -26, 9.5, 3)}<path d="M-18-40l16 5M28-40l-14 5" stroke="${INK}" stroke-width="4.500" stroke-linecap="round"/><path d="M-2-9q9 6 17-2" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/></g>
+${legs(208, 146)}<g transform="translate(208 112) rotate(-8)"><path d="M-44-6Q-84-6-96 20L-82 22L-78 34L-64 26L-52 36L-40 20Z" fill="${INK}" stroke="${INK}" stroke-width="7" stroke-linejoin="round"/><path d="M-44-6Q-84-6-96 20L-82 22L-78 34L-64 26L-52 36L-40 20Z" fill="${RED}"/><path d="M-76 4l-5 18M-66 1l-3 22M-58 0l-1 24" stroke="${PAPER}" stroke-width="3.500"/><path d="${lump}" fill="${INK}" stroke="${INK}" stroke-width="8"/><path d="${lump}" fill="${B}"/><path d="M50 22C40 48-40 50-52 14C-30 34 20 34 50 22Z" fill="${D}"/><circle cx="-30" cy="-22" r="4" fill="${D}"/><circle cx="-18" cy="8" r="3" fill="${D}"/>${eye(2, -18, 10.5, 3)}${eye(28, -18, 10.5, 3)}<path d="M-2 4Q18 26 38 4Z" fill="${INK}"/><path d="M4 5h28l-3 5H7z" fill="${PAPER}"/></g>
+<path d="M256 104Q272 92 274 70" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
+<g transform="translate(284 44) rotate(12)"><path d="${star(0, 0, 31, 12, .84)}" fill="${INK}" transform="translate(0 4)" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="${star(0, 0, 30, 12, .84)}" fill="${SUN}"/><circle r="20" fill="none" stroke="${INK}" stroke-width="2.500"/><path d="M-9 11L0-12L9 11M-6 4H6" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`, 500)
+}
+
 // Deep Furrow: two potato generals in their own tunnels, and one thin wall of soil between them.
 {
   const D = '#2b1913', B = '#5b3a29', L = '#7d5138', R = '#e0452f', RD = '#a92c1d', Y = '#f2b824', YD = '#c98a14', G = '#5fae3a', P = '#8ed04b'

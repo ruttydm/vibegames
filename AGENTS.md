@@ -86,6 +86,11 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
   the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
   `bun scripts/spud-lab/shoot.ts scripts/spud-lab/kit.ts face golden`; it writes a PNG per scene and prints the frame time
+- `app/games/peelout/` - Peel Out (two potatoes, one sticker and a cook, in six 3D rooms): `engine.ts` runs movement, throwing and things at
+  60 steps a second with its own `maths.ts`, `cook.ts` is the cook, `rooms/` holds a file per act, `bot.ts` the computer friend, which also
+  writes the hints, `scenes.ts` and `script.ts` every word. `ahead.ts` runs the player's own potato ahead of the server and lets it settle;
+  measure after a change to it. `view/` only draws: `bernard.ts` the cook, `story.ts` the camera and acting of each shot, `mats.ts` the materials.
+  What only the TV may show lies on the layer `SECRET`. Look at a room or a shot with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/peelout.ts tv3 ending-5`
 - `app/games/whatgoesaround/` - What Goes Around, a space war on real orbits for one to six: `orbit.ts` holds the maths (kilometres and seconds of flight, `CLOCK` seconds of flight in one second on the clock), `worlds.ts` the made-up system, `trip.ts` what a journey costs, `rules.ts` every cost and strength, `engine.ts` the war, `captains.ts` the computer players; `plan.ts` is the planner on the phone, `view.ts` draws it. The phone and the server work a trip out with the same code and the server never takes the phone's word for it. A plan is a secret until the burn: it stays in `mine`, and `view` only says what everybody could work out (`near`). No clock: only holding every world ends it. A public war is short because its system is `SMALL`, and until `LATE` a newcomer gets the computer's place that `spare` finds. After a change of a number, let computers fight a few dozen wars for 2, 3 and 6 players: inner and outer homes must win about as often
 - `app/finds/` - Finds, the small things that come out of a box after a game: ten pictures of twelve finds each. `ink.ts` is the kit to draw
   with, each other file one picture with its ground and its finds (six common, then four uncommon, then two rare), `index.ts` puts them
@@ -149,7 +154,7 @@ Game components in `app/components/game/` must:
   strangers. A battle also passes `standing` to `useBattle()`, so the server knows which computer teams are still in it, and shows
   `<NextUp />` on its result. A table game passes a `PublicTable` to `defineTable()` and shows `MatchLobby` and `NextUp` when `useTable()`
   has `open`. Nobody leads there, so every phase needs a clock; a result in another phase than `final` needs `over`. Left out: Bright Spark, Gut Feeling, Lunar, Asteroids, EvoSim and Ant
-  Colony (no computer players), Tread Lightly, Heavy Starch and Deep Furrow (two places), PIVOT! and Midnight Fever (one shared screen), and Prompt Wars (everybody brings an agent).
+  Colony (no computer players), Tread Lightly, Heavy Starch, Deep Furrow and Peel Out (two places), PIVOT! and Midnight Fever (one shared screen), and Prompt Wars (everybody brings an agent).
 - Names in a public match go through `publicName()`, which filters the worst words.
 - Game night: one `PLAY-XXXX` code for the whole evening, while the games change. The TV (or the first guest, when there is none)
   opens each game's room and reports its code; `useNight()` lives outside the pages and takes every screen along. Every private
