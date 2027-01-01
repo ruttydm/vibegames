@@ -19,6 +19,7 @@ import { createSnakeSong } from '~/games/snake/audio'
 import { createSandSong } from '~/games/treadlightly/audio'
 import { createNapoleonicMarch } from '~/games/waterloo/audio'
 import { createOrbitSong } from '~/games/whatgoesaround/audio'
+import { createWingSong } from '~/games/wingit/audio'
 
 /**
  * Song Registry
@@ -50,6 +51,7 @@ const songs = {
   treadlightly: createSandSong,
   waterloo: createNapoleonicMarch,
   whatgoesaround: createOrbitSong,
+  wingit: createWingSong,
 } as const
 
 export type SongId = keyof typeof songs
