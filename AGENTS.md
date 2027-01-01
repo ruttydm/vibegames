@@ -78,7 +78,9 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   story and every line on screen, `words.ts` what the screens say, `under.ts` a laptop's cut through the soil, `hill.ts` the TV's hill,
   `harvester.ts` the machine, `theatre.ts` the TV's camera and the story's shots. `field.ts` decides what one screen may know of the
   soil; draw and play nothing about a tunnel without asking it, and a fake sprout must look and sound like a real one. Both clans share
-  one x axis on every screen, so a place underground is right below the same place on the hill
+  one x axis on every screen, so a place underground is right below the same place on the hill. Everybody speaks: after any change in
+  `script.ts` run `bun scripts/voices/deepfurrow.ts` on a Mac with the voice model. It clones each line from the takes in
+  `scripts/voices/deepfurrow/cast/` and writes `voices.ts`, whose lengths time the story and the results, so they are the same on every screen
 - `app/games/spud/` - The 3D kit of the potato games, on Three.js' WebGPU renderer (WebGL 2 where that is missing): `stage.ts` the
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
   the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
@@ -236,8 +238,8 @@ Game components in `app/components/game/` must:
 
 ## Audio System
 
-The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed. There are two exceptions. Heavy Starch has spoken
-lines in `public/games/heavystarch/voices/`. Liquid War plays its original recordings from `public/games/liquidwar/`. Its rules, speed, bots and maps follow the
+The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed. There are two exceptions. Heavy Starch and
+Deep Furrow have spoken lines in `public/games/[slug]/voices/`, played by `app/audio/speech.ts`, which turns the music down meanwhile. Liquid War plays its original recordings from `public/games/liquidwar/`. Its rules, speed, bots and maps follow the
 original exactly, so don't change those. The menus, HUD, cursor and steering are ours.
 
 - `useAudio()` composable provides: `playSfx()`, `startSong()`, `stopSong()`, `toggleMute()`

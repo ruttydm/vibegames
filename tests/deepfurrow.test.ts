@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test'
+import { readdirSync } from 'node:fs'
 import { Furrow, HILL, WAIT, type News, type Unit } from '../app/games/deepfurrow/engine'
 import { Field } from '../app/games/deepfurrow/field'
 import { OPEN } from '../app/games/deepfurrow/ground'
 import { deepfurrow, TURN, type Order } from '../app/games/deepfurrow/room'
 import { GOLD, HERO, RATE, RED, ROTTER, SPROUT, TALKER } from '../app/games/deepfurrow/rules'
-import { SCENES } from '../app/games/deepfurrow/script'
+import { aftermath, clipOf, everyLine, SCENES } from '../app/games/deepfurrow/script'
+import { CLIPS } from '../app/games/deepfurrow/voices'
 
 const open = (seed: number, act: number, people = 0, skill = 1) => new Furrow(seed, people, { bots: people === 1 ? 1 : 0, skill, act })
 const state = (f: Furrow) => JSON.stringify([f.beats, f.tick, f.stage, f.won, f.zone, f.step5, f.clans, f.units, f.sprouts, f.heap, f.gates, f.machine, f.knots.map(k => [k.owner, k.tap]), f.exits.map(e => [e.id, e.x, e.y, e.shut]), Bun.hash(f.ground.soil).toString()])
@@ -79,6 +81,23 @@ test('every act comes to an end, and so does the whole story', () => {
 
 test('the story ends with Tuesday sun', () => {
   expect(SCENES.epilogue.at(-1)!.line.replace(/\s+/g, ' ')).toBe('Same root, eh? Fine. You get Tuesday sun.')
+})
+
+test('everything that is said has a recording, and there is time to say it', () => {
+  // After a change of the words: bun scripts/voices/deepfurrow.ts
+  expect(everyLine().filter(({ who, text }) => !clipOf(who, text)).map(({ who, text }) => `${who}: ${text}`)).toEqual([])
+  const files = readdirSync('public/games/deepfurrow/voices')
+  expect(Object.values(CLIPS).map(([file]) => file).filter(file => !files.includes(file))).toEqual([])
+  for (const { who, line, time } of Object.values(SCENES).flat()) expect(time).toBeGreaterThan(clipOf(who, line)![1])
+  for (const act of [1, 2, 3, 4]) for (const won of [-1, 0, 1, 2]) {
+    const { result, talks, time } = aftermath(act, won)
+    let free = clipOf('narrator', result)![1]
+    for (const { who, line, from } of talks) {
+      expect(from).toBeGreaterThan(free)
+      free = from + clipOf(who, line)![1]
+    }
+    expect(time).toBeGreaterThan(free)
+  }
 })
 
 test('the computer can win and lose', () => {
