@@ -124,7 +124,7 @@ const hand = ref(false)
       <label v-if="air"><input type="checkbox" :checked="draft.air" @change="emit('change', { air: !draft.air })"><span><b>Brake in the air</b><small>Saves most when you come in fast. Takes one more round</small></span></label>
       <label v-if="draft.to.fleet !== undefined"><input type="checkbox" :checked="draft.cross" @change="emit('change', { cross: !draft.cross })"><span><b>Cut across</b><small>One hard salvo at full speed, without stopping</small></span></label>
       <label v-if="typeof draft.from === 'string'"><input type="checkbox" :checked="draft.boost" :disabled="poor && !draft.boost" @change="emit('change', { boost: !draft.boost })"><span><b>Extra tank</b><small>{{ extra.metal }} metal and {{ extra.fuel }} fuel. Thrown away when it’s empty</small></span></label>
-      <Button v-if="canSwing(draft)" variant="line" icon="mdi:rotate-orbit" @click="emit('swing')">Swing past Bellow</Button>
+      <Button v-if="canSwing(draft, view)" variant="line" icon="mdi:rotate-orbit" @click="emit('swing')">Swing past Bellow</Button>
     </div>
 
     <div class="go">

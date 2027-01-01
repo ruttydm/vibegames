@@ -143,7 +143,7 @@ useHead({
     <LazyEscargoGame v-else-if="slug === 'escargo'" :key="round" @score="score = $event" @exit="leave" />
     <LazyGutFeelingGame v-else-if="slug === 'gutfeeling'" @score="score = $event" @exit="leave" />
     <LazyMudCrownsGame v-else-if="slug === 'mudcrowns'" :key="round" @exit="leave" />
-    <LazyWhatGoesAroundGame v-else-if="slug === 'whatgoesaround'" @exit="leave" />
+    <LazyWhatGoesAroundGame v-else-if="slug === 'whatgoesaround'" :key="round" @exit="leave" />
     <LazyNotMyMessGame v-else-if="slug === 'notmymess'" :key="round" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" :key="round" @exit="leave" />
     <LazyOverTheTopGame v-else-if="slug === 'overthetop'" :key="round" @exit="leave" />

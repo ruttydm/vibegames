@@ -50,6 +50,8 @@ export const WILD: Record<number, string[]> = {
   5: ['cinder', 'umber', 'bellow', 'nib', 'tuck'],
   6: ['cinder', 'bellow', 'nib', 'tuck']
 }
+/** With three homes around them, strangers fight a whole war in about twenty-five minutes. */
+export const SMALL = ['cinder', 'mere']
 
 /** Somewhere to be: where it was at time 0 is all there is to know, because worlds run on rails. */
 export interface Spot { key: string; angle: number }
