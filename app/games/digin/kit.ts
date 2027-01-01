@@ -53,6 +53,7 @@ export const BUILT: Record<string, [[number, number, number, number], (c: Ctx) =
   still: [[18, 32, 18, 2], (c) => { blob(c, -4, -10, 9, 10, '#d98b45'); blob(c, -2, -13, 6, 6, '#ffb56a'); rect(c, -6, -24, 4, 5, '#d98b45'); line(c, -4, -24, 6, -24, '#d98b45', 2); line(c, 7, -23, 10, -10, '#d98b45', 2); rect(c, 7, -9, 8, 9, '#94231c'); rect(c, 7, -9, 8, 2, RED); rect(c, -10, -2, 12, 2, FIRE) }],
   pump: [[16, 30, 16, 2], (c) => { rect(c, -10, -3, 20, 3, '#8c93a1'); rect(c, -3, -20, 6, 18, '#3f6a4a'); rect(c, -3, -20, 2, 18, '#7fb07a'); rect(c, -4, -22, 8, 3, '#7fb07a'); line(c, 2, -21, 12, -26, SD, 2); rect(c, -9, -16, 6, 3, '#3f6a4a'); rect(c, -10, -14, 3, 3, '#3f6a4a'); rect(c, -9, -10, 1, 6, '#79aef5'); rect(c, -12, -4, 7, 4, '#4a6fa0') }],
   power: [[18, 26, 18, 2], (c) => { rect(c, -14, -15, 28, 13, '#3f6a4a'); rect(c, -14, -15, 28, 2, '#7fb07a'); blob(c, -6, -8, 5, 5, INK); blob(c, -6, -8, 4, 4, GOLD); blob(c, -6, -8, 1, 1, INK); for (let i = 0; i < 4; i++) rect(c, 2 + i * 3, -11, 1, 6, INK); rect(c, 8, -22, 3, 8, SD); rect(c, -12, -2, 24, 2, INK); poly(c, [-1, -24, -5, -18, -2, -18, -4, -14, 2, -20, -1, -20], GLOW) }],
+  sawmill: [[18, 30, 18, 2], (c) => { for (const x of [-13, 11]) rect(c, x, -9, 3, 9, WD); rect(c, -16, -12, 32, 4, WOOD); rect(c, -16, -12, 32, 1, PL); blob(c, 2, -13, 8, 8, STEEL); blob(c, 2, -13, 6, 6, SL); blob(c, 2, -13, 2, 2, INK); for (let i = 0; i < 10; i++) rect(c, 2 + Math.cos(i * 0.63) * 8, -13 + Math.sin(i * 0.63) * 8, 1, 1, PAPER); rect(c, -16, -12, 14, 5, WOOD); rect(c, -16, -12, 14, 1, PL); blob(c, -14, -15, 3, 3, '#ecc98a'); blob(c, -9, -15, 3, 3, '#ecc98a'); rect(c, 5, -4, 9, 4, '#ecc98a') }],
   tower: [[18, 60, 18, 2], (c) => { for (const x of [-12, 9]) { line(c, x, 0, x + (x < 0 ? 3 : -3), -34, WOOD, 3) } line(c, -11, -4, 8, -18, WD); line(c, 9, -4, -9, -18, WD); rect(c, -11, -19, 22, 2, WD); rect(c, -14, -38, 28, 4, PL); rect(c, -14, -46, 28, 8, '#94623a'); for (let i = 0; i < 7; i++) rect(c, -14 + i * 4, -46, 1, 8, WD); rect(c, -14, -46, 28, 1, '#ecc98a'); for (const x of [-12, 10]) rect(c, x, -54, 2, 9, WOOD); poly(c, [-17, -53, 0, -59, 17, -53], '#4c5570'); poly(c, [-17, -53, 0, -59, 0, -53], '#7782a0') }],
   ear: [[16, 32, 16, 2], (c) => { rect(c, -10, -4, 20, 4, WD); line(c, -6, -4, 0, -14, WOOD, 2); line(c, 6, -4, 0, -14, WOOD, 2); poly(c, [-3, -12, -14, -24, -4, -29, 1, -14], GOLD); poly(c, [-14, -24, -4, -29, -6, -24], INK); poly(c, [3, -12, 14, -24, 4, -29, -1, -14], '#d9a62e'); poly(c, [14, -24, 4, -29, 6, -24], INK) }],
   bell: [[16, 36, 16, 2], (c) => { for (const x of [-12, 10]) rect(c, x, -30, 3, 30, WOOD); rect(c, -14, -32, 29, 3, PL); poly(c, [-7, -12, -5, -24, -2, -28, 2, -28, 5, -24, 8, -12], GOLD); rect(c, -8, -13, 17, 2, '#b06f14'); rect(c, -4, -24, 2, 10, '#fff3a8'); rect(c, -1, -11, 3, 3, INK) }],
@@ -111,7 +112,28 @@ export function own(k: string): Picture {
   return picture('digin' + k, [1, 4, 26, 16], I[k]!)
 }
 
+/** A gate of one cell wide: two posts, and boards in between that swing away for you. */
+export const door = (open: boolean, hurt = 0) => pic(`door${open}${hurt}`, [10, 24, 10, 1], (c) => {
+  for (const x of [-9, 6]) { rect(c, x, -20, 3, 20, WOOD); rect(c, x, -20, 1, 20, PL); rect(c, x - 1, -22, 5, 2, GOLD) }
+  if (open) { rect(c, -6, -14, 3, 13, '#94623a'); rect(c, 4, -14, 2, 13, '#94623a'); return }
+  rect(c, -6, -15, 12, 14, '#94623a'); for (let i = 0; i < 3; i++) rect(c, -3 + i * 4, -15, 1, 14, WD)
+  line(c, -6, -3, 5, -13, PL, 2); rect(c, -6, -13, 12, 2, SD); rect(c, -6, -4, 12, 2, SD); if (hurt) { line(c, -4, -14, 0, -7, INK); line(c, 0, -7, 3, -3, INK) }
+})
+/** Wire with current in it */
+export const hotwire = (step: number) => pic(`hotw${step & 3}`, [9, 16, 9, 1], (c) => { for (const x of [-8, 6]) { rect(c, x, -14, 2, 14, WOOD); rect(c, x, -14, 1, 14, PL); rect(c, x - 1, -15, 4, 2, PAPER) } for (const y of [-12, -8, -4]) rect(c, -6, y, 12, 1, STEEL); const x = -5 + (step & 3) * 3; line(c, x, -13, x + 2, -9, LIVE); line(c, x + 2, -9, x, -6, LIVE) })
+
 // ---- What grows and lies around
+
+/** A tree, low enough to see who stands behind it. Every hit takes some of it away. */
+export const oak = (seed: number, left = 5) => pic(`oak${seed % 6}${left}`, [13, 32, 13, 2], (c) => {
+  const k = seed % 6, high = 9 + (k & 3), bark = '#5a3a2c'
+  if (left < 2) { rect(c, -3, -5, 6, 5, bark); rect(c, -3, -6, 6, 2, PL); rect(c, -1, -5, 2, 1, WOOD); return }
+  rect(c, -2, -high, 4, high, bark); rect(c, -2, -high, 1, high, '#85604a')
+  const [dark, main, pale] = ([['#35633a', '#4e8a42', '#84b651'], ['#2f5f3c', '#45803f', '#76a94c'], ['#4f6a2f', '#73903b', '#a6c25c']] as const)[k % 3]!
+  if (k === 5) { for (let i = 0; i < 3; i++) { poly(c, [-9 + i * 2, -5 - i * 7, 0, -18 - i * 5, 9 - i * 2, -5 - i * 7], dark); poly(c, [-6 + i * 2, -7 - i * 7, 0, -18 - i * 5, 4 - i, -7 - i * 7], main) } return }
+  const r = 6 + Math.min(3, left - 1) * 0.8
+  for (const [x, y, q] of left > 3 ? [[-5, 2, r - 1], [5, 3, r - 1], [0, 8, r]] as const : [[1, 4, r]] as const) { blob(c, x, -high - y, q + 1, q, dark); blob(c, x, -high - y - 1, q, q - 1, main); blob(c, x + 2, -high - y - 3, q - 3, q - 4, pale) }
+})
 
 export const car = (seed: number) => pic(`car${seed & 3}`, [18, 20, 18, 2], (c) => {
   const [main, light, dark] = [['#8a4a3a', '#b8705a', '#5b2f2b'], ['#4a6fa0', '#7ba0cc', '#304a70'], ['#7b8a4a', '#a9bb6a', '#525e30'], ['#8d8090', '#b9adbd', '#5d5468']][seed & 3] as [string, string, string]
