@@ -48,7 +48,7 @@ onMounted(() => {
 .ticket { text-align:center; background:white; color:var(--color-ink); padding:3vh 1vw; transform:rotate(-2deg); border:5px solid; box-shadow:9px 10px 0 var(--color-ink); }
 .ticket h2, h3 { font:400 clamp(24px, 3vw, 58px)/1.15 var(--font-display) }
 .ticket img { display:block; margin:auto; width:min(39vh,100%) }
-.ticket strong { font:400 clamp(23px,3.35vw,64px)/1.2 var(--font-display); letter-spacing:.03em; user-select:all }
+.ticket strong { font:400 clamp(23px,2.9vw,56px)/1.3 var(--font-display); letter-spacing:.03em; white-space:nowrap; user-select:all }
 .ticket p {font-size:clamp(14px,1.3vw,25px);overflow-wrap:anywhere;margin-top:8px}
 section h2 { font:400 clamp(44px,7vw,136px)/1 var(--font-display); margin:1.6vh 0 3vh }
 section p { font-size:clamp(18px,2vw,38px);max-width:38ch;line-height:1.3 }

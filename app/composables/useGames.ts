@@ -224,6 +224,28 @@ const games: Game[] = [
     company: 'Solo, online or in one room'
   },
   {
+    slug: 'onemorerule',
+    title: 'One More Rule',
+    label: 'One More Rule',
+    tagline: 'Chess, until you lose track',
+    description: 'It starts with a pawn, a rook and a king on a small board. Every few rounds one more rule joins in, and it stays: cannons, a tunnel, a cow, pieces that trade moves. Then the board stops helping you. The first one to lose track loses.',
+    thumbnail: '/games/onemorerule/thumbnail.svg',
+    categories: ['strategy', 'classic'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Pick a piece, then tap where it goes' },
+      { key: 'Arrow Keys / Enter', action: 'Walk over the board and pick a square' },
+      { key: 'Tap a rule', action: 'Look it up, as long as the book is open' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 8,
+    ground: '#c9b1ff',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, one against one, or in two teams'
+  },
+  {
     slug: 'party',
     title: 'Midnight Fever',
     label: 'Midnight Fever',

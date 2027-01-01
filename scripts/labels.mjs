@@ -317,3 +317,38 @@ ${pig(INK, ' transform="translate(1 -5)" stroke="' + INK + '" stroke-width="7" s
 <g fill="${L}"><ellipse cx="60" cy="172" rx="20" ry="4"/><ellipse cx="250" cy="170" rx="24" ry="4"/><ellipse cx="-90" cy="174" rx="30" ry="4"/></g>
 <g fill="${M}"><circle cx="282" cy="118" r="6"/><circle cx="297" cy="100" r="3.500"/><circle cx="66" cy="140" r="4"/></g>`, 460)
 }
+
+// One More Rule: it starts with a pawn. It doesn't stay that way.
+{
+  const G = '#c9b1ff', V = '#a98ce6', W = '#f4eeff', C = '#c97f4a'
+  const base = 'M8 30h24v6h-24z'
+  const shapes = {
+    pawn: 'M20 7a6.3 6.3 0 0 1 3.800 11.300L26.500 30H13.500L16.200 18.300A6.300 6.300 0 0 1 20 7Z',
+    rook: 'M10 8h5v4h2.600V8h4.800v4H25V8h5v8.500l-3.500 3V30h-13V19.500L10 16.500Z',
+    knight: 'M12.500 30C12.500 23 17.500 21.500 17.500 17.500 15.500 18 14 20 11.500 20.500L8 16.500 15 8.500 15.500 4.500 19.500 7C27 8 30.500 17 28.500 30Z',
+    bomb: 'M20 9.500a10.500 10.500 0 1 1-.1 0Z'
+  }
+  const man = (type, x, size, fill, line, detail = '') => `<g transform="translate(${x} ${f(160 - size * .9)}) scale(${f(size / 40 * 10) / 10})" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path d="${base}${shapes[type]}" fill="${INK}" stroke="${INK}" transform="translate(0 1.500)"/><path d="${base}${shapes[type]}" fill="${fill}" stroke="${INK}"/><g fill="none" stroke="${line}">${detail}</g></g>`
+  const floor = Array.from({ length: 31 }, (_, i) => [0, 1].map(j => (i + j) % 2 ? '' : `<path d="M${i * 36 - 760} ${150 + j * 18}h36v18h-36z"/>`).join('')).join('')
+  save('onemorerule', 'Chess pieces in a row, each bigger than the last: a pawn, a rook, a knight, a bomb and a cow with a crown', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<path d="M-760 146h1100v60h-1100z" fill="${INK}"/><path d="M-760 150h1100v36h-1100z" fill="${W}"/><g fill="${V}">${floor}</g>
+${man('pawn', 6, 42, PAPER, INK)}
+${man('rook', 36, 60, INK, PAPER, '<path d="M14.500 20h11"/>')}
+${man('knight', 76, 84, PAPER, INK, '<path d="M18.200 11.800h.1M24 12c2 3 2.500 7 2.200 12"/>')}
+${man('bomb', 128, 100, INK, PAPER, `<path d="M14 18q1-3 4-4"/><path d="M22 9.500q1-6 6-6" stroke="${INK}"/>`)}
+<path fill="${SUN}" d="${star(201, 76, 15, 7, .5)}"/><circle cx="201" cy="76" r="5" fill="${RED}"/>
+<g stroke="${INK}" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round">
+<path d="M214 158Q210 96 262 92Q314 96 310 158Z" fill="${INK}" transform="translate(0 4)"/>
+<path d="M214 158Q210 96 262 92Q314 96 310 158Z" fill="${PAPER}"/>
+<path d="M214 150Q214 122 232 112Q246 128 232 144Q224 152 214 150ZM296 110Q312 126 310 146Q292 142 290 126Q290 116 296 110Z" fill="${INK}"/>
+<path d="M230 52Q214 46 208 56Q218 72 234 68ZM294 52Q310 46 316 56Q306 72 290 68Z" fill="${C}"/>
+<path d="M232 46Q226 36 230 28Q240 32 244 42ZM292 46Q298 36 294 28Q284 32 280 42Z" fill="${SUN}"/>
+<path d="M230 48Q262 34 294 48Q296 78 286 98Q262 110 238 98Q228 78 230 48Z" fill="${PAPER}"/>
+<path d="M230 48Q246 40 254 42Q256 66 236 76Q229 62 230 48Z" fill="${INK}"/>
+<path d="M234 92Q236 80 262 80Q288 80 290 92Q290 110 262 111Q234 110 234 92Z" fill="#ff9fc4"/>
+<path d="M238 40L232 12L248 24L262 4L276 24L292 12L286 40Q262 32 238 40Z" fill="${INK}" transform="translate(0 3)"/>
+<path d="M238 40L232 12L248 24L262 4L276 24L292 12L286 40Q262 32 238 40Z" fill="${SUN}"/>
+<path d="M248 101q14 5 28 0" fill="none"/></g>
+<g fill="${INK}"><ellipse cx="252" cy="91" rx="3.500" ry="4.500"/><ellipse cx="272" cy="91" rx="3.500" ry="4.500"/><circle cx="278" cy="64" r="5"/></g><circle cx="246" cy="62" r="5" fill="${PAPER}"/><circle cx="262" cy="26" r="4" fill="${RED}"/>`, 460)
+}

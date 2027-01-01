@@ -16,6 +16,7 @@ Open [the TV menu](https://games.gingermedia.biz/tv) on a shared display. Pick a
 | Mud & Crowns | Grow a medieval town and take the other halls, alone or with up to eight on their own phones. Tap to give orders, hold and drag to pick a group, pinch to zoom. |
 | Auld Lang Sea | One to eight pirate captains. Open it on a shared display and join with phones, or open a room without a TV. Computer captains fill the table. |
 | Bright Spark | An IQ test for one to twelve people: patterns, numbers, space, memory, words and knowledge. Open it on a shared display and join with phones, open a room without a TV, or take the test alone. |
+| One More Rule | Chess that keeps adding rules until somebody loses track. Alone against the computer, one against one, or two teams of up to four, online or on a shared display with phones. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
 
 ## Development
