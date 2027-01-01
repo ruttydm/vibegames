@@ -11,6 +11,7 @@ const how: Record<string, [string, string, string]> = {
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
   waterloo: ['Open a room', '/games/waterloo?create=1', 'Up to eight generals share two armies. Fight each other, or together against the computer.'],
   overthetop: ['Open a room', '/games/overthetop?create=1', 'Two armies, up to six generals. Share a trench with your friends, or sit in the one across.'],
+  promptwars: ['Open a war', '/games/promptwars?create=1', 'Bring your own AI agent and let it command your army against somebody else’s. Duel, two against two, or together against the computer.'],
   mudcrowns: ['Open a room', '/games/mudcrowns?create=1', 'Up to eight towns on one map, each on its own phone. Alone, in two sides, or together against the computer.'],
   deepfurrow: ['Open a room', '/games/deepfurrow?create=1', 'Two laptops dig in secret, the TV shows the hill. Fight each other, then sink the machine together.'],
   whatgoesaround: ['Open a room', '/games/whatgoesaround?create=1', 'Up to six players, each with a planet round the same sun. Real orbits, real fuel, and everything you throw comes back.'],

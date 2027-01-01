@@ -33,6 +33,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/waterloo/engine.ts` - Waterloo's regiments and computer generals, with only + - * / and square roots; `orders.ts` turns drags into places, `view.ts` draws the soldiers
 - `app/games/mudcrowns/` - Mud & Crowns, a medieval town war: `rules.ts` holds every cost and strength, `land.ts` grows the maps, `engine.ts` runs the towns, `lords.ts` the computer players, `art.ts` draws everything in flat inks, `sight.ts` what each screen may see, `view.ts` the camera, fog and small map. Call `feud.rnd()` only inside a tick: the screen must never use it, or the browsers drift apart
 - `app/games/overthetop/` - Over the Top, a trench war from 1914 on, all in pixels: `rules.ts` holds every cost, strength, date, building and season, `engine.ts` the war, `town.ts` what can be built where, `generals.ts` the computer players. `art.ts` draws the figures with the brushes in `pixels.ts`, `icons.ts` the buttons and `look.css` the panels, `view.ts` the picture (whoever plays is always on the left). `teller.ts` tells the story on the TV and moves its camera, `papers.ts` writes the telegrams. The music is real: `tunes.ts` has songs of those years from old sheet music (their writers died over 70 years ago; keep it that way), `score.ts` writes them out for a band, `instruments.ts` makes the instruments in a worker and `band.ts` plays; `noise.ts` is what the sound effects are made of. The front must hardly move until tanks come in 1916 and then slowly break, and only holding all the ground wins: no clock, no giving up. What pulls it back to the middle (`loan`, `grit`, EVEN, two building crews, dearer factories) stops once a side knows ALL_ARMS; then `drive` rewards whoever is ahead, so it runs. `tests/overthetop.test.ts` plays whole wars to check both, so run it after every change of a number. Call `war.rnd()` only inside a tick
+- `app/games/promptwars/` - Prompt Wars, a Napoleonic war that players command through their own AI agent. `rules.ts` holds every cost and strength, `engine.ts` the war (orders, riders, resolve, towns), `formations.ts` the shapes, `when.ts` the conditions, `commands.ts` what an agent can say and every answer it gets, `manual.ts` what it can read, `staff.ts` its reports and map, `marshal.ts` the computer general; `view.ts` draws the field in 3D, `story.ts` is the TV's storyteller. The server runs the war (`server/utils/wars.ts`, `server/routes/war.ts` for screens, `pw/` for the command line, `mcp.ts` for MCP) and sends each screen only what its side may know. Rules to keep: no clock, only all the towns end a war; armies start in camp sorted A to Z; every agent names its model and everybody sees it; nothing the enemy wrote ever reaches an agent; what an agent does wrong is answered with what would have been right. `tests/promptwars.test.ts` covers all of it
 - `app/games/auldlangsea/` - Auld Lang Sea (poker for islands): `engine.ts` holds the rules, `captains.ts` the computer captains, `cards.ts` the poker hands, `chart.ts` the map; `SeaHelm.vue` is the phone, `server/routes/sea.ts` the room. The server runs the game because the cards are secret: never send one captain's hand to another
 - `app/games/brightspark/` - Bright Spark (the IQ test): `engine.ts` holds the rules; `patterns.ts`, `numbers.ts`, `space.ts`, `memory.ts`, `words.ts` and `knowledge.ts` write the questions; `SparkFigure.vue` and `SparkTile.vue` draw them. The server keeps `answer` and `why` until the reveal. A new fact or word puzzle goes in the lists, one right answer and no second one you could defend
 - `app/games/gutfeeling/` - Gut Feeling (guessing and estimating): `engine.ts` holds the rules; `scenes.ts` fills the pictures and asks about them, `wrong.ts` makes the mistakes, `eye.ts` the measuring and the clock, `facts.ts` the numbers and hunches, `people.ts` the questions about the room. `cast.ts` lists who can be in a picture and `art.ts` draws them. A new mistake needs a sentence that is false in every other picture; a new fact needs a number you can look up. Secret answers (`confess`) never leave the server, only how many said yes
@@ -45,9 +46,10 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/heavystarch/` - Heavy Starch (two laptops and a TV, 1v1 and co-op on the spud kit): `plan.ts` holds the decks, stations, shells and
   how a potato moves, `engine.ts` the rules from practice to boss, `bot.ts` the computer, `script.ts` every word, `ahead.ts` draws your own potato before
   the server answers, `inside.ts` the laptop's cutaway, `outside.ts` the TV's world and its cameras, `announcer.ts` turns what happens into words and
-  sounds per screen. An order is the keys you hold plus a count. Whoever presses nothing for a minute gets the computer's help
-  (`awake()`), and when nobody plays the story pauses. Never show on a laptop what winds up: that is what the TV is for. Look at any
-  moment with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/heavystarch.ts duel kip`
+  sounds per screen. Everybody speaks: after any change in `script.ts` run `bun scripts/voices/say.ts` on a Mac with the voice model (it clones each
+  line from the takes in `scripts/voices/cast/` and writes `voices.ts`, whose lengths time the scenes). An order is the keys you hold plus a count. Whoever presses nothing for a minute gets the computer's help
+  (`awake()`), and when nobody plays the story pauses. With a TV, the laptop's own small picture of the outside
+  closes when the first fight starts (Tab brings it back): from there on you look up. Look at any moment with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/heavystarch.ts duel kip`
 - `app/games/deepfurrow/` - Deep Furrow, two potato clans on two laptops and a TV, in 3D on the spud kit: `rules.ts` holds every
   cost and time, `ground.ts` the soil (a grid that tunnels carve), `engine.ts` the five acts, `bot.ts` the computer clan, `script.ts` the
   story and every line on screen, `words.ts` what the screens say, `under.ts` a laptop's cut through the soil, `hill.ts` the TV's hill,
@@ -103,7 +105,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
-  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Deep Furrow, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess, Heavy Starch and What Goes Around also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
+  Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Deep Furrow, Prompt Wars, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess, Heavy Starch and What Goes Around also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
 - Public matches are for whoever comes alone: no host, no code, no voting. `server/utils/matches.ts` keeps three open in
   different games, one starting every 20 seconds. Computer players fill the empty places, so a match goes ahead with one person; one
   that nobody joined makes way without ever having a room. To bring people together, matches with people come first on the board,
@@ -137,6 +139,8 @@ Game components in `app/components/game/` must:
 
 - Player names come from `usePlayer()`: the name of the account, or the one a guest typed for this tab. Don't ask for a name when it
   says `known`
+- A game that needs seconds to load sets `waits` in its `BattleGame` and calls `ready()` from `useBattle()` when it draws smoothly:
+  the server holds the first tick until every laptop and TV did. Until then show what goes where (`StarchReady.vue`)
 - A new battle game needs an engine that gives the same result from the same seed and orders in every browser (no
   `Math.random`, no maths that browsers round differently), a `BattleGame` in its `room.ts`, a line in `GAMES`
   of `server/routes/battle.ts`, and `useBattle()` in its component
@@ -179,8 +183,8 @@ Game components in `app/components/game/` must:
 
 ## Audio System
 
-The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed. Liquid War is the exception: it plays its
-original recordings from `public/games/liquidwar/`. Its rules, speed, bots and maps follow the
+The audio engine uses Tone.js for synthesized 8-bit sounds - no audio files needed. There are two exceptions. Heavy Starch has spoken
+lines in `public/games/heavystarch/voices/`. Liquid War plays its original recordings from `public/games/liquidwar/`. Its rules, speed, bots and maps follow the
 original exactly, so don't change those. The menus, HUD, cursor and steering are ours.
 
 - `useAudio()` composable provides: `playSfx()`, `startSong()`, `stopSong()`, `toggleMute()`

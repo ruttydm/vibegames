@@ -789,7 +789,7 @@ export class Inside {
     }
     this.portholes.level.value = .9 + this.bang * 1.4
     this.guide(game, me, dt)
-    this.look(dt, me, giant, beside)
+    this.look(dt, me, giant, beside, game.phase === 'lesson' && !game.beat && !this.calm ? game.t : 999)
     puffs.update(dt, this.camera)
   }
   private fizz(at: Vector3, fuse: number, dt: number) {
@@ -826,7 +826,8 @@ export class Inside {
       }
     })
   }
-  private look(dt: number, me: Body, giant: boolean, beside: boolean) {
+  /** `t`: how long practice is on. It starts far off, so you see whose machine you climb into. */
+  private look(dt: number, me: Body, giant: boolean, beside: boolean, t: number) {
     const { camera, side } = this, aspect = camera.aspect, tan = Math.tan(camera.fov * Math.PI / 360)
     // Fit the height of three decks, or the width on a narrow screen
     this.room = damp(this.room, beside ? 1 : 0, 4, dt)
@@ -834,7 +835,7 @@ export class Inside {
     // In the last fight the hatch sits right at the edge of the screen, so a shell flies out of it.
     this.edge = damp(this.edge, giant ? 1 : 0, 1.6, dt)
     const middle = lerp(lerp(7.2, Math.max(HATCH_X + .9 - wide / 2, 4.2), this.room), Math.max(HATCH_X - wide / 2, 4.2), this.edge) + (me.x - 8) * .035 * (1 - this.edge)
-    camera.position.set(damp(camera.position.x, side * (middle - 8), 5, dt || 1), 5.05 + 3.1 + (me.y - 3.6) * .05, far - this.punch * (this.calm ? 0 : 1.1))
+    camera.position.set(damp(camera.position.x, side * (middle - 8), 5, dt || 1), 5.05 + 3.1 + (me.y - 3.6) * .05, far * (1 + (1 - MathUtils.smootherstep(t, 10, 80)) * .55) - this.punch * (this.calm ? 0 : 1.1))
     camera.lookAt(camera.position.x, 4.95, 0)
     this.stage.look.focus = far - .5
   }

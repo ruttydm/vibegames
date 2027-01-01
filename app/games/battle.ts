@@ -80,6 +80,8 @@ export interface BattleGame<S extends BattleSetup = BattleSetup, O = unknown> {
   computers: string[]
   /** Pass on every order, not only the last one before a tick */
   every?: boolean
+  /** For a game that takes a while to load: the first tick waits until every screen has called `ready()`, this many milliseconds at most. */
+  waits?: number
   validSetup: (value: unknown) => S | null
   validOrder: (value: unknown) => value is O
   /** Only for long games: play along on the server. Costs the server a tick for every beat, so keep the engine quick. */

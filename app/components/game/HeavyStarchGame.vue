@@ -7,10 +7,12 @@ import { coolForge } from '~/games/heavystarch/forge'
 import { Inside } from '~/games/heavystarch/inside'
 import { Outside } from '~/games/heavystarch/outside'
 import { DOWN, JUMP, LEFT, PAUSE, RATE, RIGHT, THROW, UP, USE } from '~/games/heavystarch/plan'
+import { silence } from '~/games/heavystarch/audio'
 import { coolRig } from '~/games/heavystarch/rig'
 import { BROTHERS, INKS } from '~/games/heavystarch/room'
 import { AWARDS, PART_WORDS, RESULTS } from '~/games/heavystarch/script'
 import StarchHands from '~/games/heavystarch/StarchHands.vue'
+import StarchReady from '~/games/heavystarch/StarchReady.vue'
 import StarchWorld from '~/games/heavystarch/StarchWorld.vue'
 
 const emit = defineEmits<{ exit: [] }>()
@@ -19,7 +21,6 @@ const { playSfx, startSong, stopSong } = useAudio()
 const { roomy } = useBigScreen()
 
 const phase = ref<'setup' | 'count' | 'play' | 'over'>('setup')
-const count = ref(3)
 const setup = reactive<Setup>({ bots: 1, skill: 1, chapter: 0 })
 let mine: Setup | undefined
 const house = ref<HTMLCanvasElement>(), land = ref<HTMLCanvasElement>()
@@ -28,6 +29,8 @@ const paused = ref(false)
 const warming = ref(true)
 /** Without a TV the shared picture sits in a corner; Tab makes it big. */
 const enlarged = ref(false)
+/** With a TV the laptop can show the same picture in that corner. It does so in practice, and after that when you ask for it. */
+const peek = ref(true)
 const staged = ref(false)
 const touch = ref(false)
 const calm = ref(false)
@@ -38,15 +41,14 @@ const lost = ref(false)
 const result = shallowRef<{ title: string; text: string; parts: string[]; awards: { name: string; who: string; what: string }[] }>()
 
 let game: HeavyStarch | undefined, ahead = new Ahead(0), inside: Inside | undefined, outside: Outside | undefined, voice: Announcer | undefined
-let frame = 0, last = 0, due = 0, odd = 0, beatHeart = 0, opened = 0
-let counter: ReturnType<typeof setInterval> | undefined
+let frame = 0, last = 0, due = 0, odd = 0, beatHeart = 0, opened = 0, read = 0, built = 0, smooth = 0, fought = false
 let queue: number[] = []
 const held = new Set<string>(), pads = new Set<number>()
 let sent = 0
 /** Presses that walk the workbench to the part you touched */
 let nudges: number[] = []
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, giveUp, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('heavystarch', {
+const { tv, room, open, hosting, left, online, waiting, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, giveUp, ready, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('heavystarch', {
   begin,
   play({ orders, hands }) {
     if (!game) return
@@ -66,9 +68,9 @@ const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, 
   }
 })
 const people = computed(() => room.value?.people.length ?? 1)
-/** A TV shows the world, so this laptop only shows your half. */
+/** A TV shows the world and has the sound. */
 const shared = computed(() => online.value && !tv && (room.value?.screens ?? 0) > 0)
-const above = computed(() => shared.value ? 'tv' as const : enlarged.value || staged.value ? 'full' as const : 'corner' as const)
+const above = computed(() => shared.value ? peek.value && !staged.value ? 'corner' as const : 'tv' as const : enlarged.value || staged.value ? 'full' as const : 'corner' as const)
 const words = shallowRef<Announcer['words']>()
 
 onMounted(() => {
@@ -102,7 +104,9 @@ watch(() => !!(words.value?.skips || words.value?.bench), (gone) => {
 watch(shared, (now) => {
   voice?.again()
   const next = game
-  if (!now && next && !outside) openWorld(next).catch(error => fail(next, error))
+  if (now || !next) return
+  voice?.prepare(next.scene)
+  if (!outside) openWorld(next).catch(error => fail(next, error))
 })
 
 function start() {
@@ -132,40 +136,36 @@ function begin(round: RoundStart<Setup>, returning = false) {
   })
   words.value = voice.words
   result.value = undefined
-  paused.value = enlarged.value = false
-  staged.value = true
+  paused.value = enlarged.value = fought = false
+  staged.value = peek.value = true
   warming.value = true
   trouble.value = ''
-  sent = due = 0
+  sent = due = built = smooth = 0
+  if (!shared.value) voice.prepare(next.scene)
   queue = []
   phase.value = returning ? 'play' : 'count'
-  const warm = nextTick(async () => {
+  void nextTick(async () => {
     try {
       await Promise.all(['400 60px "Dela Gothic One"', '700 60px "Sofia Sans Condensed"'].map(font => document.fonts.load(font, 'Boom')))
       if (game !== next) return
-      if (!shared.value) await openWorld(next)
-      if (game !== next) return
       if (!tv) await openHouse(next)
-      if (game === next) warming.value = false
+      if (game !== next) return
+      // With a TV this laptop can do without.
+      await openWorld(next).catch((error) => {
+        if (!shared.value) throw error
+      })
+      if (game !== next) return
+      built = performance.now()
+      // No frames come while the tab is hidden, and nobody should wait for those.
+      if (document.hidden) lit()
     } catch (error) {
       fail(next, error)
     }
   })
   last = performance.now()
   frame = requestAnimationFrame(loop)
-  if (returning) return
-  count.value = 3
-  playSfx('countdown.beep')
-  counter = setInterval(() => {
-    if (count.value > 1) return void playSfx(--count.value ? 'countdown.beep' : 'countdown.go')
-    clearInterval(counter)
-    // Alone, the story waits until your machine is ready. With others it can't.
-    void (online.value ? Promise.resolve() : warm).then(() => {
-      if (game !== next || phase.value !== 'count') return
-      playSfx('countdown.go')
-      phase.value = 'play'
-    })
-  }, 1000)
+  // Time to read which picture is where
+  read = last + 4500
 }
 function fail(next: HeavyStarch, error: unknown) {
   console.error(error)
@@ -179,14 +179,14 @@ async function openHouse(next: HeavyStarch) {
 }
 async function openWorld(next: HeavyStarch) {
   const mark = ++opened
-  const it = await Outside.open(land.value!, { tv, calm: calm.value })
+  const it = await Outside.open(land.value!, { tv, calm: calm.value, lean: shared.value })
   if (game !== next || mark !== opened) return it.dispose()
   outside = it
 }
 function halt() {
   game = undefined
   cancelAnimationFrame(frame)
-  clearInterval(counter)
+  silence()
   stopSong()
   held.clear()
   pads.clear()
@@ -201,6 +201,11 @@ function halt() {
   }
 }
 
+/** This screen has its picture, and the first frames that build the last shaders are behind it. */
+function lit() {
+  warming.value = false
+  if (online.value) ready()
+}
 /** The engine plays one tick, and everybody hears what happened. */
 function step() {
   if (!game) return
@@ -217,6 +222,13 @@ function step() {
     outside?.tell(n, game)
     voice?.tell(n, game)
   }
+  if (!fought && !['scene', 'lesson'].includes(game.phase)) {
+    if (shared.value && !tv && peek.value) {
+      peek.value = false
+      voice?.note(touch.value ? 'From here on, watch the TV.' : 'From here on, watch the TV. Tab shows the outside here too.', 6)
+    }
+    fought = true
+  }
 }
 function loop(now: number) {
   if (!game) return
@@ -224,6 +236,15 @@ function loop(now: number) {
   const ms = Math.min(250, now - last)
   last = now
   let between = 0
+  if (warming.value && built) {
+    smooth = ms < 90 ? smooth + 1 : 0
+    if (smooth > 12 || now - built > 12000) lit()
+  }
+  // Everybody starts together: the server holds the first tick until each screen has its picture.
+  if (phase.value === 'count' && now > read && !(online.value ? waiting.value : warming.value)) {
+    playSfx('countdown.go')
+    phase.value = 'play'
+  }
   if (phase.value === 'play') {
     if (online.value) {
       // Say it again now and then, in case an order got lost.
@@ -253,16 +274,16 @@ function loop(now: number) {
     if (show) enlarged.value = false
   }
   const full = tv || above.value === 'full'
-  if (outside && !shared.value) {
+  if (outside && (above.value !== 'tv' || phase.value === 'count')) {
     // The small picture takes turns with the big one.
     odd += ms
-    if (full || ++small % 2 === 0) {
+    if (full || phase.value === 'count' || ++small % 2 === 0) {
       outside.draw(odd, game, between, full ? 1 : 2)
       odd = 0
       spots.value = [outside.over(0, game.giant), outside.over(1, game.giant)]
     }
   }
-  if (inside && !full) {
+  if (inside && (!full || phase.value === 'count')) {
     const body = ahead.body(game, ms)
     inside.draw(ms, game, { me: body, part: between, beside: above.value === 'corner' })
     const next = prompt(game, team.value, body)
@@ -336,9 +357,9 @@ function keydown(event: KeyboardEvent) {
     return
   }
   if (paused.value) return
-  if (code === 'Tab' && !shared.value) {
+  if (code === 'Tab') {
     event.preventDefault()
-    if (!event.repeat && !staged.value) enlarged.value = !enlarged.value
+    if (!event.repeat && !staged.value) resize()
     return
   }
   if (!KEYS[code]) return
@@ -346,6 +367,11 @@ function keydown(event: KeyboardEvent) {
   if (event.repeat) return
   held.add(code)
   press()
+}
+/** With a TV the small picture comes and goes; without one it grows. */
+function resize() {
+  if (shared.value) peek.value = !peek.value
+  else enlarged.value = !enlarged.value
 }
 function keyup({ code }: KeyboardEvent) {
   if (held.delete(code)) press()
@@ -376,6 +402,7 @@ function hidden() {
       voice?.again()
     }
   } else last = performance.now()
+  if (document.hidden && built && warming.value) lit()
 }
 // Scripts that play the game for a check look in here.
 if (import.meta.dev) Object.assign(window, { starch: { get game() { return game }, get ahead() { return ahead }, get views() { return { inside, outside } }, get code() { return room.value?.code } } })
@@ -425,7 +452,7 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
           <div><dt><kbd>E</kbd></dt><dd>Pick up and put down. Hold it for levers, the cannon and repairs</dd></div>
           <div><dt><kbd>Space</kbd></dt><dd>Jump. On the jump pad the whole machine jumps</dd></div>
           <div><dt><kbd>F</kbd></dt><dd>Throw</dd></div>
-          <div><dt><kbd>Tab</kbd></dt><dd>Without a TV: make the outside picture big</dd></div>
+          <div><dt><kbd>Tab</kbd></dt><dd>Show the outside here. Without a TV: make it big</dd></div>
         </dl>
         <p class="tip">About 20 minutes. On a phone you get buttons on the screen; a laptop works better.</p>
       </section>
@@ -434,18 +461,16 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
 
   <div v-else class="match" :class="{ blue: team, far: tv }">
     <canvas v-show="!tv" ref="house" :class="{ away: above === 'full' }" role="img" :aria-label="`The inside of ${BROTHERS[team]}’s machine`" />
-    <div v-show="tv || !shared" class="land" :class="{ corner: !tv && above === 'corner', look: !tv && above === 'corner' && words?.look }">
+    <div v-show="above !== 'tv' || tv || phase === 'count'" class="land" :class="{ corner: !tv && above !== 'full', look: !tv && above === 'corner' && words?.look }">
       <canvas ref="land" role="img" aria-label="The two machines outside" />
       <StarchWorld v-if="words && phase !== 'over'" :words="words" :big="tv || above === 'full'" :spots="spots" :still="calm" />
-      <button v-if="!tv && !staged" type="button" class="size" :aria-label="enlarged ? 'Make the picture small' : 'Make the picture big'" @click="enlarged = !enlarged"><Icon :name="enlarged ? 'mdi:arrow-collapse' : 'mdi:arrow-expand'" /></button>
+      <button v-if="!tv && !staged" type="button" class="size" :aria-label="shared ? 'Hide the picture' : enlarged ? 'Make the picture small' : 'Make the picture big'" @click="resize"><Icon :name="shared ? 'mdi:close' : enlarged ? 'mdi:arrow-collapse' : 'mdi:arrow-expand'" /></button>
     </div>
+    <button v-if="!tv && shared && !peek && !staged && phase === 'play'" type="button" class="outside" @click="resize"><Icon name="mdi:picture-in-picture-top-right" /> Outside</button>
     <StarchHands v-if="!tv && words && phase === 'play'" :words="words" :me="team" :prompt="badge" :at="at" :lost="lost" :above="above" :still="calm" :touch="touch" @hold="finger" @point="point" @swap="tap(JUMP)" />
     <BattleNotes v-if="!tv && phase === 'play'" :away="away" :behind="behind" :relieved="relieved" :lost="false" :open="false" gone="" yours="The computer ran your machine while you were away. It’s yours again." />
     <p v-if="warming && phase === 'play'" class="warming" role="status">Lighting the boiler…</p>
-    <CountIn v-if="phase === 'count'" :count="count">
-      <p v-if="!tv" class="lead">You are <b :style="{ background: INKS[team] }">{{ BROTHERS[team] }}</b> in the {{ team ? 'blue' : 'red' }} half</p>
-      <p v-if="warming && count < 2 && !online" class="lead">Lighting the boiler…</p>
-    </CountIn>
+    <StarchReady v-if="phase === 'count'" :tv="tv" :shared="shared" :me="team" :loading="warming" :still="calm" />
     <PlayCard v-if="paused && phase === 'play'" title="Paused">
       <p v-if="tv">Any laptop can go on.</p>
       <template v-if="!tv" #actions>
@@ -642,13 +667,22 @@ canvas {
   border-radius: 4px;
   font-size: 20px;
 }
-.lead {
-  font-size: 22px;
-}
-.lead b {
-  padding: 1px 8px;
+.outside {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 14px;
+  background: #17110cc8;
+  color: #fff3da;
   border-radius: 4px;
-  color: #fff;
+  font-weight: 700;
+}
+.blue .outside {
+  inset: 12px 12px auto auto;
 }
 /* The TV is read from the couch. */
 .far :deep(.card) {

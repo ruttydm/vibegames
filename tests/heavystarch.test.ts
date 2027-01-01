@@ -1,10 +1,12 @@
+import { readdirSync } from 'node:fs'
 import { expect, test } from 'bun:test'
 import { think } from '../app/games/heavystarch/bot'
 import { ANSWER, BEATS, CHAPTERS, DOZE, DRAWERS, HeavyStarch, HULL, type Phase, type Setup } from '../app/games/heavystarch/engine'
 import { Ahead } from '../app/games/heavystarch/ahead'
 import { COAL, DECKS, FRY, LEFT, MASH, PAUSE, RATE, RIGHT, STARCH, STATIONS, UP, USE } from '../app/games/heavystarch/plan'
 import { heavystarch, validSetup } from '../app/games/heavystarch/room'
-import { LESSON, SCENES, type Line } from '../app/games/heavystarch/script'
+import { LESSON, SCENES, clipOf, everyLine, lineTicks } from '../app/games/heavystarch/script'
+import { CLIPS } from '../app/games/heavystarch/voices'
 
 const setup = (chapter = 0, skill = 1, bots = 0): Setup => ({ bots, skill, chapter })
 /** Everything that has to be the same in every browser */
@@ -221,10 +223,26 @@ test('each shell has its own answer', () => {
   expect(DRAWERS.slice(1).every(n => n > 0)).toBe(true)
 })
 
-test('the TV can be read from the couch: short lines', () => {
-  for (const [, text] of [...LESSON, ...Object.values(SCENES).flat()] as Line[]) {
-    expect(text.split(' ').length).toBeLessThanOrEqual(8)
-  }
+test('the TV can be read from the couch: a line fits in two rows', () => {
+  for (const [, text] of everyLine()) expect(text.length).toBeLessThanOrEqual(80)
+  for (const [, text] of LESSON) expect(text.split(' ').length).toBeLessThanOrEqual(10)
+})
+
+test('somebody says every line out loud, and the story waits until they are done', () => {
+  const lines = everyLine(), files = readdirSync('public/games/heavystarch/voices').sort()
+  // After a change of the words: bun scripts/voices/say.ts
+  expect(lines.filter(([who, text]) => !clipOf(who, text)).map(([who, text]) => `${who}: ${text}`)).toEqual([])
+  expect(Object.values(CLIPS).map(([file]) => file).sort()).toEqual(files)
+  for (const line of Object.values(SCENES).flat()) expect(lineTicks(line)).toBeGreaterThan(clipOf(line[0], line[1])![1])
+})
+
+test('the opening tells in about a minute who you are and what comes', () => {
+  const views = SCENES.prologue.flatMap(line => line[3] ?? [])
+  expect(views).toEqual(['valley', 'arrive', 'pair', 'empty', 'saw', 'halves', 'inside', 'crowd', 'county', 'goal'])
+  const g = new HeavyStarch(5, 2, setup())
+  finish(g, it => it.phase !== 'scene')
+  expect(g.tick / RATE).toBeGreaterThan(50)
+  expect(g.tick / RATE).toBeLessThan(90)
 })
 
 test('rooms take only sound orders and setups', () => {

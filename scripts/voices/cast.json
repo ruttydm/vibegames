@@ -1,0 +1,28 @@
+{
+  "kip": {
+    "bright": "Ha! Did you see that one fly? Straight over the fence and right on the lid. Come on, load another!",
+    "heated": "Hey! Watch where you point that thing! You nearly took my good wheel off, you big lump!",
+    "smug": "Oh, sure. You go right ahead and polish it, Mister Tidy. I will be over here, winning.",
+    "soft": "You know, I still have his old cap. I never told anybody that. I guess I miss the noise."
+  },
+  "russet": {
+    "smug": "Measure twice, and fire once. That is how it is done properly. Do write it down, little brother.",
+    "bright": "Steady now, together! Keep that boiler singing, and for once in your life, follow my count!",
+    "heated": "My wrenches! You absolute brute! I had those in order, by size, and now look at them!",
+    "soft": "Grandpa always set three plates, you know. Even after you had stopped coming. I kept them."
+  },
+  "appraiser": {
+    "calm": "Good afternoon. Please remain where you are. Your property will be flattened in the order it was received.",
+    "upset": "Oh! Oh no, please do not touch that! That drawer was alphabetical! This will take me weeks!"
+  },
+  "garnet": {
+    "dry": "I have been fixing that machine since before you two could walk. And you still hold the wrench upside down."
+  },
+  "grandpa": {
+    "warm": "Well now, boys. If you are hearing this, then you finally opened the crate together. Took you long enough."
+  },
+  "narrator": {
+    "tale": "Now, there are quiet valleys in this world, and then there is this one. You will want to cover your ears.",
+    "call": "Here it comes, folks! Shields up! Hold on to your hats, and look out below!"
+  }
+}
