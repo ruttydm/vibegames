@@ -24,6 +24,7 @@ To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay
 | One More Rule | Chess that keeps adding rules until somebody loses track. Alone against the computer, one against one, or two teams of up to four, online or on a shared display with phones. |
 | PIVOT! | Two rival startups racing to $1B on a shared TV with one microphone. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch, or tap any yellow bubble. |
 | Not My Mess | The TV is a street and every phone is a room under it. Flick junk out through the top of your phone into somebody else's, for up to eight. Open it on a shared display and join with phones, or play alone with the street on the same screen. |
+| Tread Lightly | Two tinkers carry copper pots home over the sand while something underneath goes for the loudest one. Two on one keyboard, online or on a shared display with phones, or alone against the computer. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
 
 ## Development
@@ -44,7 +45,7 @@ With a built instance running, use `node tests/smoke.mjs <base-url>` to check th
 ## Architecture
 
 - The catalog lives in `app/composables/useGames.ts`. Game components live in `app/components/game`, with simulation and rendering code in `app/games`. Each catalog entry needs label art in `public/games/<slug>` (drawn by `scripts/labels.mjs`) and a working game on the play stage in `app/pages/games/[slug].vue`.
-- Snake, Asteroids fleets, Liquid War, Mud & Crowns, Over the Top and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
+- Snake, Asteroids fleets, Liquid War, Mud & Crowns, Over the Top, Tread Lightly and Waterloo battles (`/battle`) run in lockstep: the server sends only seeds and orders, and every browser simulates the same battle, using only maths that every browser rounds the same way. `/api/next` describes the next public battle. The Liquid War engine is Rust (`app/games/liquidwar/rust`), compiled to `engine.wasm`; after a change, run `bun run engine` and commit the result. Everything else builds without Rust. In Lunar rooms (`/moonroom`) every pilot flies their own lander and reports its position.
 - Party players use the controller route under `/party/[room]/play`. The host display coordinates prompts and timers. The server tracks players, rounds and scores. If the host leaves, another device takes over in the lobby.
 - Room state lives in one server process. Restarting it clears active rooms. Use one instance and a proxy that forwards WebSocket upgrades. All devices need access to the same origin.
 

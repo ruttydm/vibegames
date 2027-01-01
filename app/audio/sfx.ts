@@ -8,6 +8,7 @@ import { messSfx } from '~/games/notmymess/audio'
 import { ruleSfx } from '~/games/onemorerule/audio'
 import { topSfx } from '~/games/overthetop/audio'
 import { pokerSfx } from '~/games/poker/audio'
+import { sandSfx } from '~/games/treadlightly/audio'
 import { playAlarm, playShot, playThud, playTouchdown } from '~/games/lunar/audio'
 import {
   playSnakeEat,
@@ -229,6 +230,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...seaSfx,
   ...sparkSfx,
   ...pokerSfx,
+  ...sandSfx,
   ...gutSfx,
   ...mudSfx,
   ...messSfx,

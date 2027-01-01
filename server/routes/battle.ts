@@ -5,9 +5,10 @@ import { liquidwar } from '../../app/games/liquidwar/room'
 import { mudcrowns } from '../../app/games/mudcrowns/room'
 import { overthetop } from '../../app/games/overthetop/room'
 import { snake } from '../../app/games/snake/room'
+import { treadlightly } from '../../app/games/treadlightly/room'
 import { waterloo } from '../../app/games/waterloo/room'
 
-const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop } as unknown as Record<string, BattleGame>
+const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly } as unknown as Record<string, BattleGame>
 /** The public battle takes turns between these. */
 const ROTATION = ['liquidwar', 'snake', 'mudcrowns', 'overthetop', 'waterloo']
 
@@ -137,8 +138,9 @@ function start(room: Room) {
 const HASTE = 4
 function take({ game, round }: Room, team: number, order: unknown) {
   const { orders } = round!, own = orders.filter(([who]) => who === team)
-  if (game.every ? own.length < HASTE : !own.length) orders.push([team, order])
-  else if (!game.every) own[0]![1] = order
+  // Past the limit the newest takes the place of the last one: letting go of a key must never get lost.
+  if (own.length < (game.every ? HASTE : 1)) orders.push([team, order])
+  else own.at(-1)![1] = order
 }
 
 /** The computer leads an army while its player is away. */
@@ -255,7 +257,9 @@ export default defineWebSocketHandler({
         if (room && room.slug !== slug) return tell(peer, { moved: room.slug })
       }
       if (!room) return tell(peer, { error: 'missing' })
-      if (room.seats.size >= room.game.seats) return tell(peer, { error: 'full' })
+      // Whoever dropped out of a running round can still come back, so their seat isn't free.
+      const kept = room.round && fighting(room) ? room.round.lost.size : 0
+      if (room.seats.size + kept >= room.game.seats) return tell(peer, { error: 'full' })
       room.seats.set(peer, { id: room.next++, name: guestName(data.name), team: -1, key: '', away: false })
       joined.set(peer, room)
       // Whoever comes in doesn't wait for a round that everyone else dropped out of.

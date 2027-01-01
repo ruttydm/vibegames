@@ -21,9 +21,9 @@ const primary = computed(() => {
 })
 /** These take turns as the public battle. */
 const battles = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo']
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', poker: 'CARD-7Q2B', waterloo: 'WAT-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', poker: 'CARD-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B' }
 /** You can add a TV to an open room of these. */
-const tvs = [...battles, 'asteroids']
+const tvs = [...battles, 'asteroids', 'treadlightly']
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -107,6 +107,7 @@ useHead({
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" @exit="leave" />
     <LazyOverTheTopGame v-else-if="slug === 'overthetop'" @exit="leave" />
     <LazyPivotGame v-else-if="slug === 'pivot'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
+    <LazyTreadLightlyGame v-else-if="slug === 'treadlightly'" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
   </PlayStage>
 

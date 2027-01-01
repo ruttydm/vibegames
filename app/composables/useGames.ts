@@ -362,6 +362,29 @@ const games: Game[] = [
     company: 'Best on a TV with a phone each, or solo'
   },
   {
+    slug: 'treadlightly',
+    title: 'Tread Lightly',
+    label: 'Tread Lightly',
+    tagline: 'Something under the sand has ears',
+    description: 'Two tinkers, one desert, and a landlady the size of a house who lives under it. Carry copper pots home, but every pot makes you louder, and she goes for whoever she hears best. Freeze, hop from rock to rock, or throw a pot at the other one’s feet. A round takes about two minutes.',
+    thumbnail: '/games/treadlightly/thumbnail.svg',
+    categories: ['arcade', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'WASD / Arrow Keys', action: 'Walk. Let go to stand still and make no sound' },
+      { key: 'F / K / Space', action: 'Hold to run, which is loud' },
+      { key: 'G / L / E', action: 'Throw a pot' },
+      { key: 'Drag a finger', action: 'Walk on a phone. Drag further to run' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#f3d9a0',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch'],
+    company: 'Two on one keyboard, online, or solo'
+  },
+  {
     slug: 'party',
     title: 'Midnight Fever',
     label: 'Midnight Fever',
