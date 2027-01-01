@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
-import { Furrow, HILL, WAIT, type News } from '../app/games/deepfurrow/engine'
+import { Furrow, HILL, WAIT, type News, type Unit } from '../app/games/deepfurrow/engine'
 import { Field } from '../app/games/deepfurrow/field'
 import { OPEN } from '../app/games/deepfurrow/ground'
 import { deepfurrow, TURN, type Order } from '../app/games/deepfurrow/room'
-import { GOLD, HERO, RATE, RED, SPROUT } from '../app/games/deepfurrow/rules'
+import { GOLD, HERO, RATE, RED, ROTTER, SPROUT, TALKER } from '../app/games/deepfurrow/rules'
 import { SCENES } from '../app/games/deepfurrow/script'
 
 const open = (seed: number, act: number, people = 0, skill = 1) => new Furrow(seed, people, { bots: people === 1 ? 1 : 0, skill, act })
@@ -173,4 +173,47 @@ test('the server only accepts orders and setups that make sense', () => {
   for (const bad of [null, [], [1, 2], [240, 200, 2, 0, 0, 0, 0, 0], [240, 200, 1, 0, TURN, 0, 0, 0], [240.5, 200, 1, 0, 0, 0, 0, 0], [1e9, 0, 0, 0, 0, 0, 0, 0], ['240', 200, 1, 0, 0, 0, 0, 0]]) expect(validOrder(bad)).toBe(false)
   expect(validSetup({ bots: 1, skill: 2, act: 5, extra: true })).toEqual({ bots: 1, skill: 2, act: 5 })
   for (const bad of [null, {}, { bots: 2, skill: 1, act: 0 }, { bots: 0, skill: 3, act: 0 }, { bots: 0, skill: 1, act: 6 }]) expect(validSetup(bad)).toBeNull()
+})
+
+test('a hero that pops up always gets out, whatever stones are above it', () => {
+  // A hero slides around one stone, so two stones never stand so close that it gets stuck between them.
+  for (const act of [0, 1, 2, 3, 4, 5]) for (let seed = 1; seed <= 300; seed++) {
+    const { ground: { rocks, wide } } = open(seed, act)
+    for (const [i, a] of rocks.entries()) {
+      expect(Math.min(a.x, wide - a.x) - a.r).toBeGreaterThan(3.6)
+      for (const b of rocks.slice(i + 1)) expect(Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2) - a.r - b.r).toBeGreaterThan(3.15)
+    }
+  }
+  for (const act of [0, 1, 5]) for (const seed of [2, 3, 4, 15]) for (let x = 3; x < (act === 5 ? 141 : 69); x += 2) {
+    const f = start(open(seed, act, 2)), clan = f.clans[0]
+    Object.assign(clan, { x, y: 39 })
+    f.lead(0, [x * 8, 39 * 8, 0, 0, 0, 0, 1, 0])
+    for (let i = 0; i < 4 * RATE && clan.state !== 'up'; i++) f.step()
+    expect(`act ${act}, seed ${seed}, x ${x}: ${clan.state}`).toEndWith('up')
+  }
+})
+
+test('the first lesson goes on when the computer takes over a hero on the hill', () => {
+  const f = start(open(5, 0, 2, 2))
+  const [x, y] = f.ground.homes[0]!
+  f.lead(0, [x * 8, y * 8, 0, 0, 0, 0, 1, 0])
+  for (let i = 0; i < 4 * RATE && f.clans[0].state !== 'up'; i++) f.step()
+  expect(f.clans[0].state).toBe('up')
+  f.hand(0, true)
+  f.hand(1, true)
+  for (let i = 0; i < 180 * RATE && f.stage.act === 0; i++) f.step()
+  expect(f.stage.act).toBe(1)
+})
+
+test('a fight in a tunnel stays a secret, and a fight on the hill does not', () => {
+  for (const kind of [ROTTER, TALKER]) for (const deep of [true, false]) {
+    const f = start(open(9, 4, 2)), y = deep ? 20 : f.ground.lid(20)
+    f.ground.dig(20, y, 4, 250, 0)
+    for (const team of [RED, GOLD]) f.units.push({ id: 900 + team, team, kind: team === RED ? kind : 0, big: false, x: 20 + team, y, px: 20, py: y, hp: 90, state: deep ? WAIT : HILL, exit: -1, dir: 1, stun: 0, cool: 0, hurt: -99, born: 0, fights: 0, goal: [0, 0] } as Unit)
+    for (let i = 0; i < 20; i++) f.step()
+    const told = f.news.filter(({ type }) => ['stink', 'swayed', 'hit', 'fell'].includes(type))
+    expect(told.length).toBeGreaterThan(0)
+    for (const item of told) expect(f.buried(item)).toBe(deep)
+    if (deep) expect(f.clouds.length).toBe(0)
+  }
 })

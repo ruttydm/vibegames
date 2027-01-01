@@ -267,7 +267,7 @@ export class Theatre {
     }
   }
   tell(item: News) {
-    this.hill?.tell(item)
+    if (!this.f.buried(item)) this.hill?.tell(item)
     if (this.under && this.key.startsWith('under')) this.under.tell(item)
   }
 
@@ -389,20 +389,24 @@ export class Theatre {
 
 /** While people are still in the lobby: make the shaders of the first act, so that the game opens in a few seconds on any computer. Returns how to stop. */
 export function rehearse(act: number, { tv, tier }: { tv: boolean; tier?: Tier }) {
-  let stopped = false, stage: Stage | undefined
+  let stopped = false
   const run = async () => {
     const f = new Furrow(1, 0, { bots: 0, skill: 1, act }), hill = new Hill(f, {}), under = new Under(f, { team: tv ? -1 : 0 })
-    stage = await createStage({ canvas: document.createElement('canvas'), scene: hill.scene, camera: hill.camera, sun: hill.air.sun, look: hill.look, tv, tier })
-    hill.reflect(stage.renderer)
-    under.reflect(stage.renderer)
-    if (!stopped) await stage.rehearse()
-    if (!stopped) {
+    let stage: Stage | undefined
+    try {
+      stage = await createStage({ canvas: document.createElement('canvas'), scene: hill.scene, camera: hill.camera, sun: hill.air.sun, look: hill.look, tv, tier })
+      if (stopped) return
+      hill.reflect(stage.renderer)
+      under.reflect(stage.renderer)
+      await stage.rehearse()
+      if (stopped) return
       stage.cut({ scene: under.scene, camera: under.camera, look: under.look })
       await stage.rehearse()
+    } finally {
+      stage?.dispose()
+      hill.dispose()
+      under.dispose()
     }
-    stage.dispose()
-    hill.dispose()
-    under.dispose()
   }
   const soon = setTimeout(() => void run().catch(() => {}), 500)
   return () => {

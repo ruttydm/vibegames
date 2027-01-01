@@ -49,7 +49,7 @@ const presses = { space: 0, fake: 0, pop: 0, pause: 0 }
 let kind = 0
 const pointer = { x: 0, y: 0, hold: false }
 
-const { tv, room, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, giveUp, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
+const { tv, room, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, giveUp, done, order, advance, settled, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
   begin,
   play({ orders, hands }) {
     if (!f) return
@@ -255,7 +255,8 @@ function abroad() {
 }
 let sentAt = 0
 function command(urgent = false) {
-  if (!f || tv || away.value || behind.value || f.clans[team]!.computer) return
+  // Until you have your clan back, your keys would count from the wrong number and press something you didn't.
+  if (!f || tv || away.value || behind.value || !settled() || f.clans[team]!.computer) return
   const now = performance.now()
   if (!urgent && now - sentAt < 1000 / RATE) return
   const [x, y] = target(), whole = (n: number, low: number, high: number) => Math.max(low, Math.min(high, Math.round(n * 8)))
@@ -321,7 +322,7 @@ function strip() {
 type Sfx = Parameters<typeof playSfx>[0]
 /** Sounds of the hill. They come from the TV, or from a laptop without one, and never tell a fake from a real sprout. */
 const ABOVE: Partial<Record<NewsType, Sfx>> = {
-  sprout: 'deepfurrow.rustle', burst: 'deepfurrow.burst', ambush: 'deepfurrow.ambush', stomp: 'deepfurrow.stomp', fooled: 'deepfurrow.fooled', fade: 'deepfurrow.fade', heroUp: 'deepfurrow.up', slam: 'deepfurrow.slam', green: 'deepfurrow.green',
+  hit: 'deepfurrow.clash', fell: 'deepfurrow.pop', sprout: 'deepfurrow.rustle', burst: 'deepfurrow.burst', ambush: 'deepfurrow.ambush', stomp: 'deepfurrow.stomp', fooled: 'deepfurrow.fooled', fade: 'deepfurrow.fade', heroUp: 'deepfurrow.up', slam: 'deepfurrow.slam', green: 'deepfurrow.green',
   geyser: 'deepfurrow.geyser', compost: 'deepfurrow.steam', grabbed: 'deepfurrow.grabbed', headlights: 'deepfurrow.lights', sweep: 'deepfurrow.sweep', gate: 'deepfurrow.clash', knot: 'deepfurrow.knot', lead: 'deepfurrow.lead', tenLeft: 'deepfurrow.lead',
   honk: 'deepfurrow.honk', spike: 'deepfurrow.spike', radiator: 'deepfurrow.grille', stalled: 'deepfurrow.stall', joined: 'deepfurrow.joined', crossing: 'deepfurrow.cross', boulder: 'deepfurrow.lead', smash: 'deepfurrow.heave', push: 'deepfurrow.push',
   heave: 'deepfurrow.heave', sinking: 'deepfurrow.sink', swayed: 'deepfurrow.sway', stink: 'deepfurrow.stink', result: 'deepfurrow.win', caught: 'deepfurrow.green', clear: 'deepfurrow.beat', beetles: 'deepfurrow.stink'
@@ -333,11 +334,11 @@ const BELOW: Partial<Record<NewsType, Sfx>> = {
 const LOOK: Partial<Record<NewsType, string>> = { headlights: 'Headlights! Get under', radiator: 'The radiator is open. Pop up and slam it', beetles: 'Beetles on the hill' }
 function heard(item: News, now: number) {
   if (!f || behind.value) return
-  const { type } = item, outside = item.y < f.ground.lid(item.x) + 1.5, own = item.team === team && !tv
+  const { type } = item, own = item.team === team && !tv
   if (!tv) under?.tell(item)
   theatre?.tell(item)
-  if (tv || alone.value) {
-    const sound = type === 'heroDown' ? item.n ? undefined : 'deepfurrow.dive' : type === 'hit' ? outside ? 'deepfurrow.clash' : undefined : type === 'fell' ? outside ? 'deepfurrow.pop' : undefined : ABOVE[type]
+  if ((tv || alone.value) && !f.buried(item)) {
+    const sound = type === 'heroDown' ? item.n ? undefined : 'deepfurrow.dive' : ABOVE[type]
     if (sound) playSfx(sound)
     const cry = crier.cry(item, now)
     if (cry) shout.value = { ...cry, id: ++serial }
@@ -369,7 +370,7 @@ function music() {
     song = ''
     return
   }
-  const { act, mode, scene } = f.stage, next = f.paused ? '' : mode === 'end' || scene === 'epilogue' || act === 0 ? 'deepfurrowhearth' : ['', 'deepfurrowrain', 'deepfurrowgold', 'deepfurrowdusk', 'deepfurrowroot', 'deepfurrowengine'][act]!
+  const { act, mode, scene } = f.stage, next = f.paused || mode === 'end' ? '' : scene === 'epilogue' || act === 0 ? 'deepfurrowhearth' : ['', 'deepfurrowrain', 'deepfurrowgold', 'deepfurrowdusk', 'deepfurrowroot', 'deepfurrowengine'][act]!
   if (next === song) return
   song = next
   if (next) startSong(next as Parameters<typeof startSong>[0])
@@ -452,7 +453,8 @@ function release() {
 function press(what: keyof typeof presses) {
   if (!f || tv) return
   presses[what] = (presses[what] + 1) % TURN
-  if (what === 'fake' && f.playing && hud.value.fake) playSfx('deepfurrow.fake')
+  // The same sound as growing a troop: the other clan sits next to you.
+  if (what === 'fake' && f.playing && hud.value.fake && hud.value.water) playSfx('deepfurrow.grow')
   command(true)
 }
 function pick(n: number) {
@@ -540,7 +542,7 @@ function decide() {
     <div v-if="tv || alone" class="world" @pointerdown="hold" @pointermove="point">
       <canvas ref="hill" role="img" aria-label="The hill" />
       <FurrowShow v-if="tv || large" :show="words" :shout="shout" />
-      <button v-else class="tab" aria-label="Enlarge the hill" @pointerdown.stop @click="wanted = true"><kbd>Tab</kbd></button>
+      <button v-if="!tv && phase === 'play' && words.mode === 'play'" class="tab" :aria-label="large ? 'Back to your tunnels' : 'Enlarge the hill'" @pointerdown.stop @click="wanted = !large"><kbd>Tab</kbd></button>
     </div>
 
     <template v-if="!tv && phase === 'play'">

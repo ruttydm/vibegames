@@ -69,11 +69,6 @@ export const furrowSfx = {
     tune(s, now, [['G4', 0, '32n'], ['C5', .05, '32n']])
     return [s]
   }),
-  'deepfurrow.fake': () => play('fake', 120, 600, (out, now) => {
-    const s = pluck(out, 'triangle', -13, .09)
-    tune(s, now, [['E5', 0, '32n'], ['D5', .07, '32n'], ['G5', .14, '32n']])
-    return [s, ...hiss(out, now, { tone: 'pink', from: 2600, to: 5200, time: .16, volume: -26 })]
-  }),
   'deepfurrow.drop': () => play('drop', 160, 500, (out, now) => {
     const s = pluck(out, 'sine', -13, .16)
     s.triggerAttackRelease(980, '16n', now)

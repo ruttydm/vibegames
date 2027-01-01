@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, Sphere, SphereGeometry, SpriteNodeMaterial, Vector3, type Node, type WebGPURenderer } from 'three/webgpu'
+import { Box3, BufferAttribute, BufferGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene, Sphere, SphereGeometry, SpriteNodeMaterial, Vector3, type Node, type Texture, type WebGPURenderer } from 'three/webgpu'
 import { attribute, cross, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, positionGeometry, positionView, positionWorld, smoothstep, texture, time, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { glow, ink, moved, skin, soil as loam } from '../spud/materials'
 import { dice, lump, type Potato } from '../spud/potato'
@@ -274,13 +274,18 @@ export class Under {
       scene.add(lamp)
     }
   }
+  private glints?: { texture: Texture; dispose: () => void }
   reflect(renderer: WebGPURenderer) {
     // A plain warm room: enough for eyes, water and brass to catch something.
     const box = new Scene(), gen = new PMREMGenerator(renderer), m = new MeshBasicNodeMaterial({ side: DoubleSide })
     m.colorNode = mix(ink('#2a1610'), ink('#ffe0b0'), smoothstep(.1, .9, positionGeometry.y.mul(.5).add(.5)).pow(2)) as never
     box.add(new Mesh(new SphereGeometry(5, 24, 16), m))
-    this.scene.environment = gen.fromScene(box, .03).texture
+    this.glints?.dispose()
+    this.glints = gen.fromScene(box, .03)
+    this.scene.environment = this.glints.texture
     this.scene.environmentIntensity = .5
+    box.traverse(o => (o as Mesh).geometry?.dispose())
+    m.dispose()
     gen.dispose()
   }
 
@@ -748,6 +753,8 @@ export class Under {
   }
   dispose() {
     this.field.dispose()
+    this.glints?.dispose()
+    this.sun.dispose()
     for (const one of this.heroes) one.dispose()
     this.scene.traverse((o) => {
       const { geometry, material } = o as Mesh

@@ -301,6 +301,9 @@ export async function createStage({ canvas, scene: first, camera: eye, sun: shin
     size()
     apply()
     lens.copy(camera, false)
+    // Or the renderer makes the matrix again while it draws, without the small shifts that smooth the edges.
+    lens.coordinateSystem = renderer.coordinateSystem
+    lens.updateProjectionMatrix()
     lens.updateMatrixWorld()
     for (const pass of chain.passes) pass.scene = scene
   }

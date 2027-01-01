@@ -72,6 +72,8 @@ export interface Machine {
 export type NewsType = 'sprout' | 'burst' | 'ambush' | 'stomp' | 'fooled' | 'fade' | 'hit' | 'fell' | 'slam' | 'heroUp' | 'heroDown' | 'green' | 'grow' | 'dry' | 'noExit' | 'exit' | 'pocket' | 'drained' | 'flood' | 'geyser' | 'washed' | 'bump' | 'thief'
   | 'compost' | 'grabbed' | 'headlights' | 'sweep' | 'clear' | 'caught' | 'beetles' | 'gate' | 'knot' | 'lead' | 'tenLeft' | 'honk' | 'spike' | 'radiator' | 'stalled' | 'joined' | 'crossing' | 'boulder' | 'smash' | 'push' | 'heave' | 'sinking' | 'refill'
   | 'swayed' | 'stink' | 'stage' | 'beat' | 'result' | 'switch'
+/** What everybody may know, however deep it happens */
+const DEEP_NEWS: NewsType[] = ['knot', 'joined', 'crossing', 'boulder', 'push', 'smash', 'heave', 'spike']
 export interface News { type: NewsType; team: number; x: number; y: number; n: number }
 
 export type Mode = 'scene' | 'play' | 'result' | 'end'
@@ -146,6 +148,10 @@ export class Furrow {
   }
   foes(a: number, b: number) {
     return a !== b && (!this.truce || a === BEETLES || b === BEETLES)
+  }
+  /** Down there it is a secret: nothing on the hill may show it, and the TV stays silent. */
+  buried({ type, x, y }: News) {
+    return !DEEP_NEWS.includes(type) && y > this.ground.lid(x) + 1.5
   }
   tell(type: NewsType, team = -1, x = 0, y = 0, n = 0) {
     this.news.push({ type, team, x, y, n })
@@ -804,7 +810,8 @@ export class Furrow {
   }
   private stink(unit: Unit) {
     unit.hp = 0
-    this.clouds.push({ x: unit.x, team: unit.team, until: this.tick + 4 * RATE })
+    if (unit.state !== HILL) for (const foe of this.units) if (foe.state < HILL && this.foes(foe.team, unit.team) && near(foe.x, foe.y, unit.x, unit.y, 5)) this.hurt(foe, 16, foe.x > unit.x ? 1 : -1)
+    if (unit.state === HILL) this.clouds.push({ x: unit.x, team: unit.team, until: this.tick + 4 * RATE })
     this.tell('stink', unit.team, unit.x, unit.y)
   }
   /** A hero on the hill makes everybody around braver. */

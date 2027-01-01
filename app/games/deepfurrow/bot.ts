@@ -115,7 +115,10 @@ export function think(f: Furrow, clan: Clan): Order {
   }
   function lesson(): Order {
     const beat = Math.min(...f.clans.map(c => c.lesson)), [hx, hy] = ground.homes[clan.team]!, leaf = f.sprouts.find(s => s.lesson && s.team === BEETLES + 1 + clan.team)
-    if (beat === 0 && f.stage.t > 60) go(hx + (clan.team ? -6 : 6), lid(hx) - 1)
+    // It can take over a hero that stands on the hill, where nothing grows.
+    if (beat < 2 && clan.state === 'up') {
+      if (idea) tap(6)
+    } else if (beat === 0 && f.stage.t > 60) go(hx + (clan.team ? -6 : 6), lid(hx) - 1)
     else if (beat === 1 && idea && clan.lesson === 1 && !f.units.some(u => u.team === clan.team)) grow(SPUDLING)
     else if (beat === 2 && leaf) {
       go(leaf.x, lid(leaf.x) + 4)

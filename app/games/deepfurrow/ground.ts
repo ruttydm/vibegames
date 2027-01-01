@@ -1,6 +1,8 @@
 import { CELL, DEEP, FAR_HOMES, HOMES, KNOTS, LONG, SEAM, WIDE, ZONE, ZONES } from './rules'
 
 export interface Rock { x: number; y: number; r: number; /** Finale: hits left before it breaks */ hp?: number; last?: boolean }
+/** Between two stones: a hero is 3.1 wide */
+const GAP = 3.3
 export interface Pocket { x: number; y: number; r: number; left: number; full: number; compost: boolean; owner: number; tapped: number }
 /** Soil that is still there at a cell, 0 to this */
 export const FULL = 250
@@ -59,10 +61,13 @@ export class Ground {
     if (this.act === 0) for (const [x, y] of [[17, 7], [17, 12], [17, 17], [17, 22], [22, 8], [28, 8]] as const) taken.push([x, y, 3])
     if (this.act === 4) for (const [x, y] of KNOTS) taken.push([x, y, 4])
     if (this.act === 5) for (const x of ZONES) taken.push([x, surface(x, wide) + 9, 0])
-    const spot = (r: number, low: number, high: number) => {
+    const spot = (r: number, low: number, high: number, stone = false) => {
+      // A hero fits between two stones, also a stone and its twin, and between a stone and the edge. Or it gets stuck on its way up.
+      const room = stone ? GAP : 2
       for (let tries = 0; tries < 60; tries++) {
-        const x = 4 + rnd() * (half - 4), y = surface(x, wide) + low + rnd() * (high - low)
-        if (y + r > DEEP - 1.5 || taken.some(([a, b, c]) => near(a, b, x, y, c + r + 2))) continue
+        const side = 4 + (stone ? r : 0), x = side + rnd() * (half - side), y = surface(x, wide) + low + rnd() * (high - low)
+        if (y + r > DEEP - 1.5 || (stone && wide - x * 2 < r * 2 + GAP)) continue
+        if (taken.some(([a, b, c]) => near(a, b, x, y, c + r + room) || (stone && near(wide - a, b, x, y, c + r + room)))) continue
         // In the finale the ground under the machine is clay and boulders, nothing else.
         if (this.act === 5 && ZONES.some(z => x + r > z - ZONE.half - 1 && x - r < z + ZONE.half + 1) && y < surface(x, wide) + ZONE.deep + 2) continue
         taken.push([x, y, r])
@@ -84,7 +89,7 @@ export class Ground {
     if (this.act >= 2) water(2.4, 20, 30, true)
     if (this.act === 5) for (let i = 0; i < 3; i++) water(2.4, 16, 30)
     for (let i = 0; i < (this.act === 5 ? 12 : 7); i++) {
-      const r = 1 + rnd() * 1.1, at = spot(r, 5, 32)
+      const r = 1 + rnd() * 1.1, at = spot(r, 5, 32, true)
       if (at) both(...at, (x, y) => this.rocks.push({ x, y, r }))
     }
     for (const pocket of this.pockets) pocket.left = pocket.full
