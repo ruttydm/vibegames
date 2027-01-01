@@ -58,7 +58,7 @@ export function follow(g: Dig, c: Crew) {
 
 export function helper(g: Dig, c: Crew, me: number) {
   c.aim = 0
-  if (c.cards.length && (g.tick + me * 11) % 20 === 0) c.cards[0] && g.choose(c, best(g, c))
+  if (c.cards.length && (g.tick + me * 11) % 20 === 0) g.choose(c, best(g, c))
   if (c.under >= 0) return
   const close = g.dead.reduce<{ d: number; x: number; y: number }>((near, z) => {
     const d = far(z.x - c.x, z.y - c.y)
