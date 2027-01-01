@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { seats, useGames } from '../app/composables/useGames'
+import { gamePictures, seats, useGames } from '../app/composables/useGames'
 import { roomPath } from '../app/utils/rooms'
 
 test('each listed game has a thumbnail and a playable category', async () => {
@@ -12,6 +12,15 @@ test('each listed game has a thumbnail and a playable category', async () => {
     const art = await Bun.file('public' + game.thumbnail).text()
     expect(art).toContain(`fill="${game.ground}" d="M0 0h320v180H0z"`)
     expect(await Bun.file(`public/games/${game.slug}/og.png`).exists()).toBe(true)
+    for (const picture of gamePictures(game)) {
+      const file = Bun.file('public' + picture)
+      expect([picture, await file.exists()]).toEqual([picture, true])
+      // Somebody who looks at every box shouldn't load megabytes
+      expect([picture, file.size < 25_000]).toEqual([picture, true])
+      const data = new DataView(await file.arrayBuffer())
+      // The way a browser writes a WebP: each side, less one, in three bytes
+      expect([picture, (data.getUint32(24, true) & 0xffffff) + 1, (data.getUint32(26, true) >>> 8) + 1]).toEqual([picture, 480, 270])
+    }
     if (game.slug !== 'party') expect(await Bun.file(`public/games/${game.slug}/hero.svg`).exists()).toBe(true)
     for (const category of game.categories) expect(catalog.getCategoryBySlug(category)).toBeDefined()
   }

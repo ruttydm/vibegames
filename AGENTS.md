@@ -33,7 +33,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 ## Project Structure
 
 - `app/components/ui/` - Button, Dialog
-- `app/components/brand/` - MatchBox (a game's label and drawer), MatchDrawer (a match per place, lit for who is in), MatchStick, SiteWordmark
+- `app/components/brand/` - MatchBox (a game's label and drawer), GameLabel (its printed picture, which shows the game being played while you point at the box), MatchDrawer (a match per place, lit for who is in), MatchStick, SiteWordmark
 - `app/components/site/` - Page parts: room code form, MatchBoard (public matches about to start), game index, name dialog, AccountDialog
 - `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), RateGame (the stars on a result), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), MatchLobby and NextUp (before and after a public match), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV), NightVote, NightNext, NightPill (the game night: voting, calling for the next game, the way back)
 - `app/components/layout/` - AppHeader, AppFooter
@@ -279,6 +279,10 @@ Game components in `app/components/game/` must:
 - `thumbnail.svg` is 320x180 flat art whose background equals the game's `ground`; no text and no filters
 - `hero.svg` is the same art with empty ground on the left for the page's words
 - `og.png` and `/og-image.png` are 1200x630 share cards
+- `play-1.webp` to `play-3.webp` are 480x270 pictures of the game while it is being played, under 25 KB each. They show when somebody
+  points at the box. Make them with `bun scripts/pictures.ts $(dev url) <game>`: a browser plays the game against the computer, the way
+  `scripts/pictures/games.ts` says, and puts a sheet of everything in a folder. Look at it, then `bun scripts/pictures.ts keep <game> 2 5 9` keeps
+  the three best. No menus or lobbies, no room codes, and only made-up names. Make them again when a game looks different
 - No external image URLs - all assets must be local
 - Use Iconify icons with `mdi:` prefix
 
