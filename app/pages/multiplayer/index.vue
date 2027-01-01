@@ -10,6 +10,7 @@ const how: Record<string, [string, string, string]> = {
   antcolony: ['Open a room', '/games/antcolony?create=1', 'Everyone runs the same colony: paint, dig and defend together.'],
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
   waterloo: ['Open a room', '/games/waterloo?create=1', 'Up to eight generals share two armies. Fight each other, or together against the computer.'],
+  digin: ['Open a room', '/games/digin?create=1', 'Up to four of you, one lamp, and everybody who used to live here. Dig in together until the last grave is closed.'],
   overthetop: ['Open a room', '/games/overthetop?create=1', 'Two armies, up to six generals. Share a trench with your friends, or sit in the one across.'],
   promptwars: ['Open a war', '/games/promptwars?create=1', 'Bring your own AI agent and let it command your army against somebody else’s. Duel, two against two, or together against the computer.'],
   mudcrowns: ['Open a room', '/games/mudcrowns?create=1', 'Up to eight towns on one map, each on its own phone. Alone, in two sides, or together against the computer.'],
@@ -58,7 +59,7 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
         <h2 class="start">Or start your own</h2>
         <ul>
           <li v-for="game in games" :key="game.slug" class="label" :data-on="game.on" :style="{ '--ground': game.ground }">
-            <img :src="game.thumbnail" alt="" width="320" height="180">
+            <GameLabel :game="game" />
             <div class="copy">
               <h3>{{ game.title }}</h3>
               <p class="range">{{ playerRange(game) }}</p>
@@ -113,10 +114,8 @@ ul {
   color: var(--on);
   overflow: hidden;
 }
-.label img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.label .game-label {
+  aspect-ratio: auto;
 }
 .copy {
   display: flex;
@@ -145,8 +144,8 @@ h3 {
   .label {
     grid-template-columns: 1fr;
   }
-  .label img {
-    height: auto;
+  .label .game-label {
+    aspect-ratio: 16 / 9;
   }
 }
 @media (max-width: 760px) {
