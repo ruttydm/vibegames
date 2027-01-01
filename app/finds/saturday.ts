@@ -3,7 +3,7 @@ import { BLUE, BLUE2, GREEN, GREEN2, INK, IRON, IRON2, LEAF, LEATHER, MINT, MINT
 export const saturday: Picture = {
   id: 'saturday',
   title: '1:47 a.m.',
-  games: [],
+  games: ['party'],
   ground: '#1d1a4b',
   on: 'paper',
   hole: [PAPER, 0.26],

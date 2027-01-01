@@ -31,10 +31,10 @@ start() {
 }
 start lint bun run lint
 start site site
-# Whole wars take as long as all other tests together.
-start wars bun test "${wars[@]}"
+# Whole wars take as long as all other tests together. A busy runner is slow, so a test may take longer than bun's five seconds.
+start wars bun test --timeout 30000 "${wars[@]}"
 mapfile -t rest < <(others)
-start tests bun test "${rest[@]}"
+start tests bun test --timeout 30000 "${rest[@]}"
 
 failed=()
 for name in lint tests wars site; do

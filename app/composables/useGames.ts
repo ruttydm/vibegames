@@ -623,6 +623,9 @@ const categories: Category[] = [
 
 export const gamePath = (game: Game) => game.slug === 'party' ? '/party' : `/games/${game.slug}`
 
+/** What it looks like while it is being played. `scripts/pictures.ts` makes them. */
+export const gamePictures = ({ slug }: Pick<Game, 'slug'>) => [1, 2, 3].map(n => `/games/${slug}/play-${n}.webp`)
+
 export const playerRange = ({ minPlayers = 1, maxPlayers = 1 }: Game) =>
   maxPlayers === 1 ? '1 player' : minPlayers === maxPlayers ? `${maxPlayers} players` : `${minPlayers}–${maxPlayers} players`
 

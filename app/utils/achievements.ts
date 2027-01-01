@@ -78,6 +78,21 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'brightspark.people', game: 'brightspark', name: 'Brightest here', how: 'Bright Spark: win against real people.', have: ({ games }) => one((games.brightspark?.beaten ?? 0) > 1) },
   { id: 'treadlightly.people', game: 'treadlightly', name: 'Not a creak', how: 'Tread Lightly: win against a real person.', have: ({ games }) => one((games.treadlightly?.beaten ?? 0) > 1) },
 
+  { id: 'liquidwar.six', game: 'liquidwar', name: 'Every last drop', how: 'Liquid War: win against five armies or more.', marks: ['six'] },
+  { id: 'waterloo.french', game: 'waterloo', name: 'History, revised', how: 'Waterloo: win the battle with the French.', marks: ['french'] },
+  { id: 'mudcrowns.crown', game: 'mudcrowns', name: 'Crown of mud', how: 'Mud & Crowns: take the last enemy hall.', have: ({ games }) => one(!!games.mudcrowns?.won) },
+  { id: 'promptwars.words', game: 'promptwars', name: 'Well put', how: 'Prompt Wars: win a war with nothing but words.', have: ({ games }) => one(!!games.promptwars?.won) },
+  { id: 'auldlangsea.midnight', game: 'auldlangsea', name: 'Rich by midnight', how: 'Auld Lang Sea: be the richest captain at midnight.', have: ({ games }) => one(!!games.auldlangsea?.won) },
+  { id: 'gutfeeling.people', game: 'gutfeeling', name: 'Trust your gut', how: 'Gut Feeling: win against real people.', have: ({ games }) => one((games.gutfeeling?.beaten ?? 0) > 1) },
+  { id: 'onemorerule.eight', game: 'onemorerule', name: 'The small print', how: 'One More Rule: keep your king until eight rules apply.', marks: ['eight'] },
+  { id: 'notmymess.empty', game: 'notmymess', name: 'Not a sock left', how: 'Not My Mess: hear the bell in an empty room.', marks: ['empty'] },
+  { id: 'heavystarch.brother', game: 'heavystarch', name: 'Top potato', how: 'Heavy Starch: win the fight with your brother.', have: ({ games }) => one(!!games.heavystarch?.won) },
+  { id: 'deepfurrow.harvester', game: 'deepfurrow', name: 'Bad harvest', how: 'Deep Furrow: sink the harvester.', have: ({ games }) => one(!!games.deepfurrow?.finished) },
+  { id: 'peelout.friend', game: 'peelout', name: 'Out of the pan', how: 'Peel Out: get out of the kitchen with a real friend.', have: ({ games }) => one((games.peelout?.people ?? 0) > 1) },
+  { id: 'pivot.billion', game: 'pivot', name: 'Actual unicorn', how: 'PIVOT!: play until a startup is worth a billion.', have: ({ games }) => one(!!games.pivot?.finished) },
+  { id: 'evosim.hunter', game: 'evosim', name: 'It grew teeth', how: 'EvoSim: let a hunter evolve from something peaceful.', marks: ['hunter'] },
+  { id: 'party.five', game: 'party', name: 'Life of the party', how: 'Midnight Fever: win a party of five people or more.', have: ({ games }) => one((games.party?.beaten ?? 0) >= 5) },
+
   { id: 'find.first', name: 'Finders keepers', how: 'Find something in a box.', given: true },
   { id: 'picture.first', name: 'Full picture', how: 'Finish a picture.', given: true },
   { id: 'picture.all', name: 'Curator', how: 'Finish every picture.', given: true }

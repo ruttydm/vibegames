@@ -46,7 +46,7 @@ onBeforeUnmount(() => clearTimeout(release))
         <li v-for="match in shown" :key="match.id">
           <NuxtLink :to="publicPath(match.game)" class="box" :class="{ busy: match.people }">
             <span class="label" :data-on="look(match).on" :style="{ '--ground': look(match).ground }">
-              <img :src="look(match).thumbnail" alt="" width="320" height="180">
+              <GameLabel :game="look(match)" />
               <span class="words">
                 <b>{{ look(match).label }}</b>
                 <span class="about">{{ match.name }}, {{ match.about }}</span>
@@ -121,10 +121,8 @@ li {
   color: var(--on);
   transition: transform 0.2s;
 }
-.label img {
+.label .game-label {
   grid-column: 1 / -1;
-  width: 100%;
-  height: auto;
 }
 .words {
   min-width: 0;
@@ -246,11 +244,11 @@ li {
     grid-template-rows: 1fr;
     border-width: 4px;
   }
-  .label img {
+  .label .game-label {
     grid-column: auto;
     height: 100%;
     min-height: 74px;
-    object-fit: cover;
+    aspect-ratio: auto;
   }
   .words {
     padding: 6px 4px 6px 12px;

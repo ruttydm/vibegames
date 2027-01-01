@@ -64,7 +64,7 @@ function clear() {
     <ul v-if="found.length">
       <li v-for="game in found" :key="game.slug">
         <NuxtLink :to="gamePath(game)" class="row">
-          <span class="stamp"><img :src="game.thumbnail" alt="" width="320" height="180"></span>
+          <span class="stamp"><GameLabel :game="game" /></span>
           <div class="words">
             <h2>{{ game.title }}</h2>
             <p>{{ game.description }}</p>
@@ -144,11 +144,6 @@ li:last-child {
   border: 6px solid var(--color-paper);
   box-shadow: 0 2px 0 #151a2e40;
   transition: transform 0.2s;
-}
-.stamp img {
-  display: block;
-  width: 100%;
-  height: auto;
 }
 .words h2 {
   font-size: clamp(24px, 2.4vw, 34px);

@@ -14,7 +14,7 @@ import { squareOf } from '../../app/games/promptwars/land'
 import { accounts } from './accounts'
 import { guestName } from './names'
 import { roomCode } from './roomCode'
-import { stir } from './rooms'
+import { settle, stir } from './rooms'
 
 /**
  * Prompt Wars runs on the server, because nobody may see more than his own troops do. A war has a browser for each
@@ -400,6 +400,7 @@ export function leave(peer: Peer) {
   const screen = room.screens.get(peer)!
   places.delete(peer)
   room.screens.delete(peer)
+  if (!room.screens.size) for (const { team } of room.seats) settle(`${room.code} ${team}`)
   room.used = Date.now()
   // Who leaves before the war gives the seat back.
   const mine = room.seats[screen.team]
@@ -453,7 +454,7 @@ export async function agentCall(token: string, what: Command, args: Record<strin
   if (!allowed(token, what === 'map' ? 5 : what === 'wait' ? 0.5 : 1)) return no('Slow down: about five calls a second, and one map a second.', 429)
   const fresh = !mine.heard || Date.now() - mine.heard > 120000
   mine.heard = room.used = Date.now()
-  stir(`${room.code} ${team}`, 10 * 60000)
+  if (room.screens.size) stir(`${room.code} ${team}`, 10 * 60000)
   if (fresh) announce(room)
   drive(room)
   const helper = mine.helpers.find(h => h.token === token), model = helper ? helper.model : mine.model, named = text('model').replace(/[^\w .:()/+-]/g, '').trim().slice(0, 40)

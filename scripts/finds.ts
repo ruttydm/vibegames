@@ -11,11 +11,11 @@ const html = PICTURES.filter(({ id }) => !wanted.length || wanted.includes(id)).
   const { id, title, ground, on, finds } = picture
   const show = (have: (id: string) => boolean) => `<svg viewBox="0 0 960 600">${paint(picture, have)}</svg>`
   return `<section style="background:${ground};color:${on === 'ink' ? '#151a2e' : '#fdfaf0'}"><h2>${title}</h2><div class="two">${show(() => true)}${show(id => finds.findIndex(find => find.id === id) % 2 === 1)}</div>
-<div class="all">${finds.map((find, i) => `<figure>${findSvg(find)}<div><svg viewBox="${box}" width="48">${find.art}</svg><svg viewBox="${box}" width="48" opacity=".4">${hole(find.art)}</svg></div>${find.name}<small>${rarity(i)}, ${find.place}</small></figure>`).join('')}</div></section><!--${id}-->`
+<div class="all">${finds.map((find, i) => `<figure>${findSvg(find)}<div><svg viewBox="${box}" width="48">${find.art}</svg><svg viewBox="${box}" width="48" opacity=".4">${hole(find.cut ?? find.art)}</svg></div>${find.name}<small>${rarity(i)}, ${find.place}</small></figure>`).join('')}</div></section><!--${id}-->`
 }).join('\n')
 const out = new URL('../node_modules/.cache/finds.html', import.meta.url).pathname
 mkdirSync(new URL('.', `file://${out}`).pathname, { recursive: true })
-const places = PICTURES.filter(({ id }) => !wanted.length || wanted.includes(id)).map(({ id, finds }) => ({ id, finds: finds.map(({ id, art, at }) => ({ id, art, at })) }))
+const places = PICTURES.filter(({ id }) => !wanted.length || wanted.includes(id)).map(({ id, finds }) => ({ id, finds: finds.map(({ id, art, cut = art, at }) => ({ id, art: cut, at })) }))
 const measure = async (pictures: typeof places) => {
   const ink = async (body: string, box: string, w: number, h: number) => {
     const image = new Image(), canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), pen = canvas.getContext('2d')!
