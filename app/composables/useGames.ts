@@ -204,6 +204,32 @@ const games: Game[] = [
     company: 'Solo or online'
   },
   {
+    slug: 'digin',
+    title: 'Dig In',
+    label: 'Dig In',
+    tagline: 'You dig in. So do they.',
+    description: 'You start in an empty field with a handgun, a spade and one lamp. At night they come up, and your guns fire by themselves. By day you dig ditches, build walls, traps and turrets, and decide where the next ones will walk. Alone or with four.',
+    thumbnail: '/games/digin/thumbnail.svg',
+    categories: ['strategy', 'shooter'],
+    mode: 'coop',
+    controls: [
+      { key: 'WASD / Arrows', action: 'Walk. Your guns fire by themselves' },
+      { key: 'Mouse', action: 'Point where to shoot' },
+      { key: 'Left thumb / Right thumb', action: 'Walk / aim, or let go and you aim at the nearest' },
+      { key: 'B', action: 'Build: pick something and draw it in the light' },
+      { key: '1 – 7', action: 'Throw a bottle, dynamite, an alarm clock' },
+      { key: 'C', action: 'Pick a card' },
+      { key: 'R', action: 'Ring the bell: let the night begin' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 4,
+    ground: '#5d4a7a',
+    on: 'paper',
+    plays: ['tv', 'mouse', 'keyboard', 'touch'],
+    company: 'Solo or online'
+  },
+  {
     slug: 'overthetop',
     title: 'Over the Top',
     label: 'Over the Top',

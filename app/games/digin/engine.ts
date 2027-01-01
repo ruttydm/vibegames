@@ -1339,6 +1339,8 @@ export class Dig {
     for (let n = 0; n < 60; n++) {
       const a = this.any(TURNS), r = 13 + this.any(12), x = floor(MIDDLE + COS[a]! * r), y = floor(MIDDLE + SIN[a]! * r), i = y * W + x
       if (!inside(x, y) || this.lit[i] || this.thing[i] || this.hole[i] || this.ground[i] === SEA || this.graves.some(grave => far(grave.x - x, grave.y - y) < 4)) continue
+      // More than three, and the oldest has been carried off.
+      if (this.crates.length > 2) this.crates.shift()
       this.crates.push({ x: x + 0.5, y: y + 0.5, what })
       return
     }

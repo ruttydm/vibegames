@@ -144,7 +144,10 @@ function pull(g: Dig, c: Crew, me: number, gun: Weapon, z: { x: number; y: numbe
     g.say('shot', gun.k, x, y, x + ax * end, y + ay * end, me)
     return hit.slice(0, n).map(([, o]) => o)
   }
-  const fly = (k: string, v: number, left: number, a = 0, b = 0, at = dir) => void g.shots.push({ k, x: x + COS[at]! * 0.4, y: y + SIN[at]! * 0.4, dx: COS[at]! * v, dy: SIN[at]! * v, left, harm, by: me, gun: gun.k, a, b, hit: [] })
+  const fly = (k: string, v: number, left: number, a = 0, b = 0, at = dir) => {
+    g.say('sent', x, y, gun.k, me)
+    g.shots.push({ k, x: x + COS[at]! * 0.4, y: y + SIN[at]! * 0.4, dx: COS[at]! * v, dy: SIN[at]! * v, left, harm, by: me, gun: gun.k, a, b, hit: [] })
+  }
 
   switch (it.id) {
     case 'handgun':

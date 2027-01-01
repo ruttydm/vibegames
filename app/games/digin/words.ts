@@ -5,7 +5,7 @@ import { CONCRETE, DEAD, EARTH, GIFTS, GUNS, HABITS, HB, P, PAIRS, PARTS, RATE, 
 /** A picture for every habit, out of what the game has already */
 const SIGNS: Record<string, string> = {
   left: 'weapon:spade', mole: 'own:ditch', magpie: 'own:tooth', mule: 'own:wood', owl: 'own:moon', pyro: 'own:fire', boots: 'own:water', butter: 'own:petrol', tidy: 'own:dead', patient: 'own:spot',
-  restless: 'zed:paperboy', loud: 'built:bell', hinges: 'gate', recycler: 'own:scrap', arms: 'own:rake', grudge: 'own:jaws', last: 'own:heart', warm: 'built:kitchen', plumber: 'built:pump', static: 'turret:coil'
+  restless: 'own:pair', loud: 'built:bell', hinges: 'gate', recycler: 'own:scrap', arms: 'own:rake', grudge: 'own:jaws', last: 'own:heart', warm: 'built:kitchen', plumber: 'built:pump', static: 'turret:coil'
 }
 export const sign = (habit: number) => SIGNS[HABITS[habit]!.id]!
 

@@ -159,6 +159,8 @@ const SMALL: Record<string, (c: Ctx) => void> = {
   floor(c) { rect(c, 0, 0, 16, 14, '#a8503c'); for (let j = 0; j < 14; j += 4) for (let i = 0; i < 16; i += 6) rect(c, i + (j & 4 ? 3 : 0) - 1, j, 1, 4, '#6f3034'); for (let j = 3; j < 14; j += 4) rect(c, 0, j, 16, 1, '#6f3034'); rect(c, 0, 0, 16, 1, '#d68a68') },
   ditch(c) { rect(c, 0, 3, 18, 11, SOIL[3]!); rect(c, 0, 3, 18, 3, SOIL[1]!); rect(c, 0, 3, 18, 1, '#a8713f'); line(c, 5, -2, 11, 7, WOOD, 2); poly(c, [10, 6, 14, 5, 15, 11, 11, 12], STEEL) },
   fill(c) { rect(c, 0, 4, 18, 10, SOIL[3]!); poly(c, [2, 14, 5, 6, 9, 3, 14, 7, 17, 14], '#80573a'); poly(c, [5, 6, 9, 3, 14, 7, 9, 8], '#c99255') },
+  hold(c) { for (let i = 0; i < 4; i++) { rect(c, 2 + i * 3, i === 0 || i === 3 ? 2 : 0, 2, 8, '#f0c49a'); rect(c, 2 + i * 3, i === 0 || i === 3 ? 2 : 0, 1, 8, PAPER) } rect(c, 2, 7, 11, 6, '#f0c49a'); rect(c, 12, 5, 3, 5, '#f0c49a'); rect(c, 3, 13, 9, 2, RED) },
+  pair(c) { for (const x of [0, 8]) { rect(c, x, 1, 5, 9, '#3f78d6'); rect(c, x, 1, 1, 9, '#79aef5'); rect(c, x, 9, 7, 4, '#28509c'); rect(c, x, 12, 8, 2, INK) } },
   raze(c) { line(c, 1, 1, 13, 13, RED, 3); line(c, 13, 1, 1, 13, RED, 3) },
   card(c) { rect(c, 1, 0, 12, 15, PAPER); rect(c, 1, 0, 12, 1, '#ffffff'); rect(c, 3, 3, 8, 9, RED); rect(c, 5, 5, 4, 5, GOLD) },
   heart(c) { poly(c, [1, 4, 3, 1, 6, 1, 8, 3, 10, 1, 13, 1, 15, 4, 15, 7, 8, 14, 1, 7], RED); rect(c, 3, 3, 3, 2, '#ff8160') },

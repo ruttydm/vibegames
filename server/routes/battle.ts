@@ -4,6 +4,7 @@ import { asteroids } from '../../app/games/asteroids/room'
 import { heavystarch } from '../../app/games/heavystarch/room'
 import { liquidwar } from '../../app/games/liquidwar/room'
 import { deepfurrow } from '../../app/games/deepfurrow/room'
+import { digin } from '../../app/games/digin/room'
 import { mudcrowns } from '../../app/games/mudcrowns/room'
 import { overthetop } from '../../app/games/overthetop/room'
 import { snake } from '../../app/games/snake/room'
@@ -15,7 +16,7 @@ import { guestName, publicName } from '../utils/names'
 import { matches } from '../utils/publicGames'
 import { roomCode } from '../utils/roomCode'
 
-export const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly, heavystarch, deepfurrow } as unknown as Record<string, BattleGame>
+export const GAMES = { liquidwar, snake, waterloo, asteroids, mudcrowns, overthetop, treadlightly, heavystarch, deepfurrow, digin } as unknown as Record<string, BattleGame>
 
 // The server only deals out what every player wants. Every browser runs the same battle from them. Of a long game it runs one too.
 interface Seat { id: number; name: string; team: number; key: string; away: boolean; /** Beaten, and watching */ out?: boolean }

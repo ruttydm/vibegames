@@ -153,7 +153,7 @@ export function createDigSong() {
       const now = piece.bars[step / 16 % piece.bars.length]!
       lines = [now.bass, now.stab, now.tune ?? '', now.drums].map(line => line.split(' '))
     }
-    const [b, s, t, d] = lines.map(line => line[at] ?? '.') as [string, string, string, string]
+    const [b, s, t, d] = lines.map(line => line[at] || '.') as [string, string, string, string]
     if (b !== '.') bass.triggerAttackRelease(b, '16n', time)
     if (s !== '.') reed.triggerAttackRelease(s.split(','), playing === 'day' ? '16n' : '8n', time)
     if (t !== '.') tune.triggerAttackRelease(t, playing === 'day' ? '8n' : '4n', time)

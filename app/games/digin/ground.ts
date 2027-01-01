@@ -1,4 +1,4 @@
-import { blob, dot, hash, INK, line, PAPER, picture, put, rect, sheet, weave, type Ctx } from '../overthetop/pixels'
+import { blob, dot, hash, INK, line, PAPER, picture, put, rect, sheet, weave, woven, type Ctx } from '../overthetop/pixels'
 import type { Dig } from './engine'
 import { fallen } from './figures'
 import { CELL, ditch, type Fill } from './kit'
@@ -12,8 +12,6 @@ const LOOK: Record<number, readonly [main: string, dark: string, light: string]>
 const tile = (kind: number, seed: number) => picture(`dirt${kind}-${seed}`, [0, 0, CELL, CELL], (c) => {
   const [main, dark, light] = LOOK[kind]!, at = (n: number) => hash(seed * 7.3 + n * 3.1 + kind)
   rect(c, 0, 0, CELL, CELL, main)
-  if (at(1) < 0.34) weave(c, 0, 0, CELL, CELL, dark, 0.3 + at(1))
-  else if (at(1) > 0.8) weave(c, 0, 0, CELL, CELL, light, 0.4)
   const spots = Math.floor(at(2) * 3)
   for (let n = 0; n < spots + 1; n++) {
     const x = 1 + at(n + 4) * 11, y = 4 + at(n + 9) * 10
@@ -45,6 +43,20 @@ const tile = (kind: number, seed: number) => picture(`dirt${kind}-${seed}`, [0, 
     rect(c, 0, 0, 1, CELL, dark)
   }
 }, true)
+/** Lighter and darker patches that flow on from one cell to the next: how light each corner of the cell is, from 0 to 4 */
+const patch = (kind: number, corners: readonly number[]) => picture(`patch${kind}-${corners.join('')}`, [0, 0, CELL, CELL], (c) => {
+  const [, dark, light] = LOOK[kind]!, [a, b, d, e] = corners as [number, number, number, number]
+  for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
+    const u = (x + 0.5) / CELL, w = (y + 0.5) / CELL, v = (a * (1 - u) + b * u) * (1 - w) + (d * (1 - u) + e * u) * w - 2
+    if (woven(x, y, Math.min(0.75, Math.abs(v) * 0.55 - 0.1))) dot(c, x, y, v < 0 ? dark : light)
+  }
+}, true)
+const smooth = (x: number, y: number, size: number) => {
+  const cx = Math.floor(x / size), cy = Math.floor(y / size), u = x / size - cx, w = y / size - cy, at = (a: number, b: number) => hash((cx + a) * 12.7 + (cy + b) * 78.3 + size)
+  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - w) + (at(0, 1) * (1 - u) + at(1, 1) * u) * w
+}
+/** How light the ground is at the corner of a cell */
+const shade = (x: number, y: number) => Math.max(0, Math.min(4, Math.round((smooth(x, y, 5) * 0.65 + smooth(x, y, 2) * 0.35 - 0.5) * 9 + 2)))
 /** Which ground creeps over its neighbour's edge */
 const OVER = [5, 1, 0, 6, 3, 4]
 const pit = (fill: Fill, sides: number, seed: number) => picture(`pit${fill}${sides}-${seed}`, [0, 0, CELL, CELL + 2], c => ditch(c, seed % 2, seed >> 1, fill, !!(sides & 1), !!(sides & 2), !!(sides & 4), !!(sides & 8)), true)
@@ -97,6 +109,7 @@ export class Ground {
     const { c, game } = this, cx = i % W, cy = Math.floor(i / W), x = cx * CELL, y = cy * CELL, kind = game.ground[i]!, seed = Math.floor(hash(i * 1.7) * 16)
     const block = tile(kind, seed)
     c.drawImage(block.canvas, 1, 1, CELL, CELL, x, y, CELL, CELL)
+    if (kind !== CONCRETE) c.drawImage(patch(kind, [shade(cx, cy), shade(cx + 1, cy), shade(cx, cy + 1), shade(cx + 1, cy + 1)]).canvas, 1, 1, CELL, CELL, x, y, CELL, CELL)
     for (const [d, side] of [[-W, 0], [1, 1], [W, 2], [-1, 3]] as const) {
       const other = game.ground[i + d]
       if (other === undefined || other === kind || OVER[other]! < OVER[kind]!) continue

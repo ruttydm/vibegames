@@ -1,3 +1,4 @@
+import { MIDDLE } from './land'
 import type { Body, Dig } from './engine'
 import { inside, NOWHERE } from './flow'
 import { COS, far, floor, SIN, TURNS } from './math'
@@ -13,7 +14,7 @@ const AROUND = [1, -1, W, -W, W + 1, W - 1, 1 - W, -W - 1]
 export function rise(g: Dig) {
   if (!g.queue.length) return
   // The night swells: slow at first, most of them in the middle.
-  const t = g.since / g.dark, pace = t < 0.25 ? 0.5 : t < 0.8 ? 1.35 : 1
+  const t = g.since / g.dark, first = g.night === 1, pace = first ? 1 : t < 0.25 ? 0.5 : t < 0.8 ? 1.35 : 1
   g.owed += pace * g.queue.length / Math.max(RATE * 3, g.dark - g.since)
   if (g.since < RATE * 2 || g.tick % 9) return
   let n = Math.min(floor(g.owed), 9, MOST - g.dead.length)
@@ -26,7 +27,13 @@ export function rise(g: Dig) {
       g.queue.unshift(k)
       continue
     }
-    g.spawn(k, grave.x - 1 + g.rnd() * 3, grave.y - 0.5 + g.rnd() * 2, from)
+    let x = grave.x - 1 + g.rnd() * 3, y = grave.y - 0.5 + g.rnd() * 2
+    if (first) {
+      // The first night nobody has to wait for them: they come up at the edge of the light.
+      const d = far(x - MIDDLE, y - MIDDLE), near = 12.5 + g.rnd() * 2, ax = MIDDLE + (x - MIDDLE) * near / d, ay = MIDDLE + (y - MIDDLE) * near / d
+      if (!g.thing[g.at(ax, ay)] && !g.hole[g.at(ax, ay)]) [x, y] = [ax, ay]
+    }
+    g.spawn(k, x, y, from)
     if (k === Z.huntsman) for (let d = 0; d < 5; d++) g.spawn(Z.dog!, grave.x - 1 + g.rnd() * 3, grave.y + g.rnd() * 2, from)
   }
 }

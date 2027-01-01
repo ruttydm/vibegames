@@ -283,6 +283,7 @@ export class NightView {
         if (who >= 0 && k !== G.nails && Math.random() < 0.6) this.bits.push({ x: x1 * CELL, y: y1 * CELL, high: 9, vx: -ux * 20 + (Math.random() - 0.5) * 20, vy: -uy * 12 + 8, up: 42, pull: 210, born: now, life: 520, size: 1, ink: GOLD })
         break
       }
+      case 'sent': this.held(b, a); break
       case 'swing': {
         const all = b > 0, who = e
         this.held(who, G.spade!)
@@ -650,7 +651,7 @@ export class NightView {
     for (const s of this.shows) if (s.light && now - s.born < s.life) lights.push([s.x, s.y - 6, s.light * (1 - (now - s.born) / s.life * 0.6)])
     if (this.shade > 0.02) {
       this.dark.begin(w, h, ox, oy, NIGHT, Math.min(0.97, this.shade))
-      for (const [x, y, r] of lights) this.dark.light(x, y, r)
+      for (const [x, y, r] of lights) this.dark.light(x, y, r, 0.8)
       this.dark.draw(c)
       for (const [x, y, r] of lights) if (r > 50) glow(c, x, y, r * 0.8, [255, 150, 60], 0.07 * this.shade)
     }
