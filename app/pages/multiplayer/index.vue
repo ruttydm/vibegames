@@ -26,12 +26,12 @@ const how: Record<string, [string, string, string]> = {
 }
 
 usePageTheme('sulphur')
-useSiteMeta('Play together', 'Join a friend with a room code or open a room yourself. Multiplayer games free in your browser.')
+useSiteMeta('Play together', 'Join a friend with a room code or open a room yourself. Alone? Join a public match that starts within seconds. Free in your browser.')
 </script>
 
 <template>
   <div>
-    <NextMatch />
+    <MatchBoard />
     <div class="wrap">
       <section class="find">
         <h1>Find a match</h1>
@@ -41,7 +41,7 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
         </div>
         <div>
           <h2>No code?</h2>
-          <p>Join the public battle above. A new one opens as soon as the last one starts, and computer players fill the empty places.</p>
+          <p>Join a public match above, or press Play now. You play with whoever is here, and computer players fill the empty places.</p>
         </div>
         <div class="evening">
           <h2>More than one game?</h2>

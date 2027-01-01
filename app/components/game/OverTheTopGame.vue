@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rollCall, type RoundStart } from '~/games/battle'
+import { lonely, rollCall, type RoundStart } from '~/games/battle'
 import { COATS, portrait } from '~/games/overthetop/art'
 import { DIG, FIRE, INVENT, LEAVE, sides, STRING, TRAIN, War, WHISTLE, type News, type Order } from '~/games/overthetop/engine'
 import { GENERALS, GENERALS_MOST, type Setup } from '~/games/overthetop/room'
@@ -92,6 +92,7 @@ const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, 
     war.step()
   },
   played: () => war?.tick,
+  standing: () => ({ free: lonely(war!.players.map(({ side }) => side), war!.players.map(({ computer }) => computer)), out: false }),
   stop: toSetup,
   changed(room, joined) {
     if (joined) playSfx('ui.click')
@@ -510,7 +511,7 @@ const windIcon = (wind: number) => wind > 0 ? 'mdi:arrow-right-bold' : wind < 0 
             <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="total < 2 || room?.running" @click="start">Start the war</Button>
             <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
             <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join the public battle</Button>
+            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
           </div>
           <p v-if="room?.running" role="status">A war is on. You’re in the next one.</p>
           <p v-else-if="room && !hosting" role="status">The host picks the ground and starts.</p>
@@ -648,7 +649,7 @@ const windIcon = (wind: number) => wind > 0 ? 'mdi:arrow-right-bold' : wind < 0 
       </figure>
       <p class="fell">{{ outcome.fell[0] }} {{ tv ? 'Blue' : 'of your' }} men and {{ outcome.fell[1] }} {{ tv ? 'Red' : 'of theirs' }} did not come home.</p>
       <template v-if="open" #actions>
-        <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
+        <NextUp />
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>

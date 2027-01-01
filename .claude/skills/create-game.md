@@ -387,7 +387,7 @@ Two ways, both with an example in the repository:
 
 1. **In step** (Snake, Liquid War): the server sends a seed and everybody's orders, and every browser runs the same battle.
    Use whole numbers and a seeded random in the engine. Describe the game in `app/games/[slug]/room.ts` (`BattleGame`), add it
-   to `GAMES` in `server/routes/battle.ts` (and to `ROTATION` for public battles), and use `useBattle()` with `BattleLobby` and
+   to `GAMES` in `server/routes/battle.ts` (for public matches, see "A public game needs" in CLAUDE.md), and use `useBattle()` with `BattleLobby` and
    `BattleNotes` in the component. Rooms, rejoining and the computer taking over then work by themselves.
 2. **Reported positions** (Lunar): each browser runs its own player and tells the others where it is. See `server/routes/moonroom.ts`.
 

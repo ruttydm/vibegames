@@ -79,13 +79,23 @@ export class Street {
     if (people.length >= PLAYERS) return 'full' as const
     return this.move(name, false)
   }
+  /** In a public match a newcomer moves into the cleanest room of the computer, with everything in it. */
+  moveIn(name: string) {
+    const [room] = this.view.people.filter(({ bot }) => bot).sort((a, b) => a.total - b.total)
+    if (!room) return 'full' as const
+    Object.assign(room, { name: this.freeName(name), bot: false, online: true })
+    return room.id
+  }
+  private freeName(name: string) {
+    let free = name
+    for (let n = 2; this.view.people.some(person => person.name === free); n++) free = `${name} ${n}`
+    return free
+  }
   private move(name: string, bot: boolean) {
     const { people } = this.view
     let id = 0
     while (this.person(id)) id++
-    let free = name
-    for (let n = 2; people.some(person => person.name === free); n++) free = `${name} ${n}`
-    people.push({ id, name: free, online: true, bot, mess: 0, total: 0, extra: 0 })
+    people.push({ id, name: this.freeName(name), online: true, bot, mess: 0, total: 0, extra: 0 })
     return id
   }
   remove(id: number) {
@@ -152,11 +162,11 @@ export class Street {
     view.round = 0
     this.phase('lobby', 0, now)
   }
-  start(now: number) {
+  start(now: number, least = this.view.solo ? SOLO : LEAST) {
     const { view } = this
     if (view.phase !== 'lobby' || !view.people.length) return
     const names = ['Mrs Crumb', 'Old Bert', 'The twins']
-    while (view.people.length < (view.solo ? SOLO : LEAST)) {
+    while (view.people.length < least) {
       const id = this.move(names.shift()!, true)
       // You live in the middle of the street, not at the end.
       if (view.people.length === 2) view.people.unshift(view.people.pop()!)

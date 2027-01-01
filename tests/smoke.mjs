@@ -319,45 +319,66 @@ try {
   }
 }
 
-const first = JSON.parse(await get('/api/next'))
-assert.equal(first.people, 0)
-assert.equal(first.starts, null)
-const crowd = await Promise.all(Array.from({ length: 33 }, () => simulationPeer('/battle')))
+/** Someone alone joins whatever starts soonest. It goes ahead, and a stranger who comes later gets in too. */
+async function publicMatch() {
+  const ROUTES = { poker: '/poker', auldlangsea: '/sea', onemorerule: '/rule', notmymess: '/mess', escargo: '/snail' }
+  const { matches, games } = JSON.parse(await get('/api/matches'))
+  assert.ok(matches.length >= 3 && matches.every(({ game, people, size }) => games.includes(game) && people >= 0 && size > 1))
+  assert.ok(!JSON.stringify(matches).includes('code'))
+  const { game, name } = matches.find(({ starts }) => starts !== null), path = ROUTES[game] ?? '/battle'
+  const [ann, bo] = await Promise.all([simulationPeer(path), simulationPeer(path)])
+  const until = async (peer, good) => {
+    for (;;) {
+      const message = await peer.read()
+      assert.ok(!message.error, message.error)
+      if (good(message)) return message
+    }
+  }
+  try {
+    ann.send({ game, join: 'PUBLIC', name: 'Smoke' })
+    const { room, open = room.open } = await until(ann, ({ room, view }) => room || view)
+    assert.ok(open.starts > 0 && open.starts <= 30000 && open.name === name, JSON.stringify(open))
+    await until(ann, ({ start, view }) => start || (view && view.phase !== 'lobby'))
+    bo.send({ game, join: 'PUBLIC', name: 'Later' })
+    const late = await until(bo, ({ start, room, view }) => start || view || room?.open.starts)
+    console.log(`A public match of ${game} started on the clock, and a stranger ${late.start?.late || (late.view && late.view.phase !== 'lobby') ? 'dropped in' : 'got the next one'}.`)
+  } finally {
+    ann.close()
+    bo.close()
+  }
+}
+const alone = publicMatch()
+
+const crowd = await Promise.all(Array.from({ length: 9 }, () => simulationPeer('/battle')))
 try {
-  const [ann, bo] = crowd
-  const { game } = first, seats = { liquidwar: 32, snake: 16, waterloo: 8, mudcrowns: 8, overthetop: 6 }[game]
-  ann.send({ game, join: 'PUBLIC', name: 'Ann' })
-  const { room } = await ann.read()
-  assert.ok(room.open.starts > 0 && room.open.about === first.about && room.open.name === first.name)
-  // Nobody is the host, so nobody can change the match or start it early.
-  ann.send({ start: true })
-  ann.send({ setup: { ...room.setup, bots: 1 } })
-  bo.send({ game, join: room.code, name: 'Bo' })
-  const { room: joined } = await bo.read()
-  assert.deepEqual(joined.setup, room.setup)
-  assert.equal(joined.people.length, 2)
-  assert.equal(joined.running, false)
-  assert.equal(JSON.parse(await get('/api/next')).people, 2)
-  // A full room doesn't wait for the clock.
-  for (const peer of crowd.slice(2, seats)) peer.send({ game, join: 'PUBLIC', name: 'Extra' })
+  const [ann, bo] = crowd, game = 'waterloo', seats = 8
   const until = async (peer, key) => {
     for (;;) {
       const message = await peer.read()
       if (key in message) return message[key]
     }
   }
+  ann.send({ game, join: 'PUBLIC', name: 'Ann', fresh: true })
+  const { room } = await ann.read()
+  assert.ok(room.open.starts > 0 && room.open.name && room.open.size > 1)
+  // Nobody is the host, so nobody can change the match or start it early.
+  ann.send({ start: true })
+  ann.send({ setup: { ...room.setup, bots: 1 } })
+  bo.send({ game, join: room.code, name: 'Bo' })
+  const { room: joined } = await bo.read()
+  assert.deepEqual(joined.setup, room.setup)
+  assert.equal(joined.people.length, room.people.length + 1)
+  assert.equal(joined.running, false)
+  // A full room doesn't wait for the clock.
+  for (const peer of crowd.slice(2, seats)) peer.send({ game, join: 'PUBLIC', name: 'Extra' })
   assert.equal((await until(ann, 'start')).people, seats)
   await until(bo, 'start')
   const { key, team } = await until(crowd[2], 'start')
-  // The next battle is another game, and the server says which.
+  // With people in every place, a link to this match leads to the next one.
   const late = crowd[seats]
   late.send({ game, join: room.code, name: 'Late' })
-  const { moved } = await late.read()
-  assert.ok(moved && moved !== game)
-  late.send({ game: moved, join: 'PUBLIC', name: 'Late' })
-  const { room: following } = await late.read()
+  const following = await until(late, 'room')
   assert.notEqual(following.code, room.code)
-  assert.equal(following.people.length, 1)
   // One player saying it's over doesn't end it for the others.
   ann.send({ done: true })
   const change = async () => {
@@ -496,7 +517,7 @@ console.log('Two phones and a spectator TV synchronized in all eight battle game
   }
   const [player, spy] = await Promise.all([simulationPeer('/battle'), simulationPeer('/battle')])
   try {
-    const { game } = JSON.parse(await get('/api/next'))
+    const game = 'snake'
     player.send({ game, join: 'PUBLIC', name: 'Ann' })
     const { code } = await until(player, 'room')
     spy.send({ game, join: code, tv: true })
@@ -770,4 +791,5 @@ try {
 }
 
 await evening
+await alone
 await street

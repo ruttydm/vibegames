@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { rollCall, type RoundStart } from '~/games/battle'
+import { lonely, rollCall, type RoundStart } from '~/games/battle'
 import { ATTACK, CHARGE_AT, FIELDS, FORM, GUARD, GUNS, HALT, HORSE, LINE, RATE, sides, SQUARE, WaterlooBattle, type News, type Order, type Regiment } from '~/games/waterloo/engine'
 import { lineUp, marchTo, together as inGroup } from '~/games/waterloo/orders'
 import { GENERALS, GENERALS_MOST, type Setup } from '~/games/waterloo/room'
@@ -40,6 +40,7 @@ const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, 
     battle.step()
   },
   played: () => battle?.tick,
+  standing: () => ({ free: lonely(battle!.side, battle!.computer).filter(team => battle!.regiments.some(r => r.owner === team && !r.gone)), out: lost.value }),
   stop: toSetup,
   changed(room, joined) {
     if (joined) playSfx('ui.click')
@@ -406,7 +407,7 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
             <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="total < 2 || room?.running" @click="start">Start the battle</Button>
             <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
             <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join the public battle</Button>
+            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
           </div>
           <p v-if="room?.running" role="status">A battle is on. You’re in the next one.</p>
           <p v-else-if="room && !hosting" role="status">The host picks the field and starts.</p>
@@ -479,7 +480,7 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
     <PlayCard v-if="phase === 'over'" over :title="outcome.title">
       <p>{{ outcome.text }}</p>
       <template v-if="open" #actions>
-        <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
+        <NextUp />
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>

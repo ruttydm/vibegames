@@ -56,6 +56,7 @@ const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, 
     feud.step()
   },
   played: () => feud?.tick,
+  standing: () => ({ free: feud!.towns.filter(({ gone }) => !gone).sort((a, b) => b.heads - a.heads).map(({ team }) => team), out: lost.value }),
   stop: toSetup,
   changed(room, joined) {
     if (joined) playSfx('ui.click')
@@ -716,7 +717,7 @@ function look(x: number, y: number) {
             <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="total < 2 || room?.running" @click="start">Start the battle</Button>
             <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
             <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join the public battle</Button>
+            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
           </div>
           <p v-if="room?.running" role="status">A battle is on. You’re in the next one.</p>
           <p v-else-if="room && !hosting" role="status">The host picks the map and starts.</p>
@@ -819,7 +820,7 @@ function look(x: number, y: number) {
     <PlayCard v-if="phase === 'over'" over :title="outcome.title">
       <p>{{ outcome.text }}</p>
       <template v-if="open" #actions>
-        <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
+        <NextUp />
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>

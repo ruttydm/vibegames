@@ -1,5 +1,5 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
-import { PUBLIC } from '~/games/battle'
+import { PUBLIC } from '~/utils/matches'
 
 /** Solo play and rooms live in the URL, so the back button leaves the game. */
 export function playsFromUrl({ params, query }: Pick<RouteLocationNormalizedLoaded, 'params' | 'query'>) {

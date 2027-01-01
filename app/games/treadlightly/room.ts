@@ -17,7 +17,7 @@ export function validSetup(value: unknown): Setup | null {
   return whole(bots, 0, 1) && whole(skill, 0, 1) ? { bots, skill } : null
 }
 
-/** Two seats are too few for a public battle, so this one stays out of the rotation. */
+/** Two seats are too few for a public battle, so this one has none. */
 const open = () => ({ name: 'The sand', about: 'one against one', size: 2, setup: { bots: 1, skill: 1 } })
 
 export const treadlightly: BattleGame<Setup, number> = {

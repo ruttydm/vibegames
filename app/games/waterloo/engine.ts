@@ -136,7 +136,7 @@ export class WaterlooBattle {
   news: News[] = []
   private seed: number
   private readonly start = [0, 0]
-  private readonly computer: boolean[]
+  readonly computer: boolean[]
   /** When each computer general looks up; by chance, so neither side is always first */
   private readonly moments: number[]
   /** Closest enemy and how far, worked out once a tick */

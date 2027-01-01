@@ -52,4 +52,12 @@ class SeaTable {
 
 export default defineTable('SEA', (code, { tv }) => new SeaTable(code, tv), ({ sea }, solo) => {
   if (solo) for (let i = 0; i < 3; i++) sea.addBot()
+}, {
+  slug: 'auldlangsea',
+  begin({ sea }, { size, setup }, now) {
+    sea.view.rounds = setup as number
+    while (sea.view.captains.length < size) sea.addBot()
+    sea.start(now)
+  },
+  spot: ({ view }) => view.captains.some(({ bot }) => bot)
 })

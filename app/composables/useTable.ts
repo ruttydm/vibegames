@@ -1,5 +1,8 @@
+import { PUBLIC } from '~/utils/matches'
+
 interface TableView { code: string; serial: number; end: number; paused: number | null; phase: string }
-interface News<View, Mine> { view: View; mine?: Mine; you: number; lead: number; ticket: string; now: number }
+interface News<View, Mine> { view: View; mine?: Mine; you: number; lead: number; ticket: string; now: number; /** Only in a public match, where nobody leads */ open?: OpenTable }
+export interface OpenTable { name: string; about: string; size: number; starts: number }
 
 /** This screen's place in a room that the server runs (server/utils/table.ts): the TV or one player. */
 export function useTable<View extends TableView, Mine>(path: string, game: string, heard?: (view: View, last?: View) => void) {
@@ -11,6 +14,8 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   const you = ref(-1)
   const lead = ref(-1)
   const now = ref(Date.now())
+  const open = shallowRef<OpenTable>()
+  const starts = ref(0)
   let seat: { code: string; ticket: string } | undefined
   let offset = 0, ahead = -Infinity, retry: ReturnType<typeof setTimeout> | undefined
   let fallback: (() => void) | undefined
@@ -18,7 +23,11 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   /** This screen opened the room for others, so it tells the game night about it. */
   let made = false
 
-  const link = useGameRoom<News<View, Mine>>(path, (message) => {
+  const link = useGameRoom<News<View, Mine> | { moved: string }>(path, (message) => {
+    if ('moved' in message) {
+      link.close()
+      return void navigateTo(publicPath(message.moved), { replace: true })
+    }
     heard?.(message.view, view.value)
     offset = message.now - Date.now()
     ahead = Math.max(ahead, offset)
@@ -27,6 +36,8 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     mine.value = message.mine
     you.value = message.you
     lead.value = message.lead
+    open.value = message.open
+    starts.value = message.open ? Date.now() + message.open.starts : 0
     fallback = undefined
     if (made) evening.opened(game, message.view.code, message.you === -1)
     seat = { code: message.view.code, ticket: message.ticket }
@@ -62,7 +73,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   }
   function join(code: string) {
     made = false
-    link.open({ join: code, name: playerName.value })
+    link.open({ join: code, name: playerName.value, fresh: wantsFresh() })
   }
   /** Take the old seat again after a reload; otherwise do `other`. */
   function resume(code: string | undefined, other: () => void) {
@@ -71,7 +82,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     } catch {
       seat = undefined
     }
-    if (!seat || (code && code !== seat.code)) return other()
+    if (!seat || (code && code !== PUBLIC && code !== seat.code)) return other()
     fallback = other
     link.open({ join: seat.code, back: seat.ticket, name: playerName.value })
   }
@@ -130,7 +141,7 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   })
 
   return {
-    view, mine, you, lead, problem, now, left,
+    view, mine, you, lead, problem, now, left, open, /** Seconds until a public match starts */ wait: useCountdown(starts),
     tv: computed(() => you.value === -1),
     leading: computed(() => you.value === -1 || you.value === lead.value),
     seconds: computed(() => left.value === undefined ? undefined : Math.ceil(left.value / 1000)),
