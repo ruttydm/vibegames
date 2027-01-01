@@ -76,6 +76,9 @@ export function spend(crew: Crew, tank: Tank, level: number, speed: number, carg
   return { fuel: Math.max(0, (dry + tank.fuel) / Math.exp(speed / exhaust) - dry) }
 }
 
+/** Until this many seconds into a war a newcomer can take over from a computer. Gentle computers leave homes alone for longer than that. */
+export const LATE = 600
+
 export const COMPUTERS = ['Captain Yaw', 'Aunt Gravity', 'The Comet Brothers', 'Old Perigee', 'Miss Burn', 'Uncle Drift']
 /** Six inks that stay apart on the dark stage */
 export const INKS = ['#ffcf21', '#ff5a45', '#a5cdea', '#8ed04b', '#ff8fc0', '#c9a6ff']

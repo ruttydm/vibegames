@@ -15,7 +15,7 @@ const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view: told, mine, you, tv, leading, problem, lost, opening, code, create, join, resume, send, serverTime } = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround')
+const { view: told, mine, you, tv, leading, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround')
 
 /** What everybody hears, with my own plans in it */
 const view = computed(() => told.value && reveal(told.value, mine.value, you.value))
@@ -43,8 +43,8 @@ function enter() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value) return enter()
+  // Tonight's guests said who they are at the door, and a public match doesn't wait.
+  if (active.value || code.value === PUBLIC) return enter()
   asking.value = true
 }
 
@@ -316,6 +316,8 @@ const course = (id: number) => {
 // ---- News
 const lines = ref<{ n: number; text: string; ink: string; bad?: boolean }[]>([])
 let own = -1
+/** When this screen came into the war */
+let came = 0
 function say(text: string, color = 'var(--color-stage-text)', bad = false) {
   const n = own--
   lines.value = [...lines.value.slice(-3), { n, text, ink: color, bad }]
@@ -359,10 +361,17 @@ function report({ what, who: id, world: key, other, count = 0, kind, t: at }: Ne
   } else if (what === 'aside' && (by || tv.value)) say(`${who(id)} pushed a rock away from ${place}`, color)
   else if (what === 'missed' && by) say(key ? `Your ships at ${place} had too little fuel to leave` : count ? 'Your fleet had too little fuel for that burn' : 'Your ships found nothing there', color, true)
   else if (what === 'out') say(`${who(id)} ${by ? 'are' : 'is'} out`, color)
+  else if (what === 'joined') say(by ? `You took the computer’s place: ${myWorlds.value.length} ${myWorlds.value.length === 1 ? 'world' : 'worlds'} and ${ships.value} ${ships.value === 1 ? 'ship' : 'ships'} are yours` : `${who(id)} took the computer’s place`, color)
 }
 watch(view, (now, before) => {
   if (!now || now.phase === 'lobby') return
-  if (!before || before.phase === 'lobby' || before.serial !== now.serial) heard = now.phase === 'play' && now.clock.t < 1 ? -1 : now.news.at(-1)?.n ?? -1
+  if (!before || before.phase === 'lobby' || before.serial !== now.serial) heard = now.phase === 'play' && gameTime() < 2 ? -1 : now.news.at(-1)?.n ?? -1
+  if (!before && now.phase === 'play') {
+    came = gameTime()
+    // You missed what happened before you came, but not that you came.
+    const joined = now.news.findLast(({ what, who }) => what === 'joined' && who === you.value)
+    if (joined && came - joined.t < 5) report(joined)
+  }
   for (const news of now.news) {
     if (news.n <= heard) continue
     heard = news.n
@@ -402,11 +411,11 @@ function know(what: string) {
   }
 }
 const tip = computed(() => {
-  if (!plays.value || draft.value || aiming.value || throwing.value || t.value > 300) return ''
+  if (!plays.value || draft.value || aiming.value || throwing.value || t.value - came > 300) return ''
   const home = myWorlds.value[0]
   if (!home) return 'You have no world left. Land somewhere with a lander, and you are back.'
-  if (!knows.has('built')) return chosen.value?.world === home.key ? 'Tap a free place and build a mine. Metal is what you run out of first.' : `That’s your world: ${worldName(home.key)}. Tap it.`
-  if (!knows.has('sent')) return 'Your first lander waits in orbit. Tap a grey world that nobody guards, and send it there.'
+  if (!knows.has('built')) return chosen.value?.world === home.key ? !home.places.includes(null) ? '' : 'Tap a free place and build a mine. Metal is what you run out of first.' : `That’s your world: ${worldName(home.key)}. Tap it.`
+  if (!knows.has('sent')) return !myFleets.value.some(({ at, crew }) => at && crew.lander) || !view.value?.worlds.some(({ who, guards }) => who === null && !guards) ? '' : 'A lander of yours waits in orbit. Tap a grey world that nobody guards, and send it there.'
   if (!knows.has('took')) return 'Ships leave when the planets stand right. Hurry makes the wait shorter.'
   return ''
 })
@@ -501,6 +510,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Before the war -->
+    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="whatgoesaround" title="What Goes Around" :open="stage" :left="wait" :people="people" :you="you" :inks="INKS" rule="Everything follows its orbit, so wait until the planets stand right and send your landers. Hold every world to win: about 25 minutes." />
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="people.length" :people="people" :inks="INKS" tip="Everybody gets a planet round the same sun. This screen shows everything that flies. What you plan stays on your phone.">
       <Button size="lg" icon="mdi:orbit" :disabled="!people.length" @click="send({ start: true })">Start the war</Button>
     </TvLobby>
@@ -678,13 +688,15 @@ onBeforeUnmount(() => {
             <li v-for="row in standing" :key="row.id" :class="{ out: row.out !== undefined }"><i :style="{ background: ink(row.id) }" /><span>{{ row.id === you ? 'You' : row.name }}</span><b>{{ row.out !== undefined ? 'out' : `${row.worlds} of ${view.worlds.length}` }}</b></li>
           </ol>
           <p v-if="me?.out !== undefined" class="dim">Your last world is gone. Stay and see who gets it.</p>
+          <template v-if="stage && me?.out !== undefined"><div class="row"><NextUp /></div><RateGame /></template>
         </template>
       </aside>
 
       <PlayCard v-if="phase === 'final'" over :title="won ? winners.length > 1 ? 'You hold the system together' : 'You hold the system' : `${winners.map(({ name }) => name).join(' and ')} ${winners.length > 1 ? 'hold' : 'holds'} the system`">
-        <p>{{ won ? 'What goes around is yours.' : 'What goes around, comes around.' }} It took {{ Math.max(1, Math.round(view.clock.t / 60)) }} minutes.</p>
+        <p>{{ won ? 'What goes around is yours.' : 'What goes around, comes around.' }} It took {{ view.clock.t < 90 ? 'a minute' : `${Math.round(view.clock.t / 60)} minutes` }}.</p>
         <template #actions>
           <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
+          <NextUp v-if="stage" />
           <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
         </template>
       </PlayCard>

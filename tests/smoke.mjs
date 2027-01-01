@@ -394,7 +394,7 @@ try {
 
 /** Someone alone joins whatever starts soonest. It goes ahead, and a stranger who comes later gets in too. */
 async function publicMatch() {
-  const ROUTES = { poker: '/poker', auldlangsea: '/sea', onemorerule: '/rule', notmymess: '/mess', escargo: '/snail' }
+  const ROUTES = { poker: '/poker', auldlangsea: '/sea', onemorerule: '/rule', notmymess: '/mess', escargo: '/snail', whatgoesaround: '/orbit' }
   const { matches, games } = JSON.parse(await get('/api/matches'))
   assert.ok(matches.length >= 3 && matches.every(({ game, people, size }) => games.includes(game) && people >= 0 && size > 1))
   assert.ok(!JSON.stringify(matches).includes('code'))

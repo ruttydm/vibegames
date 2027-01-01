@@ -54,7 +54,8 @@ export function reveal(view: OrbitView, mine: OrbitMine | undefined, you: number
   return { ...view, fleets: [...fleets, ...mine.waits] }
 }
 export const poolOf = (view: OrbitView, mine: OrbitMine, you: number, key: string) => view.fleets.find(fleet => fleet.who === you && fleet.at === key && !fleet.strike && !fleet.air && !mine.fleets[fleet.id]?.next)
-export const canSwing = ({ from, to }: Draft) => from !== SWING && to.world !== SWING && to.world !== undefined
+/** A small system has no giant. */
+export const canSwing = ({ from, to }: Draft, { worlds }: OrbitView) => worlds.some(({ key }) => key === SWING) && from !== SWING && to.world !== SWING && to.world !== undefined
 
 /** Works out what a journey costs, now and later. Columns of prices are kept, because worlds run on rails. */
 export class Pilot {

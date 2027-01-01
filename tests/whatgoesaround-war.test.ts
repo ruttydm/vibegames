@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { Orrery, type Fleet } from '../app/games/whatgoesaround/engine'
-import { boostOf, HURRY, MOST, nobody, range, tankOf, type Crew } from '../app/games/whatgoesaround/rules'
+import { boostOf, HURRY, LATE, MOST, nobody, range, tankOf, type Crew } from '../app/games/whatgoesaround/rules'
 import { Pilot, reveal, type Draft } from '../app/games/whatgoesaround/plan'
 import { best, column } from '../app/games/whatgoesaround/trip'
+import { SMALL } from '../app/games/whatgoesaround/worlds'
 
 const dice = (s: number) => () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648)
 /** A war of people; nobody thinks for them. */
@@ -389,6 +390,96 @@ describe('a war', () => {
     expect(order(0, { cancel: game.mine(0)!.waits[0]!.id })).toBe(true)
     expect(purse.metal).toBeCloseTo(had[0]!, 5)
     expect(purse.fuel).toBeCloseTo(had[1]!, 5)
+  })
+})
+
+describe('a war between strangers', () => {
+  /** As the public matches start it: one person, and computers in the other places */
+  function small(seed = 5, others = 2) {
+    const game = new Orrery('ORB-TEST', false, false, dice(seed))
+    game.add('Ann')
+    game.wild = SMALL
+    Object.assign(game.view, { level: 'easy', bots: others })
+    game.start(1000)
+    let now = 1000
+    const run = (until: () => boolean) => {
+      while (!until() && game.view.phase === 'play') game.tick(now = Math.max(now + 1, Math.ceil(game.wake())))
+      return now
+    }
+    return { game, run, to: (seconds: number) => run(() => game.at >= seconds) }
+  }
+  const worth = (game: Orrery, id: number) => game.view.worlds.filter(({ who }) => who === id).length
+
+  test('a small system has five worlds', () => {
+    const { worlds } = small().game.view
+    expect(worlds.map(({ key }) => key).sort()).toEqual(['brine', 'cinder', 'mere', 'ochre', 'tarn'])
+    expect(worlds.filter(({ who }) => who !== null)).toHaveLength(3)
+  })
+
+  test('a newcomer gets a computer’s place that nobody is ahead of, with everything in it', () => {
+    let seats = 0
+    for (let seed = 1; seed < 30; seed++) {
+      const { game, to } = small(seed), now = to(60 + seed * 15), { spare } = game
+      if (!spare) continue
+      seats++
+      const { id } = spare, before = JSON.stringify([game.view.worlds, game.view.fleets, game.mine(id)])
+      expect(game.view.people.every(other => worth(game, other.id) <= worth(game, id))).toBe(true)
+      expect(game.view.worlds.find(({ home }) => home === id)!.who).toBe(id)
+      expect(game.relieve('Ann', now)).toBe(id)
+      expect(JSON.stringify([game.view.worlds, game.view.fleets, game.mine(id)])).toBe(before)
+      expect(game.person(id)).toMatchObject({ name: 'Ann 2', bot: false, online: true })
+      expect(game.has(id)).toBe(true)
+      expect(game.view.news.at(-1)).toMatchObject({ what: 'joined', who: id })
+    }
+    expect(seats).toBeGreaterThan(10)
+  })
+
+  test('from then on the computer keeps its hands off', () => {
+    const { game, to } = small(), now = to(120), id = game.relieve('Bo', now) as number, places = () => JSON.stringify(game.view.worlds.filter(({ home }) => home === id).map(({ places }) => places.map(place => place?.kind)))
+    const was = places()
+    game.purses.get(id)!.metal = 2000
+    to(200)
+    expect(places()).toBe(was)
+  })
+
+  test('nobody takes the place of a person, or one without a future', () => {
+    const { game, to } = small(5, 1), now = to(30)
+    expect(game.relieve('Bo', now)).toBe(1)
+    expect(game.spare).toBeUndefined()
+    expect(game.relieve('Cy', now)).toBe('full')
+    // Whoever leaves makes room again.
+    game.leave(1)
+    expect(game.spare?.id).toBe(1)
+    const { who } = game.view.worlds.find(({ home }) => home === 1)!
+    game.view.worlds.find(({ home }) => home === 1)!.who = 0
+    expect(who).toBe(1)
+    expect(game.spare).toBeUndefined()
+  })
+
+  test('after ten minutes it is too late to come in, and computers leave your home alone for longer than that', () => {
+    for (let seed = 1; seed < 9; seed++) {
+      const { game, run, to } = small(seed)
+      to(LATE + 2)
+      expect(game.spare).toBeUndefined()
+      // Ann never touches anything. Her home stays hers for at least five more minutes.
+      run(() => game.view.worlds.find(({ home }) => home === 0)!.who !== 0)
+      expect(game.at).toBeGreaterThan(LATE + 300)
+    }
+  })
+
+  test('somebody who comes in is not in a hurry yet', () => {
+    const { game, to } = small(), now = to(60)
+    game.command(0, false, { hurry: true }, now)
+    expect(game.view.clock.rate).toBe(HURRY)
+    game.relieve('Bo', now)
+    expect(game.view.clock.rate).toBe(1)
+  })
+
+  test('the war is over when the last person is out', () => {
+    const { game, run } = small(3)
+    run(() => false)
+    expect(game.view.phase).toBe('final')
+    expect(game.person(0)!.out).toBeDefined()
   })
 })
 

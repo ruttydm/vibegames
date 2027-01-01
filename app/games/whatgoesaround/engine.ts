@@ -1,7 +1,7 @@
 import { Captain } from './captains'
 import { CLOCK, pass, size } from './orbit'
 import {
-  AIM, BASE, BATTERY, boostOf, BOOST, BUILD, COMPUTERS, DIG, dryOf, heads, HEAVY, HURRY, KINDS, LANDING, LEVELS, MOST, nobody, PACES, PLAYERS, PUMP, range, ROCKS, SHIP, SHIPS, SHOT, SLING, spend, tankOf, TECH, THROW, TRAINING,
+  AIM, BASE, BATTERY, boostOf, BOOST, BUILD, COMPUTERS, DIG, dryOf, heads, HEAVY, HURRY, KINDS, LANDING, LATE, LEVELS, MOST, nobody, PACES, PLAYERS, PUMP, range, ROCKS, SHIP, SHIPS, SHOT, SLING, spend, tankOf, TECH, THROW, TRAINING,
   type Crew, type Kind, type Level, type Pace, type Ship, type Tank, type Tech
 } from './rules'
 import { along, aside, nextHit, strike, trip, type Arc, type End, type Place, type Trip } from './trip'
@@ -33,7 +33,7 @@ export interface Fleet {
 }
 export interface Dive { enemy: number; burn: number; meet: number; speed: number }
 export interface Rock { id: number; who: number | null; arc: Arc; hit?: { t: number; key: string } }
-export type What = 'built' | 'ships' | 'learned' | 'left' | 'arrived' | 'fight' | 'salvo' | 'lost' | 'took' | 'captured' | 'thrown' | 'rock' | 'aside' | 'missed' | 'out' | 'landing'
+export type What = 'built' | 'ships' | 'learned' | 'left' | 'arrived' | 'fight' | 'salvo' | 'lost' | 'took' | 'captured' | 'thrown' | 'rock' | 'aside' | 'missed' | 'out' | 'landing' | 'joined'
 export interface News { n: number; t: number; what: What; who: number; world?: string; other?: number; count?: number; kind?: Kind | Ship | Tech }
 export interface OrbitView {
   code: string
@@ -99,6 +99,8 @@ export class Orrery {
   private beat = 0
   private turn = 0
   private looked = new Map<number, number>()
+  /** Worlds that nobody lives on, when it isn't the usual lot: fewer of them make a shorter war. */
+  wild?: string[]
   private fought = new Map<string, number>()
 
   constructor(code: string, tv: boolean, solo: boolean, readonly random: () => number = Math.random) {
@@ -121,13 +123,32 @@ export class Orrery {
     return id
   }
   private move(name: string, bot: boolean) {
-    const { people } = this.view
     let id = 0
     while (this.person(id)) id++
-    let free = name
-    for (let n = 2; people.some(person => person.name === free); n++) free = `${name} ${n}`
-    people.push({ id, name: free, online: true, bot, side: id, hurry: false })
+    this.view.people.push({ id, name: this.called(name), online: true, bot, side: id, hurry: false })
     return id
+  }
+  private called(name: string) {
+    let free = name
+    for (let n = 2; this.view.people.some(person => person.name === free); n++) free = `${name} ${n}`
+    return free
+  }
+  /** The computer whose place is worth taking: it still has its home, and nobody has more worlds. Later on there is no fair start. */
+  get spare() {
+    const { view } = this
+    if (view.phase !== 'play' || this.at > LATE) return undefined
+    const worth = (id: number) => view.worlds.filter(({ who }) => who === id).length, most = Math.max(...view.people.map(({ id }) => worth(id)))
+    return view.people.filter(({ id, bot, out }) => bot && out === undefined && worth(id) === most && view.worlds.some(({ who, home }) => who === id && home === id)).sort((a, b) => this.ships(b.id) - this.ships(a.id))[0]
+  }
+  /** Take over from a computer: its worlds, its ships and what they were going to do. */
+  relieve(name: string, now: number) {
+    const { spare } = this
+    if (!spare) return 'full' as const
+    Object.assign(spare, { name: this.called(name), bot: false, online: true, hurry: false })
+    this.now = now
+    this.speed()
+    this.tell('joined', spare.id)
+    return spare.id
   }
   remove(id: number) {
     this.view.people = this.view.people.filter(person => person.id !== id)
@@ -337,7 +358,7 @@ export class Orrery {
       ;[homes[i], homes[j]] = [homes[j]!, homes[i]!]
     }
     const turn: Record<number, number> = {}
-    for (const key of [...HOMES[n]!, ...WILD[n]!]) {
+    for (const key of [...HOMES[n]!, ...this.wild ?? WILD[n]!]) {
       const { far, spots, guards } = BODIES[key]!, first = turn[far]
       turn[far] ??= random() * Math.PI * 2
       const angle = key === 'nib' ? turn[far]! + Math.PI / 3 : key === 'tuck' ? turn[far]! - Math.PI / 3 : first === undefined ? turn[far]! : first + Math.PI
