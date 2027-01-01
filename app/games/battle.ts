@@ -14,8 +14,8 @@ export interface RoomState<S extends BattleSetup = BattleSetup> {
   screens: number
   running: boolean
   setup: S
-  /** Only in the public battle: what it is, and the milliseconds until it starts. */
-  open?: { name: string; about: string; starts: number }
+  /** Only in a public match: what it is, its places, and the milliseconds until it starts. */
+  open?: { name: string; about: string; size: number; starts: number }
 }
 
 export interface RoundStart<S extends BattleSetup = BattleSetup> {
@@ -50,7 +50,9 @@ export type FromRoom<S extends BattleSetup = BattleSetup, O = unknown> =
   | { start: RoundStart<S> }
   | { beat: Beat<O> }
   | { missed: Missed<O> }
-  /** The public battle is another game now. */
+  /** A newcomer took this team over from the computer. */
+  | { named: [team: number, name: string] }
+  /** There is no room in public matches of this game; go to this one. */
   | { moved: string }
   | { error: string }
 
@@ -67,28 +69,29 @@ export interface BattleGame<S extends BattleSetup = BattleSetup, O = unknown> {
   every?: boolean
   validSetup: (value: unknown) => S | null
   validOrder: (value: unknown) => value is O
-  /** The public battle, a different one each turn. `size` counts everybody. */
+  /** A public match, a different one each turn. `size` counts everybody. */
   open: (turn: number) => { name: string; about: string; size: number; setup: S }
 }
 
-/** The next public battle, as the site shows it. */
+/** The next public match, as `/api/next` tells it. */
 export interface NextBattle {
   game: string
   title: string
   name: string
   about: string
   people: number
-  /** Milliseconds until it starts, or null while nobody is in */
+  /** Milliseconds until it starts */
   starts: number | null
 }
-
-/** The code that opens whichever public battle is next. */
-export const PUBLIC = 'PUBLIC'
-/** From the first player in until the battle starts. */
-export const WAIT = 30000
 
 export const whole = (value: unknown, least: number, most: number): value is number =>
   Number.isInteger(value) && (value as number) >= least && (value as number) <= most
 
 /** People first, then the computer on the seats that are left. */
 export const rollCall = (people: string[], bots: number, computers: string[]) => [...people, ...computers.slice(people.length, people.length + bots)]
+
+/** The computer's teams for a newcomer: first on the side with the fewest people, so strangers meet each other. */
+export function lonely(side: readonly number[], computer: readonly boolean[]) {
+  const people = (on: number) => side.filter((other, team) => other === on && !computer[team]).length
+  return side.map((_, team) => team).filter(team => computer[team]).sort((a, b) => people(side[a]!) - people(side[b]!) || a - b)
+}

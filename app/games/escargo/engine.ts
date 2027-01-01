@@ -6,7 +6,6 @@ export const PLAYERS = 4
 export const LENGTHS = [1, 3, 5] as const
 /** Three matches burn down, and off they go. Well, off. */
 export const LIGHTS = 4200
-const SECONDS = 45
 /** The results stay this long when others are waiting, in seconds */
 const READ = 25
 const NAMES = ['Nitro', 'Comet', 'Bullet', 'Blitz', 'Zoom', 'Rocket']
@@ -55,6 +54,8 @@ export class Cup {
   view: SnailView
   /** What a person has left of this turn. It waits while the computer drives. */
   private left = 0
+  /** For one turn */
+  seconds = 45
   /** A person is driving, not the computer */
   private manned = false
 
@@ -81,10 +82,29 @@ export class Cup {
     if (view.phase !== 'lobby') return 'late' as const
     let id = 0
     while (people.some(person => person.id === id)) id++
-    let free = name
-    for (let n = 2; people.some(person => person.name === free); n++) free = `${name} ${n}`
-    people.push({ id, name: free, online: true })
+    people.push({ id, name: this.freeName(name), online: true })
     return id
+  }
+  private freeName(name: string) {
+    const { people, racers } = this.view
+    let free = name
+    for (let n = 2; [...people, ...racers].some(person => person.name === free); n++) free = `${name} ${n}`
+    return free
+  }
+  /** A computer snail that somebody can still do something with: the best one, until the last race is nearly over */
+  get spare() {
+    const { phase, heat, gardens, race } = this.view
+    if (!race || phase === 'podium' || (heat + 1 >= gardens.length && (phase === 'line' || standings(race)[0]!.togo < 4))) return
+    return this.table.find(({ bot }) => bot)
+  }
+  /** Take over a computer snail, points and all. */
+  climbOn(name: string, now: number) {
+    const racer = this.spare
+    if (!racer) return 'full' as const
+    Object.assign(racer, { name: this.freeName(name), bot: false, online: true, ready: false })
+    this.view.people.push({ id: racer.id, name: racer.name, online: true })
+    this.nudge(racer.id, now)
+    return racer.id
   }
   remove(id: number) {
     const { view } = this, racer = this.racer(id)
@@ -168,7 +188,7 @@ export class Cup {
     return racers.slice().sort((a, b) => b.points - a.points || b.wins - a.wins || last(a.id) - last(b.id))
   }
   private turn(now: number, show = 0) {
-    this.left = this.view.solo ? 0 : SECONDS * 1000 + show
+    this.left = this.view.solo ? 0 : this.seconds * 1000 + show
     this.drive(now, show)
   }
   /** Set the clock for whoever drives now. Alone you have no clock. */

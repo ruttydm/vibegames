@@ -15,7 +15,7 @@ const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, you, tv, leading, left, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<SnailView, undefined>('/snail', 'escargo')
+const { view, you, tv, leading, left, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<SnailView, undefined>('/snail', 'escargo')
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
@@ -32,8 +32,8 @@ function enter() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value) return enter()
+  // Tonight's guests said who they are at the door, and a public match doesn't wait.
+  if (active.value || code.value === PUBLIC) return enter()
   asking.value = true
 }
 onMounted(() => {
@@ -200,6 +200,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
     </div>
 
     <!-- Before the cup -->
+    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="escargo" title="Escargo!" :open="stage" :left="wait" :people="view.people" :you="you" :inks="[...SHELLS]" rule="Be the first across the garden. Every turn you crawl a square, or put a match in somebody’s way." />
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names" :inks="[...SHELLS]" tip="Race your snail to the other side and put matches in everyone’s way. Up to four snails, and the computer steers the rest.">
       <div class="choice" role="group" aria-label="How many races">
         <button v-for="(races, i) in LENGTHS" :key="races" :aria-pressed="view.length === i" @click="send({ length: i })">{{ races === 1 ? '1 race' : `${races} races` }}</button>
@@ -271,7 +272,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
         </ol>
         <div class="row">
           <Button v-if="leading" size="lg" icon="mdi:replay" @click="send({ again: true })">Race again</Button>
-          <NightNext big />
+          <NightNext big /><NextUp v-if="stage" />
           <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
         </div>
       </div>

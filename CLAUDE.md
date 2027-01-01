@@ -13,9 +13,9 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 ## Project Structure
 
 - `app/components/ui/` - Button, Dialog
-- `app/components/brand/` - MatchBox (a game's label and drawer), MatchStick, SiteWordmark
-- `app/components/site/` - Page parts: room code form, next public battle, game index, name dialog
-- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV), NightVote, NightNext, NightPill (the game night: voting, calling for the next game, the way back)
+- `app/components/brand/` - MatchBox (a game's label and drawer), MatchDrawer (a match per place, lit for who is in), MatchStick, SiteWordmark
+- `app/components/site/` - Page parts: room code form, MatchBoard (public matches about to start), game index, name dialog
+- `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), MatchLobby and NextUp (before and after a public match), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV), NightVote, NightNext, NightPill (the game night: voting, calling for the next game, the way back)
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.)
 - `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, usePlayer, useAudio)
@@ -38,7 +38,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/pivot/` - PIVOT! (voice-controlled 2-player startup push-your-luck game for one shared screen or optional phone controllers): `engine/` holds the pure seeded rules and practice turn, `room.ts` & `server/routes/pivot.ts` the optional `PIV-XXXX` table room, `PivotPhone.vue` the phone controller, `scene/` the 3D Three.js board, `ui/` the scaled HUD and Web Audio SFX, `voice/` local Vosk speech recognition (model & AudioWorklet live in `public/games/pivot/`), `onboarding.ts` the guided first-turn tutorial, and `director.ts` the mount/dispose lifecycle wrappers (`mountPivot` and `mountPivotRoom`)
 - `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
 - `app/games/notmymess/` - Not My Mess: the TV is a street and each phone is a room under it. `air.ts` works out a whole flight when something is thrown, `engine.ts` holds the rules, `neighbours.ts` the computer neighbours; `street.ts` draws the TV, `den.ts` is the phone and its physics, `art.ts` all junk as path data (the label uses it too). The server only knows who has what; where junk lies in a room is the phone's own business. Shaft width on the TV equals screen width on the phone, so keep positions and sizes as parts of it
-- `app/games/treadlightly/` - Tread Lightly, for two: `engine.ts` holds the rules, what the Landlady hears and the computer tinker; `view.ts` draws it. It runs in step like the battles, but with two seats it stays out of `ROTATION`. Two people can also share one keyboard
+- `app/games/treadlightly/` - Tread Lightly, for two: `engine.ts` holds the rules, what the Landlady hears and the computer tinker; `view.ts` draws it. It runs in step like the battles, but with two seats it has no public matches. Two people can also share one keyboard
 - `app/games/heavystarch/` - Heavy Starch (two laptops and a TV, 1v1 and co-op on the spud kit): `plan.ts` holds the decks, stations, shells and
   how a potato moves, `engine.ts` the rules from practice to boss, `bot.ts` the computer, `script.ts` every word, `ahead.ts` draws your own potato before
   the server answers, `inside.ts` the laptop's cutaway, `outside.ts` the TV's world and its cameras, `announcer.ts` turns what happens into words and
@@ -94,16 +94,27 @@ Game components in `app/components/game/` must:
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Snake, Ant Colony, EvoSim,
   Liquid War, Lunar, Waterloo, Tread Lightly, Mud & Crowns, Over the Top, Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, Matchstick Poker, Not My Mess and Heavy Starch also open from `?join=CODE` and `?create=1`. `useStage()` hides the site header and footer during play.
-- `?join=PUBLIC` joins the next public battle. Liquid War, Snake, Mud & Crowns, Over the Top and Waterloo take turns; on the wrong game's page the server answers
-  `moved` and the browser goes to the right one. A battle starts 30 seconds after the first player, or when it is full, and
-  the next one opens at once. There is no host and no round clock: battles run until one is left. `/api/next` says what is next.
+- Public matches are for whoever comes alone: no host, no code, no voting. `server/utils/matches.ts` keeps three open in
+  different games, one starting every 20 seconds. Computer players fill the empty places, so a match goes ahead with one person; one
+  that nobody joined makes way without ever having a room. To bring people together, matches with people come first on the board,
+  the first one in never waits longer than 20 seconds, and a newcomer takes over a computer's place in a match that is on. There is
+  no round clock in a battle.
+- `?join=PUBLIC` on a game's page puts you in a public match of that game, and makes one when there is none. When there are too many
+  the server answers `moved`. `/api/matches` is what `MatchBoard`, `NextUp` and the game pages show; `/api/next` is the first one that
+  hasn't begun. They only count real people, and never hold a name, a code or anything about a private room. Keep it that way.
+- **A public game needs** a line in `PUBLIC_GAMES` (`server/utils/publicGames.ts`). It must have computer players and be fun with
+  strangers. A battle also passes `standing` to `useBattle()`, so the server knows which computer teams are still in it, and shows
+  `<NextUp />` on its result. A table game passes a `PublicTable` to `defineTable()` and shows `MatchLobby` and `NextUp` when `useTable()`
+  has `open`. Nobody leads there, so every phase needs a clock; a result in another phase than `final` needs `over`. Left out: Bright Spark, Gut Feeling, Lunar, Asteroids, EvoSim and Ant
+  Colony (no computer players), Tread Lightly and Heavy Starch (two places), PIVOT! and Midnight Fever (one shared screen).
+- Names in a public match go through `publicName()`, which filters the worst words.
 - Game night: one `PLAY-XXXX` code for the whole evening, while the games change. The TV (or the first guest, when there is none)
   opens each game's room and reports its code; `useNight()` lives outside the pages and takes every screen along. Every private
   room that opens starts a night by itself. A new multiplayer game calls `useNight().opened(slug, code, tv)` when it created a
   room and `opened(slug)` when that room is gone (`useBattle()` and `useTable()` do it), shows `ticket(code)` instead of its own
   code, has `<NightNext big />` on its result, and doesn't ask a guest's name again.
 - Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
-  never the public battle). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` while it is still
+  never a public match). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` while it is still
   on the laptop screen, and hides it once the window moves to the TV, goes full screen, or is dismissed. `app/utils/screen.ts`
   picks the TV screen and checks placement; `useBigScreen()` has the "Add a TV" button and keeps the laptop quiet while the TV's window plays the sound.
 - A TV must not give secrets away. In Mud & Crowns `sight.ts` decides what a screen may show; ask it before you draw or play
@@ -116,7 +127,7 @@ Game components in `app/components/game/` must:
 
 - Player names come from `usePlayer()` composable (session-based)
 - A new battle game needs an engine that gives the same result from the same seed and orders in every browser (no
-  `Math.random`, no maths that browsers round differently), a `BattleGame` in its `room.ts`, a line in `GAMES` and `ROTATION`
+  `Math.random`, no maths that browsers round differently), a `BattleGame` in its `room.ts`, a line in `GAMES`
   of `server/routes/battle.ts`, and `useBattle()` in its component
 
 ## Assets

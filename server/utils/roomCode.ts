@@ -8,6 +8,3 @@ export function roomCode(prefix: string, taken: { has: (code: string) => boolean
   } while (taken.has(code))
   return code
 }
-
-export const guestName = (value: unknown) =>
-  (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 20) : '') || 'Player'

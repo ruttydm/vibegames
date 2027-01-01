@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
 import { Cup, type SnailView } from '../app/games/escargo/engine'
 import { current } from '../app/games/escargo/race'
-import { guestName, roomCode } from '../server/utils/roomCode'
 import type * as Table from '../server/utils/table'
 
 // The rooms that every server-run game shares, with sockets made of two functions.
 interface News { view: SnailView; you: number; ticket: string; error?: string }
 interface Handler { message: (peer: object, message: object) => void; close: (peer: object) => void }
-const globals = { defineWebSocketHandler: (handler: Handler) => handler, guestName, roomCode }
+const globals = { defineWebSocketHandler: (handler: Handler) => handler }
 let table: typeof Table
 beforeAll(async () => {
   Object.assign(globalThis, globals)

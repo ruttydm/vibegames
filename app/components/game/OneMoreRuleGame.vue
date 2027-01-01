@@ -17,7 +17,7 @@ const { playerName, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, you, tv, leading, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<RuleView, undefined>('/rule', 'onemorerule')
+const { view, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<RuleView, undefined>('/rule', 'onemorerule')
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
@@ -36,8 +36,8 @@ function enter() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value) return enter()
+  // Tonight's guests said who they are at the door, and a public match doesn't wait.
+  if (active.value || code.value === PUBLIC) return enter()
   asking.value = true
 }
 onMounted(() => {
@@ -193,6 +193,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
     </div>
 
     <!-- Before the game -->
+    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="onemorerule" title="One More Rule" :open="stage" :left="wait" :people="view.people" :you="you" :inks="inks ?? []" rule="Take the king, and keep every rule in your head. The next person in sits across from you." />
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names" :inks="inks" tip="Two sides, up to four people each. Teammates take turns. Alone, you play the computer.">
       <div class="choice" role="group" aria-label="How fast new rules come">
         <button v-for="(pace, i) in PACES" :key="pace.name" :aria-pressed="view.pace === i" @click="send({ pace: i })">{{ pace.name }}</button>
@@ -274,7 +275,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
             <p v-if="wasBest && view.cards.length">That’s the most you’ve had so far!</p>
             <div class="row">
               <Button v-if="leading" icon="mdi:replay" @click="again">Play again</Button>
-              <NightNext big />
+              <NightNext big /><NextUp v-if="stage" />
               <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
             </div>
           </div>

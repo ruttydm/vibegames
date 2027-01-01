@@ -15,7 +15,7 @@ const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
 const { fill } = useBigScreen()
-const { view, mine, you, tv, leading, seconds, problem, lost, opening, code, create, join, resume, send, serverTime } = useTable<MessView, MessMine>('/mess', 'notmymess')
+const { view, mine, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<MessView, MessMine>('/mess', 'notmymess')
 
 const asking = ref(false)
 const name = ref('')
@@ -51,8 +51,8 @@ function fullGlass() {
 function begin() {
   if (route.query.tv === '1' && !code.value) return create({ tv: true })
   if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value) return enter()
+  // Tonight's guests said who they are at the door, and a public match doesn't wait.
+  if (active.value || code.value === PUBLIC) return enter()
   asking.value = true
 }
 
@@ -282,6 +282,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Before the game -->
+    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="notmymess" title="Not My Mess" :open="stage" :left="wait" :people="people" :you="you" :inks="[...INKS]" rule="Flick the junk out of your room. The least mess after three rounds wins." />
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="people.length" :people="people" :inks="[...INKS]" tip="Your phone is a room under this street. Sit in the order of your names, from left to right, and point your phone at the TV.">
       <Button size="lg" icon="mdi:home-group" :disabled="!people.length" @click="send({ start: true })">Start the game</Button>
     </TvLobby>
@@ -372,11 +373,11 @@ onBeforeUnmount(() => {
         <p v-if="dishes && rank(dishes) > 1">{{ dishes.id === you ? 'You do' : `${dishes.name} does` }} the dishes.</p>
         <div class="row">
           <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button>
-          <NightNext big />
+          <NightNext big /><NextUp v-if="stage" />
           <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
         </div>
       </div>
-      <div v-else-if="phase === 'final'" class="foot"><Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button><NightNext big /></div>
+      <div v-else-if="phase === 'final'" class="foot"><Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Play again</Button><NightNext big /><NextUp v-if="stage" /></div>
       <button v-if="loud && leading && view.end && !paused" class="stop" :class="{ small: alone }" aria-label="Pause" @click="send({ pause: true })"><Icon name="mdi:pause" /></button>
     </template>
 

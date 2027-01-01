@@ -325,3 +325,34 @@ test('whoever leaves is replaced, and alone there is no clock', () => {
   expect(solo.view.paused).toBeNull()
   expect(CELLS).toBe(81)
 })
+
+test('a stranger climbs on a computer snail halfway, and the cup ends by itself when nobody does anything', () => {
+  let now = 1000
+  const cup = new Cup('SLOW-TEST', false, false, seeded(11)), { view } = cup, ann = cup.add('Ann') as number
+  Object.assign(view, { bots: 3 })
+  cup.start(now)
+  const step = () => {
+    now = view.end
+    expect(cup.tick(now)).toBe(true)
+  }
+  while (view.heat < 1 || view.phase !== 'turn' || !cup.racer(current(view.race!).id)!.bot) step()
+  // The best computer snail, so Bo starts with its points.
+  const best = cup.spare!, { points } = best, bo = cup.climbOn('Ann', now) as number
+  expect(bo).toBe(best.id)
+  expect(cup.racer(bo)).toMatchObject({ name: 'Ann 2', bot: false, points })
+  expect(cup.has(bo)).toBe(true)
+  // Now it's a person's turn when that snail is up, with a whole turn on the clock.
+  while (view.phase !== 'turn' || current(view.race!).id !== bo) step()
+  expect(view.duration).toBeGreaterThanOrEqual(45000)
+  // Bo goes, and somebody else can have the same snail.
+  cup.leave(bo)
+  expect(cup.has(bo)).toBe(false)
+  expect(view.duration).toBeLessThan(5000)
+  expect([cup.climbOn('Cy', now), cup.climbOn('Di', now), cup.climbOn('Ed', now)].every(id => typeof id === 'number')).toBe(true)
+  expect(cup.climbOn('Flo', now)).toBe('full')
+  expect(cup.has(ann)).toBe(true)
+  cup.leave(ann)
+  for (let i = 0; view.phase !== 'podium' && i < 3000; i++) step()
+  expect(view.phase).toBe('podium')
+  expect(cup.spare).toBeUndefined()
+})

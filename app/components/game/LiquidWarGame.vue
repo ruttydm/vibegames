@@ -30,6 +30,7 @@ const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, 
   begin: (start, returning) => void begin(start, returning),
   play: playBeat,
   played: () => battle && battle.clock - 2,
+  standing: () => ({ free: armies.value.map(({ share }, team) => ({ share, team })).filter(({ share }) => share).sort((a, b) => b.share - a.share).map(({ team }) => team), out: lost.value }),
   stop: toSetup,
   changed(room, joined) {
     if (joined) playSfx('liquidwar.join')
@@ -351,7 +352,7 @@ function drop() {
             {{ opening ? 'Opening room…' : 'Open a room' }}
           </Button>
           <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="!maps.length || opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-          <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || opening" @click="joinPublic">Join the public battle</Button>
+          <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || opening" @click="joinPublic">Join a public match</Button>
         </div>
         <p v-if="open" class="tip">You lead the army in your colour. Tap or click a spot, or use the arrow keys.</p>
         <p v-else-if="room?.running" role="status">A round is on. You’re in the next one.</p>
@@ -427,7 +428,7 @@ function drop() {
     <PlayCard v-if="phase === 'over'" over :title="outcome.title">
       <p>{{ outcome.text }}</p>
       <template v-if="open" #actions>
-        <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
+        <NextUp />
         <Button variant="line" @click="emit('exit')">Leave</Button>
       </template>
       <template v-else #actions>

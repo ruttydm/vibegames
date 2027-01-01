@@ -51,7 +51,7 @@ useHead({
 
 <template>
   <div>
-    <NextMatch />
+    <MatchBoard />
     <section class="wrap tray" aria-label="All games">
       <div class="intro">
         <h1>Small games. Open a box and play.</h1>
