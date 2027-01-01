@@ -96,6 +96,7 @@ export function think(war: War, team: number) {
 function build(war: War, team: number) {
   const player = war.players[team]!, { side } = player, way = war.way(side), free: number[] = []
   let kind = -1, least = Infinity
+  if (war.builders(side) < 1) return
   for (let slot = war.home(side) + way; slot >= 0 && slot < war.slots; slot += way) if (war.hasPlace(side, slot) && !war.sites[slot]) free.push(slot)
   for (const [id, weight] of TOWN) {
     const own = war.sites.flatMap((site, slot) => site?.side === side && site.kind === id ? [slot] : []), going = own.some(slot => war.sites[slot]!.work)
@@ -107,7 +108,7 @@ function build(war: War, team: number) {
   // A new one while there is room, otherwise the next step.
   const low = lowest(war, side, kind), place = roomFor(war, side, kind), slot = low >= 0 && (war.sites[low]!.level < 3 || free.length < 2) ? low : place >= 0 ? place : low
   if (slot < 0) return
-  const cost = war.siteCost(slot, kind)
+  const cost = war.siteCost(side, slot, kind)
   if (player.fund >= cost && war.lead(team, [BUILD, slot, kind])) player.fund -= cost
 }
 
