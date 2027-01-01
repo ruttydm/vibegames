@@ -63,6 +63,7 @@ export class Night {
   }
   private play(slug: string, now: number) {
     const game = this.find(slug)
+    if (game?.sharedScreen && !this.view.tv) return this.vote(now)
     this.view.game = slug
     this.view.room = undefined
     // Shared-screen games play on the TV directly, with no phone room to wait for.
@@ -91,7 +92,8 @@ export class Night {
 
   /** A room that is already open becomes the first game of the night. */
   adopt(slug: unknown, room: unknown, now: number) {
-    if (!this.find(slug)) return
+    const game = this.find(slug)
+    if (!game || (game.sharedScreen && !this.view.tv)) return
     this.play(slug as string, now)
     this.opened(this.view.maker, room)
   }
@@ -99,7 +101,7 @@ export class Night {
   take(id: number, slug: unknown, room: unknown, now: number) {
     const { view } = this
     if (id !== view.maker || (view.phase === 'play' && this.here.length > 1)) return
-    if (view.phase === 'play' && view.room && this.find(slug)) view.played.push(view.game!)
+    if (view.phase === 'play' && (view.room || this.find(view.game)?.sharedScreen) && this.find(slug)) view.played.push(view.game!)
     this.adopt(slug, room, now)
   }
   /** Vote for a game; the same one again takes the vote back. */

@@ -158,7 +158,14 @@ async function playEvents(
         }
         hud.deck({
           ...s,
-          deck: events.some(x => x.type === 'reshuffle') ? before.deck.slice(0, -1) : s.deck,
+          deck: events.some(x => x.type === 'reshuffle')
+            ? (() => {
+                const copy = [...before.deck]
+                const ci = copy.lastIndexOf('crash')
+                if (ci >= 0) copy.splice(ci, 1)
+                return copy
+              })()
+            : s.deck,
           phase: e.card === 'crash' ? 'crash' : s.phase,
           crashCards: before.crashCards
         })
@@ -791,6 +798,7 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
   let activeCommands = new Set<string>()
   let shownStep = -1
   let shownMatchKey = ''
+  let lastSeenSerial = -1
   let busy = false
   let queued: PivotView | null = null
   let helpOpen = false
@@ -886,6 +894,7 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (disposed || e.repeat) return
+    unlockAudio()
     const id = KEYS[e.key]?.find(k => activeCommands.has(k))
     if (id) {
       e.preventDefault()
@@ -913,18 +922,18 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
     const s = view.state
     stopFuse()
     hud.names = [...view.names]
-    if (helpOpen) return
 
     if (view.paused !== null) {
+      helpOpen = false
       clearInput()
       hud.screen('solid', `<h1>PAUSED</h1>${bubbles(CMD.resume, CMD.newGame)}`)
       activeCommands = new Set(['resume', 'newgame'])
       voice.setGrammar({ mode: 'command', commands: [CMD.resume, CMD.newGame] })
       return
     }
-    hud.drop('screen')
 
     if (view.phase === 'over' && s.winner !== null) {
+      helpOpen = false
       const w = s.winner
       hud.sync(s)
       scene.setLit(null)
@@ -940,6 +949,13 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
       voice.setGrammar({ mode: 'command', commands: [CMD.rematch, CMD.newGame] })
       return
     }
+
+    if (helpOpen) {
+      activeCommands = new Set(['back'])
+      voice.setGrammar({ mode: 'command', commands: [CMD.back] })
+      return
+    }
+    hud.drop('screen')
 
     const me = hud.names[s.active]
     if (s.phase === 'pick' || s.phase === 'repick') {
@@ -980,6 +996,13 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
     }
 
     if (s.phase === 'dare' || s.phase === 'crash') {
+      if (s.target !== null) {
+        scene.setLit([s.target])
+        scene.focus(s.target, hud.px(190))
+        hud.stage(s)
+        hud.setNameable(s, null, s.target)
+      }
+      hud.turnOf(s.active)
       const isDare = s.phase === 'dare'
       const who = isDare ? rival(s.active) : s.active
       const cmd = isDare ? CMD.prove : CMD.pivot
@@ -991,14 +1014,15 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
       voice.setGrammar({ mode: 'command', commands: [cmd], urgent: true })
       const deadline = view.end - PIVOT_GRACE_MS
       const duration = Math.max(1, view.fuseMs)
-      let tickAt = duration
+      const initialLeft = Math.max(0, deadline - options.serverTime())
+      let tickAt = Math.min(duration, initialLeft)
       const stepFuse = () => {
         if (disposed) return
         const left = Math.max(0, deadline - options.serverTime())
         fuse(Math.min(1, left / duration))
-        if (left < tickAt) {
+        if (left > 0 && left < tickAt) {
           sound.tick()
-          tickAt -= left < 2000 ? 250 : 500
+          while (tickAt >= left && tickAt > 0) tickAt -= tickAt <= 2000 ? 250 : 500
         }
         if (left > 0) fuseRaf = requestAnimationFrame(stepFuse)
       }
@@ -1051,6 +1075,10 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
           await playEvents(scene, hud, checkAlive, once, view.last.before, s, view.last.events)
           checkAlive()
         } else {
+          hud.drop('banner')
+          hud.drop('news')
+          hud.stage(null)
+          scene.focus(null)
           scene.sync(s.tiles)
           hud.sync(s)
         }
@@ -1065,7 +1093,7 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
           scene.confetti(s.winner)
         }
       }
-      presentState(view)
+      if (!queued) presentState(view)
     } catch (e) {
       if (!(e instanceof Disposed)) console.error('PIVOT! room error:', e)
     } finally {
@@ -1080,7 +1108,8 @@ export function mountPivotRoom(host: HTMLElement, options: PivotRoomMountOptions
 
   return {
     update(view: PivotView) {
-      if (disposed) return
+      if (disposed || view.serial === lastSeenSerial) return
+      lastSeenSerial = view.serial
       if (busy) {
         queued = view
         return

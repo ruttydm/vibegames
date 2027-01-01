@@ -12,7 +12,7 @@ const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const word = computed(() => {
   if (!night.value) return problem.value || 'Opening your game night…'
   if (night.value.phase === 'next') return 'This one won. Get ready…'
-  if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : 'Opening the room…'
+  if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : game.value?.sharedScreen ? 'Playing on this TV.' : 'Opening the room…'
   return left.value ? `Counting the votes in ${left.value}` : here.value.length ? 'Vote on your phone, or pick one here.' : 'Scan the code once. You stay together for every game.'
 })
 usePageTheme('drawer')

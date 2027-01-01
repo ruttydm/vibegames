@@ -1,5 +1,5 @@
 import { createVoice } from '../app/games/pivot/voice/index'
-import { PIVOT_DARE_MS, PIVOT_GRACE_MS, PivotRoom } from '../app/games/pivot/room'
+import { PIVOT_CRASH_MS, PIVOT_DARE_MS, PIVOT_GRACE_MS, PivotRoom } from '../app/games/pivot/room'
 import { describe, expect, it, jest, mock } from 'bun:test'
 import { HOME, NEIGHBOURS } from '../app/games/pivot/engine/board'
 import { RULES, apply, canDo, chain, crashRisk, newGame, targets, type Action, type Card, type State } from '../app/games/pivot/engine/engine'
@@ -421,8 +421,12 @@ describe('PIVOT! room', () => {
 
   it('sanitizes deck order and supports rematch and returning to lobby', () => {
     const room = new PivotRoom('PIV-SAFE', true, false, () => 0.25)
-    room.add('Founder 1')
-    room.add('Founder 2')
+    const p1 = room.add('Founder 1') as number
+    const p2 = room.add('Founder 2') as number
+    // TV can rename either startup via { startup, side }
+    expect(room.command(-1, true, { startup: 'Alpha Labs', side: 0 }, 500)).toBe(true)
+    expect(room.command(-1, true, { startup: 'Beta Corp', side: 1 }, 500)).toBe(true)
+    expect(room.view.names).toEqual(['ALPHA LABS', 'BETA CORP'])
     expect(room.command(-1, true, { start: true }, 1000)).toBe(true)
     const deck = room.view.state!.deck
     // Canonically sorted so crash cards sit at the end and shuffle order is never exposed
@@ -430,8 +434,73 @@ describe('PIVOT! room', () => {
     expect(deck[0]).toBe(1)
     expect(room.command(-1, true, { rematch: true }, 2000)).toBe(true)
     expect(room.view.step).toBe(0)
+    // Mark p2 offline before returning to lobby: seat vacates and custom name resets, but person stays for ticket reconnect
+    room.online(p2, false)
     expect(room.command(-1, true, { lobby: true }, 3000)).toBe(true)
     expect(room.view.phase).toBe('lobby')
     expect(room.view.state).toBeUndefined()
+    expect(room.view.people.find(p => p.id === p2)).toMatchObject({ online: false, side: null })
+    expect(room.view.names[1]).toBe('BLUE')
+    expect(room.view.people.find(p => p.id === p1)?.side).toBe(0)
+  })
+
+  it('handles mid-game leave, spectator claiming open seat, offline start guard, and invalid payloads', () => {
+    const room = new PivotRoom('PIV-EDGE', false, false, () => 0.1)
+    const red = room.add('Alice') as number
+    const blue = room.add('Bob') as number
+    const spec = room.add('Cara') as number
+    // Offline seated founder prevents non-TV start
+    room.online(blue, false)
+    expect(room.command(red, true, { start: true }, 1000)).toBe(false)
+    room.online(blue, true)
+    // Seat switch and custom name reset when vacating in lobby
+    expect(room.command(red, true, { startup: 'Custom Co' }, 1000)).toBe(true)
+    expect(room.command(red, true, { side: null }, 1000)).toBe(true)
+    expect(room.view.names[0]).toBe('RED')
+    expect(room.command(red, true, { side: 0 }, 1000)).toBe(true)
+    // Pause outside play is rejected
+    expect(room.command(red, true, { pause: true }, 1000)).toBe(false)
+    expect(room.command(red, true, { start: true }, 1000)).toBe(true)
+
+    // Non-leader cannot pause, rematch, or return to lobby
+    expect(room.command(blue, false, { pause: true }, 1100)).toBe(false)
+    expect(room.command(blue, false, { rematch: true }, 1100)).toBe(false)
+    expect(room.command(blue, false, { lobby: true }, 1100)).toBe(false)
+
+    // Malformed actions (forged timeout, bad tiles) are rejected
+    expect(room.command(red, true, { action: { type: 'timeout' } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: -1 } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: 18 } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: 1.5 } }, 1100)).toBe(false)
+    expect(room.command(red, true, { action: { type: 'pick', tile: Number.NaN } }, 1100)).toBe(false)
+
+    // Mid-game leave frees the seat so a spectator can step in
+    room.leave(blue)
+    expect(room.view.people.find(p => p.id === blue)).toBeUndefined()
+    expect(room.command(spec, false, { side: 1 }, 1200)).toBe(true)
+    expect(room.view.people.find(p => p.id === spec)?.side).toBe(1)
+  })
+
+  it('computes crash fuseAt delay and handles pivot -> repick and timeout -> bust', () => {
+    const room = new PivotRoom('PIV-CRASH', true, false, () => 0.1)
+    expect(room.command(-1, true, { start: true }, 1000)).toBe(true)
+    const open = targets(room.view.state!)
+    expect(room.command(-1, true, { action: { type: 'pick', tile: open[0]! } }, 1100)).toBe(true)
+    // Push until a crash card appears
+    let t = 1200
+    while (room.view.state!.phase === 'push') {
+      expect(room.command(-1, true, { action: { type: 'push' } }, t)).toBe(true)
+      t += 100
+    }
+    expect(room.view.state!.phase).toBe('crash')
+    expect(room.view.fuseMs).toBe(PIVOT_CRASH_MS)
+    expect(room.view.fuseAt).toBeGreaterThan(t - 100)
+    expect(room.view.end).toBe(room.view.fuseAt + PIVOT_CRASH_MS + PIVOT_GRACE_MS)
+    // Pivoting enters repick, then picking another tile lands and advances turn
+    expect(room.command(-1, true, { action: { type: 'pivot' } }, room.view.fuseAt + 100)).toBe(true)
+    expect(room.view.state!.phase).toBe('repick')
+    const alt = targets(room.view.state!)[0]!
+    expect(room.command(-1, true, { action: { type: 'pick', tile: alt } }, room.view.fuseAt + 200)).toBe(true)
+    expect(room.view.state!.phase).toBe('pick')
   })
 })

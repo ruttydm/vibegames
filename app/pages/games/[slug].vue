@@ -106,7 +106,7 @@ useHead({
     <LazyNotMyMessGame v-else-if="slug === 'notmymess'" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" @exit="leave" />
     <LazyOverTheTopGame v-else-if="slug === 'overthetop'" @exit="leave" />
-    <LazyPivotGame v-else-if="slug === 'pivot'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
+    <LazyPivotGame v-else-if="slug === 'pivot'" :key="route.query.create || route.query.join ? 'room' : 'local'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyTreadLightlyGame v-else-if="slug === 'treadlightly'" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" @exit="leave" />
   </PlayStage>
@@ -136,7 +136,7 @@ useHead({
       <div class="wrap cols">
         <div>
           <h2>How to play</h2>
-          <p v-if="online" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone, and stays in for the next game.</p>
+          <p v-if="online && slug !== 'pivot'" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone, and stays in for the next game.</p>
           <p v-if="tvs.includes(slug)" class="touch">Rather play on your laptop? Open a room and choose Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
           <dl>
             <div v-for="control in game.controls" :key="control.key">

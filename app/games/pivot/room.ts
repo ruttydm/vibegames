@@ -106,9 +106,15 @@ export class PivotRoom {
 
   private syncDefaultNames() {
     for (const side of [0, 1] as const) {
-      if (this.customName[side]) continue
       const holder = this.seated(side)
-      this.view.names[side] = holder ? (tidyName(holder.name) || DEFAULT_NAMES[side]) : DEFAULT_NAMES[side]
+      if (!holder) {
+        this.customName[side] = false
+        this.view.names[side] = DEFAULT_NAMES[side]
+        continue
+      }
+      if (!this.customName[side]) {
+        this.view.names[side] = tidyName(holder.name) || DEFAULT_NAMES[side]
+      }
     }
   }
 
@@ -140,8 +146,9 @@ export class PivotRoom {
   }
 
   leave(id: number) {
-    if (this.view.phase === 'lobby') this.remove(id)
-    else this.online(id, false)
+    // `leave` means the player intentionally left for good (table.ts also discards their ticket),
+    // so vacate their seat immediately for a rejoining player or spectator.
+    this.remove(id)
   }
 
   pause(now: number, on: boolean) {
@@ -199,7 +206,8 @@ export class PivotRoom {
     } else if (next.phase === 'crash') {
       const risk = crashRisk(before)
       const suspense = before.phase === 'dare' ? 1900 : risk >= 0.18 ? Math.round(400 + risk * 2200) : 120
-      const delay = this.view.tv ? suspense + 170 + 900 : 400
+      const dareBanner = before.phase === 'dare' ? 1500 : 0
+      const delay = this.view.tv ? dareBanner + suspense + 170 + 900 : 400
       fuseMs = PIVOT_CRASH_MS
       fuseAt = now + delay
       end = fuseAt + PIVOT_CRASH_MS + PIVOT_GRACE_MS
@@ -230,14 +238,6 @@ export class PivotRoom {
     const actor = this.person(id)
 
     if (view.phase === 'lobby') {
-      if (data.side === 0 || data.side === 1 || data.side === null) {
-        if (!actor) return false
-        if (data.side !== null && this.seated(data.side) && this.seated(data.side) !== actor) return false
-        actor.side = data.side
-        this.syncDefaultNames()
-        view.serial++
-        return true
-      }
       if (typeof data.startup === 'string') {
         const side = (data.side === 0 || data.side === 1) ? data.side : actor?.side
         if (side !== 0 && side !== 1) return false
@@ -246,6 +246,14 @@ export class PivotRoom {
         if (!cleaned) return false
         view.names[side] = cleaned
         this.customName[side] = true
+        view.serial++
+        return true
+      }
+      if (data.side === 0 || data.side === 1 || data.side === null) {
+        if (!actor) return false
+        if (data.side !== null && this.seated(data.side) && this.seated(data.side) !== actor) return false
+        actor.side = data.side
+        this.syncDefaultNames()
         view.serial++
         return true
       }
@@ -261,13 +269,21 @@ export class PivotRoom {
       }
       if (data.start === true) {
         if (!leads) return false
-        // A TV can always start (voice/couch play works with 0, 1, or 2 phones). Without a TV, two founders are needed.
-        if (!view.tv && (!this.seated(0) || !this.seated(1))) return false
+        // A TV can always start (voice/couch play works with 0, 1, or 2 phones). Without a TV, two online founders are needed.
+        if (!view.tv && (!this.seated(0)?.online || !this.seated(1)?.online)) return false
         const first: PlayerId = this.random() < 0.5 ? 0 : 1
         this.startMatch(first)
         return true
       }
       return false
+    }
+
+    // Allow a spectator to claim an open seat mid-game (e.g. if a founder left)
+    if (view.phase === 'play' && (data.side === 0 || data.side === 1)) {
+      if (!actor || actor.side !== null || this.seated(data.side)) return false
+      actor.side = data.side
+      view.serial++
+      return true
     }
 
     if (typeof data.pause === 'boolean') {
@@ -288,7 +304,8 @@ export class PivotRoom {
     if (data.lobby === true) {
       if (!leads) return false
       this.state = null
-      view.people = view.people.filter(({ online }) => online)
+      // Keep offline ticketed guests in `people` so they can reconnect cleanly, but vacate their seats.
+      for (const person of view.people) if (!person.online) person.side = null
       this.syncDefaultNames()
       Object.assign(view, {
         phase: 'lobby' as const,

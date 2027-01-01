@@ -18,11 +18,13 @@ const emit = defineEmits<{
   pause: [on: boolean]
   rematch: []
   lobby: []
+  side: [side: PlayerId]
 }>()
 
 const state = computed(() => props.view.state!)
 const me = computed(() => props.view.people.find(p => p.id === props.you))
 const mySide = computed<PlayerId | null>(() => me.value?.side ?? null)
+const openSides = computed<PlayerId[]>(() => ([0, 1] as const).filter(s => !props.view.people.some(p => p.side === s)))
 const paused = computed(() => props.view.paused !== null)
 const active = computed(() => state.value.active)
 const isMyTurn = computed(() => mySide.value !== null && mySide.value === active.value)
@@ -66,29 +68,54 @@ const headline = computed(() => {
   return `${names[active.value]} goes first.`
 })
 
-// Live fuse bar for dare/crash
+// Live fuse bar for dare/crash — respects view.fuseAt so TV card-flip suspense isn't spoiled early.
 const fuseRatio = ref(1)
 const fuseSeconds = ref(0)
+const fuseReady = ref(true)
 let raf = 0
 function tickFuse() {
-  const { end, fuseMs, paused: p } = props.view
+  const { end, fuseAt, fuseMs, paused: p } = props.view
   if (!end || !fuseMs) {
     fuseRatio.value = 0
     fuseSeconds.value = 0
+    fuseReady.value = true
     return
   }
-  const left = p !== null
+  const now = props.serverTime()
+  const waitingForReveal = p === null && fuseAt > now
+  fuseReady.value = !waitingForReveal
+  const rawLeft = p !== null
     ? Math.max(0, p - PIVOT_GRACE_MS)
-    : Math.max(0, (end - PIVOT_GRACE_MS) - props.serverTime())
+    : Math.max(0, (end - PIVOT_GRACE_MS) - now)
+  const left = Math.min(fuseMs, rawLeft)
   fuseRatio.value = Math.min(1, left / fuseMs)
   fuseSeconds.value = Math.ceil(left / 1000)
-  if (p === null && left > 0) raf = requestAnimationFrame(tickFuse)
+  if (p === null && rawLeft > 0) raf = requestAnimationFrame(tickFuse)
 }
-watch(() => [props.view.serial, props.view.end, props.view.paused], () => {
+watch(() => [props.view.serial, props.view.end, props.view.fuseAt, props.view.paused], () => {
   cancelAnimationFrame(raf)
   tickFuse()
 }, { immediate: true })
-onBeforeUnmount(() => cancelAnimationFrame(raf))
+
+function onKeyDown(event: KeyboardEvent) {
+  if (paused.value || props.view.phase !== 'play') return
+  if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+  const key = event.key.toLowerCase()
+  if (key === 'p' && fuseReady.value) {
+    if (isMyDare.value) {
+      event.preventDefault()
+      sendAction({ type: 'prove' })
+    } else if (isMyCrash.value) {
+      event.preventDefault()
+      sendAction({ type: 'pivot' })
+    }
+  }
+}
+onMounted(() => window.addEventListener('keydown', onKeyDown))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf)
+  window.removeEventListener('keydown', onKeyDown)
+})
 
 function ownerClass(owner: PlayerId | null) {
   return owner === null ? 'empty' : owner === 0 ? 'red' : 'blue'
@@ -99,176 +126,197 @@ function sendAction(action: Action) {
 </script>
 
 <template>
-  <div class="phone" data-on="paper">
-    <header class="race">
-      <div v-for="side in ([0, 1] as const)" :key="side" class="startup" :class="[side === 0 ? 'red' : 'blue', { up: state.active === side && view.phase === 'play', mine: mySide === side }]">
-        <div class="row-top">
-          <strong>{{ view.names[side] }}<em v-if="mySide === side"> (you)</em></strong>
-          <b>{{ money(score(state, side)) }}</b>
+  <div class="phone-wrap" data-on="paper">
+    <div class="phone">
+      <header class="race">
+        <div v-for="side in ([0, 1] as const)" :key="side" class="startup" :class="[side === 0 ? 'red' : 'blue', { up: state.active === side && view.phase === 'play', mine: mySide === side }]">
+          <div class="row-top">
+            <strong>{{ view.names[side] }}<em v-if="mySide === side"> (you)</em></strong>
+            <b>{{ money(score(state, side)) }}</b>
+          </div>
+          <div class="bar"><i :style="{ width: `${Math.min(100, (score(state, side) / RULES.goal) * 100)}%` }" /></div>
+          <div class="tokens">
+            <span>{{ state.players[side].pivots }} PIVOT</span>
+            <span>{{ state.players[side].proves }} PROVE IT</span>
+          </div>
         </div>
-        <div class="bar"><i :style="{ width: `${Math.min(100, (score(state, side) / RULES.goal) * 100)}%` }" /></div>
-        <div class="tokens">
-          <span>{{ state.players[side].pivots }} PIVOT</span>
-          <span>{{ state.players[side].proves }} PROVE IT</span>
+      </header>
+
+      <div class="status-strip">
+        <p class="newsline">{{ mySide === null ? `Watching · ${headline}` : headline }}</p>
+        <Button v-if="leading && view.phase === 'play'" variant="line" icon="mdi:pause" @click="emit('pause', true)">Pause</Button>
+      </div>
+
+      <div v-if="mySide === null && view.phase === 'play' && openSides.length" class="claim-strip">
+        <span>An open founder seat is available:</span>
+        <Button v-for="side in openSides" :key="side" variant="line" @click="emit('side', side)">
+          Play as {{ view.names[side] }}
+        </Button>
+      </div>
+
+      <!-- Game over -->
+      <section v-if="view.phase === 'over' && state.winner !== null" class="panel over" :class="state.winner === 0 ? 'red' : 'blue'">
+        <p class="eyebrow">Unicorn status: confirmed</p>
+        <h2>{{ view.names[state.winner] }} wins</h2>
+        <p>{{ state.players[state.winner].deals.length }} {{ state.players[state.winner].deals.length === 1 ? 'deal' : 'deals' }} closed in {{ state.turn }} turns.</p>
+        <div class="actions">
+          <Button v-if="leading" size="lg" icon="mdi:replay" @click="emit('rematch')">Rematch</Button>
+          <Button v-if="leading" variant="line" icon="mdi:account-group" @click="emit('lobby')">Lobby</Button>
+          <NightNext big />
         </div>
-      </div>
-    </header>
+      </section>
 
-    <p v-if="mySide === null" class="spectator">Watching live · {{ headline }}</p>
-    <p v-else class="newsline">{{ headline }}</p>
+      <!-- Urgent dare / crash -->
+      <section v-else-if="state.phase === 'dare' || state.phase === 'crash'" class="panel urgent" :class="{ crash: state.phase === 'crash' && fuseReady, dare: state.phase === 'dare' }">
+        <template v-if="state.phase === 'crash' && !fuseReady">
+          <h2>Flipping card…</h2>
+          <p>Watch the TV to see what flips.</p>
+        </template>
+        <template v-else>
+          <div class="fuse"><i :style="{ transform: `scaleX(${fuseRatio})` }" /></div>
+          <template v-if="isMyDare">
+            <h2>{{ view.names[active] }} is shipping {{ state.pot }} users</h2>
+            <p>Force one more card? Safe gives them +{{ RULES.proveBonus }}. Crash steals the pot.</p>
+            <button type="button" class="big-btn" @click="sendAction({ type: 'prove' })">
+              PROVE IT! <span>{{ fuseSeconds }}s</span>
+            </button>
+          </template>
+          <template v-else-if="isMyCrash">
+            <h2>CRASH! Save your {{ state.pot }} users</h2>
+            <p>Spend a PIVOT token to move your pot to a different market.</p>
+            <button type="button" class="big-btn" @click="sendAction({ type: 'pivot' })">
+              PIVOT! <span>{{ fuseSeconds }}s</span>
+            </button>
+          </template>
+          <template v-else>
+            <h2>{{ state.phase === 'dare' ? `Waiting for ${view.names[rival(active)]}…` : `${view.names[active]} hit a CRASH!` }}</h2>
+            <p>{{ state.phase === 'dare' ? `Shipping ${state.pot} users unless they call PROVE IT (${fuseSeconds}s).` : `Waiting to see if they shout PIVOT (${fuseSeconds}s).` }}</p>
+          </template>
+        </template>
+      </section>
 
-    <!-- Game over -->
-    <section v-if="view.phase === 'over' && state.winner !== null" class="panel over" :class="state.winner === 0 ? 'red' : 'blue'">
-      <p class="eyebrow">Unicorn status: confirmed</p>
-      <h2>{{ view.names[state.winner] }} wins</h2>
-      <p>{{ state.players[state.winner].deals.length }} {{ state.players[state.winner].deals.length === 1 ? 'deal' : 'deals' }} closed in {{ state.turn }} turns.</p>
-      <div class="actions">
-        <Button v-if="leading" size="lg" icon="mdi:replay" @click="emit('rematch')">Rematch</Button>
-        <Button v-if="leading" variant="line" icon="mdi:account-group" @click="emit('lobby')">Lobby</Button>
-        <NightNext big />
-      </div>
-    </section>
+      <!-- Your turn: Pick or Repick -->
+      <section v-else-if="isMyTurn && (state.phase === 'pick' || state.phase === 'repick')" class="panel">
+        <h2>{{ state.phase === 'repick' ? `PIVOT! Move your ${state.pot} users` : state.watch === rival(active) ? 'Last chance! Pick a market' : 'Pick a market' }}</h2>
+        <div class="markets">
+          <button
+            v-for="idx in legalTargets"
+            :key="state.tiles[idx]!.market"
+            type="button"
+            class="market-btn"
+            :class="ownerClass(state.tiles[idx]!.owner)"
+            @click="sendAction({ type: 'pick', tile: idx })"
+          >
+            <strong>{{ marketName(state.tiles[idx]!.market) }}</strong>
+            <span>
+              <i class="dot" />
+              <template v-if="state.tiles[idx]!.owner === null">Empty</template>
+              <template v-else-if="state.tiles[idx]!.owner === mySide">Yours · {{ state.tiles[idx]!.users }}</template>
+              <template v-else>Rival · {{ state.tiles[idx]!.users }}</template>
+            </span>
+            <em v-if="state.tiles[idx]!.perk" class="perk">+1 {{ state.tiles[idx]!.perk === 'pivot' ? 'PIVOT' : 'PROVE IT' }}</em>
+          </button>
+        </div>
+      </section>
 
-    <!-- Urgent dare / crash -->
-    <section v-else-if="state.phase === 'dare' || state.phase === 'crash'" class="panel urgent" :class="state.phase">
-      <div class="fuse"><i :style="{ transform: `scaleX(${fuseRatio})` }" /></div>
-      <template v-if="isMyDare">
-        <h2>{{ view.names[active] }} is shipping {{ state.pot }} users</h2>
-        <p>Force one more card? Safe gives them +{{ RULES.proveBonus }}. Crash steals the pot.</p>
-        <button type="button" class="big-btn" @click="sendAction({ type: 'prove' })">
-          PROVE IT! <span>{{ fuseSeconds }}s</span>
-        </button>
-      </template>
-      <template v-else-if="isMyCrash">
-        <h2>CRASH! Save your {{ state.pot }} users</h2>
-        <p>Spend a PIVOT token to move your pot to a different market.</p>
-        <button type="button" class="big-btn" @click="sendAction({ type: 'pivot' })">
-          PIVOT! <span>{{ fuseSeconds }}s</span>
-        </button>
-      </template>
-      <template v-else>
-        <h2>{{ state.phase === 'dare' ? `Waiting for ${view.names[rival(active)]}…` : `${view.names[active]} hit a CRASH!` }}</h2>
-        <p>{{ state.phase === 'dare' ? `Shipping ${state.pot} users unless they call PROVE IT (${fuseSeconds}s).` : `Waiting to see if they shout PIVOT (${fuseSeconds}s).` }}</p>
-      </template>
-    </section>
+      <!-- Your turn: Push or Ship -->
+      <section v-else-if="isMyTurn && state.phase === 'push'" class="panel push-panel">
+        <div class="push-head">
+          <div>
+            <p class="eyebrow">Target market</p>
+            <h2>{{ targetTile ? marketName(targetTile.market) : '' }}</h2>
+            <p>{{ shipPreview }}</p>
+          </div>
+          <div class="stat-box">
+            <span>Pot</span>
+            <b>{{ state.pot }}</b>
+            <small :class="{ hot: risk >= 35, warm: risk >= 18 }">{{ risk }}% crash</small>
+          </div>
+        </div>
 
-    <!-- Your turn: Pick or Repick -->
-    <section v-else-if="isMyTurn && (state.phase === 'pick' || state.phase === 'repick')" class="panel">
-      <h2>{{ state.phase === 'repick' ? `PIVOT! Move your ${state.pot} users` : state.watch === rival(active) ? 'Last chance! Pick a market' : 'Pick a market' }}</h2>
-      <div class="markets">
-        <button
-          v-for="idx in legalTargets"
-          :key="state.tiles[idx]!.market"
-          type="button"
-          class="market-btn"
-          :class="ownerClass(state.tiles[idx]!.owner)"
-          @click="sendAction({ type: 'pick', tile: idx })"
-        >
-          <strong>{{ marketName(state.tiles[idx]!.market) }}</strong>
-          <span>
-            <i class="dot" />
-            <template v-if="state.tiles[idx]!.owner === null">Empty</template>
-            <template v-else-if="state.tiles[idx]!.owner === mySide">Yours · {{ state.tiles[idx]!.users }}</template>
-            <template v-else>Rival · {{ state.tiles[idx]!.users }}</template>
+        <div v-if="state.drawn.length" class="cards">
+          <span v-for="(c, i) in state.drawn" :key="i" class="card" :class="String(c)">
+            {{ c === 'viral' ? '×2' : c === 'crash' ? '!' : c }}
           </span>
-          <em v-if="state.tiles[idx]!.perk" class="perk">+1 {{ state.tiles[idx]!.perk === 'pivot' ? 'PIVOT' : 'PROVE IT' }}</em>
-        </button>
-      </div>
-    </section>
-
-    <!-- Your turn: Push or Ship -->
-    <section v-else-if="isMyTurn && state.phase === 'push'" class="panel push-panel">
-      <div class="push-head">
-        <div>
-          <p class="eyebrow">Target market</p>
-          <h2>{{ targetTile ? marketName(targetTile.market) : '' }}</h2>
-          <p>{{ shipPreview }}</p>
         </div>
-        <div class="stat-box">
-          <span>POT</span>
-          <b>{{ state.pot }}</b>
-          <small :class="{ hot: risk >= 35, warm: risk >= 18 }">{{ risk }}% crash</small>
+
+        <div class="push-actions">
+          <button type="button" class="big-btn" @click="sendAction({ type: 'push' })">
+            PUSH
+          </button>
+          <button
+            v-if="state.drawn.length > 0"
+            type="button"
+            class="big-btn ship"
+            @click="sendAction({ type: 'ship' })"
+          >
+            SHIP IT ({{ state.pot }})
+          </button>
+          <button
+            v-else
+            type="button"
+            class="big-btn undo"
+            @click="sendAction({ type: 'undo' })"
+          >
+            UNDO
+          </button>
         </div>
-      </div>
+      </section>
 
-      <div v-if="state.drawn.length" class="cards">
-        <span v-for="(c, i) in state.drawn" :key="i" class="card" :class="String(c)">
-          {{ c === 'viral' ? '×2' : c === 'crash' ? '!' : c }}
-        </span>
-      </div>
+      <!-- Waiting on rival or spectating -->
+      <section v-else class="panel waiting">
+        <h2>{{ view.names[active] }}’s turn</h2>
+        <p v-if="state.phase === 'push' && targetTile">
+          Pushing on <strong>{{ marketName(targetTile.market) }}</strong> · Pot: <b>{{ state.pot }}</b> · Crash risk: <b>{{ risk }}%</b>
+        </p>
+        <p v-else>Choosing a market…</p>
+        <div v-if="state.drawn.length" class="cards">
+          <span v-for="(c, i) in state.drawn" :key="i" class="card" :class="String(c)">
+            {{ c === 'viral' ? '×2' : c === 'crash' ? '!' : c }}
+          </span>
+        </div>
+      </section>
 
-      <div class="push-actions">
-        <button type="button" class="big-btn" @click="sendAction({ type: 'push' })">
-          PUSH
-        </button>
-        <button
-          v-if="state.drawn.length > 0"
-          type="button"
-          class="big-btn ship"
-          @click="sendAction({ type: 'ship' })"
-        >
-          SHIP IT ({{ state.pot }})
-        </button>
-        <button
-          v-else
-          type="button"
-          class="big-btn undo"
-          @click="sendAction({ type: 'undo' })"
-        >
-          UNDO
-        </button>
-      </div>
-    </section>
-
-    <!-- Waiting on rival or spectating -->
-    <section v-else class="panel waiting">
-      <h2>{{ view.names[active] }}’s turn</h2>
-      <p v-if="state.phase === 'push' && targetTile">
-        Pushing on <strong>{{ marketName(targetTile.market) }}</strong> · Pot: <b>{{ state.pot }}</b> · Crash risk: <b>{{ risk }}%</b>
-      </p>
-      <p v-else>Choosing a market…</p>
-      <div v-if="state.drawn.length" class="cards">
-        <span v-for="(c, i) in state.drawn" :key="i" class="card" :class="String(c)">
-          {{ c === 'viral' ? '×2' : c === 'crash' ? '!' : c }}
-        </span>
-      </div>
-    </section>
-
-    <!-- Deals & compact board summary (essential when playing without a TV, handy on phones too) -->
-    <section class="meta">
-      <div class="deals">
-        <h3>Open deals</h3>
-        <div class="deal-list">
-          <div v-for="(deal, i) in state.deals" :key="i" class="deal">
-            <template v-if="deal">
-              <div class="deal-top">
-                <strong>{{ mashup(deal.a, deal.b) }}</strong>
-                <b>{{ money(deal.points) }}</b>
-              </div>
-              <div class="deal-ends">
-                <span :class="ownerClass(state.tiles[tileOf(state, deal.a)]!.owner)">{{ marketName(deal.a) }}</span>
-                <span>↔</span>
-                <span :class="ownerClass(state.tiles[tileOf(state, deal.b)]!.owner)">{{ marketName(deal.b) }}</span>
+      <!-- Deals & compact board summary -->
+      <section class="meta">
+        <div class="deals">
+          <h3>Open deals</h3>
+          <div class="deal-list">
+            <template v-for="(deal, i) in state.deals" :key="i">
+              <div v-if="deal" class="deal">
+                <div class="deal-top">
+                  <strong>{{ mashup(deal.a, deal.b) }}</strong>
+                  <b>{{ money(deal.points) }}</b>
+                </div>
+                <div class="deal-ends">
+                  <span :class="ownerClass(state.tiles[tileOf(state, deal.a)]!.owner)">{{ marketName(deal.a) }}</span>
+                  <span>↔</span>
+                  <span :class="ownerClass(state.tiles[tileOf(state, deal.b)]!.owner)">{{ marketName(deal.b) }}</span>
+                </div>
               </div>
             </template>
           </div>
         </div>
-      </div>
 
-      <div v-if="!view.tv" class="board-summary">
-        <h3>Markets</h3>
-        <div class="chips">
-          <span v-for="t in state.tiles" :key="t.market" class="chip" :class="ownerClass(t.owner)">
-            {{ marketName(t.market) }}<b v-if="t.users"> {{ t.users }}</b>
-          </span>
+        <div v-if="!view.tv" class="board-summary">
+          <h3>Markets</h3>
+          <div class="chips">
+            <span v-for="t in state.tiles" :key="t.market" class="chip" :class="ownerClass(t.owner)">
+              {{ marketName(t.market) }}<b v-if="t.users"> {{ t.users }}</b>
+            </span>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <div v-if="paused" class="pause-veil">
       <div class="pause-card">
         <h2>Paused</h2>
-        <Button v-if="leading" size="lg" icon="mdi:play" @click="emit('pause', false)">Resume</Button>
+        <div v-if="leading" class="pause-actions">
+          <Button size="lg" icon="mdi:play" @click="emit('pause', false)">Resume</Button>
+          <Button variant="line" icon="mdi:replay" @click="emit('rematch')">Restart</Button>
+          <Button variant="line" icon="mdi:account-group" @click="emit('lobby')">Lobby</Button>
+        </div>
         <p v-else>Waiting for the host to resume…</p>
       </div>
     </div>
@@ -276,12 +324,15 @@ function sendAction(action: Action) {
 </template>
 
 <style scoped>
-.phone {
+.phone-wrap {
   position: relative;
   height: 100%;
-  overflow: auto;
   background: #0b3a2e;
   color: var(--color-paper);
+}
+.phone {
+  height: 100%;
+  overflow: auto;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -319,8 +370,8 @@ function sendAction(action: Action) {
 .row-top em {
   font-family: var(--font-body);
   font-style: normal;
-  font-size: 13px;
-  opacity: 0.8;
+  font-size: 14px;
+  opacity: 0.85;
 }
 .row-top b {
   font-family: var(--font-display);
@@ -346,17 +397,35 @@ function sendAction(action: Action) {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 13px;
+  font-family: var(--font-label);
+  font-size: 14px;
   font-weight: 700;
-  opacity: 0.88;
+  opacity: 0.9;
 }
-.spectator,
-.newsline {
-  font-size: 16px;
-  font-weight: 700;
+.status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   background: #082820;
   border-radius: 4px;
   padding: 8px 12px;
+}
+.newsline {
+  font-size: 16px;
+  font-weight: 700;
+}
+.claim-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #103f33;
+  border: 2px solid #f5c400;
+  border-radius: 4px;
+  padding: 10px 12px;
+  font-size: 16px;
+  font-weight: 700;
 }
 .panel {
   background: #082820;
@@ -376,10 +445,9 @@ function sendAction(action: Action) {
 }
 .eyebrow {
   font-family: var(--font-label);
+  font-size: 15px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 .markets {
   display: grid;
@@ -410,7 +478,8 @@ function sendAction(action: Action) {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-family: var(--font-label);
+  font-size: 15px;
   font-weight: 700;
 }
 .dot {
@@ -425,8 +494,9 @@ function sendAction(action: Action) {
 .market-btn.blue .dot { background: #2f77e0; }
 .perk {
   align-self: flex-start;
+  font-family: var(--font-label);
   font-style: normal;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   background: var(--color-ink);
   color: #f5c400;
@@ -445,13 +515,14 @@ function sendAction(action: Action) {
   border: 3px solid #f5c400;
   border-radius: 4px;
   padding: 8px 14px;
-  min-width: 92px;
+  min-width: 96px;
 }
 .stat-box span {
   display: block;
-  font-size: 12px;
+  font-family: var(--font-label);
+  font-size: 14px;
   font-weight: 700;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 .stat-box b {
   display: block;
@@ -461,7 +532,8 @@ function sendAction(action: Action) {
   color: #f5c400;
 }
 .stat-box small {
-  font-size: 13px;
+  font-family: var(--font-label);
+  font-size: 14px;
   font-weight: 700;
 }
 .stat-box small.warm { color: #f5c400; }
@@ -540,9 +612,11 @@ function sendAction(action: Action) {
 }
 .over.red { border-color: #e84838; }
 .over.blue { border-color: #3b88f5; }
-.actions {
+.actions,
+.pause-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
 }
 .meta {
@@ -553,7 +627,7 @@ function sendAction(action: Action) {
 .meta h3 {
   font-size: 16px;
   margin-bottom: 6px;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 .deal-list {
   display: grid;
@@ -570,7 +644,7 @@ function sendAction(action: Action) {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 15px;
+  font-size: 16px;
 }
 .deal-top b {
   color: #f5c400;
@@ -580,7 +654,8 @@ function sendAction(action: Action) {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
-  font-size: 13px;
+  font-family: var(--font-label);
+  font-size: 14px;
   font-weight: 700;
 }
 .deal-ends span.red { color: #ff8073; }
@@ -595,16 +670,17 @@ function sendAction(action: Action) {
   border: 2px solid #195e4c;
   border-radius: 4px;
   padding: 4px 8px;
-  font-size: 13px;
+  font-family: var(--font-label);
+  font-size: 14px;
   font-weight: 700;
 }
 .chip.red { border-color: #e84838; color: #ffb3aa; }
 .chip.blue { border-color: #3b88f5; color: #b5d4ff; }
 .pause-veil {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 20;
-  background: rgba(6, 20, 16, 0.86);
+  background: rgba(6, 20, 16, 0.88);
   display: grid;
   place-items: center;
   padding: 20px;
