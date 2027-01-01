@@ -37,7 +37,7 @@ const countdown = computed(() => {
 function host() {
   busy.value = true
   error.value = ''
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/_party')
+  const ws = new WebSocket(socketUrl('/_party'))
   socket = ws
   let ticket = ''
   function fail() {

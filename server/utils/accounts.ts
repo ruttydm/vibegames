@@ -12,6 +12,7 @@ export interface Account { id: number; name: string; /** Every stick they ever g
 
 export const COOKIE = '__Host-player'
 const TOKEN = /^[\w-]{43}$/
+const MINUTE = 60000
 const OURS = ['player', 'computer', 'admin', 'administrator', 'moderator', 'vibegames', 'system', 'support', 'guest', 'gast']
 /** Logged-in browsers we remember, so a room knows who comes in without asking the database. */
 const SEATS = 4000
@@ -29,6 +30,8 @@ export function tokenIn(header: string | null | undefined) {
 /** Accounts of a name and a password. Nobody needs one to play, and without the database everybody is a guest. */
 export class Accounts {
   private seats = new Map<string, Account>()
+  /** When the database last said that a browser is logged in. Another copy of the site may have logged it out since. */
+  private seen = new Map<string, number>()
   private people = new Map<number, Account>()
   constructor(private database: Database) {}
   get open() {
@@ -58,14 +61,17 @@ export class Accounts {
     return right && rows[0] ? this.enter({ id: rows[0].id, name: rows[0].name, sticks: rows[0].sticks }) : 'wrong'
   }
   /** Who a browser belongs to. `undefined` when it isn't logged in, or when we can't know now. */
-  async find(token: string | undefined): Promise<Account | undefined> {
+  async find(token: string | undefined, { sure = false } = {}): Promise<Account | undefined> {
     if (!token) return
-    const known = this.peek(token)
-    if (known) return known
+    const known = this.peek(token), seat = key(token).toString('hex')
+    if (known && !sure && Date.now() - (this.seen.get(seat) ?? 0) < MINUTE) return known
     const rows = await this.database.ask(sql => sql`
       with seen as (update sessions set used = current_date where token = ${key(token)} and used < current_date)
       select id, name, sticks from sessions join accounts on accounts.id = account where token = ${key(token)}`)
-    return rows?.[0] && this.remember(token, rows[0] as unknown as Account)
+    if (!rows) return known
+    if (rows[0]) return this.remember(token, rows[0] as unknown as Account)
+    this.seats.delete(seat)
+    this.seen.delete(seat)
   }
   /** The same from memory, for a room that can't wait. */
   peek(token: string | undefined) {
@@ -118,18 +124,24 @@ export class Accounts {
     return { token, account: this.remember(token, row) }
   }
   private remember(token: string, row: Account) {
-    const account = this.people.get(row.id) ?? { ...row }
+    const account = Object.assign(this.people.get(row.id) ?? {}, row), seat = key(token).toString('hex')
     this.people.set(row.id, account)
-    this.seats.set(key(token).toString('hex'), account)
+    this.seats.set(seat, account)
+    this.seen.set(seat, Date.now())
     if (this.seats.size > SEATS) {
-      this.seats.delete(this.seats.keys().next().value!)
+      const oldest = this.seats.keys().next().value!
+      this.seats.delete(oldest)
+      this.seen.delete(oldest)
       const here = new Set(this.seats.values())
       for (const [id, other] of this.people) if (!here.has(other)) this.people.delete(id)
     }
     return account
   }
   private leave(account: Account, except?: string) {
-    for (const [seat, other] of this.seats) if (other === account && seat !== except) this.seats.delete(seat)
+    for (const [seat, other] of this.seats) if (other === account && seat !== except) {
+      this.seats.delete(seat)
+      this.seen.delete(seat)
+    }
   }
 }
 

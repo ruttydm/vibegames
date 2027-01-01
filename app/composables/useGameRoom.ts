@@ -14,7 +14,7 @@ export function useGameRoom<T extends object>(path: string, receive: (message: T
     close()
     problem.value = refused.value = ''
     status.value = 'opening'
-    const ws = socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`)
+    const ws = socket = new WebSocket(socketUrl(path))
     ws.onopen = () => ws.send(JSON.stringify(hello))
     ws.onmessage = ({ data }) => {
       if (socket !== ws) return

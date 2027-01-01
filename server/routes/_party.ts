@@ -1,6 +1,8 @@
 import type { Peer } from 'crossws'
 import { reactions, type Command, type Update } from '../../app/games/party/protocol'
 import { Party } from '../utils/partyManager'
+import { freeCode, fourLetters } from '../utils/roomCode'
+import { defineRooms } from '../utils/rooms'
 
 interface Seat {
   id: string
@@ -16,16 +18,7 @@ interface Room {
 }
 const rooms = new Map<string, Room>()
 const connections = new Map<string, { room: Room; seat: Seat }>()
-const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-function code() {
-  let value: string
-  do {
-    value = Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => alphabet[x % alphabet.length]).join(
-      '',
-    )
-  } while (rooms.has(value))
-  return value
-}
+const code = () => freeCode(fourLetters, rooms)
 function send(peer: Peer, update: Update) {
   peer.send(JSON.stringify(update))
 }
@@ -94,7 +87,7 @@ function attach(peer: Peer, msg: Command) {
   publish(room)
 }
 
-export default defineWebSocketHandler({
+export default defineRooms({
   message(peer, message) {
     try {
       const raw = message.text()

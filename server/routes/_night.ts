@@ -1,6 +1,7 @@
 import type { Peer } from 'crossws'
 import { TV_SEAT, type NightNews } from '../../app/utils/night'
 import { Night } from '../utils/night'
+import { defineRooms } from '../utils/rooms'
 
 interface Seat { id: number; ticket: string; peer?: Peer }
 interface Room { night: Night; seats: Seat[]; timer?: ReturnType<typeof setTimeout>; idle?: ReturnType<typeof setTimeout> }
@@ -80,7 +81,7 @@ function enter(peer: Peer, data: Record<string, unknown>) {
   publish(room)
 }
 
-export default defineWebSocketHandler({
+export default defineRooms({
   close: peer => drop(peer),
   error: peer => drop(peer),
   message(peer, message) {

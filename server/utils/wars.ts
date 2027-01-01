@@ -14,6 +14,7 @@ import { squareOf } from '../../app/games/promptwars/land'
 import { accounts } from './accounts'
 import { guestName } from './names'
 import { roomCode } from './roomCode'
+import { stir } from './rooms'
 
 /**
  * Prompt Wars runs on the server, because nobody may see more than his own troops do. A war has a browser for each
@@ -452,6 +453,7 @@ export async function agentCall(token: string, what: Command, args: Record<strin
   if (!allowed(token, what === 'map' ? 5 : what === 'wait' ? 0.5 : 1)) return no('Slow down: about five calls a second, and one map a second.', 429)
   const fresh = !mine.heard || Date.now() - mine.heard > 120000
   mine.heard = room.used = Date.now()
+  stir(`${room.code} ${team}`, 10 * 60000)
   if (fresh) announce(room)
   drive(room)
   const helper = mine.helpers.find(h => h.token === token), model = helper ? helper.model : mine.model, named = text('model').replace(/[^\w .:()/+-]/g, '').trim().slice(0, 40)

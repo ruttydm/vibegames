@@ -1,6 +1,7 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
 import { TOPICS } from '../../app/games/promptwars/manual'
+import { elsewhere } from '../utils/elsewhere'
 import { agentCall, caller, LIMITS, type Command } from '../utils/wars'
 
 /**
@@ -34,10 +35,11 @@ const handler = createMcpHandler(({ requestInfo }) => {
   return server
 }, { maxRequestBodySize: 200_000, responseMode: 'json' })
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
   setHeader(event, 'Access-Control-Allow-Origin', '*')
   setHeader(event, 'Access-Control-Allow-Headers', '*')
   setHeader(event, 'Access-Control-Expose-Headers', '*')
   if (event.method === 'OPTIONS') return sendNoContent(event)
-  return handler.fetch(toWebRequest(event))
+  // The router can't see a token inside a message, so a war in another copy of the site is asked for there.
+  return await elsewhere(event, 200_000) ?? handler.fetch(toWebRequest(event))
 })
