@@ -18,7 +18,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 
 - On a Ginger box: `dev up`, `dev run --bg`, `dev url`. In a new worktree run `dev wt up` first. `dev` gives it a database of its own
 - Before a pull request: `bun run lint`, `bun run typecheck`, `bun test` and `bun run build`, and against the built server
-  `node tests/smoke.mjs <url>`. CI runs the same side by side; `verify` is green when all of it is. Tests that need a database skip themselves without `DATABASE_URL`
+  `node tests/smoke.mjs <url>`. CI runs the same as the check `verify`, side by side (`.github/scripts/verify.sh`). Tests that need a database skip themselves without `DATABASE_URL`
 - Look at what you changed in a browser, at a laptop's and a phone's size, upright and sideways
 - Add what the next agent must know about a game to its line below, in the same pull request. A new game or a new way to play also goes
   in `README.md`

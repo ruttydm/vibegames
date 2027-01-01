@@ -7,17 +7,32 @@ on:
 permissions:
   contents: read
 
+# On main a check runs to its end, and only the newest merge waits behind it: together they go live as one release.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Side by side, so a pull request waits for the slowest of them and not for all of them together.
 jobs:
-  code:
-    runs-on: bowerbird-ubuntu-24.04
+  # A release looks for this name.
+  verify:
+    runs-on: bowerbird-ubuntu-24.04-4cpu
     timeout-minutes: 12
+    # For the star ratings. Production runs the same version.
+    services:
+      postgres:
+        image: postgres:18.6-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+        env:
+          POSTGRES_USER: vibegames
+          POSTGRES_PASSWORD: vibegames
+        ports: ['127.0.0.1:5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U vibegames"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
     env:
       NUXT_TELEMETRY_DISABLED: '1'
+      DATABASE_URL: postgres://vibegames:vibegames@127.0.0.1:5432/vibegames
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,102 +50,5 @@ jobs:
         run: |
           bun run engine
           git diff --exit-code --stat -- app/games/liquidwar/engine.wasm
-      - name: Lint and types
-        run: |
-          bun run lint > lint.log 2>&1 &
-          lint=$!
-          types=0
-          bun run typecheck || types=$?
-          wait "$lint" || { cat lint.log; exit 1; }
-          exit "$types"
-
-  tests:
-    runs-on: bowerbird-ubuntu-24.04
-    timeout-minutes: 12
-    # For the star ratings. Production runs the same version.
-    services:
-      postgres:
-        image: postgres:18.6-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
-        env:
-          POSTGRES_USER: vibegames
-          POSTGRES_PASSWORD: vibegames
-        ports: ['127.0.0.1:5432:5432']
-        options: >-
-          --health-cmd="pg_isready -U vibegames"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=12
-    env:
-      NUXT_TELEMETRY_DISABLED: '1'
-      DATABASE_URL: postgres://vibegames:vibegames@127.0.0.1:5432/vibegames
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22.23.5'
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: '1.3.5'
-      - run: bun install --frozen-lockfile
-      - run: bash .github/scripts/test.sh
-
-  site:
-    runs-on: bowerbird-ubuntu-24.04
-    timeout-minutes: 12
-    # For the star ratings. Production runs the same version.
-    services:
-      postgres:
-        image: postgres:18.6-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
-        env:
-          POSTGRES_USER: vibegames
-          POSTGRES_PASSWORD: vibegames
-        ports: ['127.0.0.1:5432:5432']
-        options: >-
-          --health-cmd="pg_isready -U vibegames"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=12
-    env:
-      NUXT_TELEMETRY_DISABLED: '1'
-      DATABASE_URL: postgres://vibegames:vibegames@127.0.0.1:5432/vibegames
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22.23.5'
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: '1.3.5'
-      - run: bun install --frozen-lockfile
-      - run: bun run build
-      - name: Check production pages and two-player WebSockets
-        run: |
-          HOST=127.0.0.1 PORT=3000 node .output/server/index.mjs &
-          server=$!
-          trap 'kill "$server"' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:3000/
-          node tests/smoke.mjs http://127.0.0.1:3000
-          bun run ratings
-      - name: Check that the site runs without a database
-        run: |
-          env -u DATABASE_URL HOST=127.0.0.1 PORT=3001 node .output/server/index.mjs &
-          server=$!
-          trap 'kill "$server"' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:3001/games/snake
-          [[ "$(curl -fsS http://127.0.0.1:3001/api/rating | tr -d ' ')" == '{"open":false}' ]]
-          [[ "$(curl -fsS http://127.0.0.1:3001/api/me | tr -d ' ')" == '{"open":false}' ]]
-
-  # The one check that counts: a release looks for this name.
-  verify:
-    needs: [code, tests, site]
-    if: ${{ !cancelled() }}
-    runs-on: bowerbird-ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - run: '[[ "$RESULTS" == "success success success" ]]'
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+      # One job, because every job waits for a runner of its own.
+      - run: bash .github/scripts/verify.sh
