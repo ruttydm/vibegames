@@ -8,7 +8,7 @@ export interface TableGame {
   /** What only this player may see */
   mine: (id: number) => unknown
   /** A new player's number, or why there is no place */
-  add: (name: string) => number | 'full' | 'sailing'
+  add: (name: string) => number | 'full' | 'sailing' | 'late'
   remove: (id: number) => void
   /** This player left for good. */
   leave: (id: number) => void

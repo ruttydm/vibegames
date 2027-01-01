@@ -78,8 +78,8 @@ p, header a { font-size: clamp(18px, 2vw, 3.5vh) }
 p { margin: 1vh 0 4vh }
 nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: min(2vw, 3vh);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: min(1.4vw, 2.5vh);
 }
 nav a {
   background: var(--ground);
@@ -93,7 +93,7 @@ nav a:is(:hover, :focus) {
   transform: translateY(-.5vh);
 }
 img { width: 100%; height: auto }
-nav div { flex-wrap: wrap; padding: .5em; font-size: clamp(14px, 1.22vw, 2.2vh); line-height: 1.1 }
+nav div { flex-wrap: wrap; padding: .5em; font-size: clamp(14px, 1.1vw, 2vh); line-height: 1.1 }
 strong { font-family: var(--font-display); font-weight: 400 }
 span { font-weight: 700; white-space: nowrap }
 form {

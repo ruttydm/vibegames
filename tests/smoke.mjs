@@ -14,7 +14,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'onemorerule', 'poker', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -527,4 +527,49 @@ try {
   console.log('One More Rule plays a round in a TV room and takes a dropped player back.')
 } finally {
   for (const peer of [gallery, white, black, reseated]) peer.close()
+}
+
+const felt = await simulationPeer('/poker'), dealer = await simulationPeer('/poker'), caller = await simulationPeer('/poker')
+const seated = await simulationPeer('/poker')
+try {
+  felt.send({ create: true, tv: true })
+  const { view: { code } } = await felt.read()
+  assert.match(code, /^CARD-[A-Z0-9]{4}$/)
+  dealer.send({ join: code, name: 'Ann' })
+  const { ticket, you } = await dealer.read()
+  caller.send({ join: code, name: 'Bo' })
+  let news = await caller.read()
+  assert.equal(news.view.players.length, 2)
+  felt.send({ game: 'omaha', serial: news.view.serial })
+  felt.send({ start: true, serial: news.view.serial })
+  const until = async (peer, phase) => {
+    for (;;) {
+      const message = await peer.read()
+      // Before the showdown nobody sees somebody else's cards.
+      if (['deal', 'bet'].includes(message.view.phase)) assert.ok(message.view.players.every(({ cards }) => cards.every(card => card === null)))
+      if (message.view.phase === phase) return message
+    }
+  }
+  const [ann, bo, table] = await Promise.all([until(dealer, 'bet'), until(caller, 'bet'), until(felt, 'bet')])
+  assert.equal(table.mine, undefined)
+  assert.equal(new Set([...ann.mine.cards, ...bo.mine.cards].map(({ card }) => card)).size, 8)
+  assert.equal(table.view.total, 3)
+  dealer.close()
+  while ((await until(caller, 'bet')).view.players[0].online);
+  seated.send({ join: code, back: ticket })
+  const again = await seated.read()
+  assert.equal(again.you, you)
+  assert.deepEqual(again.mine.cards, ann.mine.cards)
+  const [first, second] = again.view.turn === you ? [seated, caller] : [caller, seated]
+  // Out of turn: nothing happens.
+  second.send({ move: 'fold', serial: again.view.serial })
+  first.send({ move: 'raise', to: 6, serial: again.view.serial })
+  while (!(news = await until(second, 'bet')).mine.choice);
+  assert.deepEqual([news.view.call, news.mine.choice.call], [6, 4])
+  second.send({ move: 'fold', serial: news.view.serial })
+  news = await until(caller, 'show')
+  assert.deepEqual(news.view.players.map(({ stack }) => stack).sort(), [102, 98])
+  console.log('Matchstick Poker keeps every hand secret, follows the turns and takes a dropped player back.')
+} finally {
+  for (const peer of [felt, dealer, caller, seated]) peer.close()
 }
