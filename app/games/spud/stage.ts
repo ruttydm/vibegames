@@ -1,5 +1,5 @@
-import { Color, MathUtils, NeutralToneMapping, PCFShadowMap, RenderPipeline, WebGPURenderer, type DirectionalLight, type PerspectiveCamera, type Scene, type Node } from 'three/webgpu'
-import { builtinAOContext, float, mix, mrt, normalView, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
+import { Color, MathUtils, Vector4, MeshBasicNodeMaterial, NeutralToneMapping, PCFShadowMap, RenderPipeline, WebGPURenderer, type DirectionalLight, type Object3D, type PassNode, type PerspectiveCamera, type Scene, type Node } from 'three/webgpu'
+import { builtinAOContext, float, mix, mrt, normalView, output, packNormalToRGB, pass, renderOutput, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec3, vec4, velocity, luminance } from 'three/tsl'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { bilateralBlur } from 'three/addons/tsl/display/BilateralBlurNode.js'
@@ -70,9 +70,14 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
     bloom: uniform(0), rays: uniform(0), raysColor: uniform(new Color()), blur: uniform(0), focus: uniform(1), depth: uniform(1),
     saturation: uniform(1), contrast: uniform(1), shadows: uniform(new Color()), lights: uniform(new Color()), vignette: uniform(0), grain: uniform(0), flash: uniform(0), flashColor: uniform(new Color('#fff'))
   }
-  const pipeline = new RenderPipeline(renderer)
+  const pipeline = new RenderPipeline(renderer), plain = new MeshBasicNodeMaterial()
   let owned: { dispose?: () => void }[] = []
-  let contact: { value: number } | undefined
+  let contact: { value: number } | undefined, seen: PassNode | undefined, other: PassNode | undefined
+  /** A second camera, for a picture in the picture */
+  let second: PerspectiveCamera | undefined
+  const frame = uniform(new Vector4(0, 0, .25, .25))
+  /** Lights with a shadow. Every camera shares one shadow map, drawn once a frame. */
+  let casting: DirectionalLight[] = []
 
   function build() {
     for (const node of owned) node.dispose?.()
@@ -84,11 +89,14 @@ export async function createStage({ canvas, scene, camera, sun, look: wanted, ti
     }
     const fancy = tier === 'film' || tier === 'high'
     const main = keep(pass(scene, camera))
+    seen = main
     let color: Node<'vec4'>
     if (tier === 'low') color = main.getTextureNode() as unknown as Node<'vec4'>
     else {
       const pre = keep(pass(scene, camera))
       pre.transparent = false
+      // One small shader for depth, direction and movement, instead of every material a second time
+      pre.overrideMaterial = plain
       pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), 1), velocity }))
       const depth = pre.getTextureNode('depth'), packed = pre.getTextureNode(), motion = pre.getTextureNode('velocity')
       const normal = sample(uv => unpackRGBToNormal(packed.sample(uv).rgb))
@@ -123,7 +131,20 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
       }
     }
     const halo = keep(bloom(color as never, 1, .65, 1.05))
-    let rgb = color.rgb.add((halo as unknown as Node<'vec4'>).rgb.mul(u.bloom)) as Node<'vec3'>
+    let lit = color.rgb as Node<'vec3'>
+    other = undefined
+    if (second) {
+      other = keep(pass(scene, second))
+      other.setResolutionScale(.5)
+      // Its own kind of target. Otherwise the two passes share their shaders, and each throws away those of the other in every frame.
+      other.setMRT(mrt({ output }))
+      // No size, no work
+      const update = other.updateBefore.bind(other)
+      other.updateBefore = at => frame.value.z ? update(at) : undefined
+      const at = screenUV.sub(frame.xy).div(frame.zw), inside = at.x.greaterThan(0).and(at.x.lessThan(1)).and(at.y.greaterThan(0)).and(at.y.lessThan(1))
+      lit = mix(lit, (other.getTextureNode() as unknown as { sample: (uv: unknown) => Node<'vec4'> }).sample(at.clamp(0, 1)).rgb, float(inside as never)) as never
+    }
+    let rgb = lit.add((halo as unknown as Node<'vec4'>).rgb.mul(u.bloom)) as Node<'vec3'>
     // Grade: split toning, contrast around middle grey, saturation, then the corners
     const grey = luminance(rgb)
     rgb = rgb.mul(mix(u.shadows, u.lights, smoothstep(0, .7, grey))) as never
@@ -196,19 +217,46 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
     renderer, look, native,
     get tier() { return tier },
     setTier,
+    /** A second camera in a corner of the picture, in parts of the screen from the top left. Without a camera it goes away. */
+    async inset(camera?: PerspectiveCamera) {
+      if (camera === second) return
+      second = camera
+      build()
+      if (camera) await this.ready()
+    },
+    /** Where the second picture is: left, top, width, height. Without a width it isn't drawn. */
+    frame: frame.value,
     /** Blink the whole picture, for a big hit. Keep `strength` at .5 or lower, and off with reduced motion. */
     flash(strength = .35, color = '#fff6e0') {
       flash = strength
       u.flashColor.value.set(color)
     },
-    /** Compile the shaders before the first frame, so play doesn't start with a hitch. */
-    ready: () => renderer.compileAsync(scene, camera),
+    /** Compile the shaders side by side before the first frame. Without this the first frame makes them one by one, which takes many times longer. */
+    async ready() {
+      size()
+      apply()
+      const culled: Object3D[] = []
+      casting = []
+      scene.traverse((o) => {
+        if ('isLight' in o && o.castShadow) casting.push(o as DirectionalLight)
+        if (!o.frustumCulled) return
+        culled.push(o)
+        o.frustumCulled = false
+      })
+      const made = [seen?.compileAsync(renderer), other?.compileAsync(renderer)]
+      for (const o of culled) o.frustumCulled = true
+      await Promise.all(made)
+    },
     render(ms = 16) {
       size()
       judge(ms)
       flash = Math.max(0, flash - ms / 260)
       u.flash.value = flash
       apply()
+      for (const { shadow } of casting) {
+        shadow.autoUpdate = false
+        shadow.needsUpdate = true
+      }
       pipeline.render()
     },
     dispose() {

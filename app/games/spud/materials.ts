@@ -1,8 +1,9 @@
 import { Color, MeshPhysicalNodeMaterial, MeshSSSNodeMaterial, MeshStandardNodeMaterial, DoubleSide, type ColorRepresentation, type Node } from 'three/webgpu'
-import { color, cross, dot, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, normalView, positionGeometry, positionView, sign, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
+import { cross, dot, float, mix, mx_fractal_noise_float, mx_noise_float, mx_worley_noise_float, normalView, positionGeometry, positionView, sign, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl'
 
 /** Any kind of colour as a shader colour */
-export const ink = (tone: ColorRepresentation) => color(new Color(tone))
+/** A colour as a parameter: materials that differ only in colour then share one compiled shader. */
+export const ink = (tone: ColorRepresentation) => uniform(new Color(tone)) as unknown as Node<'vec3'>
 
 type F = Node<'float'>
 type V3 = Node<'vec3'>
