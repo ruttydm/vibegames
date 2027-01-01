@@ -267,7 +267,8 @@ function command(urgent = false) {
 function loop(now: number) {
   if (!f) return
   frame = requestAnimationFrame(loop)
-  const ms = now - last, dt = Math.min(.1, ms / 1000)
+  // The first frame after a long wait for shaders can be dated seconds before it.
+  const ms = Math.max(0, now - last), dt = Math.min(.1, ms / 1000)
   last = now
   if (phase.value === 'play') {
     command()
