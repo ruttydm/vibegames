@@ -24,7 +24,9 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
           </div>
           <div>
             <dt>Account</dt>
-            <dd>You don’t need one: you get a random player name, and you can change it at the top of the page. Make an account if you want to keep your name. We ask for a username and a password, no email. We keep those, the day you joined and where you are logged in, and nothing else. On your own page you can delete it all.</dd>
+            <dd>You don’t need one: you get a random player name, and you can change it at the top of the page. Make an account if you want to keep your name and the sticks your games bring. We ask for a username and a password, no email. We keep those, the day you joined, where you are logged in and the games you played: which game, when, how long, with how many people and how it went. Never with whom. On your own page you can delete it all.</dd>
+            <dt>What are sticks and levels?</dt>
+            <dd>Every minute you play gives five sticks, won or lost. Playing to the end, winning and playing with real people each give a fifth more. Enough sticks make the next level, which others see beside your name. A level makes nobody stronger in a game.</dd>
           </div>
           <div>
             <dt>Saves</dt>

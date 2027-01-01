@@ -49,7 +49,7 @@ const presses = { space: 0, fake: 0, pop: 0, pause: 0 }
 let kind = 0
 const pointer = { x: 0, y: 0, hold: false }
 
-const { tv, room, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, giveUp, done, order, advance, settled, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
+const { tv, room, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, giveUp, alone: practise, done, order, advance, settled, part, start: startRoom, settle } = useBattle<Setup, Order>('deepfurrow', {
   begin,
   play({ orders, hands }) {
     if (!f) return
@@ -100,7 +100,7 @@ watch(setup, (next) => {
 
 function start() {
   if (room.value) return startRoom()
-  begin({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], 1, deepfurrow.computers), people: 1, setup: { ...setup, bots: 1 }, team: 0, key: '' })
+  practise({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], 1, deepfurrow.computers), people: 1, setup: { ...setup, bots: 1 }, team: 0, key: '' })
 }
 function begin(round: RoundStart<Setup>) {
   halt()
@@ -483,7 +483,8 @@ function keydown(event: KeyboardEvent) {
 }
 function decide() {
   phase.value = 'over'
-  if (online.value) done()
+  // Both clans sink the harvester together, so nobody wins.
+  done()
 }
 </script>
 

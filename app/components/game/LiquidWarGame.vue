@@ -26,7 +26,7 @@ const setup = reactive<Setup>({ map: '2d', bots: 1, rules: { ...CLASSIC } })
 const showAll = ref(false)
 const search = ref('')
 
-const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
+const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order: command, advance, start: startRoom, settle } = useBattle<Setup, Order>('liquidwar', {
   begin: (start, returning) => void begin(start, returning),
   play: playBeat,
   played: () => battle && battle.clock - 2,
@@ -102,7 +102,7 @@ watch(setup, ({ map, bots, rules }) => {
 
 function start() {
   if (room.value) return startRoom()
-  void begin({
+  alone({
     seed: Math.floor(Math.random() * 2 ** 31),
     names: rollCall([playerName.value], setup.bots, GENERALS),
     people: 1,
@@ -226,7 +226,7 @@ function decide() {
   letGo()
   stopSong()
   playSfx('liquidwar.won')
-  if (online.value) done()
+  done({ won: won === me })
   if (tv) {
     outcome.value = { title: battle.orders.names[won] + ' wins', text: 'One colour owns the field.' }
     return

@@ -1,11 +1,15 @@
+import type { Result, Worn } from '~/utils/levels'
 import { PUBLIC } from '~/utils/matches'
 
 interface TableView { code: string; serial: number; end: number; paused: number | null; phase: string }
-interface News<View, Mine> { view: View; mine?: Mine; you: number; lead: number; ticket: string; now: number; /** Real people who are here */ people?: number; /** Only in a public match, where nobody leads */ open?: OpenTable }
+interface News<View, Mine> { view: View; mine?: Mine; you: number; lead: number; ticket: string; now: number; /** Real people who are here */ people?: number; /** Of who has an account, by seat */ worn?: Record<number, Worn>; /** Only in a public match, where nobody leads */ open?: OpenTable }
 export interface OpenTable { name: string; about: string; size: number; starts: number }
 
-/** This screen's place in a room that the server runs (server/utils/table.ts): the TV or one player. */
-export function useTable<View extends TableView, Mine>(path: string, game: string, heard?: (view: View, last?: View) => void) {
+/**
+ * This screen's place in a room that the server runs (server/utils/table.ts): the TV or one player.
+ * `result` says how it went for a player, and nothing while they are still in the game.
+ */
+export function useTable<View extends TableView, Mine>(path: string, game: string, result: (view: View, you: number) => Result | undefined, heard?: (view: View, last?: View) => void) {
   const SEAT = `vibegames.${game}.seat`
   const { playerName } = usePlayer()
   const route = useRoute()
@@ -21,6 +25,10 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   let fallback: (() => void) | undefined
   const evening = useNight()
   const { met } = useRatings()
+  const plays = usePlays()
+  const worn = useWorn()
+  /** In a game that counts as a play, until there is a result */
+  let playing = false
   /** This screen opened the room for others, so it tells the game night about it. */
   let made = false
 
@@ -39,6 +47,8 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
     lead.value = message.lead
     open.value = message.open
     met(message.people ?? 1)
+    worn.value = message.worn ?? {}
+    if (message.you !== -1) follow(message.view, message.you)
     starts.value = message.open ? Date.now() + message.open.starts : 0
     fallback = undefined
     if (made) evening.opened(game, message.view.code, message.you === -1)
@@ -49,6 +59,19 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
       // Without storage a reload takes a new seat.
     }
   })
+
+  function follow(view: View, you: number) {
+    const over = view.phase === 'lobby' ? undefined : result(view, you)
+    if (!playing && !over && view.phase !== 'lobby') {
+      playing = true
+      plays.begin(game, view.code)
+    } else if (playing && (over || view.phase === 'lobby')) {
+      playing = false
+      if (over) plays.end(over)
+      else plays.leave()
+    }
+    plays.rest('table', playing && view.paused !== null)
+  }
 
   const left = computed(() => {
     const { end, paused } = view.value ?? {}
@@ -134,6 +157,8 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   })
   onBeforeUnmount(() => {
     evening.opened(game)
+    plays.leave()
+    plays.rest('table', false)
     send({ leave: true })
     forget()
     clearInterval(clock)

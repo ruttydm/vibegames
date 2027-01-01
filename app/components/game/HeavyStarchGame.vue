@@ -48,7 +48,7 @@ let sent = 0
 /** Presses that walk the workbench to the part you touched */
 let nudges: number[] = []
 
-const { tv, room, open, hosting, left, online, waiting, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, giveUp, ready, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('heavystarch', {
+const { tv, room, open, hosting, left, online, waiting, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, giveUp, alone, ready, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('heavystarch', {
   begin,
   play({ orders, hands }) {
     if (!game) return
@@ -118,7 +118,7 @@ function start() {
     }
     return startRoom()
   }
-  begin({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], 1, BROTHERS.slice(1)), people: 1, setup: { ...setup, bots: 1 }, team: 0, key: '' })
+  alone({ seed: Math.floor(Math.random() * 2 ** 31), names: rollCall([playerName.value], 1, BROTHERS.slice(1)), people: 1, setup: { ...setup, bots: 1 }, team: 0, key: '' })
 }
 
 function begin(round: RoundStart<Setup>, returning = false) {
@@ -297,14 +297,14 @@ let small = 0
 function decide() {
   if (!game || phase.value === 'over') return
   phase.value = 'over'
-  if (online.value) done()
-  playSfx('heavystarch.won')
   const me = team.value, { pilots, machines, wins } = game
+  const own = wins[me]!, his = wins[1 - me]!
+  done({ won: own === his ? undefined : own > his })
+  playSfx('heavystarch.won')
   const awards = AWARDS.flatMap(([key, name, what]) => {
     const [a, b] = [pilots[0].stats[key], pilots[1].stats[key]], best = a >= b ? 0 : 1, most = Math.max(a, b)
     return most > 1 && a !== b ? [{ name, who: BROTHERS[best]!, what: `${most} ${what}` }] : []
   }).slice(0, 4)
-  const own = wins[me]!, his = wins[1 - me]!
   result.value = {
     title: RESULTS.title,
     text: tv || own === his ? RESULTS.end : own > his ? RESULTS.won[me]! : RESULTS.lost[me]!,

@@ -1,4 +1,5 @@
 import type { Beat, BattleSetup, FromRoom, RoomState, RoundStart } from '~/games/battle'
+import type { Result } from '~/utils/levels'
 import { PUBLIC } from '~/utils/matches'
 
 const SEAT = 'vibegames.seat'
@@ -27,6 +28,8 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   const big = useBigScreen()
   const evening = useNight()
   const { met } = useRatings()
+  const plays = usePlays()
+  const worn = useWorn()
   const room = shallowRef<RoomState<S> | null>(null)
   /** Set in a public match, where nobody is the host. */
   const open = computed(() => room.value?.open)
@@ -83,6 +86,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       const joined = !!room.value && message.room.people.length > room.value.people.length
       room.value = message.room
       met(message.room.people.length)
+      worn.value = Object.fromEntries(message.room.people.map(({ id, worn }) => [id, worn]))
       if (message.room.open) starts.value = Date.now() + message.room.open.starts
       hooks.changed?.(message.room, joined)
       if (adding) {
@@ -106,6 +110,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
       sent = ''
       due = 0
       heard = Infinity
+      if (!tv) plays.begin(slug, String(seed))
       hooks.begin(message.start, away.value || !!message.start.late)
       // The tab was already hidden in the lobby: the computer plays until you look.
       if (document.hidden && !tv) link.send({ away: true })
@@ -239,6 +244,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   /** Leave the round for good; the computer takes your side. */
   function resign() {
     if (seat) link.send({ quit: true })
+    plays.leave()
     forget()
     online.value = false
   }
@@ -256,8 +262,15 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
     loaded = true
     link.send({ ready: true })
   }
-  /** Your browser saw the end. */
-  function done() {
+  /** A round against the computer, in this browser only. */
+  function alone(start: RoundStart<S>) {
+    plays.begin(slug)
+    hooks.begin(start, false)
+  }
+  /** Your browser saw the end, of a round alone or with others. Say how it went for you. */
+  function done(result?: Result) {
+    if (!tv) plays.end(result)
+    if (!online.value) return
     link.send({ done: true, seed })
     ended = true
     forget()
@@ -346,7 +359,7 @@ export function useBattle<S extends BattleSetup, O>(slug: string, hooks: Hooks<S
   return {
     tv, room, open, hosting, left, online, waiting, away, behind, relieved, trouble, problem: computed(() => trouble.value || link.problem.value),
     opening: computed(() => link.status.value === 'opening'),
-    enter, create: openRoom, createWithTv, joinPublic, resign, giveUp, ready, done, order, advance, settled, part,
+    enter, alone, create: openRoom, createWithTv, joinPublic, resign, giveUp, ready, done, order, advance, settled, part,
     start: () => link.send({ start: true }),
     settle: (setup: S) => link.send({ setup })
   }

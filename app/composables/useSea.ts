@@ -1,3 +1,4 @@
+import { ranking } from '~/games/auldlangsea/engine'
 import type { Answer, Call, Mine, Orders, SeaView, Water } from '~/games/auldlangsea/engine'
 
 /** The cards lie open for a moment before the chart gives away who won. */
@@ -10,7 +11,10 @@ export function useSea() {
   const before = shallowRef<{ waters: Water[]; coins: Record<number, number> }>()
   let shown = '', reveal: ReturnType<typeof setTimeout> | undefined
 
-  const { view: sea, send, ...table } = useTable<SeaView, Mine>('/sea', 'auldlangsea', (news, last) => {
+  const { view: sea, send, ...table } = useTable<SeaView, Mine>('/sea', 'auldlangsea', (view, you) => {
+    const order = ranking(view), place = order.findIndex(({ id }) => id === you) + 1
+    return view.phase === 'final' ? { won: place === 1, place, of: order.length, score: order[place - 1]?.coins } : undefined
+  }, (news, last) => {
     const key = news.phase + news.serial
     if (key === shown) return
     shown = key

@@ -59,6 +59,7 @@ let motor: ReturnType<typeof createMotor> = null
 let frame = 0, last = 0, due = 0, shown = 0, told = 0
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 const held = reactive(new Set<string>())
+const plays = usePlays()
 
 onMounted(() => {
   initPlayer()
@@ -70,6 +71,7 @@ onMounted(() => {
   else if (route.query.create === '1') openRoom()
 })
 onBeforeUnmount(() => {
+  plays.leave()
   opened('lunar')
   halt()
   flight = undefined
@@ -113,6 +115,7 @@ async function fly() {
   refresh()
   frame = requestAnimationFrame(loop)
   if (tv) return
+  plays.begin('lunar')
   startSong('lunar')
   if (await ensureAudioReady() && flight) motor ??= createMotor()
 }
@@ -130,6 +133,7 @@ function relaunch() {
   if (phase.value !== 'landed') return
   letGo()
   flight?.launch()
+  plays.begin('lunar')
   phase.value = 'flying'
   say('Climb into orbit for 250 points, or go straight for the next deck.')
 }
@@ -205,10 +209,12 @@ function heard(item: Happening) {
   } else if (item.type === 'landed') {
     playSfx('lunar.touchdown')
     landing.value = item.landing
+    plays.end({ won: true, score: flight!.score })
     phase.value = 'landed'
   } else {
     playSfx('lunar.thud')
     cause.value = item.cause
+    plays.end({ won: false, score: flight!.score })
     phase.value = 'crashed'
   }
   if (points.value !== flight!.score) emit('score', points.value = flight!.score)
@@ -422,7 +428,7 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
         <Button variant="line" @click="toSetup">Change world</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'landed' && landing" :title="`${landing.pad}, down safely`">
+    <PlayCard v-if="phase === 'landed' && landing" earned :title="`${landing.pad}, down safely`">
       <p><b class="points">+{{ landing.points }}</b></p>
       <p>{{ landing.off < 3 ? 'Dead centre' : `${Math.round(landing.off)} m from the middle` }}, touching down at {{ one(landing.fall) }} m/s. The tank is topped up for the next hop.</p>
       <template #actions>
@@ -430,7 +436,7 @@ const buttons = [['left', 'rotate-left', 'Turn left'], ['right', 'rotate-right',
         <Button variant="line" @click="toSetup">Change world</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'crashed'" title="Lander lost">
+    <PlayCard v-if="phase === 'crashed'" earned title="Lander lost">
       <p>{{ cause }} You scored {{ points }}.</p>
       <template #actions>
         <Button icon="mdi:restart" @click="fly">Fly again</Button>

@@ -6,7 +6,7 @@ export const LONGEST_PASSWORD = 200
 
 /** Why an account didn't open. The form says it in words. */
 export type Refusal = 'name' | 'taken' | 'password' | 'common' | 'wrong' | 'often' | 'busy' | 'closed' | 'out'
-export interface Me { name: string }
+export interface Me { name: string; /** Everything they earned; the level follows from it */ sticks: number }
 
 const COMMON = ['password', 'password1', 'passw0rd', '12345678', '123456789', '1234567890', '11111111', '00000000', 'qwertyui', 'qwertyuiop', 'azertyui', 'azertyuiop', 'iloveyou', 'wachtwoord', 'sunshine', 'princess', 'football', 'baseball', 'superman', 'vibegames', 'abcd1234', 'abc12345', 'qwerty123', '87654321', 'letmein1', 'welcome1']
 

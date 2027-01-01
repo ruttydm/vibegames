@@ -92,7 +92,7 @@ describe.skipIf(!url)('with a database', () => {
     const { token } = made(await accounts.login('Kestrel', 'ten lives now'))
     expect(JSON.stringify([await sql`select * from accounts`, (await sql`select * from sessions`).map(({ token }) => Buffer.from(token).toString('base64url'))])).not.toMatch(new RegExp(`lives|${token}`))
     const columns = await sql`select table_name || '.' || column_name as place from information_schema.columns where table_schema = ${schema} and table_name in ('accounts', 'sessions') order by 1`
-    expect(columns.map(({ place }) => place)).toEqual(['accounts.id', 'accounts.joined', 'accounts.name', 'accounts.password', 'sessions.account', 'sessions.token', 'sessions.used'])
+    expect(columns.map(({ place }) => place)).toEqual(['accounts.id', 'accounts.joined', 'accounts.name', 'accounts.password', 'accounts.sticks', 'sessions.account', 'sessions.token', 'sessions.used'])
   })
   test('deleting needs the password, and takes everything', async () => {
     const { token, account } = made(await accounts.login('Kestrel', 'ten lives now'))

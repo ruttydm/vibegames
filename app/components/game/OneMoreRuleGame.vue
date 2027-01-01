@@ -17,7 +17,7 @@ const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
 const { copied, invite } = useInvite()
 const { active, ticket } = useNight()
-const { view, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<RuleView, undefined>('/rule', 'onemorerule')
+const { view, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<RuleView, undefined>('/rule', 'onemorerule', ({ result, people }, you) => result && { won: people.find(({ id }) => id === you)?.side === result.winner })
 
 /** With a TV in the room the phones stay quiet. */
 const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
@@ -209,7 +209,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
               <h3><span class="chip"><RulePiece type="king" :side="side" /></span>{{ COLOURS[side] }}</h3>
               <ul>
                 <li v-for="person in team(side)" :key="person.id" :class="{ away: !person.online }">
-                  <span><b>{{ person.name }}</b>{{ person.id === you ? ' (you)' : '' }}</span>
+                  <span><b>{{ person.name }}</b>{{ person.id === you ? ' (you)' : '' }}</span><WornBy :id="person.id" />
                   <button v-if="leading && person.id !== you" :aria-label="`Remove ${person.name}`" @click="send({ remove: person.id })"><Icon name="mdi:close" /></button>
                 </li>
                 <li v-if="!team(side).length">The computer</li>
@@ -273,6 +273,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
             <p v-if="view.slip"><b>{{ view.result.why }}.</b> {{ burner }} burned the last match. {{ view.slip.text }}</p>
             <p v-else><b>{{ view.result.why }}</b>, with {{ count(view.cards.length) }} on the table.</p>
             <p v-if="wasBest && view.cards.length">That’s the most you’ve had so far!</p>
+            <PlayHaul />
             <div class="row">
               <Button v-if="leading" icon="mdi:replay" @click="again">Play again</Button>
               <NightNext big /><NextUp v-if="stage" />
