@@ -102,7 +102,7 @@ export const EITHER: [ask: string, right: string, wrong: string, why: string][] 
   ['Tyrannosaurus rex lived closer to…', 'us', 'Stegosaurus', 'There are 66 million years between us and T. rex, and about 80 between those two.'],
   ['Which country has more pyramids?', 'Sudan', 'Egypt', 'They are smaller, and there are about twice as many.'],
   ['You drop two full cans in water. Which one floats?', 'Diet cola', 'Normal cola', 'All that sugar is heavy.'],
-  ['Who has more bones?', 'A baby', 'Its grandmother', 'Many of them grow together.']
+  ['Who has more bones?', 'A baby', 'A grandmother', 'Many of them grow together.']
 ]
 
 /** Strange but true, and only strange. */
