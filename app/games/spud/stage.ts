@@ -167,7 +167,7 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
   // Resolution follows the frame time: first fewer pixels, then a lower tier.
   const most = Math.min(globalThis.devicePixelRatio || 1, tv ? 1.25 : 1.75)
   const first = tier
-  let ratio = most, best = most, width = 0, height = 0, usual = 16, quick = 0, frames = 0, grew = false, climbs = 1
+  let ratio = most, best = most, width = 0, height = 0, usual = 16, quick = 0, frames = 0, grew = false, climbs = 1, slow = 20.5
   function size() {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h || (w === width && h === height)) return
@@ -194,7 +194,16 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
     // The usual frame, not the worst: half the frames late already looks like half the speed.
     usual += (ms - usual) * .012
     quick = usual < 17.4 ? quick + 1 : 0
-    if (usual > 20.5) {
+    if (quick > 600) slow = 20.5
+    if (usual > slow && tier === 'low' && ratio <= .8 && first !== 'low' && slow < 21) {
+      // As plain as it gets and still no faster: the browser holds every page at 30 a second, as Chrome does on a low battery.
+      // Then the good picture costs nothing. From here on only slower than that counts as slow.
+      slow = 38
+      usual = 16
+      frames = 120
+      setTier(first)
+      scale(most)
+    } else if (usual > slow) {
       usual = 16
       quick = 0
       frames = 120
@@ -206,16 +215,16 @@ color = vec4(color.rgb.add((soft.getTextureNode() as unknown as Node<'vec4'>).r.
         setTier(TIERS[TIERS.indexOf(tier) + 1]!)
         scale(most * .8)
       }
-    } else if (quick > 1200 && ratio < best) {
-      quick = 0
-      grew = true
-      scale(ratio * 1.1)
     } else if (quick > 1200 && tier !== first && climbs) {
       // Something else kept the computer busy, such as loading. One try at the better picture.
       climbs--
       quick = 0
       frames = 120
-      setTier(TIERS[TIERS.indexOf(tier) - 1]!)
+      setTier(first)
+    } else if (quick > 1200 && ratio < best) {
+      quick = 0
+      grew = true
+      scale(ratio * 1.1)
     }
   }
 
