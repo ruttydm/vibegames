@@ -137,6 +137,9 @@ Game components in `app/components/game/` must:
 - A new battle game needs an engine that gives the same result from the same seed and orders in every browser (no
   `Math.random`, no maths that browsers round differently), a `BattleGame` in its `room.ts`, a line in `GAMES`
   of `server/routes/battle.ts`, and `useBattle()` in its component
+- A battle that can last for hours also has `follow` in its `room.ts`: the server plays along, and whoever comes in late gets the
+  battle as it is (`state` in `RoundStart`) instead of every beat since the start. `save()` must hold everything, or the browsers
+  drift apart. The state only ever comes from the server, never from a browser. `tests/battle.test.ts` checks both kinds
 
 ## Star ratings
 
