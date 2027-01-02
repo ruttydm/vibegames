@@ -90,6 +90,8 @@ watch([view, canvas], ([now, el]) => {
     field = new FieldView(el, matchMedia('(prefers-reduced-motion: reduce)').matches)
     field.tell = hear
   }
+  // A rematch begins on empty grass.
+  if (!now?.field) field.field = undefined
   if (!now?.field || now.sides.length < 2) return
   field.looks = [now.sides[0]!.look, now.sides[1]!.look]
   field.flip = near.value === 1
