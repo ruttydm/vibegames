@@ -79,6 +79,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'wingit.chick', game: 'wingit', name: 'Empty nest', how: 'Wing It: raise a chick until it flies off.', marks: ['flown'] },
   { id: 'escargo.cup', game: 'escargo', name: 'Slow and steady', how: 'Escargo!: win the cup.', have: ({ games }) => one(!!games.escargo?.won) },
   { id: 'bumpercrop.feast', game: 'bumpercrop', name: 'Eyes and belly', how: 'Bumper Crop: get eight points out of one shot.', marks: ['feast'] },
+  { id: 'mindthestep.five', game: 'mindthestep', name: 'Mind the rest too', how: 'Mind the Step: catch a burglar in a chain of five.', marks: ['five'] },
   { id: 'brightspark.people', game: 'brightspark', name: 'Brightest here', how: 'Bright Spark: win against real people.', have: ({ games }) => one((games.brightspark?.beaten ?? 0) > 1) },
   { id: 'whereonearth.lap', game: 'whereonearth', name: 'Home by dinner', how: 'Where on Earth: get all the way around the world on your own.', marks: ['lap'] },
   { id: 'treadlightly.people', game: 'treadlightly', name: 'Not a creak', how: 'Tread Lightly: win against a real person.', have: ({ games }) => one((games.treadlightly?.beaten ?? 0) > 1) },

@@ -145,6 +145,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <LazyWhatGoesAroundGame v-else-if="slug === 'whatgoesaround'" :key="round" @exit="leave" />
     <LazyNotMyMessGame v-else-if="slug === 'notmymess'" :key="round" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyBumperCropGame v-else-if="slug === 'bumpercrop'" :key="round" @exit="leave" />
+    <LazyMindTheStepGame v-else-if="slug === 'mindthestep'" :key="round" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" :key="round" @exit="leave" />
     <LazyDigInGame v-else-if="slug === 'digin'" :key="round" @exit="leave" />
     <LazyOverTheTopGame v-else-if="slug === 'overthetop'" :key="round" @exit="leave" />

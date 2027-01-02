@@ -497,6 +497,29 @@ const games: Game[] = [
     company: 'Solo, online or side by side'
   },
   {
+    slug: 'mindthestep',
+    title: 'Mind the Step',
+    label: 'Mind the Step',
+    tagline: 'Two houses, two burglars, no grown-ups',
+    description: 'Your parents are out, and a raccoon and a goose are on their way. Rig your house with marbles, a skateboard and a flat iron on a rope, so that one trap throws a burglar into the next. At the same time you plan a raid on your friend’s house. Then you both sit back and watch the two plans meet.',
+    thumbnail: '/games/mindthestep/thumbnail.svg',
+    categories: ['strategy', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / click', action: 'Pick a trap and a place for it, or the next place on a burglar’s way' },
+      { key: 'Drag', action: 'Move a trap to another place' },
+      { key: '1–8, R, T, Delete', action: 'Pick a trap, turn the skateboard, try a trap out, remove it' },
+      { key: 'W, L, Backspace', action: 'While you plan a raid: walk, look first, take a step back' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#3c4fb8',
+    on: 'paper',
+    plays: ['tv', 'touch', 'mouse'],
+    company: 'Solo or online'
+  },
+  {
     slug: 'escargo',
     title: 'Escargo!',
     label: 'Escargo!',
