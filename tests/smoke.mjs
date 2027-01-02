@@ -18,7 +18,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -26,7 +26,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -981,6 +981,55 @@ rooms.push((async () => {
     console.log('Bumper Crop shoots both animals at the same moment and takes a dropped player back.')
   } finally {
     for (const peer of [pigpen, cowshed, homecoming]) peer.close()
+  }
+})())
+
+rooms.push((async () => {
+  const attic = await simulationPeer('/step'), cellar = await simulationPeer('/step'), latchkey = await simulationPeer('/step')
+  try {
+    attic.send({ create: true, name: 'Ann' })
+    const { view: { code } } = await attic.read()
+    assert.match(code, /^STEP-[A-Z0-9]{4}$/)
+    cellar.send({ join: code, name: 'Bo' })
+    const { ticket } = await cellar.read(), heard = []
+    const until = async (peer, test) => {
+      for (;;) {
+        const message = await peer.read()
+        if (peer === cellar && ['rig', 'plan'].includes(message.view.phase)) heard.push(JSON.stringify(message))
+        if (test(message)) return message
+      }
+    }
+    let { view } = await until(attic, ({ view }) => view.people.length === 2)
+    attic.send({ start: true, serial: view.serial })
+    view = (await until(cellar, ({ view }) => view.phase === 'rig')).view
+    assert.equal(view.loot.length, 5)
+    // A hot doorknob on the front door, and one on the kitchen door
+    const traps = [{ kind: 'knob', at: 100 }, { kind: 'knob', at: 102 }], serial = view.serial
+    attic.send({ traps, done: true, serial })
+    await until(cellar, ({ view }) => view.ready[0])
+    cellar.send({ traps: traps.slice(1), done: true, serial })
+    let message = await until(cellar, ({ view }) => view.phase === 'plan')
+    assert.deepEqual(message.mine.receipt, ['knob', 'knob'])
+    // The hall has the front door, and says so to whoever shines a torch into it.
+    cellar.send({ peek: 4, serial: message.view.serial })
+    message = await until(cellar, ({ mine }) => mine.rooms.length)
+    assert.deepEqual(message.mine.marks, [100])
+    const walk = [{ way: [80, 75], looks: [] }, { way: [], looks: [] }]
+    attic.send({ plan: walk, done: true, serial: message.view.serial })
+    await until(cellar, ({ view }) => view.ready[0])
+    assert.ok(heard.length > 3 && !heard.some(text => text.includes(JSON.stringify(traps))))
+    cellar.close()
+    await until(attic, ({ view }) => !view.people[1].online)
+    latchkey.send({ join: code, back: ticket })
+    message = await until(latchkey, ({ view }) => view.people[1].online)
+    assert.deepEqual(message.mine.traps, traps.slice(1))
+    latchkey.send({ plan: walk, done: true, serial: message.view.serial })
+    message = await until(latchkey, ({ view }) => view.phase === 'show')
+    assert.deepEqual(message.view.show.traps, traps)
+    assert.equal(message.view.show.house, 0)
+    console.log('Mind the Step keeps both houses secret until the raid, and takes a dropped player back.')
+  } finally {
+    for (const peer of [attic, cellar, latchkey]) peer.close()
   }
 })())
 

@@ -12,6 +12,7 @@ export function roomPath(input: string): string | null {
   if (/^GUT-[A-Z0-9]{4}$/.test(code)) return `/games/gutfeeling?join=${code}`
   if (/^SEA-[A-Z0-9]{4}$/.test(code)) return `/games/auldlangsea?join=${code}`
   if (/^CROP-[A-Z0-9]{4}$/.test(code)) return `/games/bumpercrop?join=${code}`
+  if (/^STEP-[A-Z0-9]{4}$/.test(code)) return `/games/mindthestep?join=${code}`
   if (/^RULE-[A-Z0-9]{4}$/.test(code)) return `/games/onemorerule?join=${code}`
   if (/^SLOW-[A-Z0-9]{4}$/.test(code)) return `/games/escargo?join=${code}`
   if (/^ORB-[A-Z0-9]{4}$/.test(code)) return `/games/whatgoesaround?join=${code}`
