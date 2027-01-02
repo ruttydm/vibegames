@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { bedBeside, clockAction, HOLD, IN_POCKET, LONGEST, MOVE, opening, play, SLEEP, stuck, WAIT, won, type State } from '~/games/sleeponit/engine'
+import { clockAction, HOLD, IN_POCKET, LONGEST, MOVE, opening, play, SLEEP, stuck, WAIT, won, type State } from '~/games/sleeponit/engine'
 import { HEISTS } from '~/games/sleeponit/heists'
 import { film, PEOPLE, SleepView } from '~/games/sleeponit/view'
 
@@ -34,10 +34,6 @@ const labels = ref<Record<string, string>>({})
 const plan = computed(() => play(heist.value.level, now.value, plans.value))
 /** How many steps each of you has this round; that changes when somebody falls asleep or wakes up */
 const slots = computed(() => WHO.map(who => plan.value.turns[who].length))
-// Your partner can wake you halfway, and then the steps you had left are gone
-watch(slots, most => {
-  for (const who of WHO) if (plans.value[who].length > most[who]!) plans.value[who].splice(most[who]!)
-}, { flush: 'sync' })
 /** Steps that don't work (any more), because of what the other one planned */
 const fails = computed(() => WHO.map(who => plan.value.turns[who].map(beat => plan.value.beats[beat]!.news.some(event => event.kind === 'nope' && event.who === who))))
 const shown = computed(() => screen.value === 'paused' ? paused.value : screen.value)
@@ -69,7 +65,7 @@ const can = computed(() => WHO.map(who => {
     ways: [0, 1, 2, 3].map(dir => more && works(who, MOVE + dir)),
     sleep: more && works(who, SLEEP),
     hold: more && s.room[who] > 0,
-    clock: more && s.clock === IN_POCKET && plan.value.end.clock === IN_POCKET && bedBeside(s, who) >= 0
+    clock: more && plan.value.end.clock === IN_POCKET && works(who, clockAction(0, 1))
   }
 }))
 
@@ -90,7 +86,8 @@ function add(who: Who, action: number) {
 function takeBack(who: Who) {
   if (screen.value !== 'plan') return
   asking.value = undefined
-  plans.value[who].pop()
+  // Your partner can wake you halfway. The steps that are left over wait out of sight, in case the plan changes again.
+  plans.value[who].splice(Math.max(0, Math.min(plans.value[who].length, slots.value[who]!) - 1))
 }
 function ask(who: Who) {
   if (screen.value !== 'plan' || !can.value[who]!.clock) return void playSfx('sleep.nope')
@@ -354,6 +351,9 @@ canvas {
   background: var(--color-stage);
   color: var(--color-sulphur);
   pointer-events: none;
+}
+.warning:empty {
+  padding: 0;
 }
 .desk {
   display: grid;
