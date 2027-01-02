@@ -10,7 +10,14 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Hold the mud and build behind the front first',
-      body: 'In August 1914 you start with Riflemen, Cavalry and basic barrages. Rather than wasting supplies on doomed early charges, press T to invest behind your lines in Factories (more supplies per second), Barracks (higher squad cap and training speed), a Station (fresh troops disembark closer to the front) and a Laboratory (cheaper, faster inventions). Dig your front trench deeper (D) and string barbed wire (W) as soon as you research it.'
+      body: 'In August 1914 you start with Riflemen, Cavalry and basic barrages. Rather than wasting supplies on doomed early charges, press T to invest behind your lines in Factories (more supplies per second), Barracks (higher squad cap and training speed), a Station (fresh troops disembark closer to the front) and a Laboratory (cheaper, faster inventions). Dig your front trench deeper (D) and string barbed wire (W) as soon as you research it.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Over the Top player view in June 1915 showing blue trenches on the left under observation balloons, troop training buttons, Build, Ideas and the red Over the top whistle button',
+        caption: 'June 1915: hold the front line on the left while spending supplies on rear buildings, deep trenches, wire and ideas.'
+      }
     },
     {
       title: 'Follow the calendar, seasons and 24 wartime inventions',
@@ -18,11 +25,25 @@ const guide: GameGuide = {
     },
     {
       title: 'Coordinate barrages, wire-cutting and the whistle',
-      body: 'Train squads with keys 1 through 9: Machine guns and Anti-tank guns stay in the trench to defend, while Riflemen, Sappers, Storm troops, Tanks, Fast tanks and enormous Land ships advance when you press Space to blow the whistle. Always soften a defended trench first with a Barrage (B) or Creeping barrage to pin defenders down, and send Sappers or Tanks to flatten the wire ahead of infantry.'
+      body: 'Train squads with keys 1 through 9: Machine guns and Anti-tank guns stay in the trench to defend, while Riflemen, Sappers, Storm troops, Tanks, Fast tanks and enormous Land ships advance when you press Space to blow the whistle. Always soften a defended trench first with a Barrage (B) or Creeping barrage to pin defenders down, and send Sappers or Tanks to flatten the wire ahead of infantry.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Over the Top in February 1918 with four blue tanks massed behind the front trench and the whistle button reading Over the top! 18 men, 4 tanks',
+        caption: 'February 1918: once Tanks unlock, line them up with infantry and blow the whistle to crush enemy wire and force the stalemate open.'
+      }
     },
     {
       title: 'Break the deadlock and take the enemy headquarters',
-      body: 'There is no countdown clock and no surrender button — only capturing every trench up to the opposing headquarters wins the war. Once a side researches All together (combined arms: tanks, planes, shells and radio-linked assaults from two trenches at once), concrete bunkers lose their invincibility and momentum snowballs cleanly across the final lines.'
+      body: 'There is no countdown clock and no surrender button — only capturing every trench up to the opposing headquarters wins the war. Once a side researches All together (combined arms: tanks, planes, shells and radio-linked assaults from two trenches at once), concrete bunkers lose their invincibility and momentum snowballs cleanly across the final lines.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Over the Top TV storyteller view of a rainy November 1918 night assault lit by white flares as blue tanks and soldiers push into red trenches',
+        caption: 'Night fighting under flares on the TV camera: combined arms, heavy barrages and armour gradually grind the line toward enemy headquarters.'
+      }
     }
   ],
   mistakes: [

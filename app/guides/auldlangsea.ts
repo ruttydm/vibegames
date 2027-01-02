@@ -10,15 +10,36 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Place your ships and plan up to three raids',
-      body: 'Each hour (round) begins with Orders: drop fresh ships onto islands you already hold, then tap an island and its neighbour to send raiding ships along with a doubloon bet (up to three sails per round). Every captain starts with 10 doubloons, and holding a complete island group pays a 3-doubloon bonus at each bell.'
+      body: 'Each hour (round) begins with Orders: drop fresh ships onto islands you already hold, then tap an island and its neighbour to send raiding ships along with a doubloon bet (up to three sails per round). Every captain starts with 10 doubloons, and holding a complete island group pays a 3-doubloon bonus at each bell.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Auld Lang Sea orders screen showing the archipelago map of islands and ships beside private poker cards, three nines on the board and Ready button',
+        caption: 'Orders phase: place ships and trace raids across neighbouring islands while checking your private hole cards and the sea cards.'
+      }
     },
     {
       title: 'Read the toast and answer incoming raids',
-      body: 'Every round opens with a New Year’s toast that tweaks the waters — Champagne for all (+2 ships), Mermaid song (+1 pearl), Fireworks (+5 doubloons for winning with a straight or better), Spring tide (double bets), Auld acquaintance (+6 doubloons to the poorest captains), Dead calm (no fleet-size bonus cards), or The last hour (double bets and double island payouts at midnight). Defenders choose to Flee, Fight, or Double the stakes, and raiders decide whether to Call or Back down.'
+      body: 'Every round opens with a New Year’s toast that tweaks the waters — Champagne for all (+2 ships), Mermaid song (+1 pearl), Fireworks (+5 doubloons for winning with a straight or better), Spring tide (double bets), Auld acquaintance (+6 doubloons to the poorest captains), Dead calm (no fleet-size bonus cards), or The last hour (double bets and double island payouts at midnight). Defenders choose to Flee, Fight, or Double the stakes, and raiders decide whether to Call or Back down.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Auld Lang Sea map with dotted raid arrows between islands as fleets sail out and the fourth shared sea card turns face up',
+        caption: 'Once orders lock in, fleets sail across the dotted lanes and another shared sea card flips before contested landings answer.'
+      }
     },
     {
       title: 'Outbluff rivals at the poker showdown',
-      body: 'Contested raids resolve one by one on the shared board: your two secret cards combine with the community sea cards, and bringing a larger fleet draws extra cards (unless Dead calm is active) — though a bold double on a weak hand can chase off a bigger fleet before cards ever flip. Unclaimed islands are defended by mermaids with their own visible sea hand.'
+      body: 'Contested raids resolve one by one on the shared board: your two secret cards combine with the community sea cards, and bringing a larger fleet draws extra cards (unless Dead calm is active) — though a bold double on a weak hand can chase off a bigger fleet before cards ever flip. Unclaimed islands are defended by mermaids with their own visible sea hand.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Auld Lang Sea four-way poker showdown for Siren Rock showing Mermaids, Captain Fizz, Barnacle Bea and Salty Pete comparing full houses',
+        caption: 'Showdown for Siren Rock: every captain’s secret cards reveal side by side against the mermaids, with the winning hand claiming the island and doubloons.'
+      }
     },
     {
       title: 'Cash in at midnight to finish richest',

@@ -14,15 +14,36 @@ const guide: GameGuide = {
     },
     {
       title: 'Answer quickly for full points — without guessing blind',
-      body: 'Level 1, 2 and 3 questions are worth 100, 150 and 200 base points respectively. Answering within the first 15% of the clock earns full points; after that, the reward tapers linearly down to half points at the final second. Tap an option or press keys 1 through 6 to lock in your answer.'
+      body: 'Level 1, 2 and 3 questions are worth 100, 150 and 200 base points respectively. Answering within the first 15% of the clock earns full points; after that, the reward tapers linearly down to half points at the final second. Tap an option or press keys 1 through 6 to lock in your answer.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Bright Spark Patterns question showing a 3×3 matrix of rotating yellow shapes, a burning matchstick timer, options A to F and the Strike a match button',
+        caption: 'Patterns paper: spot how shapes and directions change across rows and columns before the matchstick timer burns down.'
+      }
     },
     {
       title: 'Strike a match on your strongest paper',
-      body: 'Every candidate carries three matches for the entire test. Before choosing your answer, tap Match (or press M) to double the points if you get it right — at the risk of losing points if you miss. Save your matches for high-value Level 3 questions in the paper you trust most.'
+      body: 'Every candidate carries three matches for the entire test. Before choosing your answer, tap Match (or press M) to double the points if you get it right — at the risk of losing points if you miss. Save your matches for high-value Level 3 questions in the paper you trust most.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Bright Spark Words question showing the anagram PACIOTR worth 150 points with six category choices and three matches ready to strike',
+        caption: 'Words paper: higher-value questions are the right moment to strike one of your three matches for double points.'
+      }
     },
     {
       title: 'Read the explanation and see your spot on the bell curve',
-      body: 'After everyone answers (or time expires), Bright Spark reveals the right answer, a short plain-language explanation of the rule behind it, and who struck a match. At the end of the test, everyone sees their party IQ score (scaled between 55 and 160 around an average of 100) plotted on the curve alongside accuracy for all six papers.'
+      body: 'After everyone answers (or time expires), Bright Spark reveals the right answer, a short plain-language explanation of the rule behind it, and who struck a match. At the end of the test, everyone sees their party IQ score (scaled between 55 and 160 around an average of 100) plotted on the curve alongside accuracy for all six papers.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Bright Spark Memory reveal highlighting the right answer in yellow with +100 points and a plain-words explanation underneath',
+        caption: 'Every reveal highlights the right choice and prints the exact logic behind it before moving to the next question.'
+      }
     }
   ],
   mistakes: [

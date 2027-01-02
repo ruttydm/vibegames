@@ -361,7 +361,7 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
         if (await phone.run('!!document.querySelector("form.stack input")')) {
           await phone.type(lines[n]!, 'form.stack input')
           await wait(0.2)
-          await phone.run('document.querySelector("form.stack button").click()')
+          await phone.run('document.querySelector("form.stack button")?.click()')
         } else if (await phone.run('!!document.querySelector("main canvas")')) {
           for (const [from, to] of [[[0.3, 0.45], [0.7, 0.45]], [[0.7, 0.45], [0.5, 0.3]], [[0.5, 0.3], [0.3, 0.45]], [[0.35, 0.45], [0.35, 0.58]], [[0.65, 0.45], [0.65, 0.58]], [[0.35, 0.58], [0.65, 0.58]]] as [[number, number], [number, number]][]) await phone.drag(from, to, 0.1)
           await phone.run('[...document.querySelectorAll("button")].find(b => /send art/i.test(b.textContent))?.click()')

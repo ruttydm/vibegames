@@ -10,15 +10,36 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Create your hero in Hearthmere and pick a class',
-      body: 'Open Auralis and choose your class: Fire Mage (highest attack), Gladiator (high health and heavy armour), Tidecaller (balanced attack and magic) or Beastwarden (sturdy armour and 25% stronger tamed companions). Visit Hearthmere’s folk, noticeboard and forge, then tap the southern road out to the Golden Steppe (levels 1–5).'
+      body: 'Open Auralis and choose your class: Fire Mage (highest attack), Gladiator (high health and heavy armour), Tidecaller (balanced attack and magic) or Beastwarden (sturdy armour and 25% stronger tamed companions). Visit Hearthmere’s folk (Elder Thorne, Brunna, Mystic Zara and Odo), check the notice board and forge, then take a road signpost or press L (The nine lands) to walk out to the Golden Steppe (levels 1–5).',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Painted village map of Hearthmere in Auralis showing the central stone well, Brunna’s smithy, Mystic Zara’s cart, Odo’s inn, Notice board and quest card',
+        caption: 'Hearthmere: meet the village folk, pick up your first quest from Elder Thorne and step out along the roads to the wild lands.'
+      }
     },
     {
       title: 'Walk painted roads, gather and fight with six skills',
-      body: 'Tap anywhere along the painted map to walk between camps, herbs, ore veins, sights and monster lairs — every zone holds five regular creatures, one elusive rare creature (guaranteed within 35 wins at most), and one zone champion. In combat, trigger skills with keys 1 through 6, drink health or mana potions with Q and E, and press Tab to switch targets when pairs attack.'
+      body: 'Tap anywhere along the painted map to walk between camps, herbs, ore veins, sights and monster lairs — every zone holds five regular creatures, one elusive rare creature (guaranteed within 35 wins at most), and one zone champion. In combat, trigger skills with keys 1 through 6 (or toggle automatic skill casting), drink health or mana potions with Q and E, and press Tab to switch targets when pairs attack.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Painted Golden Steppe map in Auralis showing Tamsin’s lantern-lit yurt camp with Wild Ostrich and Steppe Jackal lairs waiting along the dusk road',
+        caption: 'Golden Steppe: walk out from Tamsin’s camp along painted trails to gather herbs and ore or challenge creature lairs.'
+      }
     },
     {
       title: 'Tame beaten creatures and forge matching gear sets',
-      body: 'Defeat the same common beast 8 times (3 for rares, 6 for champions) to tame it as a loyal companion that fights beside you, gains bond hearts up to five levels, and earns up to three stars. Spend gathered herbs, ore and drops at the Forge (key F) to craft and upgrade gear up to +10 across four rarities (Plain, Fine, Rare, Epic) — wearing 2, 4 or 6 pieces from the same zone grants bonus health, attack, luck and haste.'
+      body: 'Defeat the same common beast 8 times (3 for rares, 6 for champions) to tame it as a loyal companion that fights beside you, gains bond hearts up to five levels, and earns up to three stars. Spend gathered herbs, ore and drops at the Forge (key F) to craft and upgrade gear up to +10 across four rarities (Plain, Fine, Rare, Epic) — wearing 2, 4 or 6 pieces from the same zone grants bonus health, attack, luck and haste.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Auralis painted combat scene on the Golden Steppe showing a Fire Mage casting Fireball against a level-1 Wild Ostrich with health, mana and potion buttons below',
+        caption: 'Combat on the Golden Steppe: weave skills on keys 1–6 and keep Q health and E mana potions handy while chipping down beasts and champions.'
+      }
     },
     {
       title: 'Unlock all nine lands and keep hunting while away',
