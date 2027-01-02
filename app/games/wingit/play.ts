@@ -33,7 +33,7 @@ export interface Hud {
   warm: boolean
   birds: number
 }
-export type Shout = { kind: 'deed'; id: string; done: number; bird?: BirdId } | { kind: 'say'; text: string } | { kind: 'news'; text: string } | { kind: 'photo'; url: string } | { kind: 'job'; text: string }
+export type Shout = { kind: 'deed'; id: string; done: number; bird?: BirdId } | { kind: 'say'; text: string } | { kind: 'news'; text: string } | { kind: 'photo'; url: string } | { kind: 'job'; text: string } | { kind: 'flown' }
 export interface Bubble { key: string; text: string; x: number; y: number; loud: boolean; bird?: boolean; name?: boolean; size: number }
 export interface Options {
   canvas: HTMLCanvasElement
@@ -70,7 +70,7 @@ export class Play {
   /** Nobody flies yet: the camera goes round the town, or round the bird you might pick */
   idle = true
   pick?: BirdId
-  belly = 3
+  belly = BELLY
   ink = CLASSIC
   private solo?: Town
   private locals?: Locals
@@ -395,6 +395,7 @@ export class Play {
       this.sound('fanfare')
       fx.party(x, y, z)
       this.deed('fly')
+      this.o.shout({ kind: 'flown' })
       this.o.shout({ kind: 'say', text: `${was.chick.name} flies! Not well, but still.` })
     } else if (n.why === 'extra') {
       this.sound('ting')

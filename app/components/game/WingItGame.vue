@@ -204,6 +204,7 @@ function choose(id: BirdId) {
 let toasts = 0
 const queue: NonNullable<typeof toast.value>[] = []
 function shout(s: Shout) {
+  if (s.kind === 'flown') return plays.mark('flown')
   if (s.kind === 'photo') {
     photo.value = s.url
     clearTimeout(photoTimer)
@@ -217,7 +218,6 @@ function shout(s: Shout) {
   if (s.kind === 'deed') {
     const d = DEEDS.find(x => x.id === s.id)!
     queue.push({ id: ++toasts, head: d.name, text: s.bird ? `${s.done} of ${DEEDS.length}. And the ${bird(s.bird).name.toLowerCase()} comes along: pick it in your list.` : `${s.done} of ${DEEDS.length} on your list`, big: true, bird: s.bird })
-    plays.mark(s.id)
   } else if (s.kind === 'job') {
     queue.push({ id: ++toasts, head: 'Well done, everybody', text: s.text, big: true })
     headlines.value = [...headlines.value, s.text].slice(-2)
@@ -422,7 +422,7 @@ const label = computed(() => hud.value?.act ?? (hud.value?.carries ? `Carrying $
       <div v-else class="live">
         <p class="onair"><b>Live</b> Crumbing Tonight</p>
         <div class="crawl">
-          <p class="star">{{ hud?.job.name }}<small>{{ hud?.job.what }}: {{ hud?.job.done }} of {{ hud?.job.n }}</small></p>
+          <p v-if="hud" class="star">{{ hud.job.name }}<small>{{ hud.job.what }}: {{ hud.job.done }} of {{ hud.job.n }}</small></p>
           <p class="line" aria-live="polite">{{ headlines.at(-1) ?? 'Good morning, Little Crumbing. Hats are advised.' }}</p>
         </div>
       </div>
@@ -773,6 +773,12 @@ canvas {
   background: var(--color-paper);
   border-radius: 4px;
   pointer-events: none;
+}
+/* Below the town's job, where they would meet */
+@media (max-width: 1150px) {
+  .wing:not(.touch) .toast {
+    top: max(17%, 132px);
+  }
 }
 .toast.big {
   background: var(--color-sulphur);

@@ -25,14 +25,14 @@ function spread(): Thing[] {
   const put = (kind: Kind, x: number, z: number, y?: number, hung?: boolean) => void things.push({ id: things.length + 1, kind, x, y: y ?? floor(x, z, ground(x, z) + 2).y, z, hung })
   // Twigs under the trees of the park, around town and up the hill
   for (const t of trees.filter(({ x, z }) => x < -70 && x > -140 && z > -100 && z < 10)) if (roll() < .75) put('twig', t.x + roll(-2.4, 2.4), t.z + roll(1.2, 2.6))
-  for (const [x, z] of [[92, -82], [124, -58], [-52, -66], [150, 276], [184, 292], [-20, -230], [-88, -240], [186, -100], [-160, -20]] as const) put('twig', x, z)
+  for (const [x, z] of [[92, -82], [124, -58], [-48, -66], [150, 276], [184, 292], [-20, -230], [-88, -240], [186, -100], [-160, -20]] as const) put('twig', x, z)
   // Washing
   for (const p of props.filter(p => p.kind === 'line')) for (const k of [-.34, -.02, .3]) put(WASH[things.length % 3]!, p.x + Math.cos(p.a) * p.s! * k, p.z - Math.sin(p.a) * p.s! * k, p.y + 1.62, true)
   for (const p of props.filter(p => p.kind === 'gnome')) put('gnome', p.x, p.z)
   for (const [x, z] of [[78, 30], [78, 40], [79, 58], [133, 30]] as const) put('cone', x, z)
   put('ball', 105, -9.5)
   // What glitters
-  for (const [kind, x, z, y] of [['key', -47, -6], ['coin', -52, -12.4, .72], ['coin', -50.6, -15, .72], ['ring', -72, 84.2], ['spoon', -58.6, 2.6, .95], ['key', 40, 84], ['coin', -36, 120, 0], ['spoon', 47, 30.4], ['ring', 24, 128, 0], ['coin', 121, 48, 14.9]] as const) put(kind, x, z, y)
+  for (const [kind, x, z, y] of [['key', -47, -6], ['coin', -52, -12.4, .72], ['coin', -50.6, -15, .72], ['ring', -72, 84.2], ['spoon', -58.6, 2.6, .95], ['key', 40, 84], ['coin', -36, 120, 0], ['spoon', 47, 35], ['ring', 24, 128, 0], ['coin', 121, 48, 14.9]] as const) put(kind, x, z, y)
   for (const [x, z] of [[10, -38.6], [64, 9], [-64, 22]] as const) put('letter', x, z)
   for (let i = 0; i < 6; i++) put('flower', -112 + Math.cos(i) * 7.2, -12 + Math.sin(i) * 7.2)
   // Food: in and next to the bins, on the market, in the park, by the sea
@@ -40,9 +40,9 @@ function spread(): Thing[] {
   bins.forEach((p, i) => put((['crust', 'apple', 'beans', 'chips'] as Kind[])[i % 4]!, p.x + (i % 2 ? .1 : .9), p.z + .1, i % 2 ? p.y + 1.02 : p.y))
   for (const [i, kind] of (['grapes', 'apple', 'berries', 'grapes', 'croissant', 'fish'] as Kind[]).entries()) put(kind, -24 + (i % 3) * 6.2 + 1, i < 3 ? -6 : 1.5, 1.3)
   for (const [x, z] of [[-90, -74], [-120, -66], [-98, -6], [-118, -30], [-84, -24], [100, -62], [112, -78], [128, -62], [108, -4]] as const) put('worm', x, z)
-  for (const [x, z] of [[-127, -72], [-80, -66], [-108, -94], [-90, 30], [-120, 44]] as const) put('berries', x, z)
+  for (const [x, z] of [[-127, -72], [-80, -66], [-108, -94], [-90, 35.5], [-120, 44]] as const) put('berries', x, z)
   for (const [x, z] of [[-112, -43.4], [-110.6, -43], [-113.4, -42.8], [-111.4, -42]] as const) put('crust', x, z)
-  for (const [x, z, y] of [[62, 98, 0], [58.6, 99, 0], [27.4, 149, 0], [110, 172, 0], [28, 60, 0], [44, 60, 0]] as const) put('fish', x, z, y)
+  for (const [x, z, y] of [[62, 98, 0], [58.6, 99, 0], [27.4, 149, 0], [110, 172, 0], [28, 67.5, 0], [44, 67.5, 0]] as const) put('fish', x, z, y)
   for (const [x, z] of [[-90, 98], [-64, 96], [-118, 101], [-24, 97]] as const) put('chips', x, z)
   for (let i = 0; i < 5; i++) put('cake', CAKE.x + Math.cos(i * 1.256) * .42, CAKE.z + Math.sin(i * 1.256) * .42, 1.35 + (i % 2) * .32)
   return things

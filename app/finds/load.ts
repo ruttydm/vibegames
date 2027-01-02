@@ -10,6 +10,7 @@ const FILES: Record<string, () => Promise<Picture>> = {
   garden: () => import('./garden').then(file => file.garden),
   orbit: () => import('./orbit').then(file => file.orbit),
   room: () => import('./room').then(file => file.room),
+  chimney: () => import('./chimney').then(file => file.chimney),
   block: () => import('./block').then(file => file.block),
   market: () => import('./market').then(file => file.market),
   spud: () => baked(import('./spud').then(file => file.spud), import('./baked/spud.json')),

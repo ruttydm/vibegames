@@ -264,7 +264,7 @@ const games: Game[] = [
     tagline: 'You are a bird. That’s the plan',
     description: 'A town by the sea, and you are a bird in it. Flap, glide over the roofs, circle in warm air and land on any wire you like. Steal chips, aim at hats, build a nest, raise chicks that take after you. Fly alone, or share the town with friends and strangers. There is no clock and nothing to lose.',
     thumbnail: '/games/wingit/thumbnail.svg',
-    categories: ['simulation', 'casual'],
+    categories: ['simulation', 'arcade'],
     mode: 'coop',
     controls: [
       { key: 'Space', action: 'Flap. Let go to glide' },

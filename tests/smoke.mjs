@@ -18,7 +18,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -26,7 +26,7 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'whatgoesaround', 'heavystarch', 'peelout']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'onemorerule', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
@@ -463,8 +463,8 @@ async function publicMatch() {
   const { matches, games } = JSON.parse(await get('/api/matches'))
   assert.ok(matches.length >= 3 && matches.every(({ game, people, size }) => games.includes(game) && people >= 0 && size > 1))
   assert.ok(!JSON.stringify(matches).includes('code'))
-  // The crowd below counts heads in the Waterloo match, so stay out of that one.
-  const { game, name } = matches.find(({ game, starts }) => starts !== null && game !== 'waterloo'), path = ROUTES[game] ?? '/battle'
+  // The crowd below counts heads in the Waterloo match, so stay out of that one. A town of birds never starts and never ends.
+  const { game, name } = matches.find(({ game, starts }) => starts !== null && !['waterloo', 'wingit'].includes(game)), path = ROUTES[game] ?? '/battle'
   const [ann, bo] = await Promise.all([simulationPeer(path), simulationPeer(path)])
   const until = async (peer, good) => {
     for (;;) {
@@ -571,6 +571,40 @@ rooms.push((async () => {
   } finally {
     pilot.close()
     wingman.close()
+  }
+})())
+
+rooms.push((async () => {
+  const [ann, bo, tv] = await Promise.all([1, 2, 3].map(() => simulationPeer('/wing')))
+  const until = async (peer, good) => {
+    for (;;) {
+      const message = await peer.read()
+      assert.ok(!message.error, message.error)
+      if (good(message)) return message
+    }
+  }
+  try {
+    ann.send({ create: true })
+    const { hello } = await until(ann, ({ hello }) => hello)
+    assert.match(hello.code, /^WING-[A-Z0-9]{4}$/)
+    assert.equal(hello.you, 0)
+    tv.send({ join: hello.code })
+    ann.send({ fly: 'gull', name: 'Ann' })
+    const { hello: mine } = await until(ann, ({ hello }) => hello)
+    bo.send({ join: hello.code, fly: 'sparrow', name: 'Bo' })
+    const { hello: his } = await until(bo, ({ hello }) => hello)
+    const wing = [...his.town.seats.find(({ id }) => id === his.you).wing]
+    // One step to the side is fine. The other end of town isn't.
+    bo.send({ at: wing.map((v, i) => i ? v : v + 2) })
+    bo.send({ at: wing.map((v, i) => i ? v : v + 390) })
+    bo.send({ call: 1 })
+    await until(tv, ({ news }) => news?.some(({ what, by }) => what === 'call' && by === his.you))
+    const { wings } = await until(ann, ({ wings }) => wings?.some(([id, x]) => id === his.you && x !== wing[0]))
+    assert.equal(wings.find(([id]) => id === his.you)[1], wing[0] + 2)
+    assert.notEqual(mine.you, his.you)
+    console.log('Two birds share a town, a TV watches, and nobody crosses it in one beat.')
+  } finally {
+    for (const peer of [ann, bo, tv]) peer.close()
   }
 })())
 

@@ -110,7 +110,7 @@ for (let i = 0; i < 4; i++) person('a wedding guest', { x: CAKE.x - 4.6 + i * 3,
 // The beach and the pier
 const towels = props.filter(p => p.kind === 'towel').slice(0, 5)
 for (const p of towels) person('a sunbather', { x: p.x, z: p.z, h: -p.a, stance: 'lie', coat: some(['#d92b1e', '#ffcf21', '#2f7fd6']), legs: '#eab58c', skirt: false, hat: roll() < .5 ? 'sunhat' : 'glasses', says: ['That’s not sun cream.', 'Cloudy with a chance of WHAT?'] })
-for (let i = 0; i < 4; i++) person(i ? 'somebody on the pier' : 'the ice cream fan', { way: walk([i % 2 ? -30.1 : -37.9, 96], [i % 2 ? -30.1 : -37.9, 174 + i], [-40 + i * 3, 181]), pace: 1.1, stops: 5, rest: 5, holds: i % 2 ? 'chips' : 'icecream', hat: i === 2 ? 'sunhat' : undefined })
+for (let i = 0; i < 4; i++) person(i ? 'somebody on the pier' : 'the ice cream fan', { way: walk([i % 2 ? -30.1 : -37.9, 96], [i % 2 ? -30.1 : -37.9, 174 + i], [-37.9 + i * 3, 181]), pace: 1.1, stops: 5, rest: 5, holds: i % 2 ? 'chips' : 'icecream', hat: i === 2 ? 'sunhat' : undefined })
 for (let i = 0; i < 3; i++) person('somebody by the sea', { way: walk([-140 + i * 6, 81.2 + i * .8], [-20, 81.2 + i * .8], [130 - i * 10, 81.2 + i * .8]), from: i * 170, holds: (['icecream', 'chips', 'phone'] as Kind[])[i], hat: i ? 'sunhat' : undefined })
 // The harbour, the building site, the allotments, the hill and the lighthouse
 for (const [x, z, h] of [[60, 99.5, Math.PI], [26, 150, Math.PI / 2], [112, 173, Math.PI]] as const) person('a fisher', { x, z, h, y: 0, stance: 'sit', hat: 'cap', holds: 'fish', coat: '#ffcf21', legs: '#2f7550', skirt: false, says: ['That’s the biggest one today. And it’s on me.', 'You’ll scare the fish!'] })

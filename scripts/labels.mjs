@@ -698,6 +698,35 @@ ${edge(96, 54, '')}${edge(232, 54, '')}
 <g fill="${ED}"><circle cx="22" cy="152" r="4"/><circle cx="36" cy="158" r="2.500"/><circle cx="300" cy="150" r="4"/><circle cx="288" cy="159" r="2.500"/></g>`, 480)
 }
 
+// Wing It: a pigeon on a wire, with somebody else's chip, right above a very good hat.
+{
+  const G = '#8fc4d6', GREY = '#d5d9e8', MID = '#a5acc6', DARK = '#67708f', GREEN = '#2f8f6f', VIOLET = '#7b5fb0', FAR = '#77b1c6'
+  const house = (x, w, h) => `<path d="M${x} 190V${180 - h}L${x + w / 2} ${f(180 - h - w * .34)}L${x + w} ${180 - h}V190Z"/><path d="M${f(x + w * .68)} ${f(180 - h - w * .3)}h${f(w * .13)}v${f(w * .2)}h${f(-w * .13)}Z"/>`
+  const body = 'M116 84C112 58 140 50 176 54C222 60 250 84 306 104L300 119C270 120 250 117 232 121C206 134 146 134 126 112C118 103 117 94 116 84Z', skull = 'M112 50A33 32 0 0 1 178 46C180 66 178 76 172 92L112 88C116 74 112 64 112 50Z'
+  const foot = x => `<path d="M${x} 122V134" stroke="${RED}" stroke-width="7"/><path d="M${x - 9} 136Q${x - 4} 129 ${x} 133Q${x + 4} 129 ${x + 9} 136" fill="none" stroke="${RED}" stroke-width="6" stroke-linecap="round"/>`
+  mkdirSync(`${out}/wingit`, { recursive: true })
+  save('wingit', 'A pigeon sits on a wire with a stolen chip, and something is on its way to the top hat below', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${FAR}">${house(-14, 64, 46)}${house(52, 52, 66)}${house(106, 70, 40)}${house(178, 46, 58)}</g>
+<g data-hero fill="${FAR}"><path fill="${G}" d="M-700-20H0V200H-700z"/>${[[-90, 70, 52], [-166, 72, 38], [-226, 56, 64], [-310, 78, 44], [-380, 66, 58], [-462, 78, 40], [-540, 74, 60]].map(h => house(...h)).join('')}${house(-14, 64, 46)}</g>
+<path d="M-700 112Q-340 168 60 138T340 130" fill="none" stroke="${INK}" stroke-width="4"/>
+<path d="M-700 88Q-340 146 60 116T340 108" fill="none" stroke="${INK}" stroke-width="3"/>
+<g transform="translate(0 6)" fill="${INK}"><path d="${body}"/><path d="${skull}"/></g>
+${foot(168)}${foot(200)}
+<path d="M252 84L312 100L308 124L246 114Z" fill="${DARK}"/><path d="M290 94L312 100L308 124L285 120Z" fill="${INK}"/>
+<path d="${body}" fill="${GREY}"/>
+<path d="M120 96C150 124 206 116 244 112Q250 116 232 121C206 134 146 134 126 112Q120 104 120 96Z" fill="${MID}"/>
+<path d="M164 76C198 62 236 84 286 108C244 122 178 122 164 76Z" fill="#f0f2f9"/>
+<path d="M206 74L196 111L207 114L220 79ZM233 84L224 115L235 115L246 90Z" fill="${INK}"/>
+<path d="M114 78L174 74C178 92 170 106 150 110C130 110 114 98 114 78Z" fill="${GREEN}"/><path d="M116 92L173 88C168 102 160 108 150 110C134 110 121 103 116 92Z" fill="${VIOLET}"/>
+<path d="${skull}" fill="${DARK}"/><path d="M112 74L177 70C176 78 175 84 172 92L112 88Q114 80 112 74Z" fill="${GREEN}"/>
+<g transform="rotate(-16 92 62)"><rect x="54" y="58" width="62" height="13" fill="${INK}" transform="translate(0 4)"/><rect x="54" y="56" width="62" height="13" fill="${SUN}"/><path d="M54 64h62v5H54z" fill="#e0a800"/></g>
+<path d="M116 50Q96 50 88 62Q102 66 118 64Z" fill="#f6cdb8"/><path d="M118 64Q102 67 92 68Q104 76 120 72Z" fill="#dba38b"/><ellipse cx="114" cy="51" rx="8" ry="6" fill="${PAPER}"/>
+<circle cx="146" cy="46" r="14.500" fill="#f5901f"/><circle cx="143" cy="48" r="6.500" fill="${INK}"/><path d="M128 46V26H164V41Z" fill="${DARK}"/><path d="M129 45L163 40" stroke="${INK}" stroke-width="3.500" stroke-linecap="round"/>
+<path d="M276 128Q286 142 281 149A7.500 7.500 0 0 1 267 146Q267 138 276 128Z" fill="${PAPER}"/>
+<g transform="translate(262 176)"><path d="M-38 2H38V16H-38Z" fill="${INK}"/><path d="M-24-20H24L21 6H-21Z" fill="${INK}"/><path d="M-22.500-4H22.500L21.500 3H-21.500Z" fill="${RED}"/></g>`, 620)
+}
+
 // The random game of a game night: two dice in the air, with match heads for pips.
 {
   const G = '#2457c5', D = '#173b8a', W = '#eec88c'

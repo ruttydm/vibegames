@@ -58,7 +58,7 @@ export const inkName = (ink: string) => ({ [WHITE]: 'white', [GREEN]: 'green', [
 export const CLASSIC = WHITE
 
 /** Dots in the belly. A little comes back by itself, so nobody is ever really out. */
-export const BELLY = 8, SPARE = 2, REFILL = 11
+export const BELLY = 8, SPARE = 3, REFILL = 6
 /** A nest, from the first twig to the chick that flies away */
 export const TWIGS = 5, WARM_FOR = 14, MEALS = 3
 /** How far away a beak reaches, in metres, on the screen. The server allows for the road a message travels. */

@@ -314,7 +314,7 @@ export const BANDSTAND = { x: -112, z: -12 }
 export const WHEEL = { x: -34, y: 15.5, z: 186, r: 12.5, cabins: 10, /** Seconds for one turn */ round: 90 }
 {
   patch(quad(-149.5, 79, 141.5, 90.8), I.pave, 2)
-  solid({ x: -34, z: 142, w: 9, d: 84, y0: -.5, y1: 0, look: 'wood', wall: I.wood, top: '#c99b6c', name: 'Pier' })
+  solid({ x: -34, z: 137.5, w: 9, d: 93, y0: -.5, y1: 0, look: 'wood', wall: I.wood, top: '#c99b6c', name: 'Pier' })
   solid({ x: -34, z: 187, w: 26, d: 20, y0: -.5, y1: 0, look: 'wood', wall: I.wood, top: '#c99b6c' })
   for (let z = 112; z < 198; z += 9) for (const x of z > 176 ? [-46, -34, -22] : [-37.5, -30.5]) solid({ x, z, w: .7, d: .7, y0: SEA - 5, y1: -.5, look: 'wood', wall: I.bark, top: I.bark })
   solid({ x: -34, z: 152, w: 6, d: 8, y1: 4, roof: 'hip', rh: 2.6, look: 'stall', wall: I.sun, top: I.red })
