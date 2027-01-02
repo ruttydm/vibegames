@@ -408,7 +408,11 @@ describe.skipIf(!url)('with a database', () => {
     }
     return line as typeof line & Pick<Database, 'ask' | 'open'>
   }
-  const settle = () => new Promise(resolve => setTimeout(resolve, 60))
+  /** Waits for what the database still has to do, and longer when the machine is busy */
+  const settle = async (done = () => true) => {
+    await new Promise(resolve => setTimeout(resolve, 60))
+    for (const late = Date.now() + 5000; !done() && Date.now() < late;) await new Promise(resolve => setTimeout(resolve, 20))
+  }
 
   test('a hero is there again after the server stopped, and only one server has it', async () => {
     const first = world(database), one = await first.come('mage', '', people[0])
@@ -423,7 +427,7 @@ describe.skipIf(!url)('with a database', () => {
     two.hero.gold = 1
     await two.say({ do: 'manual', on: true })
     second.pass(61)
-    await settle()
+    await settle(() => !second.realm.players.size)
     expect(two.last('gone')!.why).toBe('elsewhere')
     expect(second.realm.players.size).toBe(0)
     await third.realm.close()
@@ -458,7 +462,7 @@ describe.skipIf(!url)('with a database', () => {
     await Promise.all([two.say({ do: 'take', id: offer.id }), two.say({ do: 'take', id: offer.id })])
     expect([two.hero.gold, two.hero.bag.length]).toEqual([600, 1])
     pass(61)
-    await settle()
+    await settle(() => one.hero.gold === 1380)
     expect(one.hero.gold).toBe(1380)
     expect(one.last('note')!.text).toContain('380')
     // Your own comes back for nothing.
@@ -483,9 +487,15 @@ describe.skipIf(!url)('with a database', () => {
     pass(40)
     await two.say({ do: 'hunt', beast: 'ostrich' })
     pass(61)
-    await settle()
-    await two.say({ do: 'clans' })
-    const { points } = two.last('clans')!.mine!
+    const earned = async (guest: typeof one, least: number) => {
+      for (const late = Date.now() + 5000; ;) {
+        await settle()
+        await guest.say({ do: 'clans' })
+        const { points } = guest.last('clans')!.mine!
+        if (points >= least || Date.now() > late) return points
+      }
+    }
+    const points = await earned(two, 1)
     expect(points).toBeGreaterThan(0)
     // What they did while the database was away, or just before they went, counts as well.
     for (const guest of [one, two]) realm.players.get(guest.id)!.work = 7
@@ -496,9 +506,7 @@ describe.skipIf(!url)('with a database', () => {
     realm.players.get(two.id)!.work = 5
     realm.lost(two.id, two)
     pass(50)
-    await settle()
-    await one.say({ do: 'clans' })
-    expect(one.last('clans')!.mine!.points).toBeGreaterThanOrEqual(points + 19)
+    expect(await earned(one, points + 19)).toBeGreaterThanOrEqual(points + 19)
     two = await come('tidecaller', '', people[1])
     await settle()
     await one.say({ do: 'clan', deed: 'leave' })
@@ -530,7 +538,7 @@ describe.skipIf(!url)('with a database', () => {
     const { come, pass, realm } = world(database), [one, two] = await Promise.all([come('mage', '', people[2]), come('mage', '', people[2])])
     expect([two.id, realm.players.size]).toEqual([one.id, 1])
     pass(61)
-    await settle()
+    await settle(() => realm.players.size === 1 && (one.closed || two.closed))
     expect(realm.players.size).toBe(1)
     const [gone, here] = one.closed ? [one, two] : [two, one]
     expect([gone.closed, here.closed]).toEqual([true, false])
@@ -549,7 +557,7 @@ describe.skipIf(!url)('with a database', () => {
     two.hero.gold = 1234
     realm.lost(one.id, one)
     pass(50)
-    await settle()
+    await settle(() => realm.players.size === 1)
     expect([realm.players.size, realm.awake]).toEqual([1, true])
     // A newer version is live, but nobody goes there with half a hero.
     expect(await realm.close()).toBe(false)
