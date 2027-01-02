@@ -17,7 +17,7 @@ export interface Entry { tick: number; who: 'agent' | 'staff' | 'you'; text: str
 /** One unit on the line. Of an enemy the last five are empty. */
 export type Row = [id: number, team: number, kind: number, x: number, y: number, dir: number, men: number, files: number, flags: number, gap: number, resolve: number, tired: number, powder: number, doing: string, tx: number, ty: number]
 export const SQUARE_FLAG = 1, CAMP = 2, RUNS = 4, MELEE = 8, MOVES = 16
-export interface TownRow { team: number; level: number; taking: number; walls: number; alarm: boolean; jobs: number }
+export interface TownRow { team: number; level: number; taking: number; walls: number; alarm: boolean; jobs: number; /** Seconds needed to finish taking this town */ need?: number; /** Team raising its flag here */ taker?: number; /** Both sides hold troops inside */ contested?: boolean }
 export interface WorkRow { id: number; team: number; kind: string; x: number; y: number; dir: number; built: number }
 export interface Frame {
   t: number

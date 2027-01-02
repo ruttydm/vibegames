@@ -48,9 +48,10 @@ export function unitLine(war: War, u: Unit) {
 
 /** How far somebody is with taking a town */
 function taking(war: War, o: Town, side: number) {
-  if (o.taking <= 0 || !war.sees(side, o.x, o.y)) return ''
-  const left = Math.ceil(12 + o.level * 6 - o.taking), ours = o.taker >= 0 && war.teams[o.taker]!.side === side
-  return ours ? `, OURS IN ${left} s if we stay alone in it` : `, the enemy has it in ${left} s`
+  if ((o.taking <= 0 && !o.contested) || !war.sees(side, o.x, o.y)) return ''
+  const need = war.captureTime(o), pct = Math.min(99, Math.round(o.taking / need * 100)), left = Math.max(1, Math.ceil(need - o.taking)), ours = o.taker >= 0 && war.teams[o.taker]!.side === side
+  if (o.contested) return o.taking > 0 ? `, CONTESTED (${pct}%${ours ? ', ours' : ''})` : ', CONTESTED'
+  return ours ? `, OURS IN ~${left} s (${pct}%) if held` : `, enemy flag rising (${pct}%, ~${left} s)`
 }
 
 /** Things a chief of staff must hear first, the worst on top */
@@ -71,7 +72,10 @@ export function dangers(war: War, team: number, corps?: string[]): string[] {
     if (!u.task && u.shot > 0 && !u.routing && !u.melee) out.push([30, `${u.name} stands under fire without orders at ${squareOf(u.x, u.y)}`])
   }
   for (const o of war.towns) {
-    if (o.team === team && o.alarm > 0 && war.won < 0) out.push([o.taking > 0 ? 97 : 70, `${o.name} is under attack${o.taking > 0 ? `, and lost in ${Math.ceil(12 + o.level * 6 - o.taking)} s if nobody stands in it` : ''}${o.buildings.walls ? `, walls ${Math.round(o.walls / war.wallsOf(o) * 100)}%` : ''}`])
+    if (o.team === team && o.alarm > 0 && war.won < 0) {
+      const need = war.captureTime(o), pct = Math.min(99, Math.round(o.taking / need * 100))
+      out.push([o.taking > 0 ? 97 : o.contested ? 88 : 70, `${o.name} is ${o.contested ? 'contested' : 'under attack'}${o.taking > 0 ? `, ${pct}% captured (lost in ~${Math.max(1, Math.ceil(need - o.taking))} s if uncontested)` : ''}${o.buildings.walls ? `, walls ${Math.round(o.walls / war.wallsOf(o) * 100)}%` : ''}`])
+    }
   }
   const raider = war.won >= 0 ? undefined : enemies.filter(e => far(e, t.hq) < 700).sort((a, b) => far(a, t.hq) - far(b, t.hq))[0]
   if (raider) out.push([95, `${war.code(raider)} (${KINDS[raider.kind]!.name.toLowerCase()}) is ${Math.round(far(raider, t.hq))} m from headquarters. Move it ({"hq": place}) or cover it`])

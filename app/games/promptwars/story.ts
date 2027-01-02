@@ -386,20 +386,22 @@ export class Storyteller {
 
   /** Highlights a town being actively contested / captured right now. */
   private contested(): Shot | undefined {
-    const idx = this.view.townRows.findIndex((t, i) => (t.taking > 0 || t.alarm) && this.time - (this.shown.get(`contested:${i}`) ?? -999) > 32 && this.around(this.view.land.sites[i]!.x, this.view.land.sites[i]!.y, 420).some(({ row: u }) => t.team < 0 || this.view.sides[u[1]] !== this.view.sides[t.team]))
+    const idx = this.view.townRows.findIndex((t, i) => (t.taking > 0 || t.contested || t.alarm) && this.time - (this.shown.get(`contested:${i}`) ?? -999) > 32 && this.around(this.view.land.sites[i]!.x, this.view.land.sites[i]!.y, 420).some(({ row: u }) => t.team < 0 || this.view.sides[u[1]] !== this.view.sides[t.team]))
     if (idx < 0) return
     const site = this.view.land.sites[idx]!, t = this.view.townRows[idx]!
     const local = this.around(site.x, site.y, 480)
     const men0 = local.filter(({ row }) => this.view.sides[row[1]] === 0).reduce((s, o) => s + o.row[6], 0)
     const men1 = local.filter(({ row }) => this.view.sides[row[1]] === 1).reduce((s, o) => s + o.row[6], 0)
+    const need = t.need ?? (12 + t.level * 6), pct = t.taking > 0 ? Math.min(99, Math.round(t.taking / need * 100)) : 0
+    const status = t.contested ? (pct ? `Contested · ${pct}% captured` : 'Contested inside the town') : pct >= 50 ? `Flag coming down · ${pct}% captured` : pct > 0 ? `${pct}% captured` : undefined
     return this.make(site.x, site.y, this.sizeWide(460, 340, 540), 8.5, {
-      title: `${site.name} under attack`,
+      title: t.contested ? `${site.name} contested` : `${site.name} under attack`,
       line: t.team >= 0
-        ? `Fighting surges into ${site.name}; ${teamName(t.team)} fights to hold the town.`
-        : `Both armies race to claim ${site.name}.`,
-      team: t.team,
+        ? (pct >= 50 ? `The colours of ${teamName(t.team)} slide down the mast in ${site.name}!` : `Fighting surges into ${site.name}; ${teamName(t.team)} fights to hold the town.`)
+        : `Both armies race to raise their flag over ${site.name}.`,
+      team: pct >= 50 && (t.taker ?? -1) >= 0 ? t.taker! : t.team,
       kicker: 'CONTESTED TOWN',
-      meta: `${approx(men0)} ${sideName(0)} vs ${approx(men1)} ${sideName(1)}`,
+      meta: [status, `${approx(men0)} ${sideName(0)} vs ${approx(men1)} ${sideName(1)}`].filter(Boolean).join(' · '),
       tone: 'turn',
       stats: this.odds(men0, men1, 'Inside the town')
     }, { key: `contested:${idx}`, turn: this.broadside(site.x, site.y, this.turns), push: 0.2, sweep: 0.16 })
