@@ -40,11 +40,20 @@ function scanAstImports(file: string, code: string, kind: ts.ScriptKind, lineOff
       refs.push({ source: node.moduleSpecifier.text, line: line + 1 + lineOffset, isTypeOnly: isTypeOnlyExport(node) })
       return
     }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length > 0) {
-      const first = node.arguments[0]!
-      if (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)) {
-        const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-        refs.push({ source: first.text, line: line + 1 + lineOffset, isTypeOnly: false })
+    if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteral(node.moduleReference.expression)) {
+      const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+      refs.push({ source: node.moduleReference.expression.text, line: line + 1 + lineOffset, isTypeOnly: node.isTypeOnly })
+      return
+    }
+    if (ts.isCallExpression(node) && node.arguments.length > 0) {
+      const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword
+      const isRequire = ts.isIdentifier(node.expression) && node.expression.text === 'require'
+      if (isDynamicImport || isRequire) {
+        const first = node.arguments[0]!
+        if (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)) {
+          const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+          refs.push({ source: first.text, line: line + 1 + lineOffset, isTypeOnly: false })
+        }
       }
     }
     ts.forEachChild(node, walk)
@@ -80,6 +89,11 @@ export function resolveImport(files: RepoFiles, from: string, source: string): s
     return null
   }
   const trimmed = base.replace(/\/+$/, '')
-  const candidates = [trimmed, `${trimmed}.ts`, `${trimmed}.vue`, `${trimmed}.mjs`, `${trimmed}.js`, `${trimmed}/index.ts`]
+  const tsMapped = trimmed.replace(/\.([cm]?)js(x?)$/, '.$1ts$2')
+  const candidates = [
+    trimmed,
+    ...(tsMapped !== trimmed ? [tsMapped] : []),
+    `${trimmed}.ts`, `${trimmed}.vue`, `${trimmed}.mjs`, `${trimmed}.js`, `${trimmed}/index.ts`
+  ]
   return candidates.find(candidate => files.has(candidate)) ?? trimmed
 }

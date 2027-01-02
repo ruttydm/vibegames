@@ -19,8 +19,12 @@ export function updateFence(line: string, fence: FenceState | null): FenceState 
   if (!match) return fence
   const token = match[1]!
   const char = token[0]!
-  if (!fence) return { char, len: token.length }
-  if (char === fence.char && token.length >= fence.len && line.trim() === token) return null
+  const rest = line.slice(match.index + match[0].length)
+  if (!fence) {
+    if (char === '`' && rest.includes('`')) return null
+    return { char, len: token.length }
+  }
+  if (char === fence.char && token.length >= fence.len && rest.trim() === '') return null
   return fence
 }
 
@@ -98,17 +102,44 @@ function findTagClose(text: string, start: number): number {
   return -1
 }
 
-/** Extracts top-level <script>, <style>, and <template> blocks, respecting quoted `>` in attributes (e.g. generic="T extends A<B>"). */
+function findMatchingTemplateClose(text: string, start: number): number {
+  const tagRe = /<!--[\s\S]*?-->|<(\/?)template(?=[\s>/])/gi
+  tagRe.lastIndex = start
+  let depth = 1
+  let match: RegExpExecArray | null
+  while ((match = tagRe.exec(text)) !== null) {
+    if (match[0].startsWith('<!--')) continue
+    if (match[1] === '/') {
+      depth--
+      if (depth === 0) return match.index
+    } else {
+      const openEnd = findTagClose(text, match.index + match[0].length)
+      if (openEnd === -1) return -1
+      if (text[openEnd - 1] !== '/') depth++
+      tagRe.lastIndex = openEnd + 1
+    }
+  }
+  return -1
+}
+
+/** Extracts top-level <script>, <style>, and <template> blocks, respecting HTML comments, nested <template>, self-closing tags, and quoted `>` in attributes. */
 export function extractVueBlocks(text: string): VueBlock[] {
   const blocks: VueBlock[] = []
-  const openRe = /<(script|style|template)(?=[\s>])/gi
+  const openRe = /<!--[\s\S]*?-->|<(script|style|template)(?=[\s>/])/gi
   let match: RegExpExecArray | null
   while ((match = openRe.exec(text)) !== null) {
+    if (match[0].startsWith('<!--')) continue
     const tag = match[1]!.toLowerCase() as VueBlock['tag']
     const openEnd = findTagClose(text, match.index + match[0].length)
     if (openEnd === -1) break
+    if (text[openEnd - 1] === '/') {
+      openRe.lastIndex = openEnd + 1
+      continue
+    }
     const closeTag = `</${tag}>`
-    const closeIdx = text.toLowerCase().indexOf(closeTag, openEnd + 1)
+    const closeIdx = tag === 'template'
+      ? findMatchingTemplateClose(text, openEnd + 1)
+      : text.toLowerCase().indexOf(closeTag, openEnd + 1)
     if (closeIdx === -1) break
     const bodyStart = openEnd + 1
     blocks.push({

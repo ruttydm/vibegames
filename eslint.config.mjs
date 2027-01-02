@@ -26,10 +26,11 @@ for (const file of [...AUDITED_SAFE_V_HTML_FILES, ...WHEREONEARTH_SERVER_ONLY]) 
 
 const FINDS_MSG = 'Use ~/finds/load to lazy-load one picture at a time.'
 const FINDS_INDEX_PATHS = [
-  '~/finds', '~/finds/', '~/finds/index', '~/finds/index.ts',
-  '@/finds', '@/finds/', '@/finds/index', '@/finds/index.ts',
+  '~/finds', '~/finds/', '~/finds/index', '~/finds/index.ts', '~/finds/index.js',
+  '@/finds', '@/finds/', '@/finds/index', '@/finds/index.ts', '@/finds/index.js',
   '../finds', '../finds/', '../finds/index', '../finds/index.ts',
-  '../../finds', '../../finds/', '../../finds/index', '../../finds/index.ts'
+  '../../finds', '../../finds/', '../../finds/index', '../../finds/index.ts',
+  '../../../finds', '../../../finds/', '../../../finds/index', '../../../finds/index.ts'
 ].map(name => ({ name, message: FINDS_MSG }))
 
 const WHEREONEARTH_PATTERN = {

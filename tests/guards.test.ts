@@ -23,22 +23,25 @@ describe('imports guard helper', () => {
       'import type { Foo } from \'~~/server/utils/plays\'',
       'import { type Bar } from \'../../server/utils/database\'',
       'export { baz } from \'../finds/\'',
-      'const mod = import(\'@/finds/index\')'
+      'const mod = import(\'@/finds/index.js\')',
+      'const pg = require(\'postgres\')'
     ].join('\n')
     const refs = extractImports('app/components/Test.ts', code)
-    expect(refs).toHaveLength(5)
+    expect(refs).toHaveLength(6)
     expect(refs[0]).toEqual({ source: '~/games/whereonearth/countries?raw', line: 2, isTypeOnly: false })
     expect(refs[1]).toEqual({ source: '~~/server/utils/plays', line: 6, isTypeOnly: true })
     expect(refs[2]).toEqual({ source: '../../server/utils/database', line: 7, isTypeOnly: true })
     expect(refs[3]).toEqual({ source: '../finds/', line: 8, isTypeOnly: false })
-    expect(refs[4]).toEqual({ source: '@/finds/index', line: 9, isTypeOnly: false })
+    expect(refs[4]).toEqual({ source: '@/finds/index.js', line: 9, isTypeOnly: false })
+    expect(refs[5]).toEqual({ source: 'postgres', line: 10, isTypeOnly: false })
 
     const files = filesOf({
       'app/games/whereonearth/countries.ts': '',
       'app/finds/index.ts': '',
       'server/utils/plays.ts': ''
     })
-    expect(resolveImport(files, 'app/components/Test.ts', '~/games/whereonearth/countries?raw')).toBe('app/games/whereonearth/countries.ts')
+    expect(resolveImport(files, 'app/components/Test.ts', '~/games/whereonearth/countries.js')).toBe('app/games/whereonearth/countries.ts')
+    expect(resolveImport(files, 'app/components/Test.ts', '@/finds/index.js')).toBe('app/finds/index.ts')
     expect(resolveImport(files, 'app/components/Test.ts', '../finds/')).toBe('app/finds/index.ts')
     expect(resolveImport(files, 'app/components/Test.ts', '~~/server/utils/plays')).toBe('server/utils/plays.ts')
   })
@@ -136,9 +139,14 @@ describe('boundaries guard', () => {
     expect(violations[0]).toContain('app/games/lunar/flight.ts:1')
   })
 
-  test('blocks external http image URLs in Vue templates/styles and CSS, ignoring comments', () => {
+  test('blocks external http image URLs in Vue templates (including after nested <template>) and CSS, ignoring comments', () => {
     const files = filesOf({
-      'app/components/Bad.vue': '<template><img src="https://example.com/a.png"></template>\n<style>.x { background: url(https://example.com/b.png); }</style>\n',
+      'app/components/Bad.vue': [
+        '<!-- <script> -->',
+        '<template><template v-if="ok"><span /></template><img src="https://example.com/a.png"></template>',
+        '<style src="./extra.css" />',
+        '<style>.x { background: url(https://example.com/b.png); }</style>'
+      ].join('\n'),
       'app/components/Commented.vue': '<template><!-- <img src="https://example.com/a.png"> --></template>\n<style>/* url(https://example.com/b.png) */</style>\n',
       'app/assets/css/bad.css': '.a { background: url("https://example.com/c.png"); }\n'
     })
@@ -152,14 +160,14 @@ describe('ast-complexity guard', () => {
     const branches = Array.from({ length: 22 }, (_, i) => `if (x === ${i}) return ${i}`).join('\n')
     const tsCode = [
       'export const concise = (a: number, b: number) => a > 0 && b > 0 ? a : b',
-      'export function outer(x: number) { const inner = () => {',
+      'export const curried = (cfg: number) => (x: number) => {',
       branches,
-      'return 0 }; return inner() }'
+      'return cfg + x }'
     ].join('\n')
     expect(findComplexFunctions('app/foo.ts', tsCode, 2)).toHaveLength(2)
     const over20 = findComplexFunctions('app/foo.ts', tsCode, 20)
     expect(over20).toHaveLength(1)
-    expect(over20[0]?.name).toBe('inner')
+    expect(over20[0]?.name).toBe('<anonymous>')
 
     const vueCode = `<template><div /></template>\n<script setup lang="ts" generic="T extends A<B>">\nfunction tooMany(x: number) {\n${branches}\nreturn 0\n}\n</script>\n`
     const vueFindings = findComplexFunctions('app/Foo.vue', vueCode, 20)
@@ -181,13 +189,15 @@ describe('comments guard', () => {
         'const msg = "never use @ts-ignore in strings"',
         '// TODO: clean up later',
         'const x = 1',
+        'function trailing() { return 1\n// TODO: before close brace\n}',
+        'function empty() { /* === banner inside empty */ }',
         '// Normal why comment'
       ].join('\n')
     })
-    expect(sectionComments(files)).toHaveLength(1)
-    expect(historyComments(files)).toHaveLength(1)
+    expect(sectionComments(files)).toHaveLength(2)
+    expect(historyComments(files)).toHaveLength(2)
     expect(findSuppressionsInFile('app/sample.ts', files.get('app/sample.ts')!)).toHaveLength(1)
-    expect(findComments('app/sample.ts', files.get('app/sample.ts')!)).toHaveLength(3)
+    expect(findComments('app/sample.ts', files.get('app/sample.ts')!)).toHaveLength(5)
     const stripped = stripCodeComments('app/sample.ts', files.get('app/sample.ts')!)
     expect(stripped).toContain('`${proto}://${host}/ws`')
     expect(stripped).toContain('/https?:\\/\\//')

@@ -1,6 +1,6 @@
 import { extname } from 'node:path/posix'
 import ts from 'typescript'
-import { extractVueBlocks, isDocument, lineAt, type RepoFiles } from './repo-files'
+import { extractVueBlocks, isDocument, lineAt, scriptKindForExt, scriptKindForVueAttrs, type RepoFiles } from './repo-files'
 
 export interface Comment {
   text: string
@@ -24,8 +24,8 @@ const STYLE_COMMENT_RE = /"[^"\n]*"|'[^'\n]*'|url\([^)]*\)|(?<comment>\/\*[\s\S]
 const HASH_COMMENT_RE = /^[ \t]*(?<comment>#(?!!|include)[^\n]*)/gm
 const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g
 
-function scanScriptTokens(text: string): RawComment[] {
-  const sf = ts.createSourceFile('file.ts', text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+function scanScriptTokens(text: string, kind: ts.ScriptKind): RawComment[] {
+  const sf = ts.createSourceFile('file.ts', text, ts.ScriptTarget.Latest, true, kind)
   const seen = new Map<number, RawComment>()
   const add = (ranges: readonly ts.CommentRange[] | undefined) => {
     if (!ranges) return
@@ -37,10 +37,9 @@ function scanScriptTokens(text: string): RawComment[] {
   const visit = (node: ts.Node): void => {
     add(ts.getLeadingCommentRanges(text, node.pos))
     add(ts.getTrailingCommentRanges(text, node.end))
-    ts.forEachChild(node, visit)
+    for (const child of node.getChildren(sf)) visit(child)
   }
   visit(sf)
-  add(ts.getLeadingCommentRanges(text, sf.endOfFileToken.pos))
   return [...seen.values()].sort((a, b) => a.start - b.start)
 }
 
@@ -65,7 +64,7 @@ function scanRawComments(path: string, text: string): RawComment[] {
     const found: RawComment[] = []
     for (const block of extractVueBlocks(text)) {
       if (block.tag === 'script') {
-        found.push(...scanScriptTokens(block.body).map(c => ({ body: c.body, start: c.start + block.bodyStart, end: c.end + block.bodyStart })))
+        found.push(...scanScriptTokens(block.body, scriptKindForVueAttrs(block.attrs)).map(c => ({ body: c.body, start: c.start + block.bodyStart, end: c.end + block.bodyStart })))
       } else if (block.tag === 'style') {
         found.push(...scanRegex(block.body, STYLE_COMMENT_RE).map(c => ({ body: c.body, start: c.start + block.bodyStart, end: c.end + block.bodyStart })))
       } else if (block.tag === 'template') {
@@ -75,7 +74,7 @@ function scanRawComments(path: string, text: string): RawComment[] {
     return found.sort((a, b) => a.start - b.start)
   }
   const ext = extname(path)
-  if (SCRIPT_EXTS.has(ext)) return scanScriptTokens(text)
+  if (SCRIPT_EXTS.has(ext)) return scanScriptTokens(text, scriptKindForExt(ext))
   if (ext === '.css') return scanRegex(text, STYLE_COMMENT_RE)
   if (ext === '.sh' || ext === '.yml' || ext === '.yaml') return scanRegex(text, HASH_COMMENT_RE)
   return []

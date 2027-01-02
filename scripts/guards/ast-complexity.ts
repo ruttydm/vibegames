@@ -49,6 +49,7 @@ function isDecisionNode(node: ts.Node): boolean {
 }
 
 function computeFunctionCC(fn: FunctionLikeWithBody): number {
+  if (isFunctionLikeWithBody(fn.body)) return 1
   let cc = 1
   if (isDecisionNode(fn.body)) cc++
   const visit = (node: ts.Node): void => {
