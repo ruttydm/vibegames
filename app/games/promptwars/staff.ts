@@ -1,5 +1,5 @@
-import { bearing, type Job, type Town, type Unit, type War } from './engine'
-import { ranksOf, sizeOf } from './formations'
+import { bearing, fits, type Job, type Town, type Unit, type War } from './engine'
+import { gunsOf, ranksOf, sizeOf } from './formations'
 import { CELL, COLS, ROWS, squareOf, WOOD, type Land } from './land'
 import { BUILDINGS, H, INCOME, KINDS, LEVELS, limit, RATE, SIDES, SQUARE, TEAMS, TECHS, VOICE, W } from './rules'
 
@@ -18,7 +18,7 @@ const many = <T>(list: T[], most: number, show: (t: T) => string) => list.slice(
 export function shapeWords(u: Unit) {
   if (u.camp) return 'in camp'
   const ranks = ranksOf(u), arm = armOf(u), [front] = sizeOf(u)
-  const name = u.square ? 'square' : arm === 'guns' ? (u.files < 3 ? 'limbered' : 'battery') : u.gap > 1.6 ? 'loose' : arm === 'horse' ? (ranks > 6 ? 'column' : 'line') : ranks <= 2 ? 'thin line' : ranks === 3 ? 'line' : u.files <= 10 ? 'march column' : ranks > 6 ? 'column' : 'deep line'
+  const name = u.square ? 'square' : arm === 'guns' ? (u.files < 3 && gunsOf(u) > u.files ? 'limbered' : 'battery') : u.gap > 1.6 ? 'loose' : arm === 'horse' ? (ranks > 6 ? 'column' : 'line') : ranks <= 2 ? 'thin line' : ranks === 3 ? 'line' : u.files <= 10 ? 'march column' : ranks > 6 ? 'column' : 'deep line'
   return `${name} ${Math.round(front)} m${u.morph ? ' (still forming)' : ''}`
 }
 function doing(war: War, u: Unit, side: number) {
@@ -30,10 +30,19 @@ function doing(war: War, u: Unit, side: number) {
   return `${t.do} ${goal}${t.path.length && Math.hypot(t.x - u.x, t.y - u.y) > 30 ? ` (${Math.round(Math.hypot(t.x - u.x, t.y - u.y))} m ${t.do === 'bombard' ? 'away' : 'to go'})` : ''}${u.before ? `, now: ${u.rules[u.before.rule]?.name ?? 'own rule'}` : ''}`
 }
 
+/** Why a battery that stands ready doesn't fire */
+function silent(war: War, u: Unit) {
+  if (KINDS[u.kind]!.arm !== 'guns' || u.routing || u.task?.path.length || !u.laid || war.tick - u.laid.tick > 3 * RATE) return ''
+  const { why } = u.laid, close = (war.nearest(u).gap ?? Infinity) < KINDS[u.kind]!.range
+  if (!why) return u.powder < 1 ? 'GUNS SILENT: no powder' : ''
+  if (why === 'nobody') return u.task?.do === 'bombard' ? `guns silent: nobody it can see in range${u.fire.at || u.fire.hold ? ' that its "fire" order allows' : ''}` : ''
+  return close ? `GUNS SILENT: ${why === 'a hill' ? 'a hill is' : `our own ${why} stands`} in the line of fire` : ''
+}
+
 export function unitLine(war: War, u: Unit) {
   const side = war.side(u), { foe, gap } = war.nearest(u), enemy = war.unit(foe)
   const work = u.task?.do === 'build' && !u.task.path.length ? war.works.find(w => w.id === u.task!.work) : undefined
-  const notes = [work?.owed ? `waits for ${work.owed} gold to begin` : '', u.melee ? 'IN MELEE' : '', u.flanked ? 'FLANKED' : '', u.shot > 0 ? 'under fire' : '', u.aim && war.tick - u.aim.tick < 20 * RATE && war.unit(u.aim.id) ? `shooting at ${war.label(war.unit(u.aim.id)!, side)}` : KINDS[u.kind]!.arm === 'guns' && u.task?.do === 'bombard' && !u.task.path.length && !u.routing ? 'guns silent: nobody it can see in range' : '', u.powder < 20 ? 'LOW POWDER' : '', enemy && !enemy.gone && gap < 900 && war.visible(enemy, side) ? `${war.code(enemy)} at ${Math.max(0, Math.round(gap))} m` : ''].filter(Boolean)
+  const notes = [work?.owed ? `waits for ${work.owed} gold to begin` : '', u.melee ? 'IN MELEE' : '', u.flanked ? 'FLANKED' : '', u.shot > 0 ? 'under fire' : '', u.aim && war.tick - u.aim.tick < 20 * RATE && war.unit(u.aim.id) ? `shooting at ${war.label(war.unit(u.aim.id)!, side)}` : silent(war, u), u.powder < 20 ? 'LOW POWDER' : '', enemy && !enemy.gone && gap < 900 && war.visible(enemy, side) ? `${war.code(enemy)} at ${Math.max(0, Math.round(gap))} m` : ''].filter(Boolean)
   return `${u.name.padEnd(9)} ${KINDS[u.kind]!.key.padEnd(13)} ${String(Math.round(u.men)).padStart(3)}/${u.most} resolve ${String(war.resolve(u)).padStart(3)} tired ${String(Math.round(u.tired)).padStart(2)} powder ${String(Math.round(u.powder)).padStart(3)} ${squareOf(u.x, u.y)} [${Math.round(u.x)},${Math.round(u.y)}] facing ${bearing(u.fx, u.fy)}° ${shapeWords(u)} | ${doing(war, u, side)}${notes.length ? ' | ' + notes.join(', ') : ''}`
 }
 
@@ -101,10 +110,16 @@ export function jobLine(war: War, town: Town, j: Job) {
   const waits = war.waits(town, j)
   return `${j.what}${j.kind !== undefined ? ' → ' + (j.corps ?? 'R') : ''}${waits ? ` (waits: ${waits})` : ` ${Math.ceil(j.left)} s`}${j.again ? ', again and again' : ''}`
 }
+/** Whom a plan waits for, when it is for those who are still on their way */
+function late(war: War, { when, units, each }: War['plans'][number]) {
+  if (when.k !== 'state' || when.what !== 'arrives') return ''
+  const out = units.flatMap(id => war.unit(id) ?? []).filter(u => !u.gone && !war.arrived(u))
+  return out.length ? `, ${each ? 'each when it is there' : 'when ALL are there'}; still on the way: ${many(out, 4, u => `${u.name}${u.task ? ` ${Math.round(Math.hypot(u.task.x - u.x, u.task.y - u.y))} m` : ''}`)}` : ''
+}
 /** The lines of some units and what waits for them */
 export function roll(war: War, team: number, units: Unit[]): string {
-  const plans = war.plans.filter(p => p.team === team && p.units.some(id => units.some(u => u.id === id))), rules = [...new Set(units.flatMap(u => u.rules.map(r => r.name)))]
-  return [`WAR TIME ${clock(war.tick)} | ${units.length} unit${units.length > 1 ? 's' : ''}, ${Math.round(units.reduce((s, u) => s + u.men, 0))} men`, ...units.map(u => unitLine(war, u)), rules.length ? `Standing orders: ${rules.join(', ')}` : '', ...plans.slice(0, 20).map(p => `Waiting plan: ${p.label}`)].filter(Boolean).join('\n')
+  const plans = war.plans.filter(p => p.team === team && p.units.some(id => units.some(u => u.id === id))), rules = [...new Set(units.flatMap(u => u.rules.filter(r => fits(u, r)).map(r => r.name)))]
+  return [`WAR TIME ${clock(war.tick)} | ${units.length} unit${units.length > 1 ? 's' : ''}, ${Math.round(units.reduce((s, u) => s + u.men, 0))} men`, ...units.map(u => unitLine(war, u)), rules.length ? `Standing orders: ${rules.join(', ')}` : '', ...plans.slice(0, 20).map(p => `Waiting plan: ${p.label}${late(war, p)}`)].filter(Boolean).join('\n')
 }
 
 /** `since` is the number of the last news this agent has read. */
@@ -136,7 +151,7 @@ export function report(war: War, team: number, what: Section, since: number, cor
   if (what === 'units' || all) {
     for (const name of names) out.push('', `CORPS ${name}`, ...own.filter(u => u.corps === name).map(u => unitLine(war, u)))
     const plans = war.plans.filter(p => p.team === team && p.units.some(id => own.some(u => u.id === id)))
-    if (plans.length) out.push('', 'WAITING PLANS', ...plans.slice(0, 30).map(p => `${many(p.units.flatMap(id => war.unit(id)?.name ?? []), 4, s => s)}: ${p.label}`))
+    if (plans.length) out.push('', 'WAITING PLANS', ...plans.slice(0, 30).map(p => `${many(p.units.flatMap(id => war.unit(id)?.name ?? []), 4, s => s)}: ${p.label}${late(war, p)}`))
   }
   if (what === 'summary' || what === 'enemy' || all) {
     const groups = crowds(war, side), full = what !== 'summary', old = Object.entries(war.ghosts[side as 0 | 1]).map(([id, g]) => ({ u: war.unit(Number(id)), ...g })).filter(g => g.u && !g.u.gone && !war.visible(g.u, side)).sort((a, b) => b.tick - a.tick)
@@ -252,7 +267,7 @@ export function staffMap(war: War, team: number, view?: Partial<View>, options: 
   for (let r = 0; r < 16; r++) if (inside({ x: left + 1, y: (r + 0.5) * SQUARE }, 0)) text(left + 5 * px, (r + 0.5) * SQUARE + 6 * px, String(r + 1), 17, INK, 'start')
 
   const colour = (who: number) => who < 0 ? '#7a6a52' : side < 0 ? TEAMS.find(t => t.name === war.teams[who]!.name)!.coat : war.side({ team: who }) === side ? OURS : THEIRS
-  const names: [x: number, y: number, half: number][] = []
+  const names: [x: number, y: number, half: number][] = [], titles: (() => void)[] = []
   for (const t of war.towns) {
     if (!inside(t, 200)) continue
     const fill = colour(t.team), size = 34 + t.level * 7
@@ -263,16 +278,20 @@ export function staffMap(war: War, team: number, view?: Partial<View>, options: 
     }
     out.push(`<path d="${houses}" fill="${fill}" stroke="${INK}" stroke-width="3"/>`)
     if (t.walls > 0) out.push(`<rect x="${t.x - 145}" y="${t.y - 145}" width="290" height="290" fill="none" stroke="${INK}" stroke-width="14" stroke-dasharray="40 10"/>`)
-    text(t.x, t.y - size * 1.25 - 8 * px, t.name, close ? 24 : 20, INK)
+    titles.push(() => text(t.x, t.y - size * 1.25 - 8 * px, t.name, close ? 24 : 20, INK))
     names.push([t.x, t.y - size * 1.25 - 8 * px, t.name.length * 5.5 * px])
-    if (close) text(t.x, t.y + size * 1.25 + 18 * px, `${LEVELS[t.level]}${t.team < 0 ? ', free' : ''}`, 15, INK)
+    if (!close) continue
+    text(t.x, t.y + size * 1.25 + 18 * px, `${LEVELS[t.level]}${t.team < 0 ? ', free' : ''}`, 15, INK)
+    names.push([t.x, t.y + size * 1.25 + 18 * px, 30 * px])
   }
-  for (const c of land.crossings) if (inside(c)) text(c.x, c.y + 34 * px, c.name, 14, INK)
+  for (const c of land.crossings) if (inside(c)) {
+    text(c.x, c.y + 34 * px, c.name, 14, INK)
+    names.push([c.x, c.y + 34 * px, c.name.length * 3.6 * px])
+  }
   for (const w of war.works) {
     if (!inside(w) || (side >= 0 && war.side(w) !== side && !war.sees(side, w.x, w.y))) continue
     const c = colour(w.team)
     out.push(w.kind === 'redoubt' ? `<path d="M${w.x - 40} ${w.y + 25}v-40l20-22h40l20 22v40" fill="none" stroke="${c}" stroke-width="9" transform="rotate(${bearing(w.fx, w.fy)} ${w.x} ${w.y})"/>` : w.kind === 'bridge' ? `<path d="M${w.x - 52} ${w.y - 15}h104v30h-104z" fill="${PAPER}" stroke="${c}" stroke-width="7"/>` : w.kind === 'abatis' ? `<path d="M${w.x - 55} ${w.y}h110M${w.x - 40} ${w.y - 15}l25 30M${w.x - 10} ${w.y - 15}l25 30M${w.x + 20} ${w.y - 15}l25 30" stroke="${c}" stroke-width="7" transform="rotate(${bearing(w.fx, w.fy)} ${w.x} ${w.y})"/>` : `<circle cx="${w.x}" cy="${w.y}" r="24" fill="${PAPER}" stroke="${c}" stroke-width="8"/>`)
-    text(w.x, w.y + 45, w.built < 1 ? `${w.kind} ${Math.round(w.built * 100)}%` : w.kind, 13, c)
   }
 
   const shown = war.units.filter(u => !u.gone && (side < 0 || war.visible(u, side)) && inside(u, 120))
@@ -301,15 +320,16 @@ export function staffMap(war: War, team: number, view?: Partial<View>, options: 
     const more = arm === 'horse' ? `<path d="M${r1(-w / 2)} ${r1(d / 2)}L${r1(w / 2)} ${r1(-d / 2)}" stroke="${PAPER}" stroke-width="${r1(2.4 * px)}"/>` : arm === 'guns' ? [-0.3, 0, 0.3].map(a => `<circle cx="${r1(a * w)}" cy="0" r="${r1(Math.max(2.4 * px, d * 0.2))}" fill="${c}"/>`).join('') : arm === 'work' ? `<circle r="${r1(d * 0.32)}" fill="${PAPER}"/>` : ''
     out.push(`<g transform="translate(${r1(u.x)} ${r1(u.y)}) rotate(${turn})">${body}${more}<path d="M0 ${r1(-d / 2)}v${r1(-5 * px)}" stroke="${c}" stroke-width="${r1(2.4 * px)}"/></g>`)
   }
+  // Nobody stands on the name of a town.
+  for (const write of titles) write()
   if (options.labels !== false) {
     if (close) {
       // Names find a free place: below, above, or further out.
-      const taken: [number, number, number][] = []
       for (const u of shown) {
         const s = side < 0 || war.side(u) === side ? `${u.name}${span <= 1600 ? ` ${Math.round(u.men)}·${war.resolve(u)}` : ''}` : war.code(u), half = s.length * 3.4 * px, [front, deep] = sizeOf(u), off = Math.max(Math.abs(u.fy) * deep + Math.abs(u.fx) * front, 10 * px) / 2
-        const spot = [off + 14 * px, -off - 5 * px, off + 28 * px, -off - 19 * px, off + 42 * px].find(dy => !taken.some(([x, y, h]) => Math.abs(x - u.x) < h + half && Math.abs(y - u.y - dy) < 13 * px))
+        const spot = [off + 14 * px, -off - 5 * px, off + 28 * px, -off - 19 * px, off + 42 * px].find(dy => !names.some(([x, y, h]) => Math.abs(x - u.x) < h + half && Math.abs(y - u.y - dy) < 13 * px))
         if (spot === undefined) continue
-        taken.push([u.x, u.y + spot, half])
+        names.push([u.x, u.y + spot, half])
         text(u.x, u.y + spot, s, 14, colour(u.team))
       }
     } else if (side >= 0) {
@@ -324,6 +344,17 @@ export function staffMap(war: War, team: number, view?: Partial<View>, options: 
         if (name !== 'R') label(x, y, name, 20, OURS)
       }
       for (const g of crowds(war, side)) if (g.length > 2) label(centre(g).x, centre(g).y, `${g.length} units`, 17, THEIRS)
+    }
+  }
+  // Works give way to everybody else, and say nothing where there is no room.
+  if (options.labels !== false) {
+    for (const w of war.works) {
+      if (!inside(w) || (side >= 0 && war.side(w) !== side && !war.sees(side, w.x, w.y))) continue
+      const s = w.built < 1 ? `${w.kind} ${Math.round(w.built * 100)}%` : w.kind, half = s.length * 3.3 * px
+      const spot = [30 + 16 * px, -34 - 6 * px, 30 + 30 * px, -34 - 20 * px, 30 + 44 * px, -34 - 34 * px].find(dy => !names.some(([x, y, h]) => Math.abs(x - w.x) < h + half && Math.abs(y - w.y - dy) < 15 * px))
+      if (spot === undefined) continue
+      names.push([w.x, w.y + spot, half])
+      text(w.x, w.y + spot, s, 13, colour(w.team))
     }
   }
   if (team >= 0) {

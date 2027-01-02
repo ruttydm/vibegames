@@ -32,7 +32,7 @@ export interface Order {
   what?: WorkKey
   name?: string
   /** What comes next, when this is done or when its own condition is true */
-  then?: { when?: Cond; order: Order }[]
+  then?: { when?: Cond; /** Every unit for itself */ each?: boolean; order: Order }[]
   /** Give these standing orders along with it */
   rules?: Rule[]
   /** They come on top of the standing orders a unit has */
@@ -89,9 +89,13 @@ export interface Unit {
   xp: number
   /** Whom it shot at last, and when */
   aim?: { id: number; tick: number }
+  /** Guns: whom they can hit from here, or what is in the way: a hill, nobody in range, or the name of a unit of ours */
+  laid?: { id: number; why?: string; tick: number }
   seen: number
   gone: boolean
 }
+/** A square is only for infantry, so nobody else gets a standing order for it. */
+export const fits = (u: Unit, { order }: Rule) => armOf(u) === 'foot' || !(order.do === 'form' && order.shape === 'square')
 /** Something a town can do */
 export interface Chore { kind?: number; building?: BuildingKey; grow?: boolean; tech?: TechKey }
 /** `paid` is there from the moment the work begins; `again` starts it over and over. */
@@ -176,6 +180,10 @@ const apart = (a: Spine, b: Spine) => {
 /** Stands for somebody who is no longer there */
 const GONE = { gone: true, team: 0, seen: 0 } as Unit
 const armOf = (u: Unit) => KINDS[u.kind]!.arm
+/** Shells and rockets go over a hill and over friends. */
+export const curved = ({ kind }: { kind: number }) => kind === HOWITZERS || kind === ROCKETS
+/** Guns walk this much further for a place without a hill in the way */
+const BLIND = 500
 
 /** What officers do when nobody told them anything; an agent can change or remove every line. */
 export const DEFAULT_RULES: Rule[] = [
@@ -278,6 +286,7 @@ export class War {
       id: this.next++, team, name, kind, corps, x, y, fx: t.side ? -1 : 1, fy: 0, men: k.men, most: k.men, nerve: this.nerveOf(team, kind), tired: 0, powder: 100, ...shapeOf(k.arm === 'foot' ? 'column' : 'line', kind, k.men),
       camp: false, morph: 0, task: null, fire: {}, rules: structuredClone(t.rules ?? DEFAULT_RULES), ruled: [], before: null, load: Math.floor(this.roll() * k.load * RATE), melee: 0, shot: 0, flanked: 0, routing: false, rallied: 0, speed: 0, xp: 0, seen: 1 << t.side, gone: false
     }
+    u.rules = u.rules.filter(r => fits(u, r))
     this.units.push(u)
     this.byId.set(u.id, u)
     t.raised += k.men
@@ -361,8 +370,15 @@ export class War {
   }
   standing(u: Unit, rules: Rule[], more = false) {
     // Added ones are looked at first, and replace those with the same name.
-    u.rules = structuredClone(more ? [...rules, ...u.rules.filter(r => !rules.some(n => n.name === r.name))].slice(0, 12) : rules)
+    const now = u.before && u.rules[u.before.rule]?.name
+    u.rules = structuredClone((more ? [...rules, ...u.rules.filter(r => !rules.some(n => n.name === r.name))] : rules).filter(r => fits(u, r)).slice(0, 12))
     u.ruled = []
+    if (!u.before) return
+    // What it was doing by an old one either goes on under the same name, or is over.
+    u.before.rule = u.rules.findIndex(r => r.name === now)
+    if (u.before.rule >= 0) return
+    u.task = u.before.task
+    u.before = null
   }
 
   /** Where a spot is right now */
@@ -449,8 +465,10 @@ export class War {
   }
   private after(ids: number[], order: Order) {
     const team = this.byId.get(ids[0]!)?.team ?? 0
-    order.then?.forEach(({ when, order: next }) => {
-      this.plans.push({ id: this.next++, team, units: ids, when: when ?? { k: 'state', what: 'arrives' }, order: next, born: this.tick, each: false, label: 'then ' + next.do })
+    order.then?.forEach(({ when, each, order: next }) => {
+      // Whoever is there can change its shape or dig its heels in without the slow ones. What needs everybody waits for everybody.
+      const alone = !when && !next.group && !next.at && !next.then?.length && ['form', 'hold', 'rest', 'halt'].includes(next.do)
+      this.plans.push({ id: this.next++, team, units: ids, when: when ?? { k: 'state', what: 'arrives' }, order: next, born: this.tick, each: each ?? alone, label: 'then ' + next.do })
     })
   }
   /** Let units take the free slot that keeps them from walking through each other. */
@@ -491,7 +509,7 @@ export class War {
     }
     const target = order.target ?? -1
     let px = x, py = y
-    if (order.do === 'bombard' && KINDS[u.kind]!.range) [px, py] = this.battery(u, [x, y], KINDS[u.kind]!.range * 0.85)
+    if (order.do === 'bombard' && KINDS[u.kind]!.range) [px, py] = this.battery(u, [x, y], KINDS[u.kind]!.range * 0.85, curved(u))
     const path: Point[] = ['hold', 'rest'].includes(order.do) && !order.at ? [] : this.route([u.x, u.y], [px, py], stops?.map((s): Point => [s.x, s.y]), order.road)
     u.task = {
       do: order.do, x: path.length ? x : u.x, y: path.length ? y : u.y, fx, fy, path, target, since: this.tick, pace: PACES[order.pace ?? 'march'], stops: stops?.slice(), round: order.loop && stops ? [...stops, { x, y }] : undefined,
@@ -503,7 +521,7 @@ export class War {
     const next = typeof shape === 'string' ? shapeOf(shape, u.kind, u.men) : { files: shape.ranks ? u.men / shape.ranks : u.files, square: false, gap: u.gap, ...shape }
     if (typeof shape !== 'string' && shape.front) next.files = shape.front / (sizeOf({ ...u, square: false, files: 100, gap: next.gap })[0] / 100)
     const files = clamp(Math.round(next.files), armOf(u) === 'guns' ? 1 : 4, armOf(u) === 'guns' ? gunsOf(u) : u.men), gap = clamp(next.gap, 0.8, 4), square = next.square && armOf(u) === 'foot'
-    if (Math.abs(files - u.files) < 3 && square === u.square && Math.abs(gap - u.gap) < 0.15) return
+    if (Math.abs(files - u.files) < (armOf(u) === 'guns' ? 1 : 3) && square === u.square && Math.abs(gap - u.gap) < 0.15) return
     const veteran = u.kind === GUARD ? 0.7 : 1, change = square !== u.square ? 6 : 3 + Math.min(5, Math.abs(files - u.files) / 30)
     u.morph = Math.round(change * veteran * RATE)
     Object.assign(u, { files, square, gap })
@@ -759,6 +777,8 @@ export class War {
       t.people += PEOPLE
       this.tell('grown', `${t.name} is now a ${LEVELS[t.level]}`, t.x, t.y, 3, t.team, 3, true)
     } else {
+      // Who was full of courage before still is.
+      if (job.tech === 'steady') for (const u of this.of(t.team)) u.nerve *= 1.15
       this.teams[t.team]!.techs.push(job.tech!)
       if (job.tech === 'staff') this.teams[t.team]!.riders += 4
       this.tell('tech', `${TECHS[job.tech!].name} is known: ${TECHS[job.tech!].about}`, t.x, t.y, mine, t.team, 1, true)
@@ -1043,6 +1063,7 @@ export class War {
   private officer(u: Unit) {
     if (u.camp && !this.close(u, 400)) return
     for (const [i, rule] of u.rules.entries()) {
+      if (!fits(u, rule) && u.before?.rule !== i) continue
       const again = (u.ruled[i] ?? -99999) + rule.wait * RATE
       if (u.before?.rule === i) {
         if (this.test(rule.when, [u], u.team, this.tick)) {
@@ -1135,19 +1156,19 @@ export class War {
     const way = this.route([u.x, u.y], to), next = way.find(p => Math.hypot(p[0] - u.x, p[1] - u.y) > 20) ?? to
     return this.walk(u, next, pace, next === to ? face : undefined)
   }
-  /** Where guns can hit a place from, without going further than they must and, if they can, on this side of the river */
-  battery(u: { x: number; y: number }, aim: Point, reach: number): Point {
-    const dx = u.x - aim[0], dy = u.y - aim[1], far = Math.hypot(dx, dy)
-    if (far <= reach) return [u.x, u.y]
+  /** Where guns can hit a place from: without a hill in between, without going further than they must and, if they can, on this side of the river */
+  battery(u: { x: number; y: number }, aim: Point, reach: number, over = false): Point {
+    const dx = u.x - aim[0], dy = u.y - aim[1], far = Math.hypot(dx, dy), blind = (p: Point) => !over && !this.land.clear(...p, ...aim)
+    if (far <= reach && !blind([u.x, u.y])) return [u.x, u.y]
     const from = bearing(dx, dy)
-    let best: Point = aim, least = Infinity
+    let best: Point = far <= reach ? [u.x, u.y] : aim, least = far <= reach ? BLIND : Infinity
     for (const turned of [0, 12, -12, 25, -25, 40, -40, 60, -60, 90, -90, 130, -130, 180]) {
-      for (const part of [1, 0.75]) {
+      for (const part of [1, 0.75, 0.5]) {
         const [fx, fy] = facing(from + turned), p: Point = [aim[0] + fx * reach * part, aim[1] + fy * reach * part]
         if (p[0] < 30 || p[1] < 30 || p[0] > W - 30 || p[1] > H - 30) continue
         const ground = this.land.ground(...p)
         if (ground === WATER) continue
-        let at: Point = [u.x, u.y], long = ground === WOOD ? 300 : 0
+        let at: Point = [u.x, u.y], long = (ground === WOOD ? 300 : 0) + (blind(p) ? BLIND : 0)
         for (const q of this.route(at, p)) {
           long += Math.hypot(q[0] - at[0], q[1] - at[1])
           at = q
@@ -1252,10 +1273,14 @@ export class War {
       }
       case 'bombard': {
         const aim: Point = known ? [known.x, known.y] : [task.x, task.y], far = Math.hypot(aim[0] - u.x, aim[1] - u.y)
-        if (far > kind.range * 0.92) {
-          if (task.path.length) this.along(u, task)
-          else if ((this.tick + u.id) % RATE === 0) task.path = this.route([u.x, u.y], this.battery(u, aim, kind.range * 0.85))
-        } else {
+        const near = far <= kind.range * 0.92
+        if (near && (curved(u) || this.land.clear(u.x, u.y, ...aim))) task.path = []
+        else if (!task.path.length && (this.tick + u.id) % (near ? 10 * RATE : RATE) === 0) {
+          const spot = this.battery(u, aim, kind.range * 0.85, curved(u))
+          if (Math.hypot(spot[0] - u.x, spot[1] - u.y) > 25) task.path = this.route([u.x, u.y], spot)
+        }
+        if (task.path.length) this.along(u, task)
+        else if (near) {
           if (known) u.fire.target = known.id
           this.stand(u, foe, gap, [(aim[0] - u.x) / (far || 1), (aim[1] - u.y) / (far || 1)])
         }
@@ -1304,7 +1329,7 @@ export class War {
         }
         const reach = arm === 'guns' ? kind.range * 0.8 : 165, far = Math.hypot(town.x - u.x, town.y - u.y)
         if (far > reach) {
-          this.toward(u, arm === 'guns' ? this.battery(u, [town.x, town.y], reach * 0.95) : [town.x, town.y], this.pace(u, false))
+          this.toward(u, arm === 'guns' ? this.battery(u, [town.x, town.y], reach * 0.95, true) : [town.x, town.y], this.pace(u, false))
           break
         }
         [u.fx, u.fy] = turn(u.fx, u.fy, (town.x - u.x) / far, (town.y - u.y) / far, 0.2)
@@ -1418,7 +1443,9 @@ export class War {
   }
   /** Stand, turn to whoever is close, and shoot. */
   private stand(u: Unit, foe: Unit | undefined, gap: number, face?: Point) {
-    const kind = KINDS[u.kind]!, aim = u.fire.target !== undefined ? this.byId.get(u.fire.target) : undefined
+    const kind = KINDS[u.kind]!
+    if (kind.arm === 'guns' && this.serve(u, foe, gap, face)) return
+    const aim = u.fire.target !== undefined ? this.byId.get(u.fire.target) : undefined
     const at = aim && !aim.gone && !aim.routing && this.gap(u, aim) < kind.range ? aim : foe, open = at === foe ? gap : at ? this.gap(u, at) : gap
     if (at && open < Math.max(kind.range, 140) && at.seen & 1 << this.side(u)) {
       const far = Math.hypot(at.x - u.x, at.y - u.y) || 1, look: Point = [(at.x - u.x) / far, (at.y - u.y) / far], ahead = u.fx * look[0] + u.fy * look[1]
@@ -1427,6 +1454,56 @@ export class War {
       return
     }
     if (face && !u.square) [u.fx, u.fy] = turn(u.fx, u.fy, face[0], face[1], clamp(26 / sizeOf(u)[0], 0.1, 1) * 1.2 / RATE)
+  }
+
+  /** Guns get off their limbers when there is something to shoot at, and aim at somebody they can really hit. False when nobody is. */
+  private serve(u: Unit, foe: Unit | undefined, gap: number, face?: Point) {
+    const { range } = KINDS[u.kind]!, side = this.side(u), ordered = u.task?.do === 'bombard'
+    if (u.files < gunsOf(u) && u.files < 3 && u.fire.how !== 'never' && (ordered || (foe && gap < range && foe.seen & 1 << side))) this.reshape(u, 'line')
+    const fine = (o?: Unit) => !!o && !o.gone && !o.routing && !!(o.seen & 1 << side) && this.gap(u, o) < range
+    let at = this.byId.get(u.laid?.id ?? -1)
+    if (!u.laid || (this.tick + u.id) % RATE === 0 || this.tick - u.laid.tick > RATE || (u.laid.id >= 0 && !fine(at))) {
+      u.laid = { ...this.lay(u, ordered ? [u.task!.x, u.task!.y] : undefined), tick: this.tick }
+      at = this.byId.get(u.laid.id)
+    }
+    if (!at) {
+      if (!face) return false;
+      [u.fx, u.fy] = turn(u.fx, u.fy, face[0], face[1], clamp(26 / sizeOf(u)[0], 0.1, 1) * 1.2 / RATE)
+      return true
+    }
+    const far = Math.hypot(at.x - u.x, at.y - u.y) || 1, look: Point = [(at.x - u.x) / far, (at.y - u.y) / far]
+    const ahead = u.fx * look[0] + u.fy * look[1]
+    if (ahead < 0.94) [u.fx, u.fy] = turn(u.fx, u.fy, look[0], look[1], clamp(18 / sizeOf(u)[0], 0.06, 0.5) / RATE * 1.4)
+    this.shoot(u, at, this.gap(u, at))
+    return true
+  }
+  /** Whoever comes close first, then the target they were given, then who is at the place they fire at, then the nearest. */
+  private lay(u: Unit, place?: Point): { id: number; why?: string } {
+    const { range } = KINDS[u.kind]!, { fire } = u, side = this.side(u), list: { o: Unit; rank: number }[] = []
+    for (const o of this.units) {
+      if (o.gone || o.routing || this.side(o) === side || !(o.seen & 1 << side) || Math.hypot(o.x - u.x, o.y - u.y) > range + 300) continue
+      const gap = this.gap(u, o)
+      if (gap >= range || (fire.hold && gap > fire.hold) || (fire.at && gap > 60 && !this.is(o, fire.at))) continue
+      list.push({ o, rank: gap + (gap < CANISTER ? -3e4 : o.id === fire.target ? -2e4 : place && Math.hypot(o.x - place[0], o.y - place[1]) < 300 ? -1e4 : 0) })
+    }
+    list.sort((a, b) => a.rank - b.rank)
+    let why: string | undefined
+    for (const { o } of list.slice(0, 12)) {
+      const wall = curved(u) ? undefined : this.masked(u, o)
+      if (!wall) return { id: o.id }
+      why ??= wall
+    }
+    return { id: -1, why: why ?? 'nobody' }
+  }
+  /** What keeps guns from hitting that spot: ball can't go through a hill, and nobody fires over his own men close by. */
+  masked(u: { id: number; x: number; y: number; team: number }, to: { x: number; y: number }): string | undefined {
+    if (!this.land.clear(u.x, u.y, to.x, to.y)) return 'a hill'
+    const dx = to.x - u.x, dy = to.y - u.y, d = Math.hypot(dx, dy) || 1, side = this.side(u)
+    return this.units.find((o) => {
+      if (o.id === u.id || o.gone || this.side(o) !== side) return false
+      const ox = o.x - u.x, oy = o.y - u.y, t = (ox * dx + oy * dy) / (d * d)
+      return t >= 0.06 && t <= 0.95 && Math.abs(ox * dy - oy * dx) / d < sizeOf(o)[0] * 0.25 && Math.hypot(ox, oy) < 420
+    })?.name
   }
 
   private cover(u: Unit, curved = false) {
@@ -1455,20 +1532,19 @@ export class War {
     if (u.powder < 1) return
     const far = Math.hypot(foe.x - u.x, foe.y - u.y) || 1, ahead = (u.fx * (foe.x - u.x) + u.fy * (foe.y - u.y)) / far
     if (!u.square && ahead < 0.5) return
-    u.aim = { id: foe.id, tick: this.tick }
     const flank = this.flank(foe, u), deep = ranksOf(foe), spread = 0.7 + this.roll() * 0.6, { arm } = kind
     if (arm === 'guns') {
-      const curved = u.kind === HOWITZERS || u.kind === ROCKETS
-      // Ball can't go through a hill, and nobody fires over his own men close by.
-      if (!curved && !this.land.clear(u.x, u.y, foe.x, foe.y)) return
-      if (!curved && this.units.some(o => o !== u && !o.gone && this.side(o) === this.side(u) && between(u, foe, o))) return
+      const high = curved(u)
+      if (!high && this.masked(u, foe)) return
+      u.aim = { id: foe.id, tick: this.tick }
       const close = gap < CANISTER, dense = foe.square ? 1.9 : armOf(foe) === 'guns' ? 0.5 : clamp(0.6 + deep * 0.13, 0.7, 2.2) / (foe.gap > 1.6 ? 2.2 : 1)
-      const hits = gunsOf(u) * kind.aim * spread * (close ? 4.2 * (1.4 - gap / CANISTER * 0.7) * (foe.gap > 1.6 ? 0.5 : 1) : dense * (1.25 - gap / kind.range * 0.6) * (curved ? 1 : flank > 1 ? 1.5 : 1)) * this.cover(foe, curved) * this.drill(u)
-      this.boom(u, foe.x + (this.roll() - 0.5) * 30, foe.y + (this.roll() - 0.5) * 30, curved)
+      const hits = gunsOf(u) * kind.aim * spread * (close ? 4.2 * (1.4 - gap / CANISTER * 0.7) * (foe.gap > 1.6 ? 0.5 : 1) : dense * (1.25 - gap / kind.range * 0.6) * (high ? 1 : flank > 1 ? 1.5 : 1)) * this.cover(foe, high) * this.drill(u)
+      this.boom(u, foe.x + (this.roll() - 0.5) * 30, foe.y + (this.roll() - 0.5) * 30, high)
       this.hurt(foe, hits, (u.kind === ROCKETS ? 3.2 : 1.7) * (close ? 0.8 : 1), u)
       for (const w of this.works) if (this.side(w) !== this.side(u) && Math.hypot(w.x - foe.x, w.y - foe.y) < 60) w.hp -= gunsOf(u) * (u.kind === SIEGE ? 6 : 2)
       return
     }
+    u.aim = { id: foe.id, tick: this.tick }
     // Only so many ranks can shoot, and a line that is longer than its target wastes shots at the ends.
     const ring = u.square ? u.men / 4 : Math.min(u.men, u.files * Math.min(3, ranksOf(u))), wide = sizeOf(foe)[0] * (flank > 1 ? 0.5 : 1), front = sizeOf(u)[0]
     const shots = ring * clamp((wide + gap * 0.9 + 20) / front, 0.35, 1) * share
@@ -1481,12 +1557,6 @@ export class War {
     this.flashes.push({ type: 'volley', x: u.x, y: u.y, tx: foe.x, ty: foe.y, wide: Math.min(front, 260), fx: u.square ? (foe.x - u.x) / far : u.fx, fy: u.square ? (foe.y - u.y) / far : u.fy, team: u.team, id: u.id })
     this.hurt(foe, hits, (fire.how === 'platoon' ? 0.9 : 1) * flank, u, flank > 1)
     u.xp += 0.6
-
-    function between(a: Unit, b: Unit, o: Unit) {
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), t = ((o.x - a.x) * dx + (o.y - a.y) * dy) / (d * d)
-      if (t < 0.06 || t > 0.95 || (t * d < 60 && false)) return false
-      return Math.abs((o.x - a.x) * dy - (o.y - a.y) * dx) / d < sizeOf(o)[0] * 0.25 && Math.hypot(o.x - a.x, o.y - a.y) < 420
-    }
   }
   private boom(u: Unit, x: number, y: number, curved: boolean) {
     u.load = Math.round(KINDS[u.kind]!.load * RATE * (this.has(u.team, 'drill') ? 0.85 : 1) * (0.92 + this.roll() * 0.16))
