@@ -71,7 +71,7 @@ function go(event: PointerEvent) {
   if (event.type === 'pointermove' && !event.buttons) return
   const box = el.value!.getBoundingClientRect()
   if (event.type === 'pointerdown') el.value!.setPointerCapture(event.pointerId)
-  emit('go', (event.clientX - box.left) / box.width * land.w, (event.clientY - box.top) / box.height * land.h)
+  emit('go', (event.clientX - box.left) / box.width * props.view.land.w, (event.clientY - box.top) / box.height * props.view.land.h)
 }
 watch(() => props.view, () => {
   ground = undefined

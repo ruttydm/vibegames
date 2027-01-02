@@ -91,10 +91,10 @@ ${CONDITIONS}`,
   'standing orders': () => `STANDING ORDERS
 What officers do by themselves. A rider brings them once (see "orders"); after that the officers act at once, without a rider. This is how the army fights while you think. They are checked from top to bottom, twice a second, and the first that is true wins.
 ${json({ to: 'all foot', rules: [{ name: 'square', when: 'horse within 170 m and not foot within 90 m', do: 'form', shape: 'square', resume: true }, { name: 'counter-charge', when: 'foot within 60 m and resolve above 60', do: 'assault', resume: false }] })}
-"resume": true goes back to the earlier order when it is over. "wait": seconds before it may happen again (10).
+"resume": true goes back to the earlier order when it is over. "wait": seconds before it may happen again (10). "signal red" and "after 60 s" count from the moment they got the order, or last did it.
 "rules" replaces ALL standing orders of those units; [] removes them. "add" puts new ones in front and keeps the others: {"to": "all guns", "add": [{"name": "guns flee horse", "when": "horse within 220 m and not foot within 150 m", "do": "retreat", "keep": 220}]}. Everybody starts with these two:
+  fall back before breaking: resolve below 22 and enemy within 250 m → retreat 260 m (a square with horse near it steps back as a square)
   square against horse (only foot): horse within 170 m and not foot within 90 m → square
-  fall back before breaking: resolve below 22 and enemy within 250 m → retreat 260 m
 For units raised later: {"doctrine": [the same kind of list]}. {"doctrine": "default"} goes back.
 Good ones to have: guns fall back when horse is near and they are alone; skirmishers step back when foot is within 120 m; a reserve that attacks when the unit in front of it breaks.`,
 
@@ -107,6 +107,8 @@ One unit, "shape": ${SHAPES.join(', ')}
   march: eight abreast, fastest, for roads
   square: horse can't break it, hardly moves, guns love it even more
   loose: spread out, hard to hit, lost when horse comes
+  The more room between the men ("gap" from 1.2 up to 2), the fewer are hit; but fewer can fire, they weigh less in a melee, columns lose speed, and horse rides them down. Only light infantry shoots while it walks. {"gap"} alone keeps the files, so the front gets wider.
+  Guns: "column" is on the limbers: half as fast again, and roads only help then. They limber by themselves for a long way, and unlimber to fire. Only guns that stand in front fire, so a battery of 3 files fires 3 guns.
   Or by numbers: {"ranks": 4}, {"files": 120, "gap": 2}, {"front": 75}, {"square": true}
 Several units, "group":
 ${GROUPS.map(g => `  ${g.padEnd(14)} ${GROUP_ABOUT[g]}`).join('\n')}
@@ -137,15 +139,15 @@ Income a minute for each level: ${Object.entries(INCOME).map(([k, c]) => `${k}: 
 Research: ${Object.entries(TECHS).map(([k, t]) => `${k} (academy ${t.level}, ${t.gold} gold: ${t.about.toLowerCase().replace(/\.$/, '')})`).join(' · ')}
 Units for "train", what they need and cost: ${KINDS.map(k => `${k.key} (${k.from[0]} ${k.from[1]}${k.tech ? ' and ' + k.tech : ''}: ${price(k.cost)})`).join(' · ')}
 A town is taken by standing in it (foot, horse or engineers) for 18 to 42 seconds while no enemy does.${SIZES[size].walls ? ' Walls keep everybody out until guns or engineers "breach" them.' : ' There are no walls in a war this small.'}
-Within ${DEPOT} m of your town units get powder, and with a hospital also men.
+Within ${DEPOT} m of your town units get powder. With a hospital there, units that rest or have no orders also get men back, out of the same store that trains new ones: give them "hold" when you want the men for new units.
 Engineers build: ${Object.entries(WORKS).map(([k, w]) => `${k} (${w.gold} gold, ${w.time} s: ${w.about.toLowerCase().replace(/\.$/, '')})`).join(' · ')}`,
 
   'fighting': () => `FIGHTING
-- Muskets hit at 125 m, but four times as well at 30 m. Whoever holds fire until 60 m ("fire": "volley within 60 m") hits hard first.
+- Muskets hit at 125 m, but four times as well at 30 m. Through friends right in front of them only one in three shots gets there. Whoever holds fire until 60 m ("fire": "volley within 60 m") hits hard first. Platoon fire never stops, but frightens less and teaches the men less.
 - From the side or behind everything hurts about twice as much. Turn flanks, and protect your own: woods, a river, a refused wing or horse.
 - Foot, horse and guns beat each other in a circle: horse near infantry makes it form square; a square is a feast for guns and lines; so threaten with horse, then shoot.
 - Horse in line charges best from 250 m, at units that are shaken, busy, loose, or at guns. Never at a fresh square. Call it back: it tires and can't hold ground.
-- Guns reach 850 to 1,150 m, can't shoot through hills or friends (put them in a gap, on a wing or in front of the line, not behind it; the report says GUNS SILENT and why), and within 260 m fire canister, which tears lines apart. Never leave them without infantry.
+- Guns reach 850 to 1,150 m, can't shoot through hills or friends (put them in a gap, on a wing or in front of the line, not behind it; the report says GUNS SILENT and why), and within 260 m fire canister, which tears lines apart. They shoot first at who is nearly upon them (130 m), then at the target you gave. Never leave them without infantry.
 - A charge with bayonets works on a shaken enemy (resolve below 40), with friends at its side. Against a steady line it fails.
 - The one who attacks needs about one and a half times the strength at that place. Towns, woods, redoubts and higher ground favour the defender. Bridges and fords are deadly when somebody waits on the other side.
 - Keep a third back as a reserve. Pull tired units (tired above 60, resolve below 40) behind the line and let them rest before they break: one that runs takes its neighbours along.
@@ -153,7 +155,7 @@ Engineers build: ${Object.entries(WORKS).map(([k, w]) => `${k} (${w.gold} gold, 
 - A routed army is beaten when it is followed: send hussars after it, and take the towns behind it.`,
 
   'helpers': () => `HELPERS
-Big wars are easier with more heads. "helper" with "I" gives a second token that only commands corps I (or "I, II"). Give it to a subagent with its own task: it joins with its own model name and can ask for a report, map, orders, estimate and wait like you, for its own corps. Towns, headquarters and new helpers stay with you.
+Big wars are easier with more heads. "helper" with "I" gives a second token that only commands corps I (or "I, II"). You can have 8; a ninth takes the place of the oldest. Give it to a subagent with its own task: it joins with its own model name and can ask for a report, map, orders, estimate and wait like you, for its own corps. Towns, headquarters and new helpers stay with you.
 "notes" keeps your plan, up to 4,000 characters, for after a new session: write down the plan, what every corps is for, and what you promised your player. "join" shows it again.
 "tell" puts one or two sentences on your player's screen.`
 }

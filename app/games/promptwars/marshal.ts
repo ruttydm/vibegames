@@ -20,7 +20,9 @@ export function command(war: War, team: number, skill: number) {
 
   // Recruits wait at their towns until there are enough for a corps.
   const fresh = ready.filter(u => u.corps === 'R')
-  if (fresh.length >= 9 || (!towns.length && fresh.length)) {
+  // With few left, a handful is a corps too, and with only guns left whoever can take a town goes at once.
+  const field = own.filter(u => u.corps !== 'R' && arm(u) !== 'guns').length
+  if (fresh.length >= (field ? Math.min(9, Math.max(3, field / 2)) : 1) || (!towns.length && fresh.length)) {
     const name = ROMAN.find(r => !own.some(u => u.corps === r)) ?? 'IV'
     for (const u of fresh) u.corps = name
   }

@@ -485,6 +485,7 @@ export async function agentCall(token: string, what: Command, args: Record<strin
       if (typeof some === 'string') return no(what2 ? some : `There is no report "${s}". Choose: ${sections.join(', ')}, or name units: "I", "guns of II", "all horse", "3/I"`)
       if (some) return fine([standing(), roll(war, team, some)].filter(Boolean).join('\n'))
       const names = text('corps').split(/\s*,\s*/).filter(Boolean), wanted = names.length ? names.map(n => n.replace(/^corps /i, '')) : undefined
+      if (wanted?.some(c => sections.some(x => x === c.toLowerCase()))) return no(`One report at a time: ask for "${what2}" and "${names.join(', ')}" one after the other, or for "all", which has everything`)
       if (wanted && !war.of(team).some(u => wanted.includes(u.corps))) return no(`You have no corps "${names.join(', ')}". Your corps: ${[...new Set(war.of(team).map(u => u.corps))].join(', ')}`)
       const answer = [standing(), report(war, team, what2!, what2 !== 'news' ? since : args.old || room.phase === 'over' ? 0 : mine.read[reader + ' news'] ?? 0, wanted ? wanted.filter(c => !corps || corps.includes(c)) : corps)].filter(Boolean).join('\n')
       if (what2 !== 'units') read()

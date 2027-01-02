@@ -19,6 +19,9 @@ export function sizeOf(u: Body): [front: number, depth: number] {
 }
 export const gunsOf = ({ men, kind }: { men: number; kind: number }) => Math.max(1, Math.round(men / KINDS[kind]!.men * (kind === 7 ? 10 : 8)))
 
+/** How loose men stand, from 0 (shoulder to shoulder) to 1 (a screen). Every metre between them counts, for better and for worse. */
+export const looseness = ({ gap }: { gap: number }) => Math.min(1, Math.max(0, (gap - 1.2) / 0.8))
+
 /** The names are only shortcuts for numbers that an order can also give one by one. */
 export const SHAPES = ['line', 'thin line', 'column', 'march', 'square', 'loose', 'deep'] as const
 export type ShapeName = typeof SHAPES[number]

@@ -15,7 +15,7 @@ usage() {
   cat <<'END'
 ./pw join TOKEN "MODEL"      get in, and say which model you are; keeps the token in .pw-token
 ./pw report [WHAT] [CORPS]   WHAT: summary (default), units, enemy, towns, news, all; or units, like "guns of I"
-./pw map [PLACE] [METRES]    draws map.png; without a place the whole country
+./pw map [PLACE] [METRES] [FILE.png]  draws map.png, or that file; without a place the whole country
 ./pw orders 'JSON'           give orders; also a file name, or - for standard input
 ./pw check 'JSON'            the same, but only check them
 ./pw estimate PLACE [METRES] who is stronger there
@@ -52,10 +52,14 @@ case $what in
   report) call report --data-urlencode "what=$1" --data-urlencode "corps=$2" ;;
   map)
     file=map.png
+    case $1 in *.png) file=$1; shift ;; esac
+    last=; for last do :; done
+    case $last in *.png) file=$last; [ "$2" = "$last" ] && set -- "$1" ;; esac
     printf 'header = "Authorization: Bearer %s"\n' "$token" | curl -sS -K - --max-time 60 -o "$file.new" -D "$file.head" --data-urlencode "at=$1" --data-urlencode "span=$2" "$base/pw/map" || exit 2
     if grep -qi '^content-type: image/png' "$file.head"; then
       mv "$file.new" "$file"; rm -f "$file.head"
-      echo "Drawn: $(pwd)/$file (1200 x 800). Blue is ours, red the enemy. Bars are infantry, a hollow square is a square, a white diagonal is horse, dots are guns. Dashed blue arrows are our orders, dashed red boxes enemies seen earlier. Brown strokes point down the slopes. Hatched ground is out of sight. Squares are 250 m."
+      case $file in /*) ;; *) file=$(pwd)/$file ;; esac
+      echo "Drawn: $file (1200 x 800). Blue is ours, red the enemy. Bars are infantry, a hollow square is a square, a white diagonal is horse, dots are guns. Dashed blue arrows are our orders, dashed red boxes enemies seen earlier. Brown strokes point down the slopes. Hatched ground is out of sight. Squares are 250 m."
     else cat "$file.new"; echo; rm -f "$file.new" "$file.head"; exit 1; fi ;;
   orders|check)
     dry=; [ "$what" = check ] && dry='?dry=1'

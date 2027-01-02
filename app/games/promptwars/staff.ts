@@ -43,7 +43,7 @@ export function unitLine(war: War, u: Unit) {
   const side = war.side(u), { foe, gap } = war.nearest(u), enemy = war.unit(foe)
   const work = u.task?.do === 'build' && !u.task.path.length ? war.works.find(w => w.id === u.task!.work) : undefined
   const notes = [work?.owed ? `waits for ${work.owed} gold to begin` : '', u.melee ? 'IN MELEE' : '', u.flanked ? 'FLANKED' : '', u.shot > 0 ? 'under fire' : '', u.aim && war.tick - u.aim.tick < 20 * RATE && war.unit(u.aim.id) ? `shooting at ${war.label(war.unit(u.aim.id)!, side)}` : silent(war, u), u.powder < 20 ? 'LOW POWDER' : '', enemy && !enemy.gone && gap < 900 && war.visible(enemy, side) ? `${war.code(enemy)} at ${Math.max(0, Math.round(gap))} m` : ''].filter(Boolean)
-  return `${u.name.padEnd(9)} ${KINDS[u.kind]!.key.padEnd(13)} ${String(Math.round(u.men)).padStart(3)}/${u.most} resolve ${String(war.resolve(u)).padStart(3)} tired ${String(Math.round(u.tired)).padStart(2)} powder ${String(Math.round(u.powder)).padStart(3)} ${squareOf(u.x, u.y)} [${Math.round(u.x)},${Math.round(u.y)}] facing ${bearing(u.fx, u.fy)}° ${shapeWords(u)} | ${doing(war, u, side)}${notes.length ? ' | ' + notes.join(', ') : ''}`
+  return `${u.name.padEnd(9)} ${KINDS[u.kind]!.key.padEnd(13)} ${String(Math.round(u.men)).padStart(3)}/${Math.round(u.most)} resolve ${String(war.resolve(u)).padStart(3)} tired ${String(Math.round(u.tired)).padStart(2)} powder ${String(Math.round(u.powder)).padStart(3)} ${squareOf(u.x, u.y)} [${Math.round(u.x)},${Math.round(u.y)}] facing ${bearing(u.fx, u.fy)}° ${shapeWords(u)} | ${doing(war, u, side)}${notes.length ? ' | ' + notes.join(', ') : ''}`
 }
 
 /** How far somebody is with taking a town */
@@ -152,6 +152,10 @@ export function report(war: War, team: number, what: Section, since: number, cor
     for (const name of names) out.push('', `CORPS ${name}`, ...own.filter(u => u.corps === name).map(u => unitLine(war, u)))
     const plans = war.plans.filter(p => p.team === team && p.units.some(id => own.some(u => u.id === id)))
     if (plans.length) out.push('', 'WAITING PLANS', ...plans.slice(0, 30).map(p => `${many(p.units.flatMap(id => war.unit(id)?.name ?? []), 4, s => s)}: ${p.label}${late(war, p)}`))
+    // Who has which standing orders, so a helper or a new session can see it
+    const orders = new Map<string, Unit[]>()
+    for (const u of own) orders.set(u.rules.map(r => r.name).join(', ') || 'none', [...orders.get(u.rules.map(r => r.name).join(', ') || 'none') ?? [], u])
+    if (all && orders.size) out.push('', 'STANDING ORDERS', ...[...orders].map(([rules, l]) => `${many(l, 6, u => u.name)}: ${rules}`))
   }
   if (what === 'summary' || what === 'enemy' || all) {
     const groups = crowds(war, side), full = what !== 'summary', old = Object.entries(war.ghosts[side as 0 | 1]).map(([id, g]) => ({ u: war.unit(Number(id)), ...g })).filter(g => g.u && !g.u.gone && !war.visible(g.u, side)).sort((a, b) => b.tick - a.tick)
@@ -302,7 +306,7 @@ export function staffMap(war: War, team: number, view?: Partial<View>, options: 
     for (const u of shown) {
       if (u.team !== team || !u.task || u.routing || Math.hypot(u.task.x - u.x, u.task.y - u.y) < 60) continue
       const on = u.task.target >= 0 ? war.unit(u.task.target) : undefined, end = on && !on.gone && war.visible(on, side) ? [on.x, on.y] : [u.task.x, u.task.y], path = u.task.path.length ? [...u.task.path.slice(0, -1), end] : [end]
-      const key = ['attack', 'assault', 'charge', 'occupy', 'pursue', 'breach'].includes(u.task.do) ? 'hot' : 'cold', last = path.length > 1 ? path[path.length - 2]! : [u.x, u.y], dx = end[0]! - last[0]!, dy = end[1]! - last[1]!, d = Math.hypot(dx, dy) || 1, hx = dx / d * 11 * px, hy = dy / d * 11 * px
+      const key = ['attack', 'assault', 'charge', 'occupy', 'pursue', 'breach', 'raze'].includes(u.task.do) ? 'hot' : 'cold', last = path.length > 1 ? path[path.length - 2]! : [u.x, u.y], dx = end[0]! - last[0]!, dy = end[1]! - last[1]!, d = Math.hypot(dx, dy) || 1, hx = dx / d * 11 * px, hy = dy / d * 11 * px
       arrows.set(key, `${arrows.get(key) ?? ''}M${Math.round(u.x)} ${Math.round(u.y)}${path.map(p => `L${Math.round(p[0]!)} ${Math.round(p[1]!)}`).join('')}m${r1(-hx - hy * 0.6)} ${r1(-hy + hx * 0.6)}L${Math.round(end[0]!)} ${Math.round(end[1]!)}l${r1(-hx + hy * 0.6)} ${r1(-hy - hx * 0.6)}`)
     }
     for (const [key, d] of arrows) out.push(`<path d="${d}" fill="none" stroke="${OURS}" stroke-opacity="${close ? 0.75 : 0.5}" stroke-width="${r1((key === 'hot' ? 3.2 : 1.8) * px)}" stroke-dasharray="${r1(9 * px)} ${r1(5 * px)}"/>`)

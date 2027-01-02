@@ -39,15 +39,15 @@ export interface Extent {
 }
 export const SIZES: Record<Size, Extent> = {
   small: {
-    name: 'Valley', about: 'ABOUT-S', w: 3000, h: 2000, towns: [[600, [850, 1150], 'market'], [[900, 1050], [330, 480], 'recruits'], [[900, 1050], [1520, 1670], 'horses']], open: 1,
-    hills: 4, woods: 6, reach: 1100, fords: [250, 1000, 1750], room: 20, most: [54, 32], free: [26, 14], people: 400, births: 3, top: 3, walls: 0
+    name: 'Valley', about: 'Three towns each, two free, no walls. About half an hour', w: 3000, h: 2000, towns: [[600, [850, 1150], 'market'], [[900, 1050], [330, 480], 'recruits'], [[900, 1050], [1520, 1670], 'horses']], open: 1,
+    hills: 4, woods: 6, reach: 1100, fords: [250, 1000, 1750], room: 20, most: [54, 32], free: [26, 14], people: 150, births: 4, top: 3, walls: 0
   },
   medium: {
-    name: 'Province', about: 'ABOUT-M', w: 4500, h: 3000, towns: [[500, [1250, 1750], 'market'], [900, [450, 700], 'recruits'], [1000, [2300, 2550], 'horses'], [1450, [1300, 1700], 'powder']], open: 1,
-    hills: 7, woods: 8, reach: 1300, fords: [320, 920, 1500, 2080, 2680], room: 31, most: [80, 46], free: [34, 19], people: 1000, births: 7, top: 4, walls: 1
+    name: 'Province', about: 'Four towns each, two free, bigger armies. About an hour', w: 4500, h: 3000, towns: [[500, [1250, 1750], 'market'], [900, [450, 700], 'recruits'], [1000, [2300, 2550], 'horses'], [1450, [1300, 1700], 'powder']], open: 1,
+    hills: 7, woods: 8, reach: 1300, fords: [320, 920, 1500, 2080, 2680], room: 31, most: [80, 46], free: [34, 19], people: 600, births: 7, top: 4, walls: 1
   },
   large: {
-    name: 'Whole country', about: 'ABOUT-L', w: 6000, h: 4000, towns: [[480, [1650, 2350], 'market'], [1050, [560, 900], 'recruits'], [1150, [3050, 3400], 'horses'], [1850, [1350, 1750], 'powder'], [1950, [2400, 2750], 'recruits']], open: 2,
+    name: 'Whole country', about: 'The grand war: the biggest armies and real sieges. An evening', w: 6000, h: 4000, towns: [[480, [1650, 2350], 'market'], [1050, [560, 900], 'recruits'], [1150, [3050, 3400], 'horses'], [1850, [1350, 1750], 'powder'], [1950, [2400, 2750], 'recruits']], open: 2,
     hills: 9, woods: 11, reach: 1500, fords: [420, 1230, 2000, 2770, 3580], room: 42, most: [110, 62], free: [44, 24], people: 2200, births: 16, top: 5, walls: 3
   }
 }
@@ -84,12 +84,12 @@ const cost = (gold: number, men: number, horses = 0, powder = 0): Cost => ({ gol
 export const KINDS = [
   { key: 'line', name: 'Line infantry', arm: 'foot', men: 560, nerve: 100, speed: 6, charge: 11, range: 125, load: 10, aim: 0.05, blade: 1, sight: 520, cost: cost(110, 560, 0, 20), time: 45, from: ['barracks', 1], about: 'The army. Three ranks shoot, squares stop horse.' },
   { key: 'light', name: 'Light infantry', arm: 'foot', men: 420, nerve: 105, speed: 7.5, charge: 12, range: 185, load: 11, aim: 0.055, blade: 0.85, sight: 700, cost: cost(140, 420, 0, 20), time: 45, from: ['barracks', 1], about: 'Shoots further, fights loose, good in woods and towns.' },
-  { key: 'guard', name: 'Guard', arm: 'foot', men: 600, nerve: 165, speed: 6.2, charge: 12, range: 125, load: 8.5, aim: 0.06, blade: 1.6, sight: 520, cost: cost(320, 600, 0, 30), time: 90, from: ['barracks', 3], about: 'Few and very steady. When they run, everybody near them wavers.' },
+  { key: 'guard', name: 'Guard', arm: 'foot', men: 600, nerve: 165, speed: 6.2, charge: 12, range: 125, load: 8.5, aim: 0.06, blade: 1.6, sight: 520, cost: cost(280, 600, 0, 30), time: 90, from: ['barracks', 3], about: 'Few and very steady. When they run, everybody near them wavers.' },
   { key: 'hussars', name: 'Hussars', arm: 'horse', men: 260, nerve: 95, speed: 17, charge: 27, range: 0, load: 0, aim: 0, blade: 2.5, sight: 1150, cost: cost(130, 260, 260), time: 45, from: ['stables', 1], about: 'Fast eyes. Catches riders, guns and men who run.' },
   { key: 'lancers', name: 'Lancers', arm: 'horse', men: 280, nerve: 105, speed: 15.5, charge: 26, range: 0, load: 0, aim: 0, blade: 3.1, sight: 850, cost: cost(190, 280, 280), time: 60, from: ['stables', 2], about: 'The only horse that hurts a shaken square.' },
   { key: 'cuirassiers', name: 'Cuirassiers', arm: 'horse', men: 300, nerve: 135, speed: 13.5, charge: 24, range: 0, load: 0, aim: 0, blade: 4, sight: 700, cost: cost(280, 300, 320), time: 75, from: ['stables', 2], about: 'The hammer. Breaks lines, breaks itself on squares.' },
   { key: 'foot battery', name: 'Foot battery', arm: 'guns', men: 130, nerve: 90, speed: 6, charge: 6, range: 850, load: 9, aim: 0.9, blade: 0.5, sight: 700, cost: cost(200, 130, 90, 50), time: 60, from: ['arsenal', 1], about: 'Eight guns. Ball far away, canister close by.' },
-  { key: 'heavy battery', name: 'Heavy battery', arm: 'guns', men: 170, nerve: 95, speed: 4.2, charge: 4.2, range: 1150, load: 11, aim: 1.5, blade: 0.5, sight: 800, cost: cost(340, 170, 140, 80), time: 80, from: ['arsenal', 2], about: 'Twelve-pounders. Slow, and everybody notices.' },
+  { key: 'heavy battery', name: 'Heavy battery', arm: 'guns', men: 170, nerve: 95, speed: 4.2, charge: 4.2, range: 1150, load: 11, aim: 1.5, blade: 0.5, sight: 800, cost: cost(340, 170, 140, 80), time: 80, from: ['arsenal', 2], about: 'Ten twelve-pounders. Slow, and everybody notices.' },
   { key: 'howitzers', name: 'Howitzers', arm: 'guns', men: 130, nerve: 90, speed: 5.4, charge: 5.4, range: 1000, load: 12, aim: 1.25, blade: 0.5, sight: 700, cost: cost(320, 130, 100, 90), time: 75, from: ['arsenal', 2], tech: 'shells', about: 'Shells go over hills, and cover helps little.' },
   { key: 'rockets', name: 'Rocket troop', arm: 'guns', men: 120, nerve: 85, speed: 11, charge: 11, range: 900, load: 14, aim: 0.8, blade: 0.5, sight: 700, cost: cost(260, 120, 140, 70), time: 60, from: ['arsenal', 2], tech: 'rockets', about: 'Hits few, frightens many. Travels like horse.' },
   { key: 'siege train', name: 'Siege train', arm: 'guns', men: 200, nerve: 85, speed: 2.8, charge: 2.8, range: 1000, load: 15, aim: 1.1, blade: 0.4, sight: 600, cost: cost(480, 200, 200, 140), time: 110, from: ['arsenal', 3], tech: 'siegecraft', about: 'Knocks walls down six times as fast.' },
@@ -102,10 +102,12 @@ export const BUILDINGS: Record<BuildingKey, { name: string; most: number; gold: 
   stables: { name: 'Stables', most: 2, gold: 180, time: 45, about: '1 hussars, 2 lancers and cuirassiers.' },
   arsenal: { name: 'Arsenal', most: 3, gold: 200, time: 50, about: '1 foot batteries and engineers, 2 heavy guns, 3 siege train.' },
   academy: { name: 'Academy', most: 3, gold: 260, time: 60, about: 'Research, up to its own level.' },
-  hospital: { name: 'Hospital', most: 2, gold: 160, time: 45, about: 'Troops resting near the town get men back.' },
+  hospital: { name: 'Hospital', most: 2, gold: 160, time: 45, about: 'Units near the town that rest or have no orders get men back, out of the same store that trains new ones.' },
   walls: { name: 'Walls', most: 3, gold: 240, time: 70, about: 'Nobody gets in until the walls are breached.' }
 }
 /** The highest level of a building, on a map of this size */
+/** From how far guns break walls, as a part of their range */
+export const BREACH = 0.76
 export const tallest = (building: BuildingKey, size: Size) => building === 'walls' ? SIZES[size].walls : BUILDINGS[building].most
 export const TECHS: Record<TechKey, { name: string; level: number; gold: number; time: number; about: string }> = {
   drill: { name: 'Musket drill', level: 1, gold: 250, time: 70, about: 'Everybody loads 15% faster.' },
@@ -121,10 +123,10 @@ export const TECHS: Record<TechKey, { name: string; level: number; gold: number;
 }
 export type WorkKey = 'redoubt' | 'bridge' | 'depot' | 'abatis' | 'balloon'
 export const WORKS: Record<WorkKey, { name: string; gold: number; time: number; hp: number; about: string }> = {
-  redoubt: { name: 'Redoubt', gold: 120, time: 40, hp: 400, about: 'Earth walls for one unit: a third of the hits, and horse can’t charge in.' },
+  redoubt: { name: 'Redoubt', gold: 120, time: 40, hp: 400, about: 'Earth walls: whoever stands within 55 m, friend or foe, takes a third of the hits, and horse can’t charge in.' },
   bridge: { name: 'Bridge', gold: 160, time: 45, hp: 300, about: 'A new way over the river.' },
   depot: { name: 'Depot', gold: 140, time: 35, hp: 200, about: 'Powder and rest for everybody within 600 m.' },
-  abatis: { name: 'Abatis', gold: 60, time: 20, hp: 150, about: 'Felled trees, 120 m wide. Horse can’t cross, others slow down.' },
+  abatis: { name: 'Abatis', gold: 60, time: 20, hp: 150, about: 'Felled trees, 120 m wide. Horse can’t cross, others slow down, yours too.' },
   balloon: { name: 'Balloon', gold: 200, time: 40, hp: 60, about: 'Sees 2,500 m in every direction, over hills and woods.' }
 }
 

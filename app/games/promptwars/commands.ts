@@ -1,7 +1,7 @@
 import { bearing, curved, facing, fits, type Chore, type Cut, type Fire, type Job, type Load, type Order, type Parcel, type Rule, type Spot, type Stop, type Town, type Unit, type Verb, type War } from './engine'
 import { GROUPS, SHAPES, type GroupName, type Shape, type ShapeName, type Slot, type Spacing } from './formations'
 import { squareOf, type Point } from './land'
-import { BUILDINGS, BUY, KINDS, limit, RATE, SELL, SQUARE, TECHS, VOICE, WORKS, type BuildingKey, type Cost, type TechKey, type WorkKey } from './rules'
+import { BREACH, BUILDINGS, BUY, KINDS, limit, RATE, SELL, SQUARE, TECHS, VOICE, WORKS, type BuildingKey, type Cost, type TechKey, type WorkKey } from './rules'
 import { jobLine } from './staff'
 import { readCond, type Cond, type Who } from './when'
 
@@ -20,7 +20,7 @@ const wrong = (text: string): never => {
 }
 const DOES: Record<Verb, string> = {
   move: 'Go there and stand',
-  attack: 'Go there, then shoot it out with whoever is there from a good distance. Without "at" or "target": whoever is closest',
+  attack: 'Go there, then shoot it out with whoever is there from a good distance. Without "at" or "target": whoever is closest. Columns change into line on the way in, unless you give a "shape"',
   assault: 'Go there, one volley close by, then bayonets',
   charge: 'Ride or run straight into them ("target", or whoever is closest)',
   occupy: 'Like attack, and when nobody is left they walk INTO the town there until it is yours. Guns alone can\'t',
@@ -28,21 +28,22 @@ const DOES: Record<Verb, string> = {
   hold: 'Stand there, turn to whoever comes and shoot',
   retreat: 'Step back, facing them when they are close. Without "at": away from the enemy, "keep" metres',
   threaten: 'Stay "keep" metres from the target: horse that does this keeps infantry in square',
-  bombard: 'Guns: go where they can hit that place or target, unlimber and fire at who is there. They need a clear line: no hill and no friends in front',
+  bombard: 'Guns: go where they can hit that place or target, unlimber and fire at who is there, or at what they built there. They need a clear line: no hill and no friends in front',
   follow: 'Stay "keep" metres behind a unit of yours ("target")',
   skirmish: 'Shoot from "keep" metres and step back when they come closer',
   build: 'Engineers build "what" there',
   breach: 'Guns and engineers break the walls of the town there',
-  rest: 'Stand down and recover faster',
+  raze: 'Foot or engineers tear down the redoubt, depot, bridge, abatis or balloon there, yours or theirs',
+  rest: 'Stand down and recover faster. They only shoot at who comes within 90 m (guns 260 m) or shoots at them',
   halt: 'Stop everything',
   form: 'Change shape or facing where it stands',
-  merge: 'Put weak units of one kind, close together, into one',
+  merge: 'Put weak units of one kind, within 300 m, into one. Men above its full strength go back to the store',
   corps: 'Move units to corps "name" (paperwork, no rider)',
   signal: 'Fire signal gun "name": every condition "signal NAME" is true at once, without riders'
 }
 export const VERBS = DOES
 export const UNREADABLE = 'This order could not be read. Check the type of each field with the manual (page "orders")'
-const ALIAS: Record<string, Verb> = { advance: 'attack', march: 'move', go: 'move', defend: 'hold', stop: 'halt', withdraw: 'retreat', fallback: 'retreat', fire: 'bombard', shoot: 'bombard', screen: 'skirmish', reform: 'form', storm: 'assault', siege: 'breach', take: 'occupy', capture: 'occupy', chase: 'pursue', hunt: 'pursue' }
+const ALIAS: Record<string, Verb> = { advance: 'attack', march: 'move', go: 'move', defend: 'hold', stop: 'halt', withdraw: 'retreat', fallback: 'retreat', fire: 'bombard', shoot: 'bombard', screen: 'skirmish', reform: 'form', storm: 'assault', siege: 'breach', demolish: 'raze', dismantle: 'raze', destroy: 'raze', take: 'occupy', capture: 'occupy', chase: 'pursue', hunt: 'pursue' }
 const DIRECTIONS: Record<string, number> = { 'north': 0, 'n': 0, 'north-east': 45, 'northeast': 45, 'ne': 45, 'east': 90, 'e': 90, 'south-east': 135, 'southeast': 135, 'se': 135, 'south': 180, 's': 180, 'south-west': 225, 'southwest': 225, 'sw': 225, 'west': 270, 'w': 270, 'north-west': 315, 'northwest': 315, 'nw': 315 }
 const clean = (s: unknown) => typeof s === 'string' ? s.trim().toLowerCase().replace(/\s+/g, ' ') : ''
 const number = (n: unknown, what: string, low: number, high: number): number | undefined => {
@@ -84,16 +85,18 @@ export class Desk {
 
   // ——— Who ———
 
+  /** Who was named in the last "to" and is gone */
+  private lost: string[] = []
   /** Own units by name ("3/I"), corps ("I", "corps I"), kind ("foot", "guns of II", "all hussars") or "all" */
   who(to: unknown): Unit[] {
     const words = list(to as string | string[]).flatMap(w => typeof w === 'string' ? w.split(/\s*[,;]\s*/) : wrong('"to" must be names, like "3/I", "I", "guns of II" or "all"')).filter(Boolean)
     if (!words.length) wrong('"to" is missing: who gets this order? For example "3/I", "corps II", "guns of I", "all horse"')
-    const own = this.own(), found = new Map<number, Unit>(), gone: string[] = []
+    const own = this.own(), found = new Map<number, Unit>(), gone: string[] = this.lost = []
     for (const word of words) {
       const s = clean(word).replace(/^all of /, '').replace(/^(the|all) (?=.)/, '').replace(/^(corps|the) /, '')
       const units = this.pick(s, own)
       // One battery that is gone doesn't stop the rest of the order.
-      if (!units.length && this.war.units.some(u => u.gone && u.team === this.by.team && u.name.toLowerCase() === s)) {
+      if (!units.length && this.war.was(this.by.team, s)) {
         gone.push(word)
         continue
       }
@@ -196,7 +199,7 @@ export class Desk {
       const [x, y] = this.seenAt(u)
       return { x, y }
     }
-    const square = s.match(/^([a-x])(1[0-6]|[1-9])(?: (.+))?$/)
+    const square = s.match(/^([a-z])([1-9]\d?)(?: (.+))?$/)
     if (square && (!square[3] || DIRECTIONS[square[3]] !== undefined)) {
       const [fx, fy] = square[3] ? facing(DIRECTIONS[square[3]]!) : [0, 0]
       const x = (square[1]!.charCodeAt(0) - 97 + 0.5) * SQUARE, y = (Number(square[2]) - 0.5) * SQUARE
@@ -356,7 +359,8 @@ export class Desk {
         order.group = units.map((u, i): Slot => ({ x: (i + 0.5) * wide - mark.length / 2, y: 0, face: 0, shape: this.shape(s) as Shape | undefined ?? (KINDS[u.kind]!.arm === 'foot' ? 'line' : undefined) }))
       }
       if (mark) order.face = mark.face
-    } else if (['move', 'occupy', 'bombard', 'breach', 'build'].includes(verb) && order.target === undefined) wrong(`"${verb}" needs "at" (a place)${verb === 'build' || verb === 'move' || verb === 'occupy' || verb === 'breach' ? '' : ' or "target" (an enemy code)'}`)
+    } else if (['move', 'occupy', 'bombard', 'breach', 'build', 'raze'].includes(verb) && order.target === undefined) wrong(`"${verb}" needs "at" (a place)${verb === 'build' || verb === 'move' || verb === 'occupy' || verb === 'breach' || verb === 'raze' ? '' : ' or "target" (an enemy code)'}`)
+    if (verb === 'raze' && units.length && !units.some(u => ['foot', 'work'].includes(KINDS[u.kind]!.arm))) wrong('Only foot and engineers can tear something down')
     if (verb === 'occupy' && !units.some(u => KINDS[u.kind]!.arm !== 'guns')) wrong('Guns can\'t occupy a town: send foot or horse')
     if (verb === 'pursue' && units.some(u => KINDS[u.kind]!.arm !== 'horse')) wrong('Only horse can pursue; leave the others out')
     if (['threaten', 'follow'].includes(verb) && order.target === undefined && !order.at) wrong(`"${verb}" needs "target"`)
@@ -434,17 +438,17 @@ export class Desk {
     })
     // A check changes nothing, so everybody goes back to the corps they came from.
     if (dry) for (const [u, corps] of moved.reverse()) u.corps = corps
-    // One rider for everybody within 600 m of each other
+    // One rider for everybody within 600 m of each other. Who stands near headquarters hears it, and doesn't carry it further for nothing.
+    const { hq } = this.team, free = this.team.riders, hears = (l: { x: number; y: number }) => Math.hypot(l.x - hq.x, l.y - hq.y) < VOICE
     const trips: (typeof loads)[] = []
     for (const load of loads) {
-      const trip = load.now ? undefined : trips.find(t => !t[0]!.now && Math.hypot(t[0]!.x - load.x, t[0]!.y - load.y) < 600)
+      const trip = load.now ? undefined : trips.find(t => !t[0]!.now && hears(t[0]!) === hears(load) && Math.hypot(t[0]!.x - load.x, t[0]!.y - load.y) < 600)
       if (trip) trip.push(load)
       else trips.push([load])
     }
     let riders = 0
-    const { hq } = this.team, free = this.team.riders
     for (const trip of trips) {
-      const far = Math.hypot(trip[0]!.x - hq.x, trip[0]!.y - hq.y), near = trip[0]!.now || far < VOICE
+      const far = Math.hypot(trip[0]!.x - hq.x, trip[0]!.y - hq.y), near = trip[0]!.now || hears(trip[0]!)
       if (!near) riders++
       const sent = dry ? (near ? { seconds: 0 } : riders > free ? 'no riders' as const : { seconds: Math.ceil(far / this.war.ride(this.by.team)) }) : this.war.send(this.by.team, trip.map(({ units, parcel }) => ({ units, parcel })), near)
       for (const { n } of trip) {
@@ -481,6 +485,7 @@ export class Desk {
       return `Every unit raised from now on gets ${rules ? `these ${rules.length} standing orders` : 'the usual standing orders'}. Send {"to": "all", "rules": […]} for the units you have`
     }
     const units = this.who(s.to), ids = units.map(u => u.id), x = units.reduce((a, u) => a + u.x, 0) / units.length, y = units.reduce((a, u) => a + u.y, 0) / units.length
+    const missing = this.lost.length ? ` | ${this.lost.slice(0, 6).join(', ')} ${this.lost.length > 1 ? 'are' : 'is'} gone, the others do it` : ''
     const names = this.called(units)
     const { to: _, when, each, ...rest } = s
     const add = (parcel: Parcel, now = false) => loads.push({ units: ids, parcel, x, y, n, now })
@@ -498,7 +503,7 @@ export class Desk {
     const order = this.order(rest, units)
     if (when !== undefined) {
       add({ kind: 'plan', order, when: this.when(when), each: !!each, text: this.words(order, String(when)) }, order.do === 'signal')
-      return `${names}: when ${String(when).slice(0, 120)} → ${this.words(order)}`
+      return `${names}: when ${String(when).slice(0, 120)} → ${this.words(order)}${missing}`
     }
     if (order.do === 'corps') {
       // Paperwork is done at once, so the next order in the same batch can already speak to the new corps.
@@ -511,7 +516,7 @@ export class Desk {
       return `${names}: now in corps ${order.name}`
     }
     add({ kind: 'order', order, text: this.words(order) }, order.do === 'signal')
-    return `${names}: ${this.words(order)}${this.forecast(units, order)}${others(units, order.rules)}`
+    return `${names}: ${this.words(order)}${this.forecast(units, order)}${others(units, order.rules)}${missing}`
   }
 
   /** "Corps I" when everybody of it goes, names when they are few */
@@ -528,7 +533,7 @@ export class Desk {
     const running = units.filter(u => u.routing)
     if (running.length) notes.push(`${running.length > 3 ? `${running.length} of them` : running.map(u => u.name).join(', ')} ${running.length > 1 ? 'are' : 'is'} running and won't listen until rallied`)
     if (!goal || ['form', 'halt', 'corps', 'signal', 'merge', 'follow'].includes(order.do)) return notes.length ? ` | ${notes.join('; ')}` : ''
-    const slow = [...units].sort((a, b) => KINDS[a.kind]!.speed - KINDS[b.kind]!.speed)[0]!, shells = order.do === 'bombard' && KINDS[slow.kind]!.range > 0, end = shells ? war.battery(slow, goal, KINDS[slow.kind]!.range * 0.85, curved(slow)) : goal, path = war.route([slow.x, slow.y], end, order.stops?.map(v => war.where(v.at)) ?? [], order.road)
+    const slow = [...units].sort((a, b) => KINDS[a.kind]!.speed - KINDS[b.kind]!.speed)[0]!, shells = (order.do === 'bombard' || order.do === 'breach') && KINDS[slow.kind]!.arm === 'guns', reach = (u: Unit) => KINDS[u.kind]!.range * (order.do === 'breach' ? BREACH : 0.85), end = shells ? war.battery(slow, goal, reach(slow), curved(slow)) : goal, path = war.route([slow.x, slow.y], end, order.stops?.map(v => war.where(v.at)) ?? [], order.road)
     let far = 0, at: Point = [slow.x, slow.y]
     const risks = new Set<string>()
     const enemies = war.units.filter(u => !u.gone && !u.routing && war.side(u) !== this.side && war.visible(u, this.side))
@@ -557,12 +562,12 @@ export class Desk {
       if (by.length) notes.push(`way: ${(by.length > 9 ? by.filter((n, i) => i % Math.ceil(by.length / 9) === 0 || n.length > 3) : by).join(', ')}${far > straight * 1.3 ? ` (${Math.round(straight)} m as the crow flies)` : ''}`)
       else if (order.road) notes.push('no road is quicker, so straight on')
     }
-    if (order.do === 'bombard') {
+    if (order.do === 'bombard' || order.do === 'breach') {
       // What will be in the way of each battery, as everybody stands now
       const friends = new Set<string>(), hidden: string[] = []
       for (const u of units) {
         if (KINDS[u.kind]!.arm !== 'guns' || curved(u)) continue
-        const [x, y] = war.battery(u, goal, KINDS[u.kind]!.range * 0.85), wall = war.masked({ id: u.id, team: u.team, x, y }, { x: goal[0], y: goal[1] })
+        const [x, y] = war.battery(u, goal, reach(u)), wall = war.masked({ id: u.id, team: u.team, x, y }, { x: goal[0], y: goal[1] })
         if (wall === 'a hill') hidden.push(u.name)
         else if (wall) friends.add(wall)
       }
@@ -574,7 +579,8 @@ export class Desk {
     const there = enemies.filter(e => Math.hypot(e.x - goal[0], e.y - goal[1]) < 450)
     if (there.length) notes.push(`${there.length} known ${there.length > 1 ? 'enemies' : 'enemy'} there: ${there.slice(0, 5).map(e => war.code(e)).join(', ')}`)
     const town = war.towns.find(t => Math.hypot(t.x - goal[0], t.y - goal[1]) < 200)
-    if (town && town.walls > 0 && war.side(town) !== this.side && order.do !== 'breach') notes.push(`${town.name} has walls: nobody gets in before they are breached ("do": "breach" with guns)`)
+    if (town && town.walls > 0 && war.side(town) !== this.side && order.do !== 'breach') notes.push(`${town.name} has walls${war.sees(this.side, town.x, town.y) ? ` (${Math.round(town.walls)} points left)` : ''}: nobody gets in before they are breached ("do": "breach" with guns)`)
+    if (order.do === 'breach' && town && town.walls > 0 && war.sees(this.side, town.x, town.y)) notes.push(`its walls have ${Math.round(town.walls)} points left`)
     notes.push(...[...risks].slice(0, 3))
     if (order.do === 'build') {
       const { gold } = WORKS[order.what!], { store } = this.team
