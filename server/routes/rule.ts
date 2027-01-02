@@ -1,8 +1,7 @@
 import { Match, PACES, PLAYERS } from '../../app/games/onemorerule/engine'
 
 /** The server plays by the rules, all of them. A TV watches; everyone moves on a screen of their own. */
-export default defineTable('RULE', (code, { tv, solo }) => new Match(code, tv, solo, random), undefined, {
-  slug: 'onemorerule',
+export default defineTable('onemorerule', (code, { tv, solo }) => new Match(code, tv, solo, random), undefined, {
   begin(match, { setup }, now) {
     match.view.pace = PACES.findIndex(({ name }) => name === setup)
     match.start(now)

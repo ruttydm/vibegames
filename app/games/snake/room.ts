@@ -1,4 +1,5 @@
-import { whole, type BattleGame, type BattleSetup } from '../battle'
+import { snake as meta } from '../../catalog/games/snake'
+import { catalogRoom, whole, type BattleGame, type BattleSetup } from '../battle'
 import { FIELDS, MAX_SNAKES, RATE, SPRINT_OFF } from './engine'
 
 export interface Setup extends BattleSetup {
@@ -30,5 +31,5 @@ function open(turn: number) {
 }
 
 export const snake: BattleGame<Setup, number> = {
-  title: 'Snake', prefix: 'SNAK', rate: RATE, every: true, seats: MAX_SNAKES, computers: RIVALS, validSetup, validOrder, open
+  ...catalogRoom(meta), rate: RATE, every: true, computers: RIVALS, validSetup, validOrder, open
 }

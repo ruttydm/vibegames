@@ -29,7 +29,7 @@ async function at<T>(time: number, work: () => T) {
   }
 }
 function open() {
-  const handler = table.defineTable('SLOW', (code, { tv, solo }) => new Cup(code, tv, solo, () => 0.4)) as unknown as Handler
+  const handler = table.defineTable('escargo', (code, { tv, solo }) => new Cup(code, tv, solo, () => 0.4)) as unknown as Handler
   return (cookie?: string) => {
     const heard: News[] = [], peer = { send: (text: string) => void heard.push(JSON.parse(text)), request: { headers: new Headers(cookie ? { cookie } : {}) } }
     return {
