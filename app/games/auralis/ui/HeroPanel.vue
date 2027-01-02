@@ -242,7 +242,7 @@ const sip = (event: Event) => game.say({ do: 'sip', at: Number((event.target as 
 }
 .rule {
   display: grid;
-  grid-template-columns: 40px 36px 1fr minmax(0, 1.25fr);
+  grid-template-columns: 34px 36px 1fr minmax(0, 1.5fr);
   gap: 8px;
   align-items: center;
   line-height: 1.1;

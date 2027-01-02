@@ -79,7 +79,7 @@ const mapOf = (zone: ZoneId) => {
   if (!map) nets.set(zone, map = { chart: CHARTS[zone]!, net: netOf(CHARTS[zone]!) })
   return map
 }
-export const START: At = [0.5, 0.74]
+export const START: At = [0.46, 0.69]
 const campOf = (zone: ZoneId): At => zone === 'town' ? START : placeAt(mapOf(zone).chart, zone + ':camp')!.at
 const scaled = (plan: Plan, as: number): Plan => {
   const size = grow(as) / grow(plan.level), stats: Stats = { ...plan.stats, attack: plan.stats.attack * size, health: Math.round(plan.stats.health * size), armour: plan.stats.armour * size }
@@ -155,7 +155,7 @@ export class Realm {
     if (!account) hero.tag ??= randomUUID()
     const key = known(hero)
     if (this.players.size >= 400) return void line.send({ t: 'gone', why: 'full' })
-    const player: Player = { id: 'h' + randomUUID().slice(0, 8), line, account: account?.id, hero, lease, sent: new Map(), dirty: true, heard: now, lit: 0, next: 0, follow: true, asked: new Map(), said: 0, work: 0 }
+    const player: Player = { id: 'h' + randomUUID().slice(0, 8), line, account: account?.id, hero, lease, sent: new Map(), dirty: true, urgent: !account && !guest, heard: now, lit: 0, next: 0, follow: true, asked: new Map(), said: 0, work: 0 }
     // Two tabs at the same moment: the first one in has it.
     if (key && this.byAccount.has(key)) return this.back(this.byAccount.get(key)!, line)
     this.players.set(player.id, player)

@@ -26,11 +26,11 @@ p {
 }
 .code {
   display: block;
-  padding: 16px 12px;
+  padding: 16px 6px;
   border: 2px dashed;
   border-radius: 4px;
-  font: 700 clamp(20px, 6vw, 28px)/1.2 ui-monospace, monospace;
-  letter-spacing: 0.04em;
+  font: 700 clamp(18px, 5.6vw, 26px)/1.2 ui-monospace, monospace;
+  white-space: nowrap;
   text-align: center;
   user-select: all;
 }

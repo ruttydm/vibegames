@@ -145,8 +145,8 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
   overthetop: battle({ bots: 1, count: 14, seconds: 45, first: 20, mine: true }),
   auralis: async (desk) => {
     // These heroes have been around already: they go straight into the database of the site, so DATABASE_URL has to be that one.
-    const password = crypto.randomUUID(), table = new Table(desk)
-    for (const [name, who, look, zone, level, beast] of [['Maren', 'mage', 'f', 'beach', 10, 'hermit'], ['Torvald', 'gladiator', 'm', 'jungle', 19, 'jaguar'], ['Isolde', 'tidecaller', 'f', 'desert', 29, 'sandworm'], ['Wren', 'warden', 'f', 'tundra', 34, 'hoarfrost']] as const) {
+    const password = 'only for these pictures', table = new Table(desk)
+    for (const [name, who, look, zone, level, beast] of [['Brenna', 'mage', 'f', 'beach', 10, 'hermit'], ['Corvin', 'gladiator', 'm', 'jungle', 19, 'serpent'], ['Isolde', 'tidecaller', 'f', 'desert', 29, 'sandworm'], ['Wren', 'warden', 'f', 'tundra', 34, 'hoarfrost']] as const) {
       const hero = seasoned(who, look, name, zone, level), lair = CHARTS[zone]!.places.find(spot => spot.who === beast)!
       hero.at = lair.at
       await settle([{ hero, password }])

@@ -38,7 +38,7 @@ const leaving = ref<ClassId>()
         <div v-for="hero in heroes" :key="hero.who" class="hero">
           <button class="plank pick" @click="game.enter(hero.who)">
             <img :src="`/games/auralis/art/faces/${hero.who}-${hero.look}.webp`" alt="" width="76" height="76">
-            <span class="grow"><b class="name">{{ hero.name }}</b><span>{{ CLASS_NAMES[hero.who].name }}, level {{ hero.level }}</span><span class="small dim">{{ zoneOf(hero.zone).name }}, {{ long(hero.seconds) }} in battle</span></span>
+            <span class="grow"><b class="name">{{ hero.name }}</b><span>{{ CLASS_NAMES[hero.who].name }}, level {{ hero.level }}</span><span class="small dim">{{ zoneOf(hero.zone).name }}{{ hero.seconds >= 60 ? `, ${long(hero.seconds)} in battle` : '' }}</span></span>
             <span class="b go as">Play</span>
           </button>
           <div v-if="leaving === hero.who" class="row sure"><span class="small">{{ hero.name }} is gone for good then.</span><button class="b slim" @click="game.forget(hero.who); leaving = undefined">Yes, say goodbye</button><button class="b slim" @click="leaving = undefined">No</button></div>

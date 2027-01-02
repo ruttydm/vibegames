@@ -1007,6 +1007,38 @@ rooms.push((async () => {
   }
 })())
 
+rooms.push((async () => {
+  const guest = await simulationPeer('/auralis'), again = await simulationPeer('/auralis')
+  const until = async (peer, t) => {
+    for (;;) {
+      const news = await peer.read()
+      if (news.t === t) return news
+    }
+  }
+  try {
+    guest.send({ do: 'hello' })
+    assert.deepEqual((await until(guest, 'heroes')).list, [])
+    guest.send({ do: 'enter', who: 'mage', look: 'f', name: 'Ann' })
+    const { hero } = await until(guest, 'in')
+    assert.deepEqual([hero.zone, hero.level, hero.name], ['town', 1, 'Ann'])
+    guest.send({ do: 'travel', to: 'arena' })
+    assert.equal((await until(guest, 'note')).bad, 1)
+    // A guest's hero is in the browser, sealed, and comes back from there.
+    guest.send({ do: 'travel', to: 'steppe' })
+    const { data: sealed } = await until(guest, 'sealed')
+    guest.close()
+    again.send({ do: 'hello', sealed })
+    assert.equal((await until(again, 'heroes')).list[0].name, 'Ann')
+    again.send({ do: 'enter', who: 'mage', sealed: sealed.slice(0, -3) + 'abc' })
+    again.send({ do: 'enter', who: 'mage', sealed })
+    assert.equal((await until(again, 'in')).hero.name, 'Ann')
+    console.log('A guest walks into Auralis and comes back as the same hero.')
+  } finally {
+    guest.close()
+    again.close()
+  }
+})())
+
 await Promise.all(rooms)
 await evening
 await alone

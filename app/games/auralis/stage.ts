@@ -97,8 +97,8 @@ float b=sin(t*1.9);p.y*=1.+.011*b*max(k,0.);p.x*=1.+.008*b*smoothstep(.3,.8,k);p
 p+=foot;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1);}`
 const FIGURE = `in vec2 v;out vec4 o;uniform sampler2D tex;uniform vec3 sun,amb,glow,lit;uniform vec2 light;uniform float flash,burn,spell,fade,flip,stone;
 void main(){vec4 c=texture(tex,v);vec2 d=normalize(vec2((light.x-.5)*mix(1.,-1.,flip),-.55))*.011;float rim=c.a*(1.-texture(tex,v+d).a)+.5*c.a*(1.-texture(tex,v+d*2.2).a);
-vec3 r=c.rgb/max(c.a,.001);r*=amb*mix(1.06,.76,smoothstep(.55,1.,v.y));r+=sun*rim*.5;r+=r*glow*burn*1.2+glow*burn*.08;float line=c.a*(1.-texture(tex,v+vec2(.006,0)).a*texture(tex,v-vec2(.006,0)).a*texture(tex,v+vec2(0,.006)).a);r+=lit*spell*(line*1.3+.16*(1.-v.y));
-r=mix(r,vec3(1.,.9,.7),flash*.5);r=mix(r,vec3(dot(r,vec3(.3,.5,.2))*1.1),stone);o=vec4(r*c.a,c.a)*fade;}`
+vec3 r=c.rgb/max(c.a,.001);r*=amb*mix(1.06,.76,smoothstep(.55,1.,v.y));r+=sun*rim*.5;r+=r*glow*burn*.7+glow*burn*.06;float line=c.a*(1.-texture(tex,v+vec2(.006,0)).a*texture(tex,v-vec2(.006,0)).a*texture(tex,v+vec2(0,.006)).a);r+=lit*spell*(line*1.3+.16*(1.-v.y));
+r=mix(r,vec3(1.,.9,.7),flash*.34);float hi=max(r.r,max(r.g,r.b));r*=hi>.82?(.82+.18*(1.-exp(-(hi-.82)*3.)))/hi:1.;r=mix(r,vec3(dot(r,vec3(.3,.5,.2))*1.1),stone);o=vec4(r*c.a,c.a)*fade;}`
 const AIR = `in vec2 s;out vec4 o;uniform vec2 par,light;uniform vec3 sun;uniform float t,rays,ratio,wound;
 ${NOISE}
 void main(){vec2 d=(s-light)*vec2(ratio,1.)*1.6;float a=atan(d.x,d.y)*9.;float r=noise(vec2(a*1.3+t*.10,t*.07))*.6+noise(vec2(a*3.1-t*.16,4.))*.4;r=smoothstep(.42,.9,r)*rays*(1.-smoothstep(.25,1.5,length(d)));
@@ -371,9 +371,10 @@ export class Stage {
       to.pose = 'hurt'
       to.until = this.last + 0.3
     }
-    to.flash = 1
+    // A pale creature that is hit all the time would be a white shape.
+    if (to.flash < 0.2) to.flash = 1
     to.blow = away * (lucky ? 1.5 : 1)
-    to.burn = Math.max(to.burn, 0.8)
+    to.burn = Math.max(to.burn, 0.6)
     to.glow = colour
     if (!this.calm) this.shake = Math.max(this.shake, to.id === this.me ? 0.9 : lucky ? 0.8 : 0.35)
     this.light = { x, y, n: lucky ? 1.3 : 0.8, c: colour }

@@ -468,5 +468,5 @@ export function revive(data: unknown): Hero | undefined {
   setBar(all, all.bar)
   return all
 }
-export const WHENS: Record<When, string> = { 'always': 'Whenever it’s ready', 'hurt': 'When somebody is hurt', 'foe-low': 'When they’re nearly down', 'foe-high': 'When they’re still strong', 'rich': 'With plenty of mana', 'crowd': 'Against more than one', 'never': 'Only when I say so' }
+export const WHENS: Record<When, string> = { 'always': 'When it’s ready', 'hurt': 'Somebody’s hurt', 'foe-low': 'Foe nearly down', 'foe-high': 'Foe still strong', 'rich': 'Plenty of mana', 'crowd': 'Two or more foes', 'never': 'Only by hand' }
 export const KNOWN = { beasts: BEASTS.filter(beast => beast.rank !== 'world').length, pieces: ITEMS.filter(item => item.kind !== 'supply').length, zones: ZONES.length - 1, gearLevel }
