@@ -13,7 +13,7 @@ const inside = computed(() => !!night.value && (!code.value || night.value.code 
 const { game, title, shown, news } = useWinner()
 const host = ref('')
 
-usePageTheme('sulphur')
+usePageTheme('table')
 useSiteMeta('Game night', 'One code for the whole evening. Everybody joins once, plays along on their own phone and votes for the next game.')
 useHead({ meta: [{ name: 'robots', content: 'noindex, follow' }] })
 onMounted(() => {

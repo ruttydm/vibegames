@@ -4,13 +4,17 @@ import { levelOf } from '~/utils/levels'
 const { playerName, known, account, initPlayer } = usePlayer()
 const { door } = useAccount()
 const { isMuted, toggleMute } = useAudio()
+const route = useRoute()
 
 const links = [
   { label: 'Games', to: '/games' },
   { label: 'Play together', to: '/multiplayer' },
-  { label: 'TV', to: '/tv' },
-  { label: 'About', to: '/about' }
+  { label: 'TV', to: '/tv' }
 ]
+const code = ref(false)
+watch(() => route.fullPath, () => {
+  code.value = false
+})
 
 onMounted(initPlayer)
 </script>
@@ -23,25 +27,28 @@ onMounted(initPlayer)
       <NuxtLink v-for="link in links" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
     </nav>
     <div class="you">
+      <button class="code" aria-haspopup="dialog" :aria-expanded="code" @click="code = true"><span class="long">Got a code?</span><span class="short">Code</span></button>
       <button :aria-label="isMuted ? 'Turn sound on' : 'Turn sound off'" class="sound" @click="toggleMute">
         <Icon :name="isMuted ? 'mdi:volume-off' : 'mdi:volume-high'" />
       </button>
-      <NuxtLink v-if="known" to="/me" class="name"><span class="sr-only">Your own page: </span><LevelBadge v-if="account" :level="levelOf(account.sticks ?? 0).level" /><span class="who">{{ playerName }}</span></NuxtLink>
+      <NuxtLink v-if="known" to="/me" class="name"><span class="sr-only">Your own page: </span><LevelBadge v-if="account" :level="levelOf(account.sticks ?? 0).level" /><Icon v-else name="mdi:account" /><span class="who">{{ playerName }}</span></NuxtLink>
       <button v-else class="name" aria-haspopup="dialog" :aria-expanded="!!door" @click="door = 'name'">
-        <span class="sr-only">Your player name: </span><span class="who">{{ playerName || 'Player' }}</span>
-        <Icon name="mdi:pencil" />
+        <Icon name="mdi:account" /><span class="sr-only">Your player name: </span><span class="who">{{ playerName || 'Player' }}</span>
       </button>
     </div>
+    <Dialog v-model="code" title="Got a room code?">
+      <p class="hint">Type it as your friend sees it. It opens the right game by itself.</p>
+      <CodeForm />
+    </Dialog>
   </header>
 </template>
 
 <style scoped>
 .top {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  gap: 8px 24px;
-  padding-block: 14px;
+  gap: 8px clamp(18px, 2.6vw, 40px);
+  padding-block: 12px;
 }
 .skip {
   position: absolute;
@@ -57,17 +64,19 @@ onMounted(initPlayer)
   transform: none;
 }
 .home {
-  justify-self: start;
   padding-block: 6px;
+  font-size: 20px;
 }
 nav {
   display: flex;
-  gap: clamp(20px, 3vw, 44px);
+  gap: clamp(18px, 2.4vw, 36px);
+  margin-left: clamp(6px, 1.5vw, 24px);
 }
 nav a {
-  font: 700 19px/1 var(--font-body);
-  padding-block: 14px;
-  background: linear-gradient(var(--on), var(--on)) 0 calc(100% - 7px) / 0 3px no-repeat;
+  padding-block: 13px;
+  font-weight: 700;
+  line-height: 1;
+  background: linear-gradient(var(--on), var(--on)) 0 calc(100% - 6px) / 0 3px no-repeat;
   transition: background-size 0.2s;
 }
 nav a:hover,
@@ -75,26 +84,48 @@ nav a.router-link-active {
   background-size: 100% 3px;
 }
 .you {
-  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+  margin-left: auto;
 }
-.sound {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  font-size: 24px;
+.code {
+  flex: none;
+  min-height: 44px;
+  margin-right: 6px;
+  padding-inline: 16px;
+  font-weight: 700;
+  border: 2px solid var(--on);
+  border-radius: 8px;
 }
+.code:hover {
+  color: var(--off);
+  background: var(--on);
+}
+.short {
+  display: none;
+}
+.hint {
+  margin-bottom: 18px;
+}
+.sound,
 .name {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
   min-height: 44px;
-  min-width: 0;
   font-weight: 700;
+}
+.sound .iconify,
+.name .iconify {
+  flex: none;
+  font-size: 24px;
+}
+.name {
+  min-width: 0;
 }
 .who {
   max-width: 15ch;
@@ -109,32 +140,33 @@ nav a.router-link-active {
 }
 @media (max-width: 880px) {
   .top {
+    display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    padding-top: 10px;
-    column-gap: 10px;
+    padding-block: 8px 0;
   }
   nav {
-    grid-column: 1 / -1;
     grid-row: 2;
-    gap: clamp(12px, 4vw, 28px);
+    grid-column: 1 / -1;
+    margin-left: 0;
+    gap: 26px;
   }
-  nav a {
-    font-size: clamp(16px, 4.7vw, 19px);
-    padding-block: 12px;
+  .who {
+    max-width: 9ch;
   }
-  .home {
-    font-size: 19px;
+}
+@media (max-width: 560px) {
+  .long,
+  .who {
+    display: none;
+  }
+  .short {
+    display: inline;
   }
   .you {
-    justify-self: stretch;
-    justify-content: end;
+    gap: 2px;
   }
-  .sound {
-    flex: none;
-    width: 40px;
-  }
-  .name .iconify {
-    flex: none;
+  .name {
+    min-width: 44px;
   }
 }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PRICE, findArt, type Opened } from '~/utils/finds'
 
-/** A box opens: it spins, the drawer slides out, and what was in it goes to its place in the picture. A tap skips the spin. */
+/** A pack opens: it spins, the top comes off, and what was in it goes to its place in the picture. A tap skips the spin. */
 const SPIN = 1000
 const { shelf, unboxing, open: unpack, load } = useFinds()
 const { playSfx } = useAudio()
@@ -17,7 +17,7 @@ const open = computed({
   }
 })
 const title = computed(() => ({
-  spin: 'What’s in the box?', none: 'This box is empty', lost: 'The drawer is stuck', out: box.value?.name ?? '', placed: box.value?.title ?? ''
+  spin: 'What’s in the pack?', none: 'This pack is empty', lost: 'The pack won’t open', out: box.value?.name ?? '', placed: box.value?.title ?? ''
 })[phase.value])
 const picture = computed(() => shelf.value?.pictures.find(({ id }) => id === box.value?.picture))
 const have = computed(() => picture.value?.finds.filter(({ have }) => have).map(({ id }) => id) ?? [])
@@ -48,14 +48,14 @@ watch(phase, () => row.value?.querySelector('button')?.focus({ focusVisible: fal
   <Dialog v-model="open" :title="title" :wide="phase === 'placed'" @keydown.stop @keyup.stop>
     <div v-if="phase === 'placed' && box" class="frame"><FindPicture :id="box.picture" :title="box.title" :have="have" :fresh="box.find" /></div>
     <div v-else class="table" :class="phase" :data-on="picture && phase === 'out' ? picture.on : undefined" :style="{ '--ground': picture && phase === 'out' ? picture.ground : undefined }" @click="skip()">
-      <FindBox :game="game" :open="phase === 'out'" />
+      <FindPack :game="game" :open="phase === 'out'" />
       <img v-if="box && phase === 'out'" :src="findArt(box.find)" alt="" width="180" height="180">
     </div>
 
     <div class="said" role="status">
-      <p v-if="phase === 'spin'" class="dim">Tap the box to skip this.</p>
+      <p v-if="phase === 'spin'" class="dim">Tap the pack to skip this.</p>
       <p v-else-if="phase === 'none'">Maybe you opened it on another screen. Then the find is in its picture already.</p>
-      <p v-else-if="phase === 'lost'">That didn’t get through. A box never gets lost: it waits on your own page.</p>
+      <p v-else-if="phase === 'lost'">That didn’t get through. A pack never gets lost: it waits on your own page.</p>
       <template v-else-if="box && phase === 'out'">
         <p>{{ box.text }} <FindKind :kind="box.rarity" /></p>
         <p v-if="box.spare" class="dim">You have this one already, so it’s a spare. {{ box.spares >= PRICE ? `You have ${box.spares}, and ${PRICE} buy any find you miss.` : `That makes ${box.spares} of the ${PRICE} that buy any find you miss.` }}</p>
@@ -82,15 +82,15 @@ watch(phase, () => row.value?.querySelector('button')?.focus({ focusVisible: fal
   place-items: center;
   height: 290px;
   overflow: hidden;
-  background: var(--ground, var(--color-drawer));
+  background: var(--ground, var(--chip));
   border: 2px solid var(--color-ink);
-  border-radius: 4px;
+  border-radius: 10px;
   transition: background-color 0.3s;
 }
-.spin :deep(.find-box) {
+.spin :deep(.find-pack) {
   animation: spin 1s cubic-bezier(0.3, 0.05, 0.2, 1);
 }
-.out :deep(.find-box) {
+.out :deep(.find-pack) {
   translate: 0 128px;
   transition: translate 0.38s;
 }

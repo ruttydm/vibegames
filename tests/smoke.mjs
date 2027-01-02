@@ -19,9 +19,8 @@ async function get(path) {
 
 const catalog = await get('/games')
 for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'suepeople', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
-  const thumbnail = '/games/' + slug + '/thumbnail.svg'
-  assert.ok(catalog.includes(thumbnail), slug)
-  assert.match(await get(thumbnail), /<svg/)
+  assert.ok(catalog.includes('/games/' + slug + '/card.svg'), slug)
+  for (const art of ['card', 'thumbnail']) assert.match(await get(`/games/${slug}/${art}.svg`), /<svg/)
   assert.match(await get('/games/' + slug), /<title>.*VibeGames/)
 }
 await get('/multiplayer')
@@ -329,7 +328,7 @@ async function gameNight() {
     ann.send({ vote: 'random', serial: again.serial })
     back.send({ vote: 'random', serial: again.serial })
     const draws = (await Promise.all([wall, ann, back].map(peer => when(peer, ({ phase }) => phase === 'next')))).map(({ night: { game, drawn } }) => [game, drawn])
-    assert.ok(draws[0][0] !== 'snake' && catalog.includes('/games/' + draws[0][0] + '/thumbnail.svg'), draws[0][0])
+    assert.ok(draws[0][0] !== 'snake' && catalog.includes('/games/' + draws[0][0] + '/card.svg'), draws[0][0])
     assert.deepEqual(draws, Array(3).fill([draws[0][0], true]))
     assert.equal((await when(back, ({ phase }) => phase === 'play')).night.game, draws[0][0])
     back.close()

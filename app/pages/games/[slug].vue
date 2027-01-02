@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ACHIEVEMENTS } from '~/utils/achievements'
-import { artOf, gameBySlug, playersOf, seats } from '~/catalog'
+import { artOf, gameBySlug, roomPathOf, seats } from '~/catalog'
 import { exampleOf } from '~/catalog/rooms'
 import GameGuide from '~/components/guide/GameGuide.vue'
 import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
@@ -25,8 +25,10 @@ const open = computed(() => news.value?.games.includes(slug))
 const waiting = computed(() => {
   const match = matches.value.find(match => match.game === slug), left = match && seconds(match)
   if (!match) return 'A public match starts 20 seconds after you join.'
-  const who = match.people ? match.people === 1 ? '1 person is' : `${match.people} people are` : 'Nobody is'
-  return left === undefined ? `${who} playing in public now, and you can still get in.` : `${who} in the public match, which starts ${left ? `in ${left} s` : 'now'}.`
+  const soon = left ? `in ${left} s` : 'now'
+  if (!match.people) return left === undefined ? 'A public match is on, and you can still get in.' : `The next public match starts ${soon}.`
+  const who = match.people === 1 ? '1 person is' : `${match.people} people are`
+  return left === undefined ? `${who} playing in public now, and you can still get in.` : `${who} in the public match, which starts ${soon}.`
 })
 const { open: rateable, look, knows, begin, spent } = useRatings()
 /** The same game once more starts from nothing. */
@@ -34,7 +36,6 @@ const round = useState('another-round', () => 0)
 
 const spark = useState('spark', () => ({ x: 50, y: 50 }))
 
-const online = !!game.room || !!game.world
 const solo = computed(() => playsFromUrl(route))
 const noindex = computed(() => solo.value || route.query.tv === '1' || route.query.window === '1')
 const score = ref<number>()
@@ -166,14 +167,17 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
         <div class="words">
           <GuideCrumbs :items="crumbs" />
           <h1>{{ game.title }}</h1>
-          <p class="about">{{ game.description }}</p>
+          <p class="what"><b>{{ game.what }}.</b> {{ game.tagline }}.</p>
+          <GameFacts :game="game" />
           <div class="actions">
-            <Button size="lg" icon="mdi:play" @click="play">{{ primary }}</Button>
-            <Button v-if="online" size="lg" variant="line" icon="mdi:television" :to="route.path + '?create=1&tv=1'">Play on TV</Button>
-            <Button v-if="open" size="lg" variant="line" icon="mdi:fire" :to="publicPath(slug)">Join a public match</Button>
-            <Button v-if="online" size="lg" variant="line" icon="mdi:account-multiple-plus" :to="route.path + '?create=1'">Open a room</Button>
+            <Button size="lg" icon="mdi:play" class="play" @click="play">{{ primary }}</Button>
+            <nav v-if="game.room" aria-label="Play with others">
+              <NuxtLink :to="roomPathOf(game) + '&tv=1'"><Icon name="mdi:television" />Play on TV</NuxtLink>
+              <NuxtLink :to="roomPathOf(game)"><Icon name="mdi:account-multiple-plus" />Open a room</NuxtLink>
+              <NuxtLink v-if="open" :to="publicPath(slug)"><Icon name="mdi:earth" />Public match</NuxtLink>
+            </nav>
           </div>
-          <p v-if="open" class="note">{{ waiting }} Computer players fill the empty places.</p>
+          <p v-if="open" class="note">{{ waiting }}</p>
           <p v-if="saved" class="note">Saved in this browser. Your progress is where you left it.</p>
           <ClientOnly><PlayHaul :game="slug" /></ClientOnly>
           <RateGame v-if="rateable && knows(slug)" />
@@ -184,39 +188,29 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <section class="inside" data-on="sheet">
       <div class="wrap cols">
         <div>
-          <h2>How to play</h2>
-          <p v-if="online && slug !== 'pivot'" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone, and stays in for the next game.</p>
-          <p v-if="game.room?.window" class="touch">Rather play on your laptop? Open a room and choose Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
+          <h2>Controls</h2>
           <dl>
             <div v-for="control in game.controls" :key="control.key">
               <dt><kbd>{{ control.key }}</kbd></dt>
               <dd>{{ control.action }}</dd>
             </div>
           </dl>
-          <p v-if="slug === 'snake'" class="touch">On a phone, swipe anywhere on the board and hold the button to sprint.</p>
-          <p v-if="slug === 'asteroids'" class="touch">On a phone, use the buttons under the screen.</p>
-          <p v-if="slug === 'lunar'" class="touch">On a phone, use the buttons on the screen. Pause shows every key on a computer.</p>
-          <p v-if="slug === 'pivot'" class="touch">Play by voice on one shared screen, or open a room so each founder can tap commands from their phone.</p>
-          <p v-if="slug === 'promptwars'" class="touch">You need an AI agent that can run a command or use MCP, such as Claude Code or Codex. On a laptop, put the agent next to the game. On a phone, switch between the two apps: the war goes on.</p>
         </div>
         <div>
-          <h2>In the box</h2>
-          <div class="contents">
-            <span class="sticks"><MatchStick v-for="i in game.maxPlayers" :key="i" /></span>
-            <p><b>{{ playersOf(game) }}</b><br>{{ game.company }}</p>
-          </div>
+          <template v-if="game.room && seats(game, 2)">
+            <h2>Join a room</h2>
+            <CodeForm :example="exampleOf(game)" />
+            <p v-if="(game.room.from ?? 1) > 1 && game.minPlayers === 1" class="touch">A room of this game starts with two people. Alone, just press Play.</p>
+          </template>
           <template v-if="feats.length">
             <h2 class="feats">{{ feats.length > 1 ? 'Achievements' : 'Achievement' }}</h2>
             <p v-for="one in feats" :key="one.id"><b>{{ one.name }}.</b> {{ one.how.replace(/^[^:]+: (.)/, (_, letter) => letter.toUpperCase()) }}</p>
           </template>
-          <p v-if="PICTURE_OF[slug]" class="touch">Now and then a game brings a box with something in it, and half of them are for the picture <NuxtLink :to="`/pictures/${PICTURE_OF[slug]![0]}`" class="link">{{ PICTURE_OF[slug]![1] }}</NuxtLink>.</p>
-          <template v-if="online && seats(game, 2)">
-            <CodeForm class="join" :example="exampleOf(game)" />
-          </template>
+          <p v-if="PICTURE_OF[slug]" class="touch">Now and then a game brings a pack with something in it, and half of them are for the picture <NuxtLink :to="`/pictures/${PICTURE_OF[slug]![0]}`" class="link">{{ PICTURE_OF[slug]![1] }}</NuxtLink>.</p>
         </div>
       </div>
       <GameGuide :game="game" :guide="guide" />
-      <MoreBoxes :slug="slug" />
+      <MoreGames :slug="slug" />
     </section>
   </div>
 </template>
@@ -230,7 +224,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
   position: relative;
   display: grid;
   align-items: center;
-  min-height: min(620px, calc(100dvh - 190px));
+  min-height: min(600px, calc(100dvh - 190px));
   padding-block: 16px clamp(48px, 10.5vw, 150px);
 }
 .art {
@@ -245,16 +239,51 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
 h1 {
   font-size: clamp(42px, 5.9vw, 92px);
 }
-.about {
+.what {
+  margin: 12px 0 20px;
+  max-width: 34ch;
   font-size: clamp(19px, 1.5vw, 22px);
-  margin: 20px 0 28px;
-  max-width: 44ch;
+  line-height: 1.35;
 }
 .actions {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 360px);
+  margin-top: 14px;
+}
+.actions nav {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border: 2px solid var(--on);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.actions nav a {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 64px;
+  padding: 7px 4px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+.actions nav a + a {
+  border-left: 2px solid var(--on);
+}
+.actions nav a:hover {
+  color: var(--off);
+  background: var(--on);
+}
+.actions nav a:focus-visible {
+  outline-offset: -5px;
+}
+.actions nav .iconify {
+  flex: none;
+  font-size: 24px;
 }
 .note {
   margin-top: 16px;
@@ -289,34 +318,14 @@ dl > div:last-child {
 .touch {
   margin-top: 14px;
 }
-.contents {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
 .inside .feats {
   margin: 34px 0 10px;
 }
-.contents b {
-  font-size: 22px;
-}
-.contents .sticks {
-  display: flex;
-  gap: 4px;
-  height: 88px;
-  padding: 12px 14px 0;
-  background: linear-gradient(#0000004d, #0000 14px), var(--color-tray);
-  border: 6px solid var(--color-paper);
-  border-top: 0;
-  overflow: hidden;
-}
-.join {
-  margin-top: 30px;
-}
-/* In the dark the printed label lies on the table, in its full inks. */
+/* In the dark the picture lies on the table, in its full inks. */
 @media (prefers-color-scheme: dark) {
   .art {
-    border: clamp(7px, 0.8vw, 12px) solid var(--color-paper);
+    border: 2px solid var(--line);
+    border-radius: 16px;
     object-fit: cover;
   }
 }
@@ -351,7 +360,8 @@ dl > div:last-child {
   }
 }
 @media (max-width: 600px) {
-  .hero .btn {
+  .actions,
+  .game-facts {
     width: 100%;
   }
   dl > div {

@@ -162,7 +162,8 @@
 .fever .ticket {
   background: var(--color-paper);
   border: 24px solid transparent;
-  border-image: var(--frame-ink) 24 / 24px / 0 stretch;
+  /* A keyline with notched corners, as a nine-slice border image */
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23151a2e'%3E%3Cpath stroke-width='2.500' d='M18 2H54A16 16 0 0 0 70 18V54A16 16 0 0 0 54 70H18A16 16 0 0 0 2 54V18A16 16 0 0 0 18 2Z'/%3E%3Cpath d='M23 6.500H49A21 21 0 0 0 65.500 23V49A21 21 0 0 0 49 65.500H23A21 21 0 0 0 6.500 49V23A21 21 0 0 0 23 6.500Z'/%3E%3C/svg%3E") 24 / 24px / 0 stretch;
   outline: 8px solid var(--color-paper);
   box-shadow: 0 16px 0 8px var(--ink);
   color: var(--ink);

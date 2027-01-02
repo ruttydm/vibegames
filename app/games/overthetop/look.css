@@ -99,6 +99,7 @@
   /* The site's own buttons, in these clothes */
   .btn {
     min-height: 52px;
+    padding: 4px 10px;
     border: 9px solid transparent;
     border-image: var(--card) 30 fill / 9px;
     border-radius: 0;
@@ -118,15 +119,6 @@
     &:disabled {
       box-shadow: none;
       border-image-source: var(--grey);
-    }
-    .strike {
-      width: 40px;
-      margin: 0 0 0 4px;
-      background: none !important;
-      color: inherit;
-    }
-    .text {
-      padding: 4px 14px 4px 8px;
     }
     &.lg {
       min-height: 66px;

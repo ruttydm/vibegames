@@ -43,7 +43,7 @@ onMounted(() => (el.value?.querySelector<HTMLElement>('.on') ?? el.value?.queryS
   overflow-y: auto;
   padding: clamp(14px, 3cqh, 36px) clamp(14px, 4cqw, 64px) 32px;
   color: var(--color-ink);
-  background: var(--color-drawer);
+  background: var(--chip);
 }
 header {
   display: flex;

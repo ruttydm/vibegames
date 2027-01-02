@@ -24,6 +24,6 @@ export function useWinner() {
     title: computed(() => shuffling.value ? RANDOM.label : game.value?.title),
     shown: computed(() => shuffling.value ? labels.value[turn.value && (turn.value + night.value!.serial * 3) % labels.value.length]! : game.value),
     /** What to say before the game opens */
-    news: computed(() => shuffling.value ? 'Shuffling the boxes…' : night.value?.drawn ? `Get ready for ${game.value?.title}…` : 'This one won. Get ready…')
+    news: computed(() => shuffling.value ? 'Shuffling the cards…' : night.value?.drawn ? `Get ready for ${game.value?.title}…` : 'This one won. Get ready…')
   }
 }

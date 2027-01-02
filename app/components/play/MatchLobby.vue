@@ -23,7 +23,7 @@ const share = () => invite(`Play ${props.title} with me`, location.origin + publ
       <h2>{{ open.name }}</h2>
       <p class="dim">{{ open.about.charAt(0).toUpperCase() + open.about.slice(1) }}. {{ rule }}</p>
       <p class="clock" role="timer">Starts in <b>{{ left }}</b> s</p>
-      <MatchDrawer :size="open.size" :people="people.length" />
+      <PlacesTaken :size="open.size" :people="people.length" />
       <ul>
         <li v-for="(person, i) in people" :key="person.id"><i :style="{ background: inks[i] }" />{{ person.name }}{{ person.id === you ? ' (you)' : '' }}<WornBy :id="person.id" /></li>
       </ul>

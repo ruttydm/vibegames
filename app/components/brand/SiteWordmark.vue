@@ -1,9 +1,11 @@
 <template>
   <span class="wordmark">
-    <!-- Two matches crossing make the V -->
-    <svg viewBox="0 0 40 40" aria-hidden="true">
-      <g transform="rotate(-24 20 40)"><path d="M17 12h6v27h-6z" fill="#eec88c" stroke="#151a2e" stroke-width="1.500" /><ellipse cx="20" cy="8" rx="6" ry="7.500" fill="#d92b1e" stroke="#151a2e" stroke-width="1.500" /></g>
-      <g transform="rotate(24 20 40)"><path d="M17 12h6v27h-6z" fill="#eec88c" stroke="#151a2e" stroke-width="1.500" /><ellipse cx="20" cy="8" rx="6" ry="7.500" fill="#d92b1e" stroke="#151a2e" stroke-width="1.500" /></g>
+    <!-- Two cards fanned out make the V. public/favicon.svg and scripts/share.ts draw the same. -->
+    <svg viewBox="0 0 44 40" aria-hidden="true">
+      <g stroke="#151a2e" stroke-width="2.500">
+        <rect x="13" y="3" width="17" height="27" rx="3.500" fill="#d92b1e" transform="rotate(-22 21.500 36)" />
+        <rect x="14" y="3" width="17" height="27" rx="3.500" fill="#ffcf21" transform="rotate(22 22.500 36)" />
+      </g>
     </svg>
     <span>VibeGames</span>
   </span>

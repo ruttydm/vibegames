@@ -16,7 +16,7 @@ watch(() => props.lost, (lost) => {
   <p v-if="away" class="note" role="status">The connection dropped. The computer plays for you while we get you back in…</p>
   <p v-else-if="behind" class="note" role="status">Catching up with the battle…</p>
   <div v-else-if="lost" class="note" data-on="paper" @pointerdown.stop>
-    <p role="status">{{ gone }} {{ open ? 'Watch how it ends, or go on to the next match.' : 'The battle goes on until one is left.' }} <b v-if="sticks">+{{ sticks }} sticks</b></p>
+    <p role="status">{{ gone }} {{ open ? 'Watch how it ends, or go on to the next match.' : 'The battle goes on until one is left.' }} <b v-if="sticks">+{{ sticks }} points</b></p>
     <NextUp v-if="open" small />
     <Button v-else-if="alone" icon="mdi:replay" @click="emit('next')">New round</Button>
     <!-- Many go on from here and never see the result. -->

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 -70 296 300" role="img" aria-label="Red and blue poker chips stacked on hex tiles with cards and a yellow speech bubble">
+<path fill="#07302a" d="M0 176h320v60H0z"/>
+<path fill="#0d4a3b" d="M0 0h320v180H0z"/>
+<path d="M-760 144h1100v44h-1100z" fill="#07302a"/>
+<path d="M-760 144h1100" stroke="#151a2e" stroke-width="5"/>
+<g transform="translate(158 76) rotate(-14)">
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="#151a2e" transform="translate(2 5)"/>
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="#8b4fd6" stroke="#151a2e" stroke-width="3.500"/>
+<path d="M0 -19L4.5 -8.5L15 -4L4.5 0.5L0 11L-4.5 0.5L-15 -4L-4.5 -8.5Z" fill="#fdfaf0"/>
+</g>
+<g transform="translate(210 74) rotate(10)">
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="#151a2e" transform="translate(2 5)"/>
+<rect x="-26" y="-40" width="52" height="72" rx="7" fill="#fdfaf0" stroke="#151a2e" stroke-width="3.500"/>
+<path d="M-12-20L4-8L-6 2L12 18" fill="none" stroke="#d92b1e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(90 148)"><path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="#151a2e" transform="translate(0 5)"/><path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="#fdfaf0" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"/></g>
+<g transform="translate(228 148)"><path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="#151a2e" transform="translate(0 5)"/><path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="#fdfaf0" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"/></g>
+<g transform="translate(160 162)"><path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="#151a2e" transform="translate(0 5)"/><path d="M-40 0l14-14h52l14 14-14 14h-52z" fill="#d8d0be" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"/></g>
+<g transform="translate(90 128)"><rect x="-26" y="0" width="52" height="14" rx="5" fill="#151a2e" transform="translate(0 4)"/><rect x="-26" y="0" width="52" height="14" rx="5" fill="#f2452b" stroke="#151a2e" stroke-width="3"/><path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="#fdfaf0"/></g><g transform="translate(90 114)"><rect x="-26" y="0" width="52" height="14" rx="5" fill="#151a2e" transform="translate(0 4)"/><rect x="-26" y="0" width="52" height="14" rx="5" fill="#f2452b" stroke="#151a2e" stroke-width="3"/><path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="#fdfaf0"/></g><g transform="translate(90 100)"><rect x="-26" y="0" width="52" height="14" rx="5" fill="#151a2e" transform="translate(0 4)"/><rect x="-26" y="0" width="52" height="14" rx="5" fill="#f2452b" stroke="#151a2e" stroke-width="3"/><path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="#fdfaf0"/></g><g transform="translate(90 86)"><rect x="-26" y="0" width="52" height="14" rx="5" fill="#151a2e" transform="translate(0 4)"/><rect x="-26" y="0" width="52" height="14" rx="5" fill="#f2452b" stroke="#151a2e" stroke-width="3"/><path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="#fdfaf0"/></g>
+<g transform="translate(228 128)"><rect x="-26" y="0" width="52" height="14" rx="5" fill="#151a2e" transform="translate(0 4)"/><rect x="-26" y="0" width="52" height="14" rx="5" fill="#4fb0ff" stroke="#151a2e" stroke-width="3"/><path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="#fdfaf0"/></g><g transform="translate(228 114)"><rect x="-26" y="0" width="52" height="14" rx="5" fill="#151a2e" transform="translate(0 4)"/><rect x="-26" y="0" width="52" height="14" rx="5" fill="#4fb0ff" stroke="#151a2e" stroke-width="3"/><path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="#fdfaf0"/></g><g transform="translate(228 100)"><rect x="-26" y="0" width="52" height="14" rx="5" fill="#151a2e" transform="translate(0 4)"/><rect x="-26" y="0" width="52" height="14" rx="5" fill="#4fb0ff" stroke="#151a2e" stroke-width="3"/><path d="M-14 2h7v10h-7zM7 2h7v10h-7z" fill="#fdfaf0"/></g>
+<g transform="translate(110 40)">
+<path d="M-48-22h96a13 13 0 0 1 13 13v20a13 13 0 0 1-13 13h-54l-16 15v-15h-26a13 13 0 0 1-13-13v-20a13 13 0 0 1 13-13z" fill="#151a2e" transform="translate(0 5)"/>
+<path d="M-48-22h96a13 13 0 0 1 13 13v20a13 13 0 0 1-13 13h-54l-16 15v-15h-26a13 13 0 0 1-13-13v-20a13 13 0 0 1 13-13z" fill="#ffcf21" stroke="#151a2e" stroke-width="3.500" stroke-linejoin="round"/>
+<path d="M-18 11V1a13 13 0 0 1 26 0v7M18 1l-10 9L-2 1" fill="none" stroke="#151a2e" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g fill="none" stroke="#ffcf21" stroke-width="4.500" stroke-linecap="round">
+<path d="M270 54a18 18 0 0 1 0 26"/>
+<path d="M282 44a32 32 0 0 1 0 46"/>
+</g>
+<g fill="#fdfaf0"><circle cx="32" cy="118" r="3.500"/><circle cx="292" cy="126" r="4"/></g>
+</svg>

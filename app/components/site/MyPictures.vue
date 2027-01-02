@@ -2,7 +2,7 @@
 import { gameBySlug } from '~/catalog'
 import { CHANCES, PRICE } from '~/utils/finds'
 
-/** On your own page: the boxes that wait, and every picture with what you found so far. */
+/** On your own page: the packs that wait, and every picture with what you found so far. */
 const { shelf, unboxing, load } = useFinds()
 onMounted(load)
 const pictures = computed(() => {
@@ -21,10 +21,10 @@ const spares = computed(() => shelf.value?.spares ?? 0)
 <template>
   <section v-if="shelf" class="pictures">
     <h2>Your pictures</h2>
-    <p>{{ found }} of {{ pictures.length * 12 }} finds, {{ spares }} {{ spares === 1 ? 'spare' : 'spares' }}. Now and then a game brings a box, and every box holds a find that fits in one of these.{{ spares >= PRICE ? ` Three spares buy any find you miss: open a picture and pick one.` : '' }}</p>
+    <p>{{ found }} of {{ pictures.length * 12 }} finds, {{ spares }} {{ spares === 1 ? 'spare' : 'spares' }}. Now and then a game brings a pack, and every pack holds a find that fits in one of these.{{ spares >= PRICE ? ` Three spares buy any find you miss: open a picture and pick one.` : '' }}</p>
     <div v-if="shelf.boxes.length" class="waiting" data-on="ink">
-      <FindBox :game="shelf.boxes[0]!" :count="shelf.boxes.length" />
-      <p><b>{{ shelf.boxes.length === 1 ? 'A box to open.' : `${shelf.boxes.length} boxes to open.` }}</b><br>They wait as long as you like.</p>
+      <FindPack :game="shelf.boxes[0]!" :count="shelf.boxes.length" />
+      <p><b>{{ shelf.boxes.length === 1 ? 'A pack to open.' : `${shelf.boxes.length} packs to open.` }}</b><br>They wait as long as you like.</p>
       <Button icon="mdi:package-variant" @click="unboxing = shelf.boxes[0]">Open {{ shelf.boxes.length === 1 ? 'it' : 'one' }}</Button>
     </div>
     <ul>
@@ -32,15 +32,15 @@ const spares = computed(() => shelf.value?.spares ?? 0)
         <span v-if="picture.table" class="flag">On your table</span>
         <span v-else-if="picture.have.length === 12" class="flag done">Complete</span>
         <NuxtLink :to="`/pictures/${picture.id}`">
-          <span class="sleeve" :data-on="picture.on" :style="{ '--ground': picture.ground }">
+          <span class="frame" :data-on="picture.on" :style="{ '--ground': picture.ground }">
             <FindPicture :id="picture.id" :title="picture.title" :have="picture.have" />
             <span class="plate"><h3>{{ picture.title }}</h3><span>{{ picture.from }}</span></span>
           </span>
-          <span class="tray"><b>{{ picture.have.length }} of 12</b><i aria-hidden="true"><MatchStick v-for="i in 12" :key="i" :class="{ none: i > picture.have.length }" /></i></span>
+          <span class="far"><LevelBar :have="picture.have.length / 12" /><b>{{ picture.have.length }} of 12</b></span>
         </NuxtLink>
       </li>
     </ul>
-    <p class="odds">Of a hundred boxes, {{ CHANCES.common }} hold a common find, {{ CHANCES.uncommon }} an uncommon one and {{ CHANCES.rare }} a rare one. Half of them are for the picture of the game you played, the other half for the one on your table. Boxes come from playing and can’t be bought.</p>
+    <p class="odds">Of a hundred packs, {{ CHANCES.common }} hold a common find, {{ CHANCES.uncommon }} an uncommon one and {{ CHANCES.rare }} a rare one. Half of them are for the picture of the game you played, the other half for the one on your table. Packs come from playing and can’t be bought.</p>
   </section>
 </template>
 
@@ -66,7 +66,8 @@ p {
   padding: 16px 20px;
   color: var(--on);
   background: var(--color-sulphur);
-  border-radius: 4px;
+  border: 2px solid var(--color-ink);
+  border-radius: 12px;
 }
 .waiting p {
   line-height: 1.3;
@@ -83,18 +84,19 @@ li {
 a {
   display: block;
 }
-.sleeve {
+.frame {
   position: relative;
   z-index: 1;
   display: block;
   color: var(--on);
   background: var(--ground);
-  border: 7px solid var(--color-paper);
-  outline: 1.5px solid var(--color-ink);
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: 12px;
   transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-a:hover .sleeve,
-a:focus-visible .sleeve {
+a:hover .frame,
+a:focus-visible .frame {
   transform: translateY(-6px);
 }
 .plate {
@@ -107,31 +109,13 @@ h3 {
   margin-bottom: 3px;
   font-size: 22px;
 }
-.tray {
-  display: flex;
-  justify-content: space-between;
+.far {
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: 10px;
-  height: 56px;
-  margin-inline: 11px;
-  padding-inline: 12px;
-  overflow: hidden;
-  font: 700 18px/1 var(--font-label);
-  color: var(--color-ink);
-  white-space: nowrap;
-  background: linear-gradient(#0000004d, #0000 12px), var(--color-tray);
-  border: solid #fdfaf0;
-  border-width: 0 5px 6px;
-  outline: 1.5px solid var(--color-ink);
-}
-.tray i {
-  display: flex;
-  gap: 2px;
-  height: 58px;
-  margin-top: 38px;
-}
-.tray .none {
-  opacity: 0.24;
+  margin-top: 10px;
+  font: 700 17px/1 var(--font-label);
 }
 .flag {
   position: absolute;
@@ -158,23 +142,12 @@ h3 {
     grid-template-columns: 1fr 1fr;
     gap: 30px 12px;
   }
-  .sleeve {
-    border-width: 5px;
-  }
   .plate {
     padding: 8px 4px 10px;
     font-size: 16px;
   }
   h3 {
     font-size: 17px;
-  }
-  .tray {
-    justify-content: center;
-    height: 42px;
-    margin-inline: 7px;
-  }
-  .tray i {
-    display: none;
   }
 }
 </style>
