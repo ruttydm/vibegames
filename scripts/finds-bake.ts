@@ -8,6 +8,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DRAWN } from '../app/finds'
 import { stampOf, type Baked } from '../app/finds/dress'
+import { GRAPHICS } from './pictures/browser'
 
 const wanted = process.argv.slice(2), todo = DRAWN.filter(({ id, look }) => look && look !== 'paint' && (!wanted.length || wanted.includes(id)))
 if (!todo.length) throw new Error('No picture with a look by that name')
@@ -39,7 +40,7 @@ const server = Bun.serve({
     return new Response('ok')
   }
 })
-const profile = mkdtempSync(join(tmpdir(), 'finds-')), view = Bun.spawn([chrome, '--headless', '--no-sandbox', '--hide-scrollbars', `--user-data-dir=${profile}`, '--remote-debugging-port=0', String(server.url)], { stdout: 'ignore', stderr: 'ignore' })
+const profile = mkdtempSync(join(tmpdir(), 'finds-')), view = Bun.spawn([chrome, '--headless', ...GRAPHICS, '--hide-scrollbars', `--user-data-dir=${profile}`, '--remote-debugging-port=0', String(server.url)], { stdout: 'ignore', stderr: 'ignore' })
 const late = setTimeout(() => {
   console.error('Nothing after two minutes')
   process.exitCode = 1

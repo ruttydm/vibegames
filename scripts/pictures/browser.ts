@@ -5,8 +5,14 @@ import { join } from 'node:path'
 
 export const wait = (seconds: number) => new Promise(done => setTimeout(done, seconds * 1000))
 
-/** Where the browser is, and what a box without a graphics card needs. */
-export const ON_LINUX = process.platform === 'linux' ? ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] : []
+/** The real graphics card, only when somebody asks for it: a page can hang a Mac's so badly that the whole machine restarts. */
+export const ON_CARD = process.platform !== 'linux' && process.env.GPU === '1'
+/** What every browser without a window gets: the processor draws, unless `ON_CARD`. */
+export const GRAPHICS = ON_CARD ? ['--use-angle=metal', '--enable-unsafe-webgpu'] : [
+  '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+  ...process.platform === 'linux' ? ['--no-sandbox'] : ['--use-angle=swiftshader', '--disable-accelerated-2d-canvas']
+]
+/** Where the browser is. */
 export function chrome() {
   if (process.env.CHROME) return process.env.CHROME
   const places = [
@@ -129,7 +135,7 @@ export class Browser {
 
   static async start() {
     const profile = mkdtempSync(join(tmpdir(), 'pictures-'))
-    const view = Bun.spawn([chrome(), '--headless=new', ...ON_LINUX, '--remote-debugging-port=0', '--mute-audio', '--hide-scrollbars', '--no-first-run',
+    const view = Bun.spawn([chrome(), '--headless=new', ...GRAPHICS, '--remote-debugging-port=0', '--mute-audio', '--hide-scrollbars', '--no-first-run',
       '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1',
       '--use-fake-ui-for-media-stream', `--user-data-dir=${profile}`, 'about:blank'], { stderr: 'ignore', stdout: 'ignore' })
     const port = join(profile, 'DevToolsActivePort')
