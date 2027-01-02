@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import QRCode from 'qrcode'
 
 const props = defineProps<{ code?: string; count: number; people?: { id: number; name: string }[]; inks?: string[]; tip?: string; problem?: string }>()
-const game = useGames().getGameBySlug(String(useRoute().params.slug))!
+const game = gameBySlug(String(useRoute().params.slug))!
 const { ticket } = useNight()
 /** The code of the evening, or of this room alone */
 const pass = computed(() => props.code ? ticket(props.code) : undefined)

@@ -1,4 +1,4 @@
-import { useGames } from '../../app/composables/useGames'
+import { gameBySlug } from '../../app/catalog'
 import { KINDS, LONGEST, type Kind } from '../../app/utils/ratings'
 import { database, type Database } from './database'
 
@@ -25,7 +25,7 @@ export const plain = (text: string) => text.normalize('NFC').replace(/[\p{Cc}\p{
 export function readRating(data: unknown): Rating | undefined {
   if (!data || typeof data !== 'object') return
   const { game, player, stars, feedback, kind, people } = data as Record<string, unknown>
-  if (typeof game !== 'string' || !useGames().getGameBySlug(game)) return
+  if (typeof game !== 'string' || !gameBySlug(game)) return
   if (typeof player !== 'string' || !UUID.test(player) || !whole(stars, 1, 5) || !whole(people, 1, 50)) return
   if (!KINDS.includes(kind as Kind) || (feedback !== undefined && (typeof feedback !== 'string' || feedback.length > LONGEST))) return
   // Cleaning can make text longer, and the table counts whole characters.
@@ -73,36 +73,6 @@ export class Ratings {
   }
 }
 
-/** So many average ratings every game starts with, as in scripts/ratings.mjs. One happy player then doesn't beat fifty. */
-const HEAD_START = 5
-/** From every game's ratings to how often it is drawn, next to a game without any. One star more is twice as often, within limits. */
-export function weigh(rows: { game: string; stars: number; ratings: number }[]) {
-  const mean = rows.reduce((all, { stars }) => all + stars, 0) / rows.reduce((all, { ratings }) => all + ratings, 0)
-  return new Map(rows.map(({ game, stars, ratings }) => {
-    const score = (HEAD_START * mean + stars) / (HEAD_START + ratings)
-    return [game, Math.min(3, Math.max(1 / 3, 2 ** (score - mean)))]
-  }))
-}
-/** Which games a random pick leans to. It works with what it knows and never waits; without a database every game is the same. Not for players to see. */
-export class Favourites {
-  private weights = new Map<string, number>()
-  private next = 0
-  constructor(private database: Pick<Database, 'ask'>) {}
-  of(game: string) {
-    return this.weights.get(game) ?? 1
-  }
-  /** Ask the database again, at most every ten minutes. */
-  async look(now = Date.now()) {
-    if (now < this.next) return
-    this.next = now + 10 * 60000
-    const rows = await this.database.ask(sql => sql<{ game: string; stars: number; ratings: number }[]>`select game, sum(stars)::int as stars, count(*)::int as ratings from ratings group by game`)
-    if (rows) this.weights = weigh(rows)
-    // It wasn't there. That costs nothing to find out, so try again at the next vote.
-    else this.next = 0
-  }
-}
-
-export const favourites = new Favourites(database)
 export const ratings = new Ratings(database, process.env.VERSION || 'dev')
 /** A whole party behind one address can rate a few games in a row. */
 export const ratingLimit = new Limit(80, 2000, 10 * 60000)

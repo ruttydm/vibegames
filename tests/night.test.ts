@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { useGames } from '../app/composables/useGames'
+import { artOf, nightGames } from '../app/catalog'
+import { roomPath } from '../app/catalog/rooms'
 import { lot, misfit, RANDOM, TV_SEAT } from '../app/utils/night'
-import { roomPath } from '../app/utils/rooms'
 import { Night } from '../server/utils/night'
-import { weigh } from '../server/utils/ratings'
+import { weigh } from '../server/utils/charts'
 
 /** A night with `people` guests, all connected */
 function evening(people: number, tv = false, random = () => 0) {
@@ -200,7 +200,7 @@ describe('game night', () => {
 
 describe('a random game', () => {
   const even = { look: async () => {}, of: () => 1 }
-  const games = useGames().getNightGames()
+  const games = nightGames()
   function night(people: number, tv: boolean, random: () => number, luck: typeof even = even) {
     const night = new Night('PLAY-TEST', random, undefined, luck)
     if (tv) night.online(TV_SEAT, true, 0)
@@ -303,7 +303,7 @@ describe('a random game', () => {
     expect(Object.keys(counts).length).toBe(lot(games, 2, true).length)
   })
   test('its box has a label like the others', async () => {
-    expect(await Bun.file('public' + RANDOM.thumbnail).text()).toContain(`fill="${RANDOM.ground}" d="M0 0h320v180H0z"`)
+    expect(await Bun.file('public' + artOf(RANDOM)).text()).toContain(`fill="${RANDOM.ground}" d="M0 0h320v180H0z"`)
     expect(games.every(({ slug }) => slug !== RANDOM.slug)).toBe(true)
   })
 })

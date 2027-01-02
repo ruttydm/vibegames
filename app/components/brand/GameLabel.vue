@@ -1,6 +1,5 @@
 <script lang="ts">
-import type { Game } from '~/types/game'
-import { gamePictures } from '~/composables/useGames'
+import { artOf, picturesOf, type Game } from '~/catalog'
 
 /** One box at a time shows its pictures without a pointer on it. */
 let quiet: (() => void) | undefined
@@ -30,7 +29,7 @@ function stop() {
 }
 function begin(wait: number, once = false) {
   stop()
-  const mine = turn, pictures = gamePictures(props.game), still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const mine = turn, pictures = picturesOf(props.game), still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const load = async (n: number) => {
     const image = new Image()
     image.src = pictures[n % pictures.length]!
@@ -102,7 +101,7 @@ onMounted(() => {
 
 <template>
   <span ref="root" class="game-label">
-    <img :src="game.thumbnail" alt="" width="320" height="180">
+    <img :src="artOf(game)" alt="" width="320" height="180">
     <Transition name="play">
       <span v-if="shown" class="play">
         <img v-if="before" :src="before" alt="">

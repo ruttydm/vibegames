@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { useGames } from '../app/composables/useGames'
+import { GAMES } from '../app/catalog'
 import { INKS } from '../app/finds/ink'
 import { DRAWN, PICTURES, findSvg, hole, paint, pictureOf } from '../app/finds'
 import { stampOf } from '../app/finds/dress'
@@ -23,7 +23,7 @@ test('pictures of twelve finds: six common, four uncommon and two rare', () => {
 
 // A new game joins the picture that fits its style, or brings one of its own.
 test('every game gives finds from one picture', () => {
-  const games = useGames().getAllGames().map(({ slug }) => slug)
+  const games = GAMES.map(({ slug }) => slug)
   expect(PICTURES.flatMap(({ games }) => games).sort()).toEqual([...games].sort())
   for (const game of games) expect(PICTURE_OF[game]).toEqual([pictureOf(game)!.id, pictureOf(game)!.title])
   expect(pictureOf('snake')?.id).toBe('garden')

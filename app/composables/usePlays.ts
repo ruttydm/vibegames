@@ -1,8 +1,9 @@
+import { endless, gameBySlug, GAMES } from '~/catalog'
 import { pastOf, reached } from '~/utils/achievements'
-import { FROM_BEFORE, POCKET, worth, type Ending, type Play, type Result, type Settled, type Worth } from '~/utils/levels'
+import { FROM_BEFORE, POCKET, SHORTEST_PLAY, worth, type Ending, type Play, type Result, type Settled, type Worth } from '~/utils/levels'
 import { kindOf, type Kind } from '~/utils/ratings'
 
-const NOW = 'vibegames.play', BEFORE = 'vibegames.pocket'
+const NOW = 'vibegames.play', BEFORE = 'vibegames.pocket', DAYS = 'vibegames.days'
 const BEAT = 60000
 interface Current {
   game: string
@@ -18,6 +19,8 @@ interface Current {
   out?: boolean
   /** What the game saw happen */
   marks?: string[]
+  /** The server knows that somebody plays this; it counts everybody, without who it was. */
+  counted?: boolean
 }
 /** What the last play brought, for the result */
 export interface Haul { play: Play; worth: Worth; /** What they had before, or nothing for a guest */ before?: number; got: number; /** The server's answer, a moment later */ settled?: Settled; /** New achievements */ achievements: string[] }
@@ -28,7 +31,7 @@ const haul = shallowRef<Haul>()
 const pocket = shallowRef<(Play & { at: number })[]>([])
 /** Why the clock stands still: paused, hidden, beaten. */
 const still = new Set<string>()
-let since = 0, timer: ReturnType<typeof setInterval> | undefined, started: Promise<void> | undefined, ready = false
+let since = 0, timer: ReturnType<typeof setInterval> | undefined, teller: ReturnType<typeof setTimeout> | undefined, started: Promise<void> | undefined, ready = false
 
 const stored = <T>(storage: Storage, key: string) => {
   try {
@@ -54,7 +57,6 @@ export function usePlays() {
   const { account, setAccount } = usePlayer()
   const people = useState('ratings-people', () => 1)
   const router = useRouter()
-  const { getAllGames, getGameBySlug } = useGames()
 
   if (import.meta.client && !ready) {
     ready = true
@@ -92,6 +94,19 @@ export function usePlays() {
       ...place && of && { place, of }, ...score !== undefined && { score: Math.round(score) }, ...marks && { marks }
     }
   }
+  /** Half a minute in it counts as a play, for guests too. This browser alone knows when it played the game before. */
+  function tell() {
+    count()
+    const play = current.value
+    if (!play || play.counted) return
+    const left = SHORTEST_PLAY - play.seconds
+    if (left > 0) return void (teller = setTimeout(tell, Math.max(1, left) * 1000))
+    play.counted = true
+    store(() => sessionStorage, NOW, play)
+    const days = stored<Record<string, string>>(localStorage, DAYS) ?? {}, last = days[play.game], today = new Date().toLocaleDateString('sv')
+    store(() => localStorage, DAYS, { ...days, [play.game]: today })
+    $fetch('/api/visit', { method: 'POST', keepalive: true, retry: 0, body: { game: play.game, visit: !last ? 'first' : last === today ? 'again' : 'back' } }).catch(() => {})
+  }
   const post = (deed: string, body: object) => $fetch<{ id?: string; gone?: 'here' | 'elsewhere'; settled?: Settled }>(ownUrl(`/api/play/${deed}`), { method: 'POST', keepalive: true, retry: 0, body })
 
   async function open(play: Current) {
@@ -125,6 +140,7 @@ export function usePlays() {
   }
   function drop() {
     clearInterval(timer)
+    clearTimeout(teller)
     current.value = undefined
     still.delete('out')
     store(() => sessionStorage, NOW)
@@ -141,6 +157,7 @@ export function usePlays() {
     if (play.out) still.add('out')
     timer = setInterval(() => void beat(), BEAT)
     if (!play.id) started = open(play)
+    tell()
   }
   /** Beaten, while the others play on. Watching is not playing. */
   function out() {
@@ -156,12 +173,12 @@ export function usePlays() {
     store(() => sessionStorage, NOW, play)
   }
   /** What a guest would have with these plays */
-  const earned = (plays: typeof pocket.value) => reached(pastOf(plays, game => getGameBySlug(game)?.endless), getAllGames().length)
+  const earned = (plays: typeof pocket.value) => reached(pastOf(plays, game => endless(gameBySlug(game))), GAMES.length)
   function finish(ended: Ending, result?: Result) {
     count()
     const play = current.value
     if (!play) return
-    const done = sheet(ended, result), value = worth(done, getGameBySlug(play.game)?.endless), me = account.value
+    const done = sheet(ended, result), value = worth(done, endless(gameBySlug(play.game))), me = account.value
     drop()
     if (!value.total) return void (me && play.id && void post('end', { id: play.id, ...done }).catch(() => {}))
     haul.value = { play: done, worth: value, before: me?.sticks, got: value.total, achievements: [] }
@@ -198,7 +215,7 @@ export function usePlays() {
       return current.value ? worth(sheet('lost')).total : 0
     },
     /** Sticks that wait for an account */
-    waiting: computed(() => Math.min(FROM_BEFORE, pocket.value.reduce((sum, play) => sum + worth(play, getGameBySlug(play.game)?.endless).total, 0))),
+    waiting: computed(() => Math.min(FROM_BEFORE, pocket.value.reduce((sum, play) => sum + worth(play, endless(gameBySlug(play.game))).total, 0))),
     /** And achievements */
     found: computed(() => earned(pocket.value).length),
     /** A new account took everything along; the result on the screen is theirs now. */

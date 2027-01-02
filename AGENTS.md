@@ -39,7 +39,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.)
 - `app/components/party/shared/`, `app/composables/usePartyGame.ts`, `server/utils/partyManager.ts`, `server/routes/_party.ts` - Midnight Fever, the party game: the TV is `/party`, a phone `/party/XXXX/play`
-- `app/composables/` - Shared composables (useGames, useStage, usePageTheme, useSiteMeta, usePlayer, useAudio, useMatches, useBigScreen)
+- `app/composables/` - Shared composables (useStage, usePageTheme, useSiteMeta, usePlayer, useAudio, useMatches, useBigScreen)
 - `app/composables/useGameRoom.ts` - Socket and invite link for a game with its own room route
 - `app/utils/copies.ts`, `app/composables/useCopies.ts`, `server/utils/rooms.ts` - Several copies of the site run at once, and a game stays in its own. Open every socket with `socketUrl()` and make it with `defineRooms()` (which also pings it: Cloudflare hangs up after 100 quiet seconds), take new codes from `roomCode()` or `freeCode()`, and use `ownUrl()` for an address that remembers something about a game
 - `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
@@ -49,8 +49,13 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `server/utils/accounts.ts`, `server/utils/passwords.ts`, `server/api/account/`, `app/composables/useAccount.ts` - Accounts of a name and a password; `AccountDialog` has the forms, `/me` is a player's own page
 - `app/utils/levels.ts`, `server/utils/plays.ts`, `server/api/play/`, `app/composables/usePlays.ts` - Plays, sticks and levels; `PlayHaul` shows what a play brought, `WornBy` what somebody wears beside their name
 - `app/utils/achievements.ts`, `server/utils/achievements.ts`, `server/api/shelf.get.ts` - Achievements: the list with its rules, giving them, and what `/me` shows. `bun scripts/achievements.mjs` draws those that belong to no game
-- `app/composables/useGames.ts` - The catalog: every game, its label and its categories
-- `app/utils/rooms.ts` - Which game a room code belongs to. `server/utils/roomCode.ts` makes the codes
+- `app/catalog/` - The catalog, and the only place for facts about a game: one file per game in `games/` (players, minutes, kind, devices, rooms and
+  their codes, texts, colours), `types.ts` says what each fact means. Pages, filters, the vote of a game night and the server all read it,
+  so never keep a list of games with some fact somewhere else: add a field. `rooms.ts` tells which game a room code belongs to
+  (`server/utils/roomCode.ts` makes the codes), `find.ts` searches, filters and sorts, `charts.ts` turns stars and plays into an order.
+  `minutes` is one normal game alone, from start to result: measure it with computer players or work it out from the clocks
+- `server/utils/charts.ts` - How every game does: public averages, the order "best liked" and how often a random pick draws a game. Plays are
+  counted for everybody in `tally`, as numbers per game and day (`/api/visit`, sent by `usePlays()` after half a minute); never store who it was
 - `server/utils/posted.ts`, `server/utils/stay.ts` - Reading what a browser posts (with a limit on its size) and who sent it; the login cookie
 - `app/audio/` - Core audio engine and generic SFX
 - `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
@@ -219,7 +224,7 @@ Game components in `app/components/game/` must:
 ## Play and URLs
 
 - Solo play is `?play=1` on the game page, so the browser back button leaves the game. Every game with rooms also
-  opens from `?join=CODE` and `?create=1`; `playsFromUrl()` in `useStage.ts` lists them, and `app/utils/rooms.ts` has their codes. `useStage()` hides the site header and footer during play.
+  opens from `?join=CODE` and `?create=1`; the catalog's `room` has their codes. `useStage()` hides the site header and footer during play.
 - Public matches are for whoever comes alone: no host, no code, no voting. `server/utils/matches.ts` keeps three open in
   different games, one starting every 20 seconds. Computer players fill the empty places, so a match goes ahead with one person; one
   that nobody joined makes way without ever having a room. To bring people together, matches with people come first on the board,
@@ -240,7 +245,7 @@ Game components in `app/components/game/` must:
   room and `opened(slug)` when that room is gone (`useBattle()` and `useTable()` do it), shows `ticket(code)` instead of its own
   code, has `<NightNext big />` on its result, and doesn't ask a guest's name again.
 - "Random game" (`RANDOM` in `app/utils/night.ts`) is one choice in the vote, and a pick for the TV's remote. The server draws from `lot()`: what
-  suits the people who are here and starts right away (so never Prompt Wars, see `PREPARED`), never what they just played. Better rated games come up more often (`favourites` in `server/utils/ratings.ts`, asked at
+  suits the people who are here and starts right away (so never Prompt Wars, see `bring` in the catalog), never what they just played. Better rated games come up more often (`charts` in `server/utils/charts.ts`, asked at
   most every ten minutes, never waited for), and players never see those weights. `useWinner()` shuffles the labels before it shows the game.
 - Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
   never a public match). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` while it is still
@@ -300,7 +305,7 @@ Game components in `app/components/game/` must:
 - **A new game** gets this almost for free. With `useBattle()`: start a round alone with `alone(...)` instead of `begin(...)`, and say how it went
   with `done({ won, place, of, score })`, also alone. With `useTable()`: the third argument says how it went for a player, or nothing while they are
   still in it; `ranked()` makes that from points. A game without rooms calls `usePlays()`: `begin(slug)`, `end(result)`, and `leave()` on unmount.
-  Leave `won` out when nobody can win. A game that is never over gets `endless` in `useGames`. Put `<PlayHaul />` above the buttons of a result;
+  Leave `won` out when nobody can win. A game that is never over has `minutes: null` in the catalog. Put `<PlayHaul />` above the buttons of a result;
   `PlayCard` with `over` has it, and `BattleNotes` counts for who is out.
 - The clock only runs while you play: behind a `PlayCard`, in a hidden tab and for who is out it stands still. `rest(why, on)` stops it for
   something else. The server measures too, and never gives more time than went by. One game at a time for one account.

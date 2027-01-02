@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 /** After a public match: straight into another one, in one tap. */
 defineProps<{ small?: boolean }>()
 const here = String(useRoute().params.slug)
-const { getGameBySlug } = useGames()
 const { matches, seconds, look, go } = useMatches()
 // Not a place in the match you just left.
 const pick = () => matches.value.find(({ game, starts }) => starts !== null || game !== here)
@@ -19,9 +19,9 @@ async function next() {
 
 <template>
   <Button class="next" icon="mdi:fire" :disabled="busy" @click="next">
-    Next match<template v-if="best">: {{ getGameBySlug(best.game)?.label }}<small>{{ best.people ? best.people === 1 ? '1 person in' : `${best.people} people in` : left ? `in ${left} s` : 'now' }}</small></template>
+    Next match<template v-if="best">: {{ gameBySlug(best.game)?.label }}<small>{{ best.people ? best.people === 1 ? '1 person in' : `${best.people} people in` : left ? `in ${left} s` : 'now' }}</small></template>
   </Button>
-  <Button v-if="!small && best?.game !== here" variant="line" icon="mdi:replay" :disabled="busy" @click="go(here, true)">{{ getGameBySlug(here)?.label }} again</Button>
+  <Button v-if="!small && best?.game !== here" variant="line" icon="mdi:replay" :disabled="busy" @click="go(here, true)">{{ gameBySlug(here)?.label }} again</Button>
 </template>
 
 <style scoped>

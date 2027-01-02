@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import { loadPicture } from '~/finds/load'
 import { PRICE, findArt, rarity, type Spot } from '~/utils/finds'
 
@@ -11,7 +12,6 @@ usePageTheme(picture)
 useSiteMeta(picture.title, `A picture of twelve finds on VibeGames. They come out of the boxes that games bring.`)
 
 const { account, open, door } = useAccount()
-const { getGameBySlug } = useGames()
 const { shelf, load, swap, choose, wear } = useFinds()
 onMounted(load)
 watch(account, load)
@@ -22,7 +22,7 @@ const have = computed(() => spots.value.filter(({ have }) => have).map(({ id }) 
 const complete = computed(() => have.value.length === 12)
 const onTable = computed(() => shelf.value?.table === id)
 const stamp = computed(() => spots.value.find(({ id }) => id === shelf.value?.stamp))
-const from = computed(() => picture.games.map(game => getGameBySlug(game)?.title).filter(Boolean).join(', '))
+const from = computed(() => picture.games.map(game => gameBySlug(game)?.title).filter(Boolean).join(', '))
 
 const wanted = ref<Spot>(), fresh = ref<string>(), earned = ref<string[]>([]), dressing = ref(false), busy = ref(false), problem = ref('')
 const asking = computed({

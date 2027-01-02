@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { gamePath } from '~/composables/useGames'
+import { GAMES, gameBySlug, gamePath } from '~/catalog'
 
 /** Four other games, the ones that share a category first. */
 const { slug } = defineProps<{ slug: string }>()
-const { getAllGames, getGameBySlug } = useGames()
-const mine = getGameBySlug(slug)?.categories ?? []
-const others = getAllGames().filter(g => g.slug !== slug)
+const mine = gameBySlug(slug)?.categories ?? []
+const others = GAMES.filter(g => g.slug !== slug)
 const near = others.filter(g => g.categories.some(c => mine.includes(c)))
 const more = [...near, ...others.filter(g => !near.includes(g))].slice(0, 4)
 </script>

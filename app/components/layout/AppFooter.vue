@@ -1,7 +1,8 @@
 <script setup lang="ts">
-const { getAllGames, getAllCategories, getGamesByCategory } = useGames()
+import { CATEGORIES, GAMES } from '~/catalog'
+
 // Kinds instead of games: the footer keeps its size while the catalog grows.
-const kinds = getAllCategories().filter(kind => getGamesByCategory(kind.slug).length)
+const kinds = CATEGORIES.filter(({ slug }) => GAMES.some(({ categories }) => categories.includes(slug)))
 </script>
 
 <template>
@@ -20,7 +21,7 @@ const kinds = getAllCategories().filter(kind => getGamesByCategory(kind.slug).le
       <nav aria-labelledby="footer-play">
         <h2 id="footer-play">Play</h2>
         <ul>
-          <li><NuxtLink to="/games">All {{ getAllGames().length }} games</NuxtLink></li>
+          <li><NuxtLink to="/games">All {{ GAMES.length }} games</NuxtLink></li>
           <li><NuxtLink to="/multiplayer">Play together</NuxtLink></li>
           <li><NuxtLink to="/tv">Play on TV</NuxtLink></li>
           <li><NuxtLink to="/party">Midnight Fever</NuxtLink></li>
