@@ -5,8 +5,8 @@ import { bestCards, core, handName, NOTHING, value, type Rule } from './hands'
 import { ALL, isMix, MIXES, variant, type Bet, type GameId, type VariantId } from './variants'
 
 export const SEATS = 8
-/** A full box */
-export const BOX = 100
+/** The chips everybody starts with */
+export const BUY_IN = 100
 export const CLOCKS = [20, 45, 0]
 const FORMATS = ['knockout', 'friendly'] as const
 /** The big blind of each level. The small one is half of it. */
@@ -17,7 +17,7 @@ const LATE = 2
 /** In a fixed-limit game: one bet and three raises */
 const CAP = 4
 const PAUSES = { deal: 900, settle: 1100, runout: 1900, bot: 900, away: 1200, choose: 20000, name: 2600, tossing: 30000 }
-const NAMES = ['Ember', 'Smokey', 'Wick', 'Cinder', 'Flint', 'Tinder', 'Blaze', 'Sooty', 'Ash', 'Torch']
+const NAMES = ['Slim', 'Quinn', 'Duke', 'River', 'Lucky', 'Ruby', 'Dutch', 'Pearl', 'Ace', 'Doc']
 
 export type Phase = 'lobby' | 'choose' | 'deal' | 'bet' | 'draw' | 'toss' | 'settle' | 'show' | 'final'
 export interface Player {
@@ -28,8 +28,8 @@ export interface Player {
   /** Missed a turn; the table doesn't wait long until they are back. */
   away: boolean
   stack: number
-  /** Boxes of matches they took, the first one included */
-  boxes: number
+  /** How often they took a stack of chips, the first one included */
+  buyIns: number
   /** In this betting round */
   bet: number
   state: 'in' | 'folded' | 'allin' | 'out'
@@ -80,7 +80,7 @@ export interface PokerView {
   street: number
   board: Card[]
   pots: Pot[]
-  /** All matches on the table, this round's bets included */
+  /** All chips on the table, this round's bets included */
   total: number
   /** Whose turn it is */
   turn: number | null
@@ -113,7 +113,7 @@ export class Poker {
   private deck: Card[] = []
   /** Thrown away this hand; shuffled again when the deck runs out */
   private muck: Card[] = []
-  /** Matches put in by each player over the whole hand */
+  /** Chips put in by each player over the whole hand */
   private put = new Map<number, number>()
   /** Who has spoken since the last full raise */
   private spoke = new Set<number>()
@@ -156,7 +156,7 @@ export class Poker {
   private get able() {
     return this.view.players.filter(({ state }) => state === 'in')
   }
-  /** Too far into a knockout for a newcomer with one box */
+  /** Too far into a knockout for a newcomer with one stack */
   get late() {
     return this.view.format === 'knockout' && this.view.level >= LATE
   }
@@ -170,7 +170,7 @@ export class Poker {
     while (this.player(id) || this.secrets.has(id)) id++
     let free = name
     for (let n = 2; players.some(player => player.name === free); n++) free = `${name} ${n}`
-    players.push({ id, name: free, bot, online: true, away: false, stack: BOX, boxes: 1, bet: 0, state: 'out', cards: [], won: 0, ready: false })
+    players.push({ id, name: free, bot, online: true, away: false, stack: BUY_IN, buyIns: 1, bet: 0, state: 'out', cards: [], won: 0, ready: false })
     this.secrets.set(id, { cards: [], nature: nature(this.random) })
     return id
   }
@@ -195,7 +195,7 @@ export class Poker {
     if (!player) return
     if (phase === 'lobby') return this.remove(id)
     if (phase === 'final' || !player.stack && player.state === 'out') player.online = false
-    // The computer takes over the chair, so the matches stay in the game.
+    // The computer takes over the chair, so the chips stay in the game.
     else Object.assign(player, { bot: true, away: false, online: true })
   }
 
@@ -276,7 +276,7 @@ export class Poker {
   lobby(now: number) {
     const { view } = this
     for (const { id, online } of view.players) if (!online) this.remove(id)
-    for (const player of view.players) Object.assign(player, { stack: BOX, boxes: 1, state: 'out', place: undefined })
+    for (const player of view.players) Object.assign(player, { stack: BUY_IN, buyIns: 1, state: 'out', place: undefined })
     this.clear()
     Object.assign(view, { hand: 0, level: 0, big: LEVELS[0], button: -1, last: false })
     this.go('lobby', 0, now)
@@ -305,8 +305,8 @@ export class Poker {
     if (view.format === 'friendly') {
       for (const player of players) {
         if (player.stack) continue
-        player.stack = BOX
-        player.boxes++
+        player.stack = BUY_IN
+        player.buyIns++
       }
     }
     const alive = players.filter(({ stack }) => stack)
@@ -375,7 +375,7 @@ export class Poker {
 
   private finish(now: number) {
     const { view } = this
-    const rank = (player: Player) => view.format === 'friendly' ? player.stack - player.boxes * BOX : player.stack
+    const rank = (player: Player) => view.format === 'friendly' ? player.stack - player.buyIns * BUY_IN : player.stack
     const left = view.players.filter(({ place }) => place === undefined)
     for (const player of left) player.place = 1 + left.filter(other => rank(other) > rank(player)).length
     view.turn = null
@@ -664,7 +664,7 @@ export class Poker {
     view.pots.forEach(({ size, who }, pot) => {
       const pay = (rule: Rule | undefined, amount: number, half?: Win['half']) => {
         const values = who.map(id => rule ? value(rule, game.use, this.hole(id), view.board) : 0), best = Math.max(...values)
-        // From the dealer's left; the first ones get the matches that can't be split.
+        // From the dealer's left; the first ones get the chips that can't be split.
         const winners = who.filter((_, i) => values[i] === best).sort((a, b) => this.seat(a) - this.seat(b))
         winners.forEach((id, i) => {
           const share = Math.floor(amount / winners.length) + (i < amount % winners.length ? 1 : 0), player = this.player(id)!
@@ -755,4 +755,4 @@ export class Poker {
 
 /** Best first */
 export const standings = (view: Pick<PokerView, 'players' | 'format'>) => [...view.players].sort((a, b) =>
-  (a.place ?? 0) - (b.place ?? 0) || (view.format === 'friendly' ? b.stack - b.boxes * BOX - a.stack + a.boxes * BOX : b.stack - a.stack) || a.id - b.id)
+  (a.place ?? 0) - (b.place ?? 0) || (view.format === 'friendly' ? b.stack - b.buyIns * BUY_IN - a.stack + a.buyIns * BUY_IN : b.stack - a.stack) || a.id - b.id)

@@ -24,7 +24,7 @@ Build a new game in VibeGames and wire it into every site surface so `bun run li
 Choose one of the three existing patterns instead of inventing a new socket protocol:
 
 1. **In-step battles** (Snake, Liquid War, Waterloo): deterministic engine (no `Math.random`, no cross-browser transcendental drift), `app/games/<slug>/room.ts` via `catalogRoom()`, register in `GAMES` (`server/routes/battle.ts`), and build UI with `useBattle()`, `useCountIn()`, `useStepLoop()`, `BattleSetup`, `BattleOver`, `BattleLobby`, `BattleNotes`. Long battles also provide `follow` + `save()`.
-2. **Server-run table games** (Matchstick Poker, Escargo!, Gut Feeling): `defineTable(slug, ...)` in a dedicated `server/routes/<route>.ts`, shared helpers from `app/games/table.ts`, and UI via `useTable()`, `useTableShell()`, `TableDoor`, `TableLobby`, `TableTicket`, `TableChoice`, `TableLost`. Put shared state in `view` and secret per-player state in `mine`.
+2. **Server-run table games** (Poker, Escargo!, Gut Feeling): `defineTable(slug, ...)` in a dedicated `server/routes/<route>.ts`, shared helpers from `app/games/table.ts`, and UI via `useTable()`, `useTableShell()`, `TableDoor`, `TableLobby`, `TableTicket`, `TableChoice`, `TableLost`. Put shared state in `view` and secret per-player state in `mine`.
 3. **Reported positions** (Lunar): each browser simulates its own entity and reports state. See `server/routes/moonroom.ts`.
 
 For every room game:

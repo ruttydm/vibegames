@@ -2,7 +2,7 @@
   "counts": {
     "complexFunctions": 394,
     "suppressions": 1,
-    "sectionComments": 382,
+    "sectionComments": 374,
     "historyComments": 0,
     "longSkills": 0
   },
@@ -26,7 +26,7 @@
     "app/components/game/OneMoreRuleGame.vue": 676,
     "app/components/game/OverTheTopGame.vue": 1335,
     "app/components/game/PeelOutGame.vue": 1278,
-    "app/components/game/PokerGame.vue": 831,
+    "app/components/game/PokerGame.vue": 709,
     "app/components/game/PromptWarsGame.vue": 1702,
     "app/components/game/SleepOnItGame.vue": 647,
     "app/components/game/SnakeGame.vue": 501,

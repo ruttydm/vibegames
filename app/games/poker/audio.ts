@@ -3,7 +3,7 @@ import { audioOut, playNotes } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
 const notes = (type: 'sine' | 'square' | 'triangle', line: [string, number, number][], volume: number) => playNotes(type, line, volume, { life: 3000 })
-/** Short bursts of filtered noise: cards, matches and the felt */
+/** Short bursts of filtered noise: cards, chips and the felt */
 function brush(hits: [at: number, length: number][], pitch: number, volume: number) {
   const output = audioOut()
   if (!output) return
@@ -20,7 +20,11 @@ function brush(hits: [at: number, length: number][], pitch: number, volume: numb
 export const pokerSfx = {
   'poker.card': () => brush([[0, 0.04]], 2600, -6),
   'poker.deal': () => brush([[0, 0.04], [0.09, 0.04], [0.18, 0.04], [0.27, 0.04]], 2600, -6),
-  'poker.bet': () => brush([[0, 0.02], [0.05, 0.02], [0.08, 0.02], [0.14, 0.02]], 5200, -3),
+  // Clay chips that land on each other
+  'poker.bet': () => {
+    brush([[0, 0.015], [0.06, 0.015], [0.1, 0.015]], 4200, -8)
+    playNotes('sine', [['B6', 0, 0.01], ['E7', 0.06, 0.01], ['C#7', 0.1, 0.01]], -14, { attack: 0.001, decay: 0.03, sustain: 0, release: 0.03, life: 1500 })
+  },
   'poker.check': () => notes('triangle', [['G2', 0, 0.04], ['G2', 0.13, 0.04]], -2),
   'poker.fold': () => brush([[0, 0.12]], 900, -6),
   'poker.turn': () => notes('sine', [['E5', 0, 0.1], ['B5', 0.1, 0.22]], -9),

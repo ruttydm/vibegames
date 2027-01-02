@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { RANKS, type Card } from '../app/games/auldlangsea/cards'
-import { BOX, HANDS_PER_LEVEL, LEVELS, Poker, SEATS, standings } from '../app/games/poker/engine'
+import { BUY_IN, HANDS_PER_LEVEL, LEVELS, Poker, SEATS, standings } from '../app/games/poker/engine'
 import { bestCards, handName, NOTHING, value, type Rule, type Use } from '../app/games/poker/hands'
 import { ALL, MIXES, variant, type GameId } from '../app/games/poker/variants'
 
@@ -103,7 +103,7 @@ test('every game and mix plays to the end, and no match gets lost', () => {
     view.game = game
     poker.start(0)
     for (let step = 0; view.hand < 24 && view.phase !== 'final'; step++) {
-      expect(all(poker)).toBe(5 * BOX)
+      expect(all(poker)).toBe(5 * BUY_IN)
       expect(step).toBeLessThan(4000)
       const player = poker.player(view.turn)
       // The view never holds a card that is still a secret.
@@ -289,7 +289,7 @@ test('knockout: an empty box is out, the blinds go up and the door closes', () =
   expect(poker.player(0)!.bot).toBe(true)
 })
 
-test('friendly: an empty box is filled again, and the score counts the boxes', () => {
+test('friendly: whoever runs out gets new chips, and the score counts every buy-in', () => {
   const poker = table(2), { view } = poker
   view.format = 'friendly'
   poker.start(0)
@@ -301,7 +301,7 @@ test('friendly: an empty box is filled again, and the score counts the boxes', (
   }
   expect(view.players.map(({ stack }) => stack)).toEqual([200, 0])
   poker.advance(0)
-  expect(view.players[1]!.boxes).toBe(2)
+  expect(view.players[1]!.buyIns).toBe(2)
   expect(view.big).toBe(LEVELS[0]!)
   poker.command(0, true, { last: true }, 0)
   run(poker)
