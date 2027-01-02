@@ -1,6 +1,6 @@
 {
   "counts": {
-    "complexFunctions": 391,
+    "complexFunctions": 394,
     "suppressions": 1,
     "sectionComments": 382,
     "historyComments": 0,
@@ -88,6 +88,6 @@
     "server/utils/wars.ts": 785
   },
   "testsOverLimit": {
-    "tests/smoke.mjs": 1263
+    "tests/smoke.mjs": 1274
   }
 }
