@@ -752,6 +752,36 @@ ${edge(96, 54, '')}${edge(232, 54, '')}
 <g fill="${ED}"><circle cx="22" cy="152" r="4"/><circle cx="36" cy="158" r="2.500"/><circle cx="300" cy="150" r="4"/><circle cx="288" cy="159" r="2.500"/></g>`, 480)
 }
 
+// Auralis: a crab in a gladiator's helmet, ready for anybody, with the standing stones behind it.
+{
+  const G = '#7a2e1d', DARK = '#571a10', SAND = '#dd9a44', SD = '#b87527', C = '#f0562f', CD = '#b8341a', H = '#e9b44c', HD = '#b57d22', T = '#1f9e96', TD = '#126c6a', BLUE = '#8fd8ff'
+  const slab = (x, y, h, r, lit) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M-13 0V${-h + 9}Q-12 ${-h} -2 ${-h - 2}T12 ${-h + 12}V0Z" fill="${lit ? BLUE : DARK}"/>`
+  const leg = (x, y, side, r) => `<path transform="translate(${x} ${y}) scale(${side} 1) rotate(${r})" d="M0 0L32-12L46 19" fill="none" stroke-linecap="round" stroke-linejoin="round"`
+  const legs = [[108, 122, -1, -20], [108, 134, -1, 2], [112, 142, -1, 14], [212, 122, 1, -20], [212, 134, 1, 2], [208, 142, 1, 14]].map(([x, y, side, r]) => `${leg(x, y, side, r)} stroke="${INK}" stroke-width="15"/>${leg(x, y, side, r)} stroke="${C}" stroke-width="7.500"/>`).join('')
+  const claw = (x, y, side, r, s) => `<g transform="translate(${x} ${y}) scale(${side * s} ${s}) rotate(${r})" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M-14 52Q-26 30-10 14L10 18Q16 40 8 58Z" fill="${CD}"/><path d="M-20 16Q-40-14-16-42Q-20-20-4-14Q6-26 2-50Q34-34 28-4Q22 24-2 26Q-14 26-20 16Z" fill="${C}"/></g>`
+  const eye = (x, dx) => `<circle cx="${x}" cy="104" r="12" fill="${PAPER}" stroke="${INK}" stroke-width="4"/><circle cx="${x + dx}" cy="105" r="5.200" fill="${INK}"/>`
+  const hairs = Array.from({ length: 9 }, (_, i) => { const a = (200 + i * 17.5) * Math.PI / 180; return `M${f(160 + 40 * Math.cos(a))} ${f(78 + 40 * Math.sin(a))}L${f(160 + 62 * Math.cos(a))} ${f(78 + 62 * Math.sin(a))}` }).join('')
+  const holes = [3, 2, 1].flatMap((n, row) => Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * 12, row * 9])).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.600"/>`).join('')
+  mkdirSync(`${out}/auralis`, { recursive: true })
+  save('auralis', 'A crab in a gladiator’s helmet lifts its claws on a beach, with a ring of standing stones behind it', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<circle cx="160" cy="74" r="78" fill="${SUN}"/>
+${slab(22, 134, 56, -4)}${slab(54, 130, 44, 3)}${slab(268, 130, 46, -3)}${slab(300, 134, 58, 5, true)}
+<g data-hero>${slab(-26, 132, 50, 2)}${slab(-78, 134, 60, -5)}${slab(-128, 131, 42, 4)}</g>
+<path d="M-900 136Q-500 122-160 130T120 128T340 132V190H-900Z" fill="${SAND}"/><path d="M-900 136Q-500 122-160 130T120 128T340 132" fill="none" stroke="${INK}" stroke-width="4"/>
+<path d="M-900 168Q-500 160-200 166T340 162V190H-900Z" fill="${SD}"/>
+<ellipse cx="160" cy="161" rx="88" ry="9" fill="${SD}"/>
+<g transform="translate(160 158) scale(.84) translate(-160 -162)">${legs}
+${claw(66, 84, 1, -16, 1)}${claw(256, 78, -1, -12, 1.18)}
+<path d="M98 126Q96 92 160 90T222 126Q218 158 160 160T98 126Z" fill="${C}" stroke="${INK}" stroke-width="4"/><path d="M116 142Q160 158 204 142Q190 154 160 155T116 142Z" fill="${CD}"/>
+<path d="M101 64Q96 8 160 10T219 64L198 74Q196 36 160 36T122 74Z" fill="${T}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="${hairs}" stroke="${TD}" stroke-width="4" stroke-linecap="round"/>
+<path d="M116 96Q112 34 160 34T204 96Q182 84 160 84T116 96Z" fill="${H}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M128 74Q130 46 152 42" fill="none" stroke="${PAPER}" stroke-width="6" stroke-linecap="round" opacity=".75"/>
+<path d="M152 34Q156 60 153 84H167Q164 60 168 34Z" fill="${HD}" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"/>
+${eye(141, 3)}${eye(179, -3)}
+<path d="M92 100Q112 74 160 76T228 100Q196 88 160 88T92 100Z" fill="${H}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+<path d="M134 116H186Q188 142 160 152Q132 142 134 116Z" fill="${H}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><g transform="translate(160 124)" fill="${INK}">${holes}</g></g>`, 470)
+}
+
 // Wing It: a pigeon on a wire, with somebody else's chip, right above a very good hat.
 {
   const G = '#8fc4d6', GREY = '#d5d9e8', MID = '#a5acc6', DARK = '#67708f', GREEN = '#2f8f6f', VIOLET = '#7b5fb0', FAR = '#77b1c6'

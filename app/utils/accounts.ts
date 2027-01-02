@@ -6,6 +6,10 @@ export const LONGEST_PASSWORD = 200
 
 /** Why an account didn't open. The form says it in words. */
 export type Refusal = 'name' | 'taken' | 'password' | 'common' | 'wrong' | 'often' | 'busy' | 'closed' | 'out'
+/** A recovery code: 16 signs in groups of four, without the ones people mix up. */
+export const SIGNS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+/** What somebody typed from a note, however they wrote it down */
+export const readCode = (code: unknown) => typeof code === 'string' && code.length < 100 ? code.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1') : ''
 export interface Me { name: string; /** Everything they earned; the level follows from it */ sticks: number }
 
 const COMMON = ['password', 'password1', 'passw0rd', '12345678', '123456789', '1234567890', '11111111', '00000000', 'qwertyui', 'qwertyuiop', 'azertyui', 'azertyuiop', 'iloveyou', 'wachtwoord', 'sunshine', 'princess', 'football', 'baseball', 'superman', 'vibegames', 'abcd1234', 'abc12345', 'qwerty123', '87654321', 'letmein1', 'welcome1']

@@ -1,5 +1,7 @@
 import { renameSync } from 'node:fs'
 import { join } from 'node:path'
+import { seasoned, settle } from '../auralis/hero'
+import { CHARTS } from '../../app/games/auralis/content/places'
 import { Dig } from '../../app/games/digin/engine'
 import { VERSION } from '../../app/games/digin/rules'
 import { think as shot } from '../../app/games/bumpercrop/bot'
@@ -167,6 +169,25 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
     }
   },
   overthetop: battle({ bots: 1, count: 14, seconds: 45, first: 20, mine: true }),
+  auralis: async (desk) => {
+    // These heroes have been around already: they go straight into the database of the site, so DATABASE_URL has to be that one.
+    const password = 'only for these pictures', table = new Table(desk)
+    for (const [name, who, look, zone, level, beast] of [['Brenna', 'mage', 'f', 'beach', 10, 'hermit'], ['Corvin', 'gladiator', 'm', 'jungle', 19, 'serpent'], ['Isolde', 'tidecaller', 'f', 'desert', 29, 'sandworm'], ['Wren', 'warden', 'f', 'tundra', 34, 'hoarfrost']] as const) {
+      const hero = seasoned(who, look, name, zone, level), lair = CHARTS[zone]!.places.find(spot => spot.who === beast)!
+      hero.at = lair.at
+      await settle([{ hero, password }])
+      const page = await table.screen('', { path: '/' })
+      await page.run(`fetch('/api/account/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ name, password }))} }).then(r => r.text())`)
+      await page.go(`${desk.site}/games/auralis?play=1`)
+      await bare(page)
+      await page.press(name)
+      await wait(3)
+      await table.shot(page)
+      await page.run(`window.line.send(JSON.stringify({ do: 'hunt', beast: '${beast}' }))`)
+      await wait(3)
+      await table.series(page, 5, 2)
+    }
+  },
   treadlightly: battle({ bots: 1, count: 10, seconds: 6, set: p => p.press('Play the computer') }),
   heavystarch: lab('duel', 'kip', 'raid'),
   deepfurrow: lab('rain', 'under', 'trench'),

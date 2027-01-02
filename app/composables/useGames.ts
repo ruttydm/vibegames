@@ -258,6 +258,33 @@ const games: Game[] = [
     company: 'Solo or online'
   },
   {
+    slug: 'auralis',
+    title: 'Auralis',
+    label: 'Auralis',
+    tagline: 'One painted world, always open',
+    description: 'Nine painted lands that used to be one, full of creatures. Pick a fire mage, a gladiator, a tidecaller or a beastwarden, walk the maps, tame what you beat, forge your own gear and find out who broke the world. Alone or together, and your hero keeps hunting while you are away.',
+    thumbnail: '/games/auralis/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'multiplayer',
+    controls: [
+      { key: 'Tap / click', action: 'Walk there, or pick a place, a beast or a person' },
+      { key: 'Drag', action: 'Look around the map' },
+      { key: '1 to 6', action: 'Use a skill right now' },
+      { key: 'Q / E', action: 'Drink a health or a mana potion' },
+      { key: 'Tab', action: 'Go for the other one' },
+      { key: 'H B F K J L', action: 'Hero, beasts, forge, book, quests and lands' },
+      { key: 'Escape', action: 'Back to the map, while the world goes on' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 40,
+    ground: '#7a2e1d',
+    on: 'paper',
+    plays: ['keyboard', 'touch', 'mouse'],
+    company: 'Alone, or in one world with everybody',
+    world: true,
+    endless: true
+  },
+  {
     slug: 'wingit',
     title: 'Wing It',
     label: 'Wing It',
@@ -671,8 +698,8 @@ export const gamePath = (game: Game) => game.slug === 'party' ? '/party' : `/gam
 /** What it looks like while it is being played. `scripts/pictures.ts` makes them. */
 export const gamePictures = ({ slug }: Pick<Game, 'slug'>) => [1, 2, 3].map(n => `/games/${slug}/play-${n}.webp`)
 
-export const playerRange = ({ minPlayers = 1, maxPlayers = 1 }: Game) =>
-  maxPlayers === 1 ? '1 player' : minPlayers === maxPlayers ? `${maxPlayers} players` : `${minPlayers}–${maxPlayers} players`
+export const playerRange = ({ minPlayers = 1, maxPlayers = 1, world }: Game) =>
+  world ? 'Everybody at once' : maxPlayers === 1 ? '1 player' : minPlayers === maxPlayers ? `${maxPlayers} players` : `${minPlayers}–${maxPlayers} players`
 
 /** Can this many people play it? 5 stands for "five or more". */
 export const seats = ({ minPlayers = 1, maxPlayers = 1 }: Game, people: number) =>
@@ -689,7 +716,7 @@ export function useGames() {
   const getMultiplayerGames = () =>
     games.filter(g => g.mode === 'multiplayer' || g.mode === 'coop')
 
-  const getNightGames = () => getMultiplayerGames()
+  const getNightGames = () => getMultiplayerGames().filter(game => !game.world)
 
   const getAllCategories = () => categories
 

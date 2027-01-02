@@ -1,6 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { Peer } from 'crossws'
-import { NAME, checkPassword, type Me, type Refusal } from '../../app/utils/accounts'
+import { NAME, SIGNS, checkPassword, readCode, type Me, type Refusal } from '../../app/utils/accounts'
 import { levelOf, type Worn } from '../../app/utils/levels'
 import { database, type Database } from './database'
 import { publicName } from './names'
@@ -17,6 +17,11 @@ const OURS = ['player', 'computer', 'admin', 'administrator', 'moderator', 'vibe
 /** Logged-in browsers we remember, so a room knows who comes in without asking the database. */
 const SEATS = 4000
 const key = (token: string) => createHash('sha256').update(token).digest()
+
+/** A recovery code is long and random, so a plain hash keeps it safe: nobody can try them all. */
+const newCode = () => [...randomBytes(16)].map((byte, i) => (i && i % 4 === 0 ? '-' : '') + SIGNS[byte & 31]).join('')
+const newToken = () => randomBytes(32).toString('base64url')
+export interface Entry { token: string; account: Account; /** To write down: it opens the account when the password is lost. We can't show it again. */ code?: string }
 
 /** A name everybody may see, with nothing in it to trip over. */
 export const goodName = (name: unknown): name is string => typeof name === 'string' && NAME.test(name) && publicName(name) === name && !OURS.includes(name.toLowerCase())
@@ -38,7 +43,7 @@ export class Accounts {
     return this.database.open
   }
 
-  async create(name: unknown, password: unknown): Promise<{ token: string; account: Account } | Refusal> {
+  async create(name: unknown, password: unknown): Promise<Entry | Refusal> {
     if (!goodName(name)) return 'name'
     const wrong = checkPassword(name, password)
     if (wrong) return wrong
@@ -48,11 +53,44 @@ export class Accounts {
     if (taken.length) return 'taken'
     const locked = await lock(password as string)
     if (!locked) return 'busy'
-    const rows = await this.database.ask(sql => sql`insert into accounts (name, password) values (${name}, ${locked}) on conflict do nothing returning id, name, sticks, stamp`)
+    const code = newCode()
+    const rows = await this.database.ask(sql => sql`insert into accounts (name, password, spare) values (${name}, ${locked}, ${key(readCode(code))}) on conflict do nothing returning id, name, sticks, stamp`)
     if (!rows) return 'closed'
-    return rows[0] ? this.enter(rows[0] as unknown as Account) : 'taken'
+    return rows[0] ? this.enter(rows[0] as unknown as Account, code) : 'taken'
   }
-  async login(name: unknown, password: unknown): Promise<{ token: string; account: Account } | Refusal> {
+  /** Back in without the password. The code works once: whoever comes in with it gets a new one, and everywhere else is logged out. */
+  async recover(name: unknown, code: unknown, password: unknown): Promise<Entry | Refusal> {
+    const typed = readCode(code)
+    if (typeof name !== 'string' || typed.length !== 16) return 'wrong'
+    const rows = await this.database.ask(sql => sql`select id, name, sticks, stamp, spare from accounts where lower(name) = ${name.trim().slice(0, 40).toLowerCase()}`)
+    if (!rows) return 'closed'
+    const row = rows[0], spare = key(typed)
+    if (!row?.spare || !timingSafeEqual(row.spare, spare)) return 'wrong'
+    const wrong = checkPassword(row.name, password)
+    if (wrong) return wrong
+    const locked = await lock(password as string)
+    if (!locked) return 'busy'
+    const fresh = newCode(), token = newToken()
+    // All of it or nothing: the code only stops working when they really are in.
+    const done = await this.database.whole(async (sql) => {
+      const [own] = await sql`update accounts set password = ${locked}, spare = ${key(readCode(fresh))} where id = ${row.id} and spare = ${spare} returning id`
+      if (!own) return 'no'
+      await sql`delete from sessions where account = ${row.id}`
+      await sql`insert into sessions (token, account) values (${key(token)}, ${row.id})`
+      return 'yes'
+    })
+    if (!done) return 'closed'
+    if (done === 'no') return 'wrong'
+    const known = this.people.get(row.id)
+    if (known) this.leave(known)
+    return { token, account: this.remember(token, { id: row.id, name: row.name, sticks: row.sticks, stamp: row.stamp }), code: fresh }
+  }
+  /** A new recovery code. The one before it stops working. */
+  async spare(account: Account): Promise<string | undefined> {
+    const code = newCode()
+    return await this.database.ask(sql => sql`update accounts set spare = ${key(readCode(code))} where id = ${account.id}`) ? code : undefined
+  }
+  async login(name: unknown, password: unknown): Promise<Entry | Refusal> {
     if (typeof name !== 'string' || typeof password !== 'string' || password.length > 1000) return 'wrong'
     const rows = await this.database.ask(sql => sql`select id, name, password, sticks, stamp from accounts where lower(name) = ${name.trim().slice(0, 40).toLowerCase()}`)
     if (!rows) return 'closed'
@@ -81,19 +119,21 @@ export class Accounts {
     this.seats.delete(key(token).toString('hex'))
     return !!await this.database.ask(sql => sql`delete from sessions where token = ${key(token)}`)
   }
-  /** A new password. Every other browser has to log in again. */
-  async change(token: string, account: Account, password: unknown): Promise<Refusal | undefined> {
+  /** A new password. Every other browser has to log in again, and the recovery code they may have made stops working: here is a new one. */
+  async change(token: string, account: Account, password: unknown): Promise<{ code: string } | Refusal> {
     const wrong = checkPassword(account.name, password)
     if (wrong) return wrong
     const locked = await lock(password as string)
     if (!locked) return 'busy'
-    const done = await this.database.ask(sql => sql.begin(async (sql) => {
-      await sql`update accounts set password = ${locked} where id = ${account.id}`
+    const code = newCode()
+    const done = await this.database.whole(async (sql) => {
+      await sql`update accounts set password = ${locked}, spare = ${key(readCode(code))} where id = ${account.id}`
       await sql`delete from sessions where account = ${account.id} and token <> ${key(token)}`
       return true
-    }))
+    })
     if (!done) return 'closed'
     this.leave(account, key(token).toString('hex'))
+    return { code }
   }
   /** Everything about somebody goes, at once. */
   async remove(account: Account, password: unknown): Promise<Refusal | undefined> {
@@ -118,10 +158,10 @@ export class Accounts {
   /** Who sits at the other end of a socket, or nobody for a guest */
   at = (peer: Peer) => this.peek(tokenIn(peer.request?.headers.get('cookie')))
 
-  private async enter(row: Account) {
-    const token = randomBytes(32).toString('base64url')
+  private async enter(row: Account, code?: string) {
+    const token = newToken()
     if (!await this.database.ask(sql => sql`insert into sessions (token, account) values (${key(token)}, ${row.id})`)) return 'closed' as const
-    return { token, account: this.remember(token, row) }
+    return { token, account: this.remember(token, row), ...code && { code } }
   }
   private remember(token: string, row: Account) {
     const account = Object.assign(this.people.get(row.id) ?? {}, row), seat = key(token).toString('hex')

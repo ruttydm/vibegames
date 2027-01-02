@@ -12,6 +12,8 @@ version in a free one:
 
 - **New visitors** go to the current copy. That is the one that also has the Nomad service name `vibegames-production`.
 - **Whoever plays** stays in the copy where they play, also after a reload or a lost connection. Old copies just keep running.
+- **Auralis is different**: it is one world, so it moves. The old copy sees the new one within 15 seconds, writes every hero down and sends
+  its people there. They see a few seconds of "the world moves" and go on where they were.
 - **The next game** is in the newest version: a page asks `/api/copy` before it starts a new game, and goes there when there is one.
   People in a game night together stay where they are for the evening, so a TV doesn't leave full screen.
 - **A room code says where its room lives.** The last character, as a number in base 36, modulo 3: 0 is `a`, 1 is `b`, 2 is `c`

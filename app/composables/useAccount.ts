@@ -12,7 +12,7 @@ const WORDS: Record<Refusal | 'lost', string> = {
   out: 'You are not logged in here any more.',
   lost: 'That didn’t get through. Check your connection and try again.'
 }
-export type Door = 'name' | 'new' | 'login'
+export type Door = 'name' | 'new' | 'login' | 'lost' | 'code'
 
 /** An account of a name and a password. Nobody needs one; while the server can't keep them, nothing offers one. */
 export function useAccount() {
@@ -21,6 +21,9 @@ export function useAccount() {
   const { pocket, emptyPocket } = usePlays()
   /** Which form is on the screen */
   const door = useState<Door | undefined>('account-door', () => undefined)
+
+  /** A recovery code that was just made: we show it once, and the server can't show it again. */
+  const code = useState<string | undefined>('account-code', () => undefined)
 
   /** Ask who we are, once for every visit. */
   async function look() {
@@ -35,9 +38,10 @@ export function useAccount() {
     }
   }
   /** Why it didn't work, in words, or nothing when it did. */
-  async function post(deed: 'new' | 'login' | 'logout' | 'password' | 'delete', body: object = {}) {
+  async function post(deed: 'new' | 'login' | 'recover' | 'logout' | 'password' | 'code' | 'delete', body: object = {}) {
     try {
-      const { me } = await $fetch<{ me?: Me }>(`/api/account/${deed}`, { method: 'POST', retry: 0, body })
+      const { me, code: fresh } = await $fetch<{ me?: Me; code?: string }>(`/api/account/${deed}`, { method: 'POST', retry: 0, body })
+      if (fresh) code.value = fresh
       if (me) setAccount(me)
       else if (deed !== 'password') setAccount()
     } catch (error) {
@@ -47,7 +51,7 @@ export function useAccount() {
     }
   }
   return {
-    open, door, account, known, look,
+    open, door, account, known, code, look,
     /** What is wrong with these, before the server sees them */
     check: (name: string, password: string) => {
       const wrong = NAME.test(name) ? checkPassword(name, password) : 'name'
@@ -59,7 +63,14 @@ export function useAccount() {
       return problem
     },
     logIn: (name: string, password: string) => post('login', { name, password }),
+    /** Back in with the recovery code, and a new password */
+    recover: async (name: string, code: string, password: string) => {
+      const problem = await post('recover', { name, code, password })
+      return problem === WORDS.wrong ? 'That name and that code don’t go together.' : problem
+    },
+    makeCode: () => post('code'),
     logOut: () => post('logout'),
+    /** A new password also brings a new recovery code, because somebody may have made one with the old password. */
     setPassword: (password: string) => post('password', { password }),
     remove: async (password: string) => {
       const problem = await post('delete', { password })

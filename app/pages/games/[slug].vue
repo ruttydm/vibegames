@@ -140,6 +140,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <LazyLiquidWarGame v-else-if="slug === 'liquidwar'" :key="round" @exit="leave" />
     <LazyHeavyStarchGame v-else-if="slug === 'heavystarch'" @exit="leave" />
     <LazyLunarGame v-else-if="slug === 'lunar'" @score="score = $event" @exit="leave" />
+    <LazyAuralisGame v-else-if="slug === 'auralis'" :key="round" @score="score = $event" @exit="leave" />
     <LazyAuldLangSeaGame v-else-if="slug === 'auldlangsea'" :key="round" @exit="leave" />
     <LazyPokerGame v-else-if="slug === 'poker'" :key="round" @score="score = $event" @exit="leave" />
     <LazyBrightSparkGame v-else-if="slug === 'brightspark'" @score="score = $event" @exit="leave" />

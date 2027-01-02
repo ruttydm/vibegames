@@ -4,24 +4,24 @@ import { SHORTEST } from '~/utils/accounts'
 /** What we call you: a name for tonight, or an account of a name and a password. */
 const { playerName, setPlayerName, randomizeName } = usePlayer()
 const { waiting } = usePlays()
-const { open: ready, door, check, signUp, logIn } = useAccount()
-const draft = ref(''), name = ref(''), password = ref('')
-const problem = ref(''), where = ref<'name' | 'password'>('name'), busy = ref(false)
+const { open: ready, door, code, check, signUp, logIn, recover } = useAccount()
+const draft = ref(''), name = ref(''), password = ref(''), spare = ref('')
+const problem = ref(''), where = ref<'name' | 'password' | 'code'>('name'), busy = ref(false)
 const open = computed({
   get: () => !!door.value,
   set: (on) => {
-    if (!on) door.value = undefined
+    if (!on) door.value = code.value = undefined
   }
 })
 watch(door, (now, before) => {
   if (!before) draft.value = playerName.value
-  problem.value = password.value = ''
+  problem.value = password.value = spare.value = ''
   if (!now) name.value = ''
 })
-watch([name, password], () => {
+watch([name, password, spare], () => {
   problem.value = ''
 })
-const title = computed(() => door.value === 'new' ? 'Keep what you earn' : door.value === 'login' ? 'Welcome back' : 'What should we call you?')
+const title = computed(() => door.value === 'new' ? 'Keep what you earn' : door.value === 'login' ? 'Welcome back' : door.value === 'lost' ? 'Back in with your code' : door.value === 'code' ? 'Write this down' : 'What should we call you?')
 
 function save() {
   setPlayerName(draft.value)
@@ -33,16 +33,17 @@ function shuffle() {
 }
 async function enter() {
   name.value = name.value.trim()
-  const wrong = door.value === 'new' ? check(name.value, password.value) : undefined
+  const fresh = door.value !== 'login', wrong = fresh ? check(name.value, password.value) : undefined
   if (wrong) {
     where.value = wrong.wrong === 'name' ? 'name' : 'password'
     return void (problem.value = wrong.text)
   }
   busy.value = true
-  const text = await (door.value === 'new' ? signUp : logIn)(name.value, password.value)
+  const text = await (door.value === 'lost' ? recover(name.value, spare.value, password.value) : (door.value === 'new' ? signUp : logIn)(name.value, password.value))
   busy.value = false
-  if (!text) return void (open.value = false)
-  where.value = door.value === 'new' && /name/.test(text) ? 'name' : 'password'
+  // A new code is shown once, right away.
+  if (!text) return void (door.value = code.value ? 'code' : undefined)
+  where.value = door.value === 'lost' && /code/.test(text) ? 'code' : door.value === 'new' && /name/.test(text) ? 'name' : 'password'
   problem.value = text
 }
 </script>
@@ -70,7 +71,9 @@ async function enter() {
       </section>
     </template>
 
-    <form v-else-if="door" :key="door" novalidate @submit.prevent="enter">
+    <RecoveryCode v-else-if="door === 'code' && code" :code="code" @kept="open = false" />
+
+    <form v-else-if="door && door !== 'code'" :key="door" novalidate @submit.prevent="enter">
       <p v-if="door === 'new'" class="lead">A username and a password. That’s all we ask.<template v-if="waiting"> The {{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }} you already have come along, and so does your first box.</template></p>
       <label for="account-name">Username</label>
       <input
@@ -80,15 +83,21 @@ async function enter() {
       <p v-if="problem && where === 'name'" id="account-hint" class="problem" role="alert">{{ problem }}</p>
       <p v-else-if="door === 'new'" id="account-hint">Everybody you play with sees this name. Not your real one, please.</p>
       <p v-else class="gap" />
+      <template v-if="door === 'lost'">
+        <label for="account-code">Recovery code</label>
+        <input id="account-code" v-model="spare" class="text-field code" maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" required :aria-invalid="!!problem && where === 'code'" aria-describedby="code-hint">
+        <p v-if="problem && where === 'code'" id="code-hint" class="problem" role="alert">{{ problem }}</p>
+        <p v-else id="code-hint">You got it when you made your account, or later on your own page.</p>
+      </template>
       <PasswordField
-        v-model="password" label="Password" :fresh="door === 'new'" :problem="where === 'password' ? problem : ''"
-        :hint="door === 'new' ? `At least ${SHORTEST} characters. Let your browser save it: we have no email from you, so nobody can send you a new one.` : ''"
+        v-model="password" :label="door === 'lost' ? 'New password' : 'Password'" :fresh="door !== 'login'" :problem="where === 'password' ? problem : ''"
+        :hint="door === 'login' ? '' : `At least ${SHORTEST} characters. Let your browser save it: we have no email from you, so nobody can send you a new one.`"
       />
       <div class="actions below">
-        <Button type="submit" icon="mdi:fire" :disabled="busy">{{ busy ? 'One moment…' : door === 'new' ? 'Make my account' : 'Log in' }}</Button>
-        <Button variant="line" :disabled="busy" @click="door = door === 'new' ? 'login' : 'new'">{{ door === 'new' ? 'I have one' : 'Make an account' }}</Button>
+        <Button type="submit" icon="mdi:fire" :disabled="busy">{{ busy ? 'One moment…' : door === 'new' ? 'Make my account' : door === 'lost' ? 'Let me in' : 'Log in' }}</Button>
+        <Button variant="line" :disabled="busy" @click="door = door === 'login' ? 'new' : 'login'">{{ door === 'new' ? 'I have one' : door === 'lost' ? 'I know my password' : 'Make an account' }}</Button>
       </div>
-      <p v-if="door === 'login'" class="offer"><b>Lost your password?</b> On a phone or computer where you are still logged in, you can set a new one on your own page. There is no other way back.</p>
+      <p v-if="door === 'login'" class="offer"><b>Lost your password?</b> <button type="button" class="link" @click="door = 'lost'">Use your recovery code</button>. On a phone or computer where you are still logged in, you can also set a new one on your own page. There is no other way back.</p>
     </form>
   </Dialog>
 </template>
@@ -107,6 +116,15 @@ p {
 .lead {
   margin-top: 0;
   font-size: 18px;
+}
+.code {
+  font-family: ui-monospace, monospace;
+  text-transform: uppercase;
+}
+.link {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .gap {
   margin: 0 0 16px;

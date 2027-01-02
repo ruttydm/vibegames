@@ -18,7 +18,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -1122,6 +1122,37 @@ rooms.push((async () => {
   } finally {
     general2.close()
     snoop.close()
+  }
+})())
+
+rooms.push((async () => {
+  const guest = await simulationPeer('/auralis'), again = await simulationPeer('/auralis')
+  const until = async (peer, t) => {
+    for (;;) {
+      const news = await peer.read()
+      if (news.t === t) return news
+    }
+  }
+  try {
+    guest.send({ do: 'hello' })
+    assert.deepEqual((await until(guest, 'heroes')).list, [])
+    guest.send({ do: 'enter', who: 'mage', look: 'f', name: 'Ann' })
+    const { hero } = await until(guest, 'in')
+    assert.deepEqual([hero.zone, hero.level, hero.name], ['town', 1, 'Ann'])
+    // A guest's hero is in the browser, sealed, and comes back from there. It gets the first one right away.
+    const { data: sealed } = await until(guest, 'sealed')
+    guest.send({ do: 'travel', to: 'arena' })
+    assert.equal((await until(guest, 'note')).bad, 1)
+    guest.close()
+    again.send({ do: 'hello', sealed })
+    assert.equal((await until(again, 'heroes')).list[0].name, 'Ann')
+    again.send({ do: 'enter', who: 'mage', sealed: sealed.slice(0, -3) + 'abc' })
+    again.send({ do: 'enter', who: 'mage', sealed })
+    assert.equal((await until(again, 'in')).hero.name, 'Ann')
+    console.log('A guest walks into Auralis and comes back as the same hero.')
+  } finally {
+    guest.close()
+    again.close()
   }
 })())
 

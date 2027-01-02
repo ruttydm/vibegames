@@ -11,6 +11,7 @@ const how: Record<string, [string, string, string]> = {
   liquidwar: ['Open a room', '/games/liquidwar?create=1', 'Up to 32 armies on one map. Computer generals fill the empty places.'],
   waterloo: ['Open a room', '/games/waterloo?create=1', 'Up to eight generals share two armies. Fight each other, or together against the computer.'],
   digin: ['Open a room', '/games/digin?create=1', 'Up to four of you, one lamp, and everybody who used to live here. Dig in together until the last grave is closed.'],
+  auralis: ['Walk in', '/games/auralis?play=1', 'One painted world with everybody in it. No room and no code: meet at the well, ask each other along and fight side by side.'],
   overthetop: ['Open a room', '/games/overthetop?create=1', 'Two armies, up to six generals. Share a trench with your friends, or sit in the one across.'],
   promptwars: ['Open a war', '/games/promptwars?create=1', 'Bring your own AI agent and let it command your army against somebody else’s. Duel, two against two, or together against the computer.'],
   mudcrowns: ['Open a room', '/games/mudcrowns?create=1', 'Up to eight towns on one map, each on its own phone. Alone, in two sides, or together against the computer.'],
@@ -67,8 +68,8 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
               <h3>{{ game.title }}</h3>
               <p class="range">{{ playerRange(game) }}</p>
               <p>{{ how[game.slug]?.[2] }}</p>
-              <Button v-if="game.slug !== 'party'" :to="`/games/${game.slug}?create=1&tv=1`" icon="mdi:television">Play on TV</Button>
-              <Button :to="how[game.slug]?.[1]" :icon="game.slug === 'party' ? 'mdi:television' : 'mdi:account-multiple-plus'">{{ how[game.slug]?.[0] }}</Button>
+              <Button v-if="game.slug !== 'party' && !game.world" :to="`/games/${game.slug}?create=1&tv=1`" icon="mdi:television">Play on TV</Button>
+              <Button :to="how[game.slug]?.[1]" :icon="game.slug === 'party' ? 'mdi:television' : game.world ? 'mdi:play' : 'mdi:account-multiple-plus'">{{ how[game.slug]?.[0] }}</Button>
             </div>
           </li>
         </ul>

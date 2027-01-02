@@ -18,6 +18,7 @@ To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay
 | Mud & Crowns | Grow a medieval town and take the other halls, alone or with up to eight on their own phones. Tap to give orders, hold and drag to pick a group, pinch to zoom. |
 | Over the Top | A trench war from 1914 on in pixels, alone or with up to six on two sides. Build up a town behind the front; the front itself hardly moves for years, until tanks break it. Only all of the ground wins. |
 | Dig In | You start in an empty field with a handgun, a spade and one lamp. At night they come up, and your guns fire by themselves; by day you dig, build and mend for as long as you like. Alone with a dog, or with up to four on laptops and phones and the whole field on a TV. It ends when every grave is closed. |
+| Auralis | A painted fantasy world that is always on, with everybody in it. Walk nine lands, tame 56 creatures, forge your gear, follow the story to its end and fight alone or side by side. Your hero goes on hunting while you are away. With an account it is kept for good; a guest's hero stays in the browser and moves along with them when they make one. |
 | Wing It | You are a bird in a town that would rather you weren't. Flap, glide, dive and ride warm air, sit on any wire, drop things on people, steal chips, build a nest and raise a chick. Eight birds and a long list of silly things; no clock and no game over. Alone with the locals, or up to twelve in one town, on laptops and phones with the town on a TV. Keys and mouse, or a thumb on the left and buttons on the right. |
 | What Goes Around | A space war for one to six, each with a planet round the same sun, on real orbits: launch windows, fuel, slingshots, air brakes and asteroids that come back. Alone, in a room or on a shared display with phones. Hold every world to win. |
 | Deep Furrow | Two potato clans under one hill, for two laptops and a TV. Hold the mouse to dig in secret, grow troops, bluff with fake leaves, then sink the harvester together. Solo against the computer works too. |
@@ -36,6 +37,8 @@ To play on a laptop and watch on a TV, use the TV as a separate display (AirPlay
 | Not My Mess | The TV is a street and every phone is a room under it. Flick junk out through the top of your phone into somebody else's, for up to eight. Open it on a shared display and join with phones, or play alone with the street on the same screen. |
 | Tread Lightly | Two tinkers carry copper pots home over the sand while something underneath goes for the loudest one. Two on one keyboard, online or on a shared display with phones, or alone against the computer. |
 | Midnight Fever | Open /party on a shared display. Two to ten phones join with a QR code or room code. |
+
+Auralis is the one game without rooms or codes: its world lives in the newest copy of the site, and the heroes of everybody with an account are in PostgreSQL. Without a database it runs for guests.
 
 ## Development
 

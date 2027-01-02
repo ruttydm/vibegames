@@ -70,8 +70,64 @@ const MIGRATIONS: [string, string][] = [
     find text not null,
     found_at timestamptz not null default now(),
     primary key (account, find)
-  )`]
+  )`],
+  ['006_auralis', `create table auralis_heroes (
+    account integer not null references accounts on delete cascade,
+    class text not null check (length(class) between 1 and 20),
+    level smallint not null,
+    power integer not null,
+    favour smallint,
+    data jsonb not null,
+    lease uuid not null,
+    saved_at timestamptz not null default now(),
+    primary key (account, class)
+  );
+  create index auralis_heroes_level on auralis_heroes (level, saved_at desc);
+  create index auralis_heroes_favour on auralis_heroes (favour desc) where favour is not null;
+  create table auralis_letters (
+    id bigint generated always as identity primary key,
+    account integer not null references accounts on delete cascade,
+    data jsonb not null,
+    sent_at timestamptz not null default now()
+  );
+  create index auralis_letters_account on auralis_letters (account);
+  create table auralis_market (
+    id bigint generated always as identity primary key,
+    seller integer not null references accounts on delete cascade,
+    zone text not null,
+    slot text not null,
+    data jsonb not null,
+    price integer not null check (price > 0),
+    offered_at timestamptz not null default now()
+  );
+  create index auralis_market_shelf on auralis_market (slot, zone, price);
+  create index auralis_market_seller on auralis_market (seller);
+  create table auralis_clans (
+    id integer generated always as identity primary key,
+    name text not null check (length(name) between 3 and 20),
+    crest smallint not null,
+    open boolean not null default true,
+    points integer not null default 0,
+    week text not null default '',
+    done integer not null default 0
+  );
+  create unique index auralis_clans_name on auralis_clans (lower(name));
+  create table auralis_members (
+    account integer primary key references accounts on delete cascade,
+    clan integer not null references auralis_clans on delete cascade,
+    role text not null check (role in ('head', 'member')),
+    points integer not null default 0,
+    joined date not null default current_date
+  );
+  create index auralis_members_clan on auralis_members (clan)`],
+  ['007_recovery', 'alter table accounts add column spare bytea'],
+  // Guests' heroes that moved into an account: a random number for each, so none of them moves in twice. It points at nobody.
+  ['008_moved', 'create table auralis_moved (tag uuid primary key)']
 ]
+/** What goes wrong in one question and says nothing about the database: bad data, a broken rule, two that waited for each other */
+const ITS_OWN = /^(2[23]|40)|^(UNDEFINED_VALUE|NOT_TAGGED_CALL|MAX_PARAMETERS_EXCEEDED)$/
+
+const LATE = new Error('no answer in time')
 
 interface Options { /** Milliseconds before a question to the database is given up */ patience?: number; /** Between two tries to reach it */ pause?: number; schema?: string }
 
@@ -124,12 +180,27 @@ export class Database {
     try {
       return await this.inTime(this.patient(() => work(sql)))
     } catch (error) {
-      // Something about this one question (bad data, a broken rule) says nothing about the database: nobody else may notice.
-      if (/^2[23]/.test(String((error as { code?: unknown }).code))) this.say('dropped one: ' + (error as { code: string }).code)
+      // When the fault is in the question itself, nobody else may notice. Without a code it went wrong before it got to the database.
+      const { code } = error as { code?: unknown }
+      if (code === undefined && error !== LATE || ITS_OWN.test(String(code))) this.say('dropped one: ' + (code ?? (error instanceof Error ? error.name : 'error')))
       else this.fail(error)
     } finally {
       this.busy--
     }
+  }
+  /**
+   * Several things, all of them or none. When it takes too long we stop waiting, but the database goes on: this way it doesn't
+   * finish something that we already said didn't happen.
+   */
+  async whole<T>(work: (sql: postgres.TransactionSql) => Promise<T>): Promise<T | undefined> {
+    let late = false
+    const done = await this.ask(sql => sql.begin(async (sql) => {
+      const result = await work(sql)
+      if (late) throw Object.assign(new Error('too late'), { code: '22000' })
+      return result
+    }) as Promise<T>)
+    late = true
+    return done
   }
   async stop() {
     this.ended = true
@@ -169,7 +240,7 @@ export class Database {
     work.catch(() => {})
     try {
       return await Promise.race([work, new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('no answer in time')), this.patience)
+        timer = setTimeout(() => reject(LATE), this.patience)
       })])
     } finally {
       clearTimeout(timer)
@@ -178,8 +249,7 @@ export class Database {
   private fail(error: unknown) {
     if (this.ended) return
     // Never the error itself: it can hold what somebody typed.
-    const { code, message } = error as { code?: string; message?: string }
-    this.say('closed for now: ' + (code ?? (message === 'no answer in time' ? message : 'error')))
+    this.say('closed for now: ' + (error === LATE ? LATE.message : (error as { code?: string }).code ?? 'error'))
     this.open = false
     clearTimeout(this.timer)
     this.timer = setTimeout(() => void this.start(), this.pause)
