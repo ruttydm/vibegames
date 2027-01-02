@@ -3,7 +3,7 @@ import { KINDS, SIZES, TEAMS, type Size } from './rules'
 import { CELL, Land, OPEN, WOOD } from './land'
 import { sizeOf } from './formations'
 import { CAMP, MELEE, MOVES, RUNS, SQUARE_FLAG, type Frame, type Row, type TownRow, type WorkRow } from './room'
-import { box, campfire, cannon, canvasTent, colours, dead, deadHorse, dressOf, merge, rider, soldier, UP, type Part } from './figures'
+import { box, campfire, cannon, canvasTent, colours, dead, deadHorse, dressOf, drummer, merge, officer, rider, soldier, UP, type Part } from './figures'
 import { bridge, maskOf, random, town as townOf, tree, work as workOf } from './scenery'
 import { FIGHTS, FLEES, MOVING, ON_LIMBER, patch, READY, type Shared } from './paint'
 
@@ -54,34 +54,82 @@ class Pool {
     this.spare = Array.from({ length: close }, (_, i) => close - 1 - i)
   }
   take() {
-    const block = this.free.pop() ?? -1
+    // The lowest one that is free, so the card never draws a long list of nobody.
+    const block = this.free.length ? this.free.splice(this.free.indexOf(Math.min(...this.free)), 1)[0]! : -1
     this.shape.instanceCount = Math.max(this.shape.instanceCount, (block + 1) * this.block)
     return block
   }
-  /** Where everybody of this block stands; who has no place disappears. Who already stood somewhere walks there. */
-  set(block: number, slot: number, spots: Spot[], seeds: number, time: number) {
-    if (block < 0) return
-    const [a, f, s] = this.plain.map(l => l.array as Float32Array) as [Float32Array, Float32Array, Float32Array], id = this.close.has(block) ? slot + 1000 : slot
-    for (let i = 0; i < this.block; i++) {
-      const n = block * this.block + i, at = n * 4, p = spots[i], fresh = s[n]! < 0 || time < 0
-      if (!p) {
-        s[n] = -1
-        continue
-      }
-      f.set([fresh ? p[0] : a[at]!, fresh ? p[1] : a[at + 1]!, 0, time], at)
-      a.set([p[0], p[1], ((i * 7919 + seeds * 104729) % 1000) / 1000, p[2]], at)
-      s[n] = id
-    }
-    this.send(block)
+  /** Where this figure is right now: in his place, or on the way to it. The same sum as `shifted()` and `turned()` in paint.ts. */
+  private here(n: number, time: number): Man {
+    const [a, f] = this.plain, at = n * 4, seed = a.array[at + 2]!, way = Math.min(1, Math.max(0, (time - f.array[at + 3]! - seed * 1.2) / 3.2)), k = way * way * (3 - 2 * way), w = Math.min(1, way * 2), part = (list: THREE.InstancedBufferAttribute) => [...list.array.subarray(at, at + 4)]
+    return { x: f.array[at]! + (a.array[at]! - f.array[at]!) * k, y: f.array[at + 1]! + (a.array[at + 1]! - f.array[at + 1]!) * k, turn: a.array[at + 3]! + f.array[at + 2]! * (1 - w * w * (3 - 2 * w)), seed, way, to: part(a), from: part(f) }
   }
-  /** About turn: the front is now the other way, while everybody keeps the same place and turns around in it. */
-  mirror(block: number, time: number) {
+  /**
+   * Where everybody of this block stands; who has no place disappears. Who already stood somewhere walks to the nearest free place, so nobody crosses the ranks. With
+   * `drop` the ones too many were hit: they stay where they are until `strike` takes them, and the others close ranks a moment later. Gives back who was hit.
+   */
+  set(block: number, slot: number, spots: Spot[], seeds: number, time: number, drop = false): number[] {
+    if (block < 0) return []
+    const [a, f, s] = this.plain.map(l => l.array as Float32Array) as [Float32Array, Float32Array, Float32Array], id = this.close.has(block) ? slot + 1000 : slot, first = block * this.block, men: Man[] = []
+    if (time >= 0) for (let n = first; n < first + this.block; n++) if (s[n]! >= 0) men.push(this.here(n, time))
+    const hit: Man[] = []
+    if (men.length > spots.length) {
+      // The front rank takes most of the fire, and a ball often takes two who stand together.
+      const luck = (m: Man) => m.y * 0.16 + Math.sin(m.seed * 91 + Math.floor(m.x / 2.4) * 12.9 + seeds) * 0.9 + Math.sin(m.seed * 417 + time) * 0.6, order = men.map(m => [luck(m), m] as const).sort((u, v) => v[0] - u[0]).map(([, m]) => m)
+      hit.push(...order.slice(0, men.length - spots.length))
+      const gone = new Set(hit)
+      men.splice(0, men.length, ...men.filter(m => !gone.has(m)))
+    }
+    const to = nearest(men, spots)
+    s.fill(-1, first, first + this.block)
+    spots.forEach(([x, y, turn], i) => {
+      const n = first + i, at = n * 4, m = to[i]
+      s[n] = id
+      if (!m) {
+        // Who is new stands there at once.
+        a.set([x, y, ((i * 7919 + seeds * 104729) % 1000) / 1000, turn], at)
+        f.set([x, y, 0, -99], at)
+      } else if (Math.abs(m.x - x) + Math.abs(m.y - y) < 0.3 && Math.abs(bend(m.turn - turn)) < 0.05) {
+        // Nobody marches on the spot for a step that small.
+        a.set([m.x, m.y, m.seed, turn], at)
+        f.set([m.x, m.y, 0, -99], at)
+      } else if (Math.abs(m.to[0]! - x) + Math.abs(m.to[1]! - y) < 0.05 && m.to[3] === turn) {
+        // Already on the way there
+        a.set(m.to, at)
+        f.set(m.from, at)
+      } else {
+        // Who is walking goes on at once, who was about to go doesn't wait again.
+        a.set([x, y, m.seed, turn], at)
+        f.set([m.x, m.y, bend(m.turn - turn), m.way > 0 && m.way < 1 ? time - m.seed * 1.2 : m.way === 0 ? m.from[3]! : drop ? time + CLOSES - m.seed * 0.7 : time], at)
+      }
+    })
+    const struck = drop ? hit.slice(0, this.block - spots.length).map((m, i) => {
+      const n = first + spots.length + i
+      a.set([m.x, m.y, m.seed, m.turn], n * 4)
+      f.set([m.x, m.y, 0, -99], n * 4)
+      s[n] = id
+      return n
+    }) : []
+    this.send(block)
+    return struck
+  }
+  /** Take away somebody who was hit, and tell where he stood. */
+  strike(n: number, time: number): Man | undefined {
+    const s = this.plain[2].array
+    if (s[n]! < 0) return
+    s[n] = -1
+    this.send(Math.floor(n / this.block))
+    return this.here(n, time)
+  }
+  /** The unit now looks another way or has its middle somewhere else, while everybody keeps the same place on the field and only turns around in it. */
+  rebase(block: number, by: number, right: number, ahead: number, time: number) {
     if (block < 0) return
-    const [a, f] = this.plain.map(l => l.array as Float32Array) as [Float32Array, Float32Array]
-    for (let at = block * this.block * 4; at < (block + 1) * this.block * 4; at += 4) {
-      a[at] = -a[at]!
-      a[at + 1] = -a[at + 1]!
-      f.set([a[at]!, a[at + 1]!, Math.PI, time], at)
+    const [a, f, s] = this.plain.map(l => l.array as Float32Array) as [Float32Array, Float32Array, Float32Array], c = Math.cos(by), z = Math.sin(by)
+    for (let n = block * this.block; n < (block + 1) * this.block; n++) {
+      if (s[n]! < 0) continue
+      const at = n * 4, m = this.here(n, time), put = (x: number, y: number) => [x * c - y * z - right, x * z + y * c - ahead] as const
+      f.set([...put(m.x, m.y), bend(m.turn - a[at + 3]! - by), m.way > 0 && m.way < 1 ? time - m.seed * 1.2 : time], at)
+      a.set(put(a[at]!, a[at + 1]!), at)
     }
     this.send(block)
   }
@@ -121,8 +169,12 @@ class Pool {
   give(block: number) {
     if (block < 0) return
     this.near(block, false)
-    this.set(block, -1, [], 0, 0)
+    this.set(block, -1, [], 0, -99)
     this.free.push(block)
+    const free = new Set(this.free)
+    let used = this.shape.instanceCount / this.block
+    while (used > 0 && free.has(used - 1)) used--
+    this.shape.instanceCount = used * this.block
   }
   /** After a picture the changed parts are on the card. */
   clear() {
@@ -130,10 +182,31 @@ class Pool {
   }
 }
 type Spot = [right: number, ahead: number, turn: number]
+interface Man { x: number; y: number; turn: number; seed: number; /** How far on the way, from 0 to 1 */ way: number; /** His place, and where he came from and when */ to: number[]; from: number[] }
+/** Somebody is hit, and this long after it the others close ranks: the hole is there to see. */
+const CLOSES = 1.15
+/** The short way around */
+const bend = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+/** Who goes to which place: as long as two people save steps by trading, they trade. So files step forward, ranks close sideways and nobody crosses anybody. */
+function nearest(men: Man[], spots: Spot[]): (Man | undefined)[] {
+  const to: (Man | undefined)[] = spots.map((_, i) => men[i]), far = (m: Man | undefined, [x, y]: Spot) => m ? (m.x - x) ** 2 + (m.y - y) ** 2 : 0
+  for (let pass = 0, better = true; better && pass < 12; pass++) {
+    better = false
+    for (let i = 0; i < to.length; i++) {
+      for (let k = i + 1; k < to.length; k++) {
+        if (far(to[i], spots[k]!) + far(to[k], spots[i]!) < far(to[i], spots[i]!) + far(to[k], spots[k]!) - 0.01) {
+          [to[i], to[k]] = [to[k], to[i]]
+          better = true
+        }
+      }
+    }
+  }
+  return to
+}
 
 const FIRES = 12, fire = (i: number) => [(i % 4 - 1.5) * 6.4 + (i >> 2) % 2 * 1.5, (Math.floor(i / 4) - 1) * 6.6] as const
 /** The places of the figures: as wide as the real front, and deep enough to see. */
-function places(row: Row, most: number, arm: string): Spot[] {
+function places(row: Row, most: number, arm: string, lane = false): Spot[] {
   const [, , kind, , , , men, files, flags, gap] = row, n = Math.max(3, Math.round(men / KINDS[kind]!.men * most)), out: Spot[] = [], jitter = (i: number, k: number) => (((i * k) % 17) / 17 - 0.5)
   if (flags & CAMP) {
     // Horses stand in rows along a rope, people sit around their fires.
@@ -148,7 +221,7 @@ function places(row: Row, most: number, arm: string): Spot[] {
     }
     return out
   }
-  if (flags & SQUARE_FLAG) {
+  if (flags & SQUARE_FLAG && !lane) {
     const side = Math.max(13, men / 16 * 0.56 / M + 7), each = Math.ceil(n / 8)
     for (let i = 0; i < n; i++) {
       const edge = i % 4, inner = Math.floor(i / 4) % 2, k = Math.floor(i / 8), a = ((k + 0.5) / each - 0.5) * side, b = side / 2 - inner * 1.15, t = edge * Math.PI / 2
@@ -156,7 +229,17 @@ function places(row: Row, most: number, arm: string): Spot[] {
     }
     return out
   }
-  const [front] = sizeOf({ kind, men, files, square: false, gap }), wide = Math.max(front / M, arm === 'horse' ? 4.6 : 2.9), space = (arm === 'horse' ? 1.75 : 1.02) * Math.max(1, gap * 0.8), columns = Math.min(n, Math.max(arm === 'horse' ? 3 : 3, Math.round(wide / space))), step = (arm === 'horse' ? 4.1 : 1.3) * (gap > 1.6 ? 1.9 : 1), rows = Math.ceil(n / columns)
+  if (lane) {
+    // Between the walls of a bridge: five men or four horses side by side, whatever they were.
+    const columns = arm === 'horse' ? 4 : 5, across = arm === 'horse' ? 1.3 : 0.94, step = arm === 'horse' ? 3.8 : 1.24, rows = Math.ceil(n / columns)
+    for (let i = 0; i < n; i++) {
+      const r = Math.floor(i / columns), last = r === rows - 1 ? n - r * columns : columns
+      // In a square the last ones look back.
+      out.push([(i % columns - (last - 1) / 2) * across + jitter(i, 7) * 0.14, (rows - 1) / 2 * step - r * step + jitter(i, 11) * 0.14, flags & SQUARE_FLAG && r >= rows - 2 ? Math.PI : 0])
+    }
+    return out
+  }
+  const [front] = sizeOf({ kind, men, files, square: false, gap }), wide = Math.max(front / M, arm === 'horse' ? 4.6 : 2.9), space = (arm === 'horse' ? 1.65 : 0.94) * Math.max(1, gap * 0.8), columns = Math.min(n, Math.max(arm === 'horse' ? 3 : 3, Math.round(wide / space))), step = (arm === 'horse' ? 4.1 : 1.24) * (gap > 1.6 ? 1.9 : 1), rows = Math.ceil(n / columns)
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / columns), last = r === rows - 1 ? n - r * columns : columns, c = i % columns, loose = gap > 1.6 ? 2.2 : 0.14
     out.push([((c + 0.5) / last - 0.5) * (last / columns) * wide + jitter(i, 7) * loose, (rows - 1) / 2 * step - r * step + jitter(i, 11) * loose, 0])
@@ -164,9 +247,18 @@ function places(row: Row, most: number, arm: string): Spot[] {
   return out
 }
 
+/** The officers stand in front of the ends of the line and the drummers behind its middle; in a square they are all inside. */
+function around(row: Row, most: number, chiefs: boolean, lane: boolean): Spot[] {
+  if (row[8] & CAMP) return []
+  if (row[8] & SQUARE_FLAG && !lane) return chiefs ? [[2.2, 1.6, 0.6], [-2, 1.2, -0.5]] : [[1.2, -2.2, 0], [0, -2.6, 0]]
+  const line = places(row, most, 'foot', lane), wide = Math.max(...line.map(s => s[0])), ahead = Math.max(...line.map(s => s[1])) + 1.7, back = Math.min(...line.map(s => s[1])) - 1.7
+  if (lane) return chiefs ? [[0.5, ahead, 0]] : [[-1, back, 0], [0.4, back, 0]]
+  return chiefs ? [[wide * 0.55, ahead, 0], [-wide * 0.6, ahead - 0.1, 0]] : [[1.4, back, 0], [2.7, back, 0]]
+}
+
 // ——— The view ———
 
-interface Body { row: Row; slot: number; x: number; z: number; d: number; fx: number; fz: number; fd: number; tx: number; tz: number; td: number; at: number; span: number; shape: string; men: number; blocks: [Pool, number][]; fired: number; pace: number; name?: string; corps?: string }
+interface Body { row: Row; slot: number; x: number; z: number; d: number; fx: number; fz: number; fd: number; tx: number; tz: number; td: number; at: number; span: number; shape: string; men: number; blocks: [Pool, number][]; fired: number; pace: number; /** On a bridge: which way along it, 1 is east */ lane?: number; name?: string; corps?: string }
 export interface Look { x: number; z: number; wide: number; turn: number }
 export type Mark3 = NonNullable<Frame['marks']>[number]
 export interface Options { canvas: HTMLCanvasElement; labels: HTMLElement; seed: number; size: Size; calm: boolean; /** Phones get fewer figures */ light: boolean; tv: boolean }
@@ -181,15 +273,16 @@ export class FieldView {
   private sun = new THREE.DirectionalLight('#ffe6bf', 3.5)
   private shared: Shared
   private bodies = new Map<number, Body>()
-  private pools: Record<'foot' | 'bear' | 'crew' | 'light' | 'lance' | 'heavy' | 'gun' | 'tent' | 'fire', Pool>
+  private pools: Record<'foot' | 'bear' | 'crew' | 'light' | 'lance' | 'heavy' | 'gun' | 'tent' | 'fire' | 'chief' | 'drum', Pool>
   private banners: Pool[]
   private slots = Array.from({ length: 512 }, (_, i) => 511 - i)
   private puffs: { mesh: THREE.Mesh; born: THREE.InstancedBufferAttribute; kind: THREE.InstancedBufferAttribute; next: number; low: number; high: number }
   private dust: FieldView['puffs']
   private flash: FieldView['puffs']
-  private fallen: THREE.InstancedMesh
-  private fallenHorses: THREE.InstancedMesh
-  private fell = [0, 0]
+  /** Who lies on the field: on the back, on the face, and the horses */
+  private fallen: { mesh: THREE.InstancedMesh; at: THREE.InstancedBufferAttribute; n: number }[]
+  /** Who was hit but still stands, for a blink */
+  private hit: { b: Body; pool: Pool; n: number; at: number }[] = []
   private looked = -9
   private townGroup = new THREE.Group()
   private workGroup = new THREE.Group()
@@ -269,7 +362,8 @@ export class FieldView {
       uLand: { value: new THREE.Vector4(sx(land.w), sz(land.h), cols, rows) },
       uMask: { value: texture(mask.data, mask.w, mask.h, THREE.RGBAFormat, THREE.UnsignedByteType, THREE.LinearFilter) },
       uLook: { value: new THREE.Vector3() },
-      uTime: { value: 0 }
+      uTime: { value: 0 },
+      uCalm: { value: o.calm }
     }
     this.paintGround()
     this.plant()
@@ -280,7 +374,8 @@ export class FieldView {
     }
     this.pools = {
       foot: pool(fine => soldier('shako', fine), TALL, figures, 200, 12), bear: pool(fine => soldier('bear', fine), TALL, figures, 50, 5), crew: pool(fine => soldier('shako', fine, true), TALL, 52, 90, 10), light: pool(fine => rider('shako', fine), TALL, riders, 70, 8), lance: pool(fine => rider('lancer', fine, true), TALL, riders, 40, 6),
-      heavy: pool(fine => rider('helmet', fine), TALL, riders, 40, 6), gun: pool(cannon, GUN, 10, 90, 10), tent: pool(canvasTent, 1.45, 6, most), fire: pool(campfire, 1.3, FIRES, most, 0, false)
+      heavy: pool(fine => rider('helmet', fine), TALL, riders, 40, 6), gun: pool(cannon, GUN, 10, 90, 10), tent: pool(canvasTent, 1.45, 6, most), fire: pool(campfire, 1.3, FIRES, most, 0, false),
+      chief: pool(officer, TALL, 2, most, 17), drum: pool(drummer, TALL, 2, most, 17)
     }
     this.banners = TEAMS.map((_, t) => pool(() => colours(t), FLAG, 1, most))
     const cloud = (ink: string, n: number, solid: number, glows = false) => {
@@ -299,16 +394,17 @@ export class FieldView {
     this.puffs = cloud('#e9e4d8', light ? 1400 : 4200, 0.62)
     this.dust = cloud('#b09a74', light ? 300 : 1100, 0.5)
     this.flash = cloud('#ffb14a', light ? 200 : 700, 1, true)
-    const bodies = (parts: Part[], n: number) => {
-      const mesh = new THREE.InstancedMesh(merge(parts, TALL), patch(new THREE.MeshLambertMaterial({ vertexColors: true }), this.shared, 'dead'), n)
+    this.fallen = ([[dead(true), light ? 500 : 2000], [dead(false), light ? 400 : 1600], [deadHorse(), light ? 180 : 600]] as const).map(([parts, n]) => {
+      const shape = merge(parts, TALL), at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage)
+      shape.setAttribute('aFall', at)
+      const mesh = new THREE.InstancedMesh(shape, patch(new THREE.MeshLambertMaterial({ vertexColors: true }), this.shared, 'dead'), n)
       mesh.count = 0
       mesh.frustumCulled = false
       mesh.receiveShadow = !light
+      if (!light) mesh.customDepthMaterial = patch(new THREE.MeshDepthMaterial(), this.shared, 'dead', true)
       this.scene.add(mesh)
-      return mesh
-    }
-    this.fallen = bodies(dead(), light ? 700 : 2600)
-    this.fallenHorses = bodies(deadHorse(), light ? 150 : 500)
+      return { mesh, at, n: 0 }
+    })
     this.riderMesh = this.instances(merge(rider('shako', !light).filter(p => !p.when || p.when === UP).map(p => ({ ...p, ink: p.tint === 1 ? '#3f5f45' : p.tint === 4 ? '#5a351c' : p.tint ? '#d9a62e' : p.ink })), TALL), 24, '#fff', true)
     this.dashes = this.instances(box(0.8, 0.16, 2.6), 3000, '#ffcf21')
     this.dashes.castShadow = false
@@ -466,7 +562,16 @@ export class FieldView {
   // ——— What the server tells ———
 
   feed(frame: Frame, full = false, span = 0.42) {
-    if (full) for (const id of [...this.bodies.keys()]) this.drop(id)
+    if (full) {
+      // Another moment of the war: nobody of this one lies there, and its smoke is gone.
+      for (const id of [...this.bodies.keys()]) this.drop(id)
+      this.hit = []
+      for (const grave of this.fallen) grave.n = grave.mesh.count = 0
+      for (const cloud of [this.puffs, this.dust, this.flash]) {
+        cloud.born.array.fill(-99)
+        Object.assign(cloud, { low: 0, high: cloud.born.count - 1 })
+      }
+    }
     for (const row of frame.u) this.place(row, span)
     for (const id of frame.x) this.drop(id)
     for (const [id, [name, corps]] of Object.entries(frame.names ?? {})) Object.assign(this.bodies.get(Number(id)) ?? {}, { name, corps })
@@ -497,28 +602,33 @@ export class FieldView {
       for (const pool of arm === 'horse' ? [kind === 4 ? p.lance : kind === 5 ? p.heavy : p.light] : arm === 'guns' ? [p.crew, p.gun] : [kind === 2 ? p.bear : p.foot]) blocks.push([pool, pool.take()])
       blocks.push([this.banners[team]!, this.banners[team]!.take()], [p.tent, p.tent.take()])
       if (arm !== 'horse') blocks.push([p.fire, p.fire.take()])
+      if (arm === 'foot') blocks.push([p.chief, p.chief.take()], [p.drum, p.drum.take()])
       b = { row, slot, ...at, d, fx: at.x, fz: at.z, fd: d, tx: at.x, tz: at.z, td: d, at: this.time, span, shape: '', men, blocks, fired: -99, pace: 0 }
       this.bodies.set(id, b)
       const data = this.shared.uUnits.value.image.data as unknown as Float32Array
       dressOf(team, kind).forEach((c, i) => data.set([c.r, c.g, c.b], (512 * (i + 1) + slot) * 4))
     }
-    // Who suddenly looks the other way did an about turn: every man in his place.
-    if (Math.abs(Math.atan2(Math.sin(d - b.d), Math.cos(d - b.d))) > 2 && !(flags & (RUNS | CAMP))) {
-      b.d += Math.PI
-      for (const [pool, block] of b.blocks) if (pool !== this.pools.tent && pool !== this.pools.fire && pool.block > 1) pool.mirror(block, this.time)
+    // Over a bridge they go in a column, whatever their front is: its middle on the middle of the road, and everybody looks along it.
+    const river = Math.abs(x - this.land.river(y)), over = arm === 'guns' || flags & (CAMP | RUNS) || river > (flags & SQUARE_FLAG ? 64 : 80) ? undefined : [...this.land.crossings.filter(c => !c.ford), ...this.works.filter(w => w.kind === 'bridge')].find(c => Math.abs(c.x - x) < 96 && Math.abs(c.y - y) < 34)
+    const lane = over ? Math.abs(Math.sin(d)) > 0.3 || !b.lane ? Math.sin(d) < 0 ? -1 : 1 : b.lane : undefined, face = lane ? lane * Math.PI / 2 : d, mid = sz(over ? over.y : y), people = b.blocks.filter(([pool]) => pool !== this.pools.tent && pool !== this.pools.fire && pool.block > 1)
+    const swing = bend(face - b.d)
+    if (b.shape && (lane !== b.lane || (Math.abs(swing) > 2 && !(flags & (RUNS | CAMP))))) {
+      // Onto a bridge or off it, or an about turn: every man in his place, only the unit counts from somewhere else.
+      const dz = lane || b.lane ? mid - b.z : 0
+      for (const [pool, block] of people) pool.rebase(block, swing, dz * Math.sin(face), -dz * Math.cos(face), this.time)
+      b.d += swing
+      b.z += dz
+      // Only the officers and drummers change sides.
+      for (const [pool, block] of people) if (pool === this.pools.chief || pool === this.pools.drum) pool.set(block, b.slot, around(row, b.blocks[0]![0].block, pool === this.pools.chief, !!over), id, this.time)
     }
-    Object.assign(b, { pace: Math.hypot(sx(x) - b.x, sz(y) - b.z) * M / span, fx: b.x, fz: b.z, fd: b.d, tx: sx(x), tz: sz(y), td: b.d + Math.atan2(Math.sin(d - b.d), Math.cos(d - b.d)), at: this.time, span, row })
-    // Over a bridge they go in a column, whatever their front is.
-    const over = files > 5 && !(flags & (SQUARE_FLAG | CAMP | RUNS)) && Math.abs(x - this.land.river(y)) < 78 ? [...this.land.crossings.filter(c => !c.ford), ...this.works.filter(w => w.kind === 'bridge')].find(c => Math.abs(c.x - x) < 90 && Math.abs(c.y - y) < 34) : undefined, aside = over ? Math.round((over.y - y) / 5) * 5 : 0, lie = over ? [...row.slice(0, 7), 5, flags, 0.9, ...row.slice(10)] as unknown as Row : row
-    const full = b.blocks[0]![0].block, count = Math.max(3, Math.round(men / KINDS[kind]!.men * full)), shape = [over ? `bridge ${Math.round(dir / 15)} ${aside}` : Math.round(files / 4), flags & (SQUARE_FLAG | CAMP), Math.round(gap * 3), count].join()
+    b.lane = lane
+    Object.assign(b, { pace: Math.hypot(sx(x) - b.x, mid - b.z) * M / span, fx: b.x, fz: b.z, fd: b.d, tx: sx(x), tz: mid, td: b.d + bend(face - b.d), at: this.time, span, row })
+    const full = b.blocks[0]![0].block, count = Math.max(3, Math.round(men / KINDS[kind]!.men * full)), shape = [over ? 'bridge' : Math.round(files / 4), flags & (SQUARE_FLAG | CAMP), Math.round(gap * 3), count].join()
     if (shape === b.shape) return
-    const fresh = !b.shape, time = fresh ? -99 : this.time
-    // The fallen stay where they fell.
-    if (!fresh && men < b.men) {
-      for (let i = Math.min(6, Math.round((b.men - men) / KINDS[kind]!.men * full)); i > 0; i--) this.fall(b)
-    }
+    const fresh = !b.shape, time = fresh ? -99 : this.time, lost = !fresh && men < b.men && !(flags & CAMP)
     b.shape = shape
     b.men = men
+    this.strike(b)
     for (const [pool, block] of b.blocks) {
       let spots: Spot[]
       if (pool === this.pools.gun) {
@@ -530,35 +640,52 @@ export class FieldView {
         spots = flags & CAMP ? places([id, team, 0, x, y, dir, men / KINDS[kind]!.men * 300, files, flags, gap, 0, 0, 0, '', 0, 0], 52, 'foot') : here.flatMap(([gx, gz]): Spot[] => (files < 3 ? [[-1.7, 2], [1.7, 2], [-1.7, -2], [1.7, -2], [-1.7, -4]] : [[-1.55, 1.3], [1.5, 1.1], [-1.6, -1.1], [1.45, -0.9], [0.5, -3.6]]).map(([a, b]): Spot => [gx! + a!, gz! + b!, files < 3 ? 0 : a! * -0.12]))
       } else if (pool === this.pools.tent) spots = flags & CAMP ? Array.from({ length: 6 }, (_, i): Spot => [(i % 3 - 1) * 8, i < 3 ? 15 : -15, i < 3 ? 0 : Math.PI]) : []
       else if (pool === this.pools.fire) spots = flags & CAMP ? Array.from({ length: arm === 'guns' ? 4 : Math.min(FIRES, count) }, (_, i): Spot => [...fire(i), 0]) : []
+      else if (pool === this.pools.chief || pool === this.pools.drum) spots = around(row, full, pool === this.pools.chief, !!over)
       else if (pool.block === 1) spots = [[0, flags & (SQUARE_FLAG | CAMP) ? 0 : -3, 0]]
-      else spots = places(lie, pool.block, arm)
-      // The column lies along the bridge, wherever they look.
-      if (over && pool.block > 1 && arm !== 'guns') {
-        const c = Math.cos(d), s = Math.sin(d), way = s < 0 ? -1 : 1
-        spots = spots.map(([a, b]): Spot => [b * way * c + (a + sz(aside)) * s, b * way * s - (a + sz(aside)) * c, 0])
-      }
-      pool.set(block, b.slot, spots, id, time)
+      else spots = places(row, pool.block, arm, !!over)
+      const falls = lost && people.some(([p]) => p === pool) && pool !== this.pools.gun
+      pool.set(block, b.slot, spots, id, time, falls).forEach((n, i) => this.hit.push({ b, pool, n, at: this.time + (this.o.calm ? 0 : (i * 0.37 + Math.random() * 0.3) % 0.7) }))
     }
+  }
+  /** Those who were hit go down: when it is their moment, or all of one unit at once because it takes other places. */
+  private strike(now?: Body) {
+    if (!this.hit.length) return
+    this.hit = this.hit.filter((h) => {
+      if (now ? h.b !== now : h.at > this.time) return true
+      const man = h.pool.strike(h.n, this.time)
+      if (man) this.fall(h.b, man)
+      return false
+    })
   }
   private drop(id: number) {
     const b = this.bodies.get(id)
     if (!b) return
+    this.hit = this.hit.filter(h => h.b !== b)
     for (const [pool, block] of b.blocks) pool.give(block)
     this.slots.push(b.slot)
     this.bodies.delete(id)
   }
-  private fall(b: Body) {
-    const [front] = sizeOf({ kind: b.row[2], men: b.row[6], files: b.row[7], square: !!(b.row[8] & SQUARE_FLAG), gap: b.row[9] }), a = (Math.random() - 0.5) * front / M, c = Math.cos(b.d), s = Math.sin(b.d), x = b.x + c * a + (Math.random() - 0.5) * 4, z = b.z + s * a + (Math.random() - 0.5) * 4
-    // The river takes its own.
-    if (Math.abs(x * M - this.land.river(z * M)) < 40) return
-    const horse = KINDS[b.row[2]]!.arm === 'horse', [coat] = dressOf(b.row[1], b.row[2])
-    for (const mounted of horse ? [1, 0] : [0]) {
-      const mesh = mounted ? this.fallenHorses : this.fallen, i = this.fell[mounted]!++ % mesh.instanceMatrix.count, X = x + (horse && !mounted ? 2 : 0)
-      mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(X, this.high(X, z) - 0.02, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6), new THREE.Vector3(Math.random() < 0.5 ? 1 : -1, 1, 1)))
+  /** He goes down where he stood. paint.ts tips a body up around its feet at z = -0.52 and a horse around its hooves at x = 1.1, so that is where they go. */
+  private fall(b: Body, { x: right, y: ahead, turn }: Man) {
+    const c = Math.cos(b.d), s = Math.sin(b.d), x = b.x + right * c + ahead * s, z = b.z + right * s - ahead * c, road = this.land.crossings.find(o => !o.ford && Math.abs(o.x - x * M) < 54 && Math.abs(o.y - z * M) < 11)
+    // The river takes its own, but not from a bridge.
+    if (!road && Math.abs(x * M - this.land.river(z * M)) < 40) return
+    const { calm, light } = this.o, horse = KINDS[b.row[2]]!.arm === 'horse', [coat] = dressOf(b.row[1], b.row[2]), high = (X: number, Z: number) => road ? this.deck(road) + 1.12 : this.high(X, Z)
+    for (const mounted of horse ? [true, false] : [false]) {
+      // Most are thrown back by the ball, some go down on their face; a rider goes over the side of his horse.
+      const back = !horse && Math.random() < 0.62, grave = this.fallen[mounted ? 2 : back ? 0 : 1]!, { mesh, at } = grave, i = grave.n++ % at.count, speed = mounted ? 0.95 : 1.05 + Math.random() * 0.4
+      let look = Math.PI - b.d - turn + (Math.random() - 0.5) * (road ? 0.4 : 1.1) + (back ? Math.PI : 0) + (horse && !mounted && !road ? 1.2 : 0)
+      // On a bridge a horse falls to the middle, not through the wall.
+      if (road && mounted && (z - sz(road.y)) * Math.sin(look) > 0) look += Math.PI
+      const [ox, oz] = mounted ? [-1.1 * Math.cos(look), 1.1 * Math.sin(look)] : [0.52 * Math.sin(look), 0.52 * Math.cos(look)], X = x + ox, Z = z + oz
+      mesh.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(X, high(X, Z) - 0.02, Z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), look), new THREE.Vector3().setScalar(0.94 + Math.random() * 0.12)))
       mesh.setColorAt(i, mounted ? new THREE.Color(['#5a351c', '#7a4a26', '#241c18'][i % 3]!) : coat)
-      mesh.count = Math.min(this.fell[mounted]!, mesh.instanceMatrix.count)
-      mesh.instanceMatrix.needsUpdate = true
+      at.array.set([calm ? -99 : this.time, Math.random(), mounted ? 2 : 1, speed], i * 4)
+      mesh.count = Math.min(grave.n, at.count)
+      mesh.instanceMatrix.needsUpdate = at.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      // Dust when he hits the ground
+      if (!calm && !light && !road) for (let k = mounted ? 3 : 1; k > 0; k--) this.puff(this.dust, X + (mounted ? 0 : ox) + (Math.random() - 0.5) * k * 0.5, 0.15, Z + (mounted ? 0 : oz) + (Math.random() - 0.5) * k * 0.5, 0.74 / speed, 0.9 + Math.random() * 0.4, mounted ? 0.8 : 0.5, 0, 0)
     }
   }
   private puff(cloud: FieldView['puffs'], x: number, y: number, z: number, wait: number, life: number, size: number, dx: number, dz: number) {
@@ -856,6 +983,7 @@ export class FieldView {
       data[(512 + b.slot) * 4 + 3] = b.fired
       data[(1024 + b.slot) * 4 + 3] = moving ? b.pace : 0
     }
+    this.strike()
     // Who gets the details: whoever is in the picture, when it is close enough to see them
     if (this.time - this.looked > 0.25) {
       this.looked = this.time
@@ -877,6 +1005,7 @@ export class FieldView {
       if (this.grass) this.grass.visible = look.wide < 190 && !this.thrift
       // From high up a soldier's shadow is smaller than a pixel.
       for (const p of Object.values(this.pools)) p.meshes[0]!.castShadow = !this.o.light && look.wide < 340
+      for (const { mesh } of this.fallen) mesh.castShadow = !this.o.light && close
     }
     this.shared.uLook.value.set(look.x, look.z, look.wide)
     this.shared.uUnits.value.needsUpdate = true
