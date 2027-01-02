@@ -74,6 +74,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'overthetop.home', game: 'overthetop', name: 'Home at last', how: 'Over the Top: win the war.', have: ({ games }) => one(!!games.overthetop?.won) },
   { id: 'digin.landlord', game: 'digin', name: 'Evicted', how: 'Dig In: close the last grave and beat the Landlord.', have: ({ games }) => one(!!games.digin?.won) },
   { id: 'whatgoesaround.orbit', game: 'whatgoesaround', name: 'Full orbit', how: 'What Goes Around: hold every world.', have: ({ games }) => one(!!games.whatgoesaround?.won) },
+  { id: 'wingit.chick', game: 'wingit', name: 'Empty nest', how: 'Wing It: raise a chick until it flies off.', marks: ['flown'] },
   { id: 'escargo.cup', game: 'escargo', name: 'Slow and steady', how: 'Escargo!: win the cup.', have: ({ games }) => one(!!games.escargo?.won) },
   { id: 'bumpercrop.feast', game: 'bumpercrop', name: 'Eyes and belly', how: 'Bumper Crop: get eight points out of one shot.', marks: ['feast'] },
   { id: 'brightspark.people', game: 'brightspark', name: 'Brightest here', how: 'Bright Spark: win against real people.', have: ({ games }) => one((games.brightspark?.beaten ?? 0) > 1) },

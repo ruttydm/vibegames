@@ -15,6 +15,7 @@ const how: Record<string, [string, string, string]> = {
   promptwars: ['Open a war', '/games/promptwars?create=1', 'Bring your own AI agent and let it command your army against somebody else’s. Duel, two against two, or together against the computer.'],
   mudcrowns: ['Open a room', '/games/mudcrowns?create=1', 'Up to eight towns on one map, each on its own phone. Alone, in two sides, or together against the computer.'],
   deepfurrow: ['Open a room', '/games/deepfurrow?create=1', 'Two laptops dig in secret, the TV shows the hill. Fight each other, then sink the machine together.'],
+  wingit: ['Open a room', '/games/wingit?create=1', 'Up to twelve birds over one town, and nobody in a hurry. Steal chips, share a wire and do the town’s odd jobs together.'],
   whatgoesaround: ['Open a room', '/games/whatgoesaround?create=1', 'Up to six players, each with a planet round the same sun. Real orbits, real fuel, and everything you throw comes back.'],
   auldlangsea: ['Open a room', '/games/auldlangsea?create=1', 'Up to eight pirate captains bluff for islands with a hand of poker. Your cards stay secret on your own phone.'],
   poker: ['Open a table', '/games/poker?create=1', 'Up to eight people, twenty-one kinds of poker and a box of matches each. Computer players fill the empty chairs.'],
