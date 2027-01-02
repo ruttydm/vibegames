@@ -992,7 +992,10 @@ export class NightView {
 
   private letters(m: Ctx, left: number, top: number, part: number, sight: Sight, now: number, chief?: Body) {
     const { game, zoom, ratio } = this, css = (n: number) => Math.round(n * ratio * (this.me < 0 ? Math.max(1, this.wide / this.ratio / 1100) : 1)), at = (x: number, y: number) => [Math.round((x - left) * zoom), Math.round((y - top) * zoom)] as const
+    // Nothing behind the title: a name that walks there makes both unreadable.
+    const thin = this.wide / this.ratio < 760, title = (x: number, y: number) => y < css(thin ? 84 : 66) && (thin || Math.abs(x - this.wide / 2) < css(170))
     const write = (text: string, x: number, y: number, ink: string, size: number) => {
+      if (title(x, y)) return
       m.font = `${css(size)}px 'Jersey 20', monospace`
       m.textAlign = 'center'
       m.textBaseline = 'middle'
@@ -1033,7 +1036,7 @@ export class NightView {
       const [sx, sy] = at(x * CELL, y * CELL), cx = this.wide / 2, cy = this.high / 2, low = this.high - bottom * ratio
       if (sx > 0 && sy > css(50) && sx < this.wide && sy < low - css(10)) return
       if (blink && Math.floor(now / 260) & 1) return
-      const dx = sx - cx, dy = sy - cy, k = Math.min((cx - room) / (Math.abs(dx) || 1), (dy < 0 ? cy - css(this.wide / this.ratio < 760 ? 150 : 86) : low - cy - css(this.wide / this.ratio < 760 ? 168 : 118)) / (Math.abs(dy) || 1)), px = cx + dx * k, py = cy + dy * k, d = far(dx, dy) || 1, ux = dx / d, uy = dy / d, s = css(11)
+      const dx = sx - cx, dy = sy - cy, k = Math.min((cx - room) / (Math.abs(dx) || 1), (dy < 0 ? cy - css(thin ? 150 : 86) : low - cy - css(thin ? 168 : 118)) / (Math.abs(dy) || 1)), px = cx + dx * k, py = cy + dy * k, d = far(dx, dy) || 1, ux = dx / d, uy = dy / d, s = css(11)
       m.fillStyle = INK
       m.beginPath()
       m.moveTo(px + ux * s * 1.9, py + uy * s * 1.9)

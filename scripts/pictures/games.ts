@@ -2,6 +2,9 @@ import { renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { Dig } from '../../app/games/digin/engine'
 import { VERSION } from '../../app/games/digin/rules'
+import { think as shot } from '../../app/games/bumpercrop/bot'
+import type { CropView } from '../../app/games/bumpercrop/engine'
+import { calm, copy, step } from '../../app/games/bumpercrop/field'
 import { think as snails } from '../../app/games/escargo/bot'
 import type { SnailView } from '../../app/games/escargo/engine'
 import { current } from '../../app/games/escargo/race'
@@ -125,6 +128,25 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
   },
   waterloo: battle({ bots: 7, count: 10, seconds: 7 }),
   mudcrowns: battle({ bots: 3, count: 14, seconds: 45, first: 30, mine: true, set: p => p.press('Hard') }),
+  // Half of the pictures with both arrows set, the other half just after they went.
+  bumpercrop: solo('Play the computer', { count: 18, seconds: 0, first: 3.5, act: async (page, turn) => {
+    const view = () => page.run<CropView>('window.heard.view')
+    for (;;) {
+      const now = await view()
+      if (now.phase !== 'play' || !now.field || now.aims[0]?.set) {
+        await wait(0.3)
+        continue
+      }
+      const field = copy(now.field)
+      for (let n = 0; n < 2400 && field.last === undefined && (n < 20 || !field.balls.every(calm)); n++) step(field)
+      await page.run(`window.line.send(${JSON.stringify(JSON.stringify({ shoot: shot(field, 0, undefined, 2, Math.random), serial: now.serial }))})`)
+      await wait(0.25)
+      const then = await view()
+      if (then.run === now.run && !then.aims[0]?.set) continue
+      while (turn % 2 && (await view()).run === now.run && (await view()).phase === 'play') await wait(0.05)
+      return wait(turn % 2 ? 0.25 + turn % 3 * 0.2 : 0.3)
+    }
+  } }),
   digin: async (desk) => {
     // A camp takes an hour to build. The computer does it here in a few seconds, and then the browser carries on from there.
     for (const [map, seed, night] of [[0, 8, 9], [2, 5, 7], [1, 5, 11]] as const) {
