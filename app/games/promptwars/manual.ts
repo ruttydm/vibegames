@@ -1,6 +1,7 @@
 import { VERBS } from './commands'
+import { squareOf } from './land'
 import { GROUP_ABOUT, GROUPS, SHAPES } from './formations'
-import { BUILDINGS, BUY, DEPOT, FREE, growth, INCOME, KINDS, RIDERS, SELL, TECHS, VOICE, WAGE, WORKS, type Cost } from './rules'
+import { BUILDINGS, BUY, DEPOT, FREE, growth, INCOME, KINDS, mostOf, RIDERS, SELL, SIZES, SQUARE, tallest, TECHS, VOICE, WAGE, WORKS, type BuildingKey, type Cost, type Size } from './rules'
 import { CONDITIONS } from './when'
 
 /** The agent's manual. Numbers come from the rules, so it can't be wrong about them. */
@@ -10,11 +11,11 @@ const json = (o: unknown) => JSON.stringify(o)
 export const TOPICS = ['basics', 'orders', 'places', 'conditions', 'standing orders', 'formations', 'units', 'towns', 'fighting', 'helpers'] as const
 export type Topic = typeof TOPICS[number]
 
-const PAGES: Record<Topic, () => string> = {
-  'basics': () => `BASICS
-You win when your side holds every town and the enemy has no units left. Running units with no town left to run to lay down their arms, so a beaten army can be gone at once when its last town falls. There is no clock and no score. Wars are long: build up, scout, and don't throw the army away. Every town can only send so many men, so lives are the one thing you can't buy back.
+const PAGES: Record<Topic, (size: Size) => string> = {
+  'basics': size => `BASICS
+You win when your side holds every town and the enemy has no units left. Running units with no town left to run to lay down their arms, so a beaten army can be gone at once when its last town falls. There is no clock and no score. ${size === 'small' ? 'This is a small war in one valley, with few towns and no second army to fall back on: the enemy is a few minutes away, so form up and take the middle soon,' : 'Wars are long: build up,'} scout, and don't throw the army away. Every town can only send so many men, so lives are the one thing you can't buy back.
 
-The map is 6000 by 4000 metres. x runs west to east, y north to south. Squares are 250 m: A1 is the north-west corner, X16 the south-east. Time is real time: seconds of the war are seconds of your life.
+The map is ${SIZES[size].w} by ${SIZES[size].h} metres. x runs west to east, y north to south. Squares are ${SQUARE} m: A1 is the north-west corner, ${squareOf(SIZES[size].w - 1, SIZES[size].h - 1)} the south-east. The eastern half is the western half turned half a circle, so you know the enemy's ground and where his towns are from your own. Time is real time: seconds of the war are seconds of your life.
 
 The war starts with your corps in camps behind your towns, the units in rows sorted by name from A to Z: fine for a clerk, hopeless in a battle. Nobody is near. First things worth doing:
 1. Form up: give every corps a formation that fits its job ("group"), and mix or split corps as you like. Take the free towns with quick troops. 2. Start jobs in every town (barracks, arsenal and academy train and research at the same time). 3. Bring corps together at one place in "columns", then form for battle about 1 km from the enemy. 4. Give standing orders and plans before the fighting starts.
@@ -118,21 +119,24 @@ A battalion in line is about 105 m wide, a battery about 100 m, a cavalry line 1
 ${KINDS.map(k => `${k.name}: ${k.men} men, ${price(k.cost)}, ${k.time} s, needs ${k.from[0]} ${k.from[1]}${k.tech ? ' and ' + k.tech : ''}. ${k.range ? `Range ${k.range} m. ` : ''}Speed ${k.speed} m/s${k.charge > k.speed ? `, charge ${k.charge}` : ''}. Sees ${k.sight} m. ${k.about}`).join('\n')}
 Columns march half as fast again as a line. Roads add a third for columns and guns; woods, hills and fords slow everybody down.`,
 
-  'towns': () => `TOWNS
+  'towns': size => `TOWNS
 {"town": "Ligny", "train": "line", "count": 3, "corps": "IV", "rally": "500 m east of Ligny"}
 {"town": "Ligny", "build": "barracks"} · {"town": "Ligny", "research": "drill"} · {"town": "Ligny", "grow": true} · {"town": "Ligny", "cancel": true} or "cancel": "line"
 Several at once: "train": {"line": 2, "guard": 1}, "build": ["barracks", "academy"].
 Every building works by itself, so one town can train foot, horse and guns, build and research at the same time. Up to 12 jobs wait in a town. A job is paid when it begins: order what you want, and it waits for its turn, for money, for the building it needs or for the town to grow. Who asked first is paid first, so cancel a dear job that holds up the others.
 "repeat": true with "train" makes the same units again and again, also when the army has room again after losses.
 Buildings (never higher than the town's level; level n costs n times as much):
-${Object.entries(BUILDINGS).map(([k, b]) => `  ${k.padEnd(9)} ${b.gold} gold, ${b.time} s, up to ${b.most}. ${b.about}`).join('\n')}
-Growing costs ${[1, 2, 3, 4].map(l => growth(l).gold).join(', ')} gold, for level 2 to 5. It gives more income, more people and room for 2 or 3 more units.
-The army: ${FREE(2)} units live off the land (${FREE(4)} each with four players). Every unit above that costs ${WAGE} gold a minute. When the chest is empty the army isn't paid: nobody rests above three quarters of their resolve. No army is ever bigger than 110 units (62 each with four players); units on order count too. So a big army needs many towns, and the store in the report shows what is left after wages. The store holds 8000 men and 20,000 of everything else.
+${(Object.keys(BUILDINGS) as BuildingKey[]).filter(k => tallest(k, size)).map((k) => {
+  const b = BUILDINGS[k]
+  return `  ${k.padEnd(9)} ${b.gold} gold, ${b.time} s, up to ${tallest(k, size)}. ${b.about}`
+}).join('\n')}
+Growing costs ${[1, 2, 3, 4].slice(0, SIZES[size].top - 1).map(l => growth(l).gold).join(', ')} gold, for level 2 to ${SIZES[size].top}. It gives more income, more people and room for 2 or 3 more units.
+The army: ${FREE(2, size)} units live off the land (${FREE(4, size)} each with four players). Every unit above that costs ${WAGE} gold a minute. When the chest is empty the army isn't paid: nobody rests above three quarters of their resolve. No army is ever bigger than ${mostOf(2, size)} units (${mostOf(4, size)} each with four players); units on order count too. So a big army needs many towns, and the store in the report shows what is left after wages. The store holds 8000 men and 20,000 of everything else.
 Too much of one thing? "trade" in a market town: {"town": "Ligny", "sell": {"horses": 500, "powder": 200}} gives ${SELL} gold for each, {"town": "Ligny", "buy": {"powder": 200}} costs ${BUY}. Men aren't for sale.
 Income a minute for each level: ${Object.entries(INCOME).map(([k, c]) => `${k}: ${price(c)}`).join(' · ')}
 Research: ${Object.entries(TECHS).map(([k, t]) => `${k} (academy ${t.level}, ${t.gold} gold: ${t.about.toLowerCase().replace(/\.$/, '')})`).join(' · ')}
 Units for "train", what they need and cost: ${KINDS.map(k => `${k.key} (${k.from[0]} ${k.from[1]}${k.tech ? ' and ' + k.tech : ''}: ${price(k.cost)})`).join(' · ')}
-A town is taken by standing in it (foot, horse or engineers) for 18 to 42 seconds while no enemy does. Walls keep everybody out until guns or engineers "breach" them.
+A town is taken by standing in it (foot, horse or engineers) for 18 to 42 seconds while no enemy does.${SIZES[size].walls ? ' Walls keep everybody out until guns or engineers "breach" them.' : ' There are no walls in a war this small.'}
 Within ${DEPOT} m of your town units get powder, and with a hospital also men.
 Engineers build: ${Object.entries(WORKS).map(([k, w]) => `${k} (${w.gold} gold, ${w.time} s: ${w.about.toLowerCase().replace(/\.$/, '')})`).join(' · ')}`,
 
@@ -153,10 +157,11 @@ Big wars are easier with more heads. "helper" with "I" gives a second token that
 "notes" keeps your plan, up to 4,000 characters, for after a new session: write down the plan, what every corps is for, and what you promised your player. "join" shows it again.
 "tell" puts one or two sentences on your player's screen.`
 }
-export function manual(topic?: string): string {
+/** Without a war it tells about a big one. */
+export function manual(topic?: string, size: Size = 'large'): string {
   const t = topic?.trim().toLowerCase()
-  if (!t) return PAGES.basics()
-  if (t === 'all') return TOPICS.map(k => PAGES[k]()).join('\n\n')
+  if (!t) return PAGES.basics(size)
+  if (t === 'all') return TOPICS.map(k => PAGES[k](size)).join('\n\n')
   const page = TOPICS.find(k => k === t || k.startsWith(t) || t.startsWith(k))
-  return page ? PAGES[page]() : `There is no page "${topic}". Pages: ${TOPICS.join(', ')}, or "all"`
+  return page ? PAGES[page](size) : `There is no page "${topic}". Pages: ${TOPICS.join(', ')}, or "all"`
 }

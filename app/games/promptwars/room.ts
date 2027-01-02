@@ -1,4 +1,5 @@
 import type { Worn } from '../../utils/levels'
+import type { Size } from './rules'
 
 /** What goes over the line between the server and a screen. */
 export type Mode = 'solo' | 'duel' | 'allies' | 'pairs'
@@ -11,7 +12,7 @@ export const MODES: Record<Mode, { name: string; about: string; teams: { side: n
 }
 export const LEVELS_OF_WAR = ['Recruits', 'Regulars', 'Veterans'] as const
 export interface SeatView { team: number; side: number; army: string; name: string; computer: boolean; here: boolean; /** When the agent joined and when it was last heard */ agent: 'none' | 'here' | 'quiet'; /** What the agent says it is */ model: string; helpers: string[]; ready: boolean; /** Beside the name of who has an account */ worn?: Worn }
-export interface RoomView { code: string; mode: Mode; level: number; phase: 'lobby' | 'war' | 'over'; paused: boolean; seats: SeatView[]; you: number; lead: number; seed: number; won: number; tv: boolean; /** How many TVs are on */ screens: number }
+export interface RoomView { code: string; mode: Mode; size: Size; level: number; phase: 'lobby' | 'war' | 'over'; paused: boolean; seats: SeatView[]; you: number; lead: number; seed: number; won: number; tv: boolean; /** How many TVs are on */ screens: number }
 export interface Entry { tick: number; who: 'agent' | 'staff' | 'you'; text: string }
 /** One unit on the line. Of an enemy the last five are empty. */
 export type Row = [id: number, team: number, kind: number, x: number, y: number, dir: number, men: number, files: number, flags: number, gap: number, resolve: number, tired: number, powder: number, doing: string, tx: number, ty: number]

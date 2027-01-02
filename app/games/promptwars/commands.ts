@@ -1,7 +1,7 @@
 import { bearing, curved, facing, fits, type Chore, type Cut, type Fire, type Job, type Load, type Order, type Parcel, type Rule, type Spot, type Stop, type Town, type Unit, type Verb, type War } from './engine'
 import { GROUPS, SHAPES, type GroupName, type Shape, type ShapeName, type Slot, type Spacing } from './formations'
 import { squareOf, type Point } from './land'
-import { BUILDINGS, BUY, H, KINDS, limit, RATE, SELL, SQUARE, TECHS, VOICE, W, WORKS, type BuildingKey, type Cost, type TechKey, type WorkKey } from './rules'
+import { BUILDINGS, BUY, KINDS, limit, RATE, SELL, SQUARE, TECHS, VOICE, WORKS, type BuildingKey, type Cost, type TechKey, type WorkKey } from './rules'
 import { jobLine } from './staff'
 import { readCond, type Cond, type Who } from './when'
 
@@ -137,7 +137,7 @@ export class Desk {
   /** A place, in any of the ways people and agents name one */
   spot(at: unknown, what = 'at'): Spot & { mark?: { length: number; face: number } } {
     const { war } = this
-    const inside = (x: number, y: number) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x <= W && y <= H ? { x, y } : wrong(`"${what}": [${x}, ${y}] is off the map. x runs 0 to ${W} (west to east), y 0 to ${H} (north to south)`)
+    const inside = (x: number, y: number) => Number.isFinite(x) && Number.isFinite(y) && x >= 0 && y >= 0 && x <= war.land.w && y <= war.land.h ? { x, y } : wrong(`"${what}": [${x}, ${y}] is off the map. x runs 0 to ${war.land.w} (west to east), y 0 to ${war.land.h} (north to south)`)
     if (Array.isArray(at)) return inside(Number(at[0]), Number(at[1]))
     if (at && typeof at === 'object') {
       const o = at as Said
@@ -159,7 +159,7 @@ export class Desk {
         const from = this.spot(m[2], what), [fx, fy] = facing(degrees), d = Number(m[1])
         if (from.unit !== undefined && !from.turned) return { ...from, x: from.x + fx * d, y: from.y + fy * d }
         const [x, y] = war.where(from)
-        return { x: Math.min(W, Math.max(0, x + fx * d)), y: Math.min(H, Math.max(0, y + fy * d)) }
+        return { x: Math.min(war.land.w, Math.max(0, x + fx * d)), y: Math.min(war.land.h, Math.max(0, y + fy * d)) }
       }
       const m = s.match(/^(\d+) ?(?:m|metres|meters)? (behind|ahead of|in front of|before|left of|right of|to the left of|to the right of) (.+)$/)
       if (m) {
@@ -167,7 +167,7 @@ export class Desk {
         if (u) return this.war.side(u) === this.side ? { x: right, y: ahead, unit: u.id, turned: true } : this.beside(u, right, ahead)
         // Behind a place is the side of our own headquarters.
         const from = this.spot(m[3], what), [x, y] = war.where(from), { hq } = this.team, far = Math.hypot(x - hq.x, y - hq.y) || 1, fx = (x - hq.x) / far, fy = (y - hq.y) / far
-        return { x: Math.min(W, Math.max(0, x + fx * ahead - fy * right)), y: Math.min(H, Math.max(0, y + fy * ahead + fx * right)) }
+        return { x: Math.min(war.land.w, Math.max(0, x + fx * ahead - fy * right)), y: Math.min(war.land.h, Math.max(0, y + fy * ahead + fx * right)) }
       }
     }
     const middle = s.match(/^(?:between|halfway between) (.+) and (.+)$/)
@@ -199,7 +199,9 @@ export class Desk {
     const square = s.match(/^([a-x])(1[0-6]|[1-9])(?: (.+))?$/)
     if (square && (!square[3] || DIRECTIONS[square[3]] !== undefined)) {
       const [fx, fy] = square[3] ? facing(DIRECTIONS[square[3]]!) : [0, 0]
-      return { x: (square[1]!.charCodeAt(0) - 97 + 0.5) * SQUARE + fx * 80, y: (Number(square[2]) - 0.5) * SQUARE + fy * 80 }
+      const x = (square[1]!.charCodeAt(0) - 97 + 0.5) * SQUARE, y = (Number(square[2]) - 0.5) * SQUARE
+      if (x > war.land.w || y > war.land.h) return wrong(`"${what}": there is no square ${s.split(' ')[0]!.toUpperCase()} on this map. The squares go from A1 to ${squareOf(war.land.w - 1, war.land.h - 1)}`)
+      return { x: x + fx * 80, y: y + fy * 80 }
     }
     // "Cav", "guns of I": the middle of them
     const group = this.pick(s.replace(/^(the|all) (?=.)/, '').replace(/^corps /, ''), this.own())
@@ -217,7 +219,7 @@ export class Desk {
   }
   private threat(x: number, y: number) {
     const seen = this.war.units.filter(u => !u.gone && this.war.side(u) !== this.side && this.war.visible(u, this.side)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
-    return seen && Math.hypot(seen.x - x, seen.y - y) < 2000 ? seen : { x: this.side ? 0 : W, y }
+    return seen && Math.hypot(seen.x - x, seen.y - y) < 2000 ? seen : { x: this.side ? 0 : this.war.land.w, y }
   }
   town(s: unknown): Town | undefined {
     const name = clean(s)
@@ -634,7 +636,7 @@ export class Desk {
     if (deals.length && !jobs.length) return `${town.name}: ${deals.join(', ')}`
     if (!jobs.length) wrong('A town order needs "train" (with "count", "corps", "rally"), "build", "research", "grow": true or "cancel": true')
     if (dry) {
-      const levels = war.levels(this.by.team), grown = jobs.filter(j => j.grow).length, more = limit(levels + grown, war.teams.length) - limit(levels, war.teams.length)
+      const levels = war.levels(this.by.team), grown = jobs.filter(j => j.grow).length, more = limit(levels + grown, war.teams.length, war.size) - limit(levels, war.teams.length, war.size)
       return `${town.name}: would start ${jobs.length} job${jobs.length > 1 ? 's' : ''}${grown ? `, room for ${more} more unit${more === 1 ? '' : 's'} after growing` : ''}`
     }
     let done = 0

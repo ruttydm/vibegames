@@ -2,7 +2,7 @@
 import QRCode from 'qrcode'
 import { squareOf } from '~/games/promptwars/land'
 import { LEVELS_OF_WAR, MODES, RUNS, SQUARE_FLAG, type Entry, type Frame, type FromServer, type Mode, type RoomView, type Row, type Told, type TownRow } from '~/games/promptwars/room'
-import { H, KINDS, RATE, SIDES, TEAMS, W } from '~/games/promptwars/rules'
+import { KINDS, RATE, SIDES, SIZES, TEAMS, type Size } from '~/games/promptwars/rules'
 import { picture, smoke, Storyteller, type Caption } from '~/games/promptwars/story'
 import { FieldView, type Mark3 } from '~/games/promptwars/view'
 import WarChart from '~/games/promptwars/WarChart.vue'
@@ -33,7 +33,7 @@ const spot = shallowRef<{ x: number; y: number }>()
 const marks = shallowRef<Mark3[]>([])
 const sheet = ref(false), menu = ref(false), prompting = ref(false), giving = ref(false)
 const words = ref('')
-const mode = ref<Mode>(route.query.play === '1' ? 'solo' : 'duel'), level = ref(1), name = ref(''), asking = ref(false)
+const mode = ref<Mode>(route.query.play === '1' ? 'solo' : 'duel'), size = ref<Size>('small'), level = ref(1), name = ref(''), asking = ref(false)
 const qr = ref('')
 const { met } = useRatings()
 const plays = usePlays()
@@ -76,7 +76,7 @@ const ground = computed(() => {
   const p = spot.value, v = view.value
   if (!p || !v) return
   const near = v.land.sites.map((s, i) => ({ s, i, d: Math.hypot(s.x - p.x, s.y - p.y) })).sort((a, b) => a.d - b.d)[0]!, row = towns.value[near.i]
-  return { square: squareOf(p.x, p.y), at: `[${Math.round(p.x)}, ${Math.round(p.y)}]`, high: Math.round(v.high((p.x - W / 2) / 3, (p.y - H / 2) / 3) * 2), town: near.d < 240 ? `${near.s.name}, level ${row?.level}, ${row && row.team >= 0 ? TEAMS[row.team]!.name : 'nobody’s'}` : `${Math.round(near.d / 50) * 50} m from ${near.s.name}` }
+  return { square: squareOf(p.x, p.y), at: `[${Math.round(p.x)}, ${Math.round(p.y)}]`, high: Math.round(v.land.high(p.x, p.y)), town: near.d < 240 ? `${near.s.name}, level ${row?.level}, ${row && row.team >= 0 ? TEAMS[row.team]!.name : 'nobody’s'}` : `${Math.round(near.d / 50) * 50} m from ${near.s.name}` }
 })
 
 // ——— The line to the server ———
@@ -159,7 +159,7 @@ const old = ref<string>()
 function create() {
   if (!tv) setPlayerName(name.value)
   made = true
-  link.open({ create: mode.value, level: level.value, name: playerName.value, tv })
+  link.open({ create: mode.value, size: size.value, level: level.value, name: playerName.value, tv })
 }
 function join(team?: number) {
   setPlayerName(name.value)
@@ -213,7 +213,7 @@ function raise() {
   view.value?.dispose()
   if (!canvas.value || !labels.value || !room.value) return
   try {
-    view.value = new FieldView({ canvas: canvas.value, labels: labels.value, seed: room.value.seed, calm, light, tv })
+    view.value = new FieldView({ canvas: canvas.value, labels: labels.value, seed: room.value.seed, size: room.value.size, calm, light, tv })
   } catch {
     dark.value = true
     return
@@ -227,7 +227,7 @@ function raise() {
     void playSfx(type === 'clash' ? 'promptwars.clash' : type === 'volley' ? near < 0.5 ? 'promptwars.volley' : 'promptwars.far' : 'promptwars.cannon')
   }
   story = new Storyteller(v, calm)
-  if (tv) v.go({ x: W / 2, y: H / 2, wide: W * 0.9 }, true)
+  if (tv) v.go({ x: v.land.w / 2, y: v.land.h / 2, wide: v.land.w * 0.9 }, true)
 }
 const dark = ref(false)
 function show(frame: Frame, full = false) {
@@ -452,7 +452,10 @@ function keydown(event: KeyboardEvent) {
   else if (/^(Arrow|Key[WASD]$|Minus|Equal|Numpad(Add|Subtract))/.test(key)) held.add(key)
   else if (key === 'KeyQ' || key === 'KeyE') free().rotate(key === 'KeyQ' ? -1 : 1)
   else if (key === 'KeyH') home()
-  else if (key === 'KeyM') free().go({ x: W / 2, y: H / 2, wide: W })
+  else if (key === 'KeyM') {
+    const v = free(), { w, h } = v.land
+    v.go({ x: w / 2, y: h / 2, wide: w })
+  }
   else if (key === 'KeyP') pause()
   else if (key === 'Escape') {
     if (tool.value || chosen.value || spot.value) clear()
@@ -551,6 +554,12 @@ onBeforeUnmount(() => {
             <label v-for="(m, key) in MODES" :key="key" :class="{ on: mode === key }"><input v-model="mode" type="radio" name="mode" :value="key"><b>{{ m.name }}</b>{{ m.about }}</label>
           </div>
         </fieldset>
+        <fieldset>
+          <legend>How big</legend>
+          <div class="modes sizes">
+            <label v-for="(s, key) in SIZES" :key="key" :class="{ on: size === key }"><input v-model="size" type="radio" name="size" :value="key"><b>{{ s.name }}</b>{{ s.about }}</label>
+          </div>
+        </fieldset>
         <fieldset v-if="MODES[mode].teams.some(t => t.computer)">
           <legend>The computer’s army</legend>
           <div class="levels"><label v-for="(l, i) in LEVELS_OF_WAR" :key="l" :class="{ on: level === i }"><input v-model="level" type="radio" name="level" :value="i">{{ l }}</label></div>
@@ -558,7 +567,7 @@ onBeforeUnmount(() => {
         <label v-if="!tv && !known && mode !== 'solo'" class="name">Your name <input v-model="name" class="text-field" maxlength="20" autocomplete="off"></label>
         <p v-if="problem" class="wrong" role="alert">{{ problem }}</p>
         <div class="row"><Button size="lg" icon="mdi:tent" type="submit" @click.prevent="create">Raise the camp</Button></div>
-        <p class="dim">A war has no clock. It ends when one side holds everything, and that can take all evening.</p>
+        <p class="dim">A war has no clock. It ends when one side holds everything.</p>
       </form>
     </div>
 

@@ -1,8 +1,8 @@
 import { arrange, gunsOf, ranksOf, shapeOf, sizeOf, type GroupName, type Shape, type ShapeName, type Slot, type Spacing } from './formations'
 import { dice, Land, STREET, squareOf, WATER, WOOD, type Point } from './land'
 import {
-  BIRTHS, BUILDINGS, CANISTER, DEPOT, ENGINEERS, FREE, GUARD, growth, H, HEAVY_GUNS, HOWITZERS, INCOME, KINDS, LANCERS, LEVELS, LIGHT, limit, PEOPLE, RATE, RIDE, RIDERS, ROCKETS, SIDES, SIEGE, TEAMS, TECHS, TOWN, VOICE, W, WAGE, WORKS,
-  type BuildingKey, type Cost, type TechKey, type Trade, type WorkKey
+  BUILDINGS, CANISTER, DEPOT, ENGINEERS, FREE, GUARD, growth, HEAVY_GUNS, HOWITZERS, INCOME, KINDS, LANCERS, LEVELS, LIGHT, limit, RATE, RIDE, RIDERS, ROCKETS, SIDES, SIEGE, SIZES, tallest, TEAMS, TECHS, TOWN, VOICE, WAGE, WORKS,
+  type BuildingKey, type Cost, type Size, type TechKey, type Trade, type WorkKey
 } from './rules'
 import type { Cond, Leaf, Who } from './when'
 
@@ -190,13 +190,31 @@ export const DEFAULT_RULES: Rule[] = [
   { name: 'square against horse', when: { k: 'all', of: [{ k: 'within', who: 'horse', m: 170 }, { k: 'not', of: { k: 'within', who: 'foot', m: 90 } }] }, order: { do: 'form', shape: 'square' }, resume: true, wait: 6 },
   { name: 'fall back before breaking', when: { k: 'all', of: [{ k: 'stat', what: 'resolve', below: true, n: 22 }, { k: 'within', who: 'enemy', m: 250 }] }, order: { do: 'retreat', keep: 260 }, resume: false, wait: 40 }
 ]
-const START: [corps: string, site: number, kinds: number[]][] = [
-  ['Guard', 0, [GUARD, GUARD, GUARD, HEAVY_GUNS, ENGINEERS]],
-  ['I', 2, [0, 0, 0, 0, 0, 0, 0, 0, LIGHT, LIGHT, 6, 6, 3, ENGINEERS]],
-  ['II', 4, [0, 0, 0, 0, 0, 0, 0, 0, LIGHT, LIGHT, 6, 6, 3]],
-  ['III', 0, [0, 0, 0, 0, 0, 0, LIGHT, 6, 6]],
-  ['Cav', 0, [5, 5, LANCERS, LANCERS, 3, 3]]
-]
+/** The camps of an army: the corps, the town it belongs to, and who is in it */
+type Camp = [corps: string, site: number, kinds: number[]]
+const START: Record<Size, Camp[]> = {
+  small: [
+    ['Guard', 0, [GUARD, GUARD, HEAVY_GUNS, ENGINEERS]],
+    ['I', 2, [0, 0, 0, 0, 0, LIGHT, 6, 3]],
+    ['II', 4, [0, 0, 0, 0, 0, LIGHT, 6, 3]],
+    ['III', 0, [0, 0, 0, 6]],
+    ['Cav', 0, [5, LANCERS, 3]]
+  ],
+  medium: [
+    ['Guard', 0, [GUARD, GUARD, HEAVY_GUNS, ENGINEERS]],
+    ['I', 2, [0, 0, 0, 0, 0, 0, LIGHT, LIGHT, 6, 6, 3, ENGINEERS]],
+    ['II', 4, [0, 0, 0, 0, 0, 0, LIGHT, 6, 6, 3]],
+    ['III', 0, [0, 0, 0, 0, LIGHT, 6]],
+    ['Cav', 0, [5, 5, LANCERS, 3, 3]]
+  ],
+  large: [
+    ['Guard', 0, [GUARD, GUARD, GUARD, HEAVY_GUNS, ENGINEERS]],
+    ['I', 2, [0, 0, 0, 0, 0, 0, 0, 0, LIGHT, LIGHT, 6, 6, 3, ENGINEERS]],
+    ['II', 4, [0, 0, 0, 0, 0, 0, 0, 0, LIGHT, LIGHT, 6, 6, 3]],
+    ['III', 0, [0, 0, 0, 0, 0, 0, LIGHT, 6, 6]],
+    ['Cav', 0, [5, 5, LANCERS, LANCERS, 3, 3]]
+  ]
+}
 /** So long the staff has before it can be overrun again */
 const FLIGHT = 120 * RATE
 /** Who runs this long with the enemy on his heels gives up */
@@ -231,13 +249,13 @@ export class War {
   private random: () => number
   private rolls = 0
 
-  constructor(readonly seed: number, teams: { side: number; computer: boolean }[], empty = false) {
-    this.land = new Land(seed)
+  constructor(readonly seed: number, teams: { side: number; computer: boolean }[], readonly size: Size = 'large', empty = false) {
+    this.land = new Land(seed, size)
     this.random = dice(seed ^ 0x5bd1e995)
     if (empty) return
-    const pairs = teams.length > 2
+    const pairs = teams.length > 2, { people } = SIZES[size], start = START[size]
     this.towns = this.land.sites.map(({ name, x, y, trade, level, side }) => ({
-      name, x, y, trade, level, team: side < 0 ? -1 : teams.findIndex(t => t.side === side), was: -1, taking: 0, taker: -1, walls: 0, alarm: 0, people: PEOPLE * level, jobs: [],
+      name, x, y, trade, level, team: side < 0 ? -1 : teams.findIndex(t => t.side === side), was: -1, taking: 0, taker: -1, walls: 0, alarm: 0, people: people * level, jobs: [],
       buildings: { barracks: level > 2 ? 1 : 0, stables: level > 2 ? 1 : 0, arsenal: level > 2 ? 1 : 0, academy: level > 2 ? 1 : 0, hospital: 0, walls: 0 }
     }))
     teams.forEach(({ side, computer }, t) => {
@@ -248,9 +266,9 @@ export class War {
         hq: { x: home.x + (side ? 90 : -90), y: home.y + (mate ? 130 : -60), goal: null, hidden: 0 }
       })
       // With two on a side each gets half of the camps.
-      const camps = pairs ? (mate ? [START[2]!, START[3]!] : [START[1]!, START[0]!, START[4]!]) : START
+      const camps = pairs ? (mate ? [start[2]!, start[3]!] : [start[1]!, start[0]!, start[4]!]) : start
       if (pairs && mate) this.towns[4 + side]!.team = t
-      for (const [corps, site, kinds] of camps) this.pitch(t, corps, this.land.sites[(site ? site : 0) + side]!, pairs && corps === 'Cav' ? kinds.slice(0, 3) : kinds)
+      for (const [corps, site, kinds] of camps) this.pitch(t, corps, this.land.sites[(site ? site : 0) + side]!, pairs && corps === 'Cav' ? kinds.slice(0, Math.ceil(kinds.length / 2)) : kinds)
     })
     this.look(true)
   }
@@ -268,9 +286,9 @@ export class War {
       for (let i = 0; i < 80; i++) {
         const row = Math.floor(cell / wide), x = site.x + away * (230 + row * 92), y = site.y + down + (cell % wide - (wide - 1) / 2) * 104
         cell++
-        u.x = clamp(x, 60, W - 60)
-        u.y = clamp(y, 60, H - 60)
-        if (x > 50 && x < W - 50 && y > 50 && y < H - 50 && this.land.ground(x, y) === 0) break
+        u.x = clamp(x, 60, this.land.w - 60)
+        u.y = clamp(y, 60, this.land.h - 60)
+        if (x > 50 && x < this.land.w - 50 && y > 50 && y < this.land.h - 50 && this.land.ground(x, y) === 0) break
       }
       u.camp = true
     }
@@ -309,14 +327,14 @@ export class War {
   }
   /** Gold a minute for the units that don't live off the land */
   wages(team: number) {
-    return Math.max(0, this.of(team).length - FREE(this.teams.length)) * WAGE
+    return Math.max(0, this.of(team).length - FREE(this.teams.length, this.size)) * WAGE
   }
   levels(team: number) {
     return this.towns.reduce((sum, t) => sum + (t.team === team ? t.level : 0), 0)
   }
   room(team: number) {
     const coming = this.towns.reduce((sum, t) => sum + t.jobs.filter(j => j.team === team && j.kind !== undefined && j.paid).length, 0)
-    return limit(this.levels(team), this.teams.length) - this.of(team).length - coming
+    return limit(this.levels(team), this.teams.length, this.size) - this.of(team).length - coming
   }
   tell(type: string, text: string, x: number, y: number, sides: number, team: number, drama: number, loud = false) {
     this.news.push({ n: this.serial++, tick: this.tick, type, text, x: Math.round(x), y: Math.round(y), sides, team, drama, loud })
@@ -383,10 +401,10 @@ export class War {
 
   /** Where a spot is right now */
   where({ x, y, unit, turned }: Spot): Point {
-    if (unit === undefined) return [clamp(x, 20, W - 20), clamp(y, 20, H - 20)]
+    if (unit === undefined) return [clamp(x, 20, this.land.w - 20), clamp(y, 20, this.land.h - 20)]
     const u = this.byId.get(unit), ghost = !u || u.gone ? undefined : u
-    if (!ghost) return [clamp(x, 20, W - 20), clamp(y, 20, H - 20)]
-    return turned ? [clamp(ghost.x - ghost.fy * x + ghost.fx * y, 20, W - 20), clamp(ghost.y + ghost.fx * x + ghost.fy * y, 20, H - 20)] : [clamp(ghost.x + x, 20, W - 20), clamp(ghost.y + y, 20, H - 20)]
+    if (!ghost) return [clamp(x, 20, this.land.w - 20), clamp(y, 20, this.land.h - 20)]
+    return turned ? [clamp(ghost.x - ghost.fy * x + ghost.fx * y, 20, this.land.w - 20), clamp(ghost.y + ghost.fx * x + ghost.fy * y, 20, this.land.h - 20)] : [clamp(ghost.x + x, 20, this.land.w - 20), clamp(ghost.y + y, 20, this.land.h - 20)]
   }
 
   /** Give a group its order, each unit its own place. */
@@ -444,7 +462,7 @@ export class War {
     list.forEach((u, i) => {
       const slot = slots?.[i], x = slot ? goal[0] - look[1] * slot.x + look[0] * slot.y : goal[0], y = slot ? goal[1] + look[0] * slot.x + look[1] * slot.y : goal[1]
       const turned = slot?.face ? facing(bearing(...look) + slot.face) : look
-      this.give(u, order, [clamp(x, 20, W - 20), clamp(y, 20, H - 20)], turned, slot?.shape, rule, this.halts(order, [cx, cy], goal, slot, slots ? Math.max(...slots.map(s => Math.hypot(s.x, s.y))) : 0))
+      this.give(u, order, [clamp(x, 20, this.land.w - 20), clamp(y, 20, this.land.h - 20)], turned, slot?.shape, rule, this.halts(order, [cx, cy], goal, slot, slots ? Math.max(...slots.map(s => Math.hypot(s.x, s.y))) : 0))
     })
     this.after(ids, order)
   }
@@ -454,7 +472,7 @@ export class War {
     const places = order.stops.map(s => this.where(s.at)), scale = Math.min(1, 260 / Math.max(1, spread))
     return order.stops.map((s, i) => {
       const [x, y] = places[i]!, before = places[i - 1] ?? from, next = places[i + 1] ?? goal, far = Math.hypot(next[0] - before[0], next[1] - before[1]) || 1, dx = (next[0] - before[0]) / far, dy = (next[1] - before[1]) / far
-      const side = (slot?.x ?? 0) * scale, ahead = (slot?.y ?? 0) * scale * (order.loop ? 1 : 0.5), px = clamp(x - dy * side + dx * ahead, 20, W - 20), py = clamp(y + dx * side + dy * ahead, 20, H - 20)
+      const side = (slot?.x ?? 0) * scale, ahead = (slot?.y ?? 0) * scale * (order.loop ? 1 : 0.5), px = clamp(x - dy * side + dx * ahead, 20, this.land.w - 20), py = clamp(y + dx * side + dy * ahead, 20, this.land.h - 20)
       const dry = this.land.bank(px, py) === this.land.bank(x, y) && this.land.ground(px, py) !== WATER, look = s.face === undefined ? undefined : typeof s.face === 'number' ? facing(s.face) : this.towards([x, y], this.where(s.face))
       return { x: dry ? px : x, y: dry ? py : y, shape: s.shape, wait: s.wait, pace: s.pace && PACES[s.pace], ...(look ? { fx: look[0], fy: look[1] } : {}) }
     })
@@ -638,13 +656,14 @@ export class War {
     }
     if (job.building) {
       const b = BUILDINGS[job.building], level = coming(job.building) + 1, grown = town.level + before.filter(j => j.grow).length, out = { name: `${b.name} ${level}`, cost: { gold: b.gold * level }, time: b.time * level }
-      if (level > b.most) return { ...out, no: `${b.name} in ${town.name} is at its highest level` }
+      if (!tallest(job.building, this.size)) return { ...out, no: `Nobody builds ${job.building} in a war this small` }
+      if (level > tallest(job.building, this.size)) return { ...out, no: `${b.name} in ${town.name} is at its highest level` }
       if (level > grown) return { ...out, no: `${town.name} is a ${LEVELS[town.level]} (level ${town.level}); let it grow before ${job.building} level ${level}` }
       return level > town.level ? { ...out, yet: `${town.name} has grown` } : out
     }
     if (job.grow) {
       const level = town.level + before.filter(j => j.grow).length, { gold, time } = growth(Math.min(4, level)), out = { name: `Grow to ${LEVELS[Math.min(5, level + 1)]}`, cost: { gold }, time }
-      return level >= 5 ? { ...out, no: `${town.name} can't grow any more` } : out
+      return level >= SIZES[this.size].top ? { ...out, no: `${town.name} can't grow any more` } : out
     }
     const tech = TECHS[job.tech!], out = { name: tech.name, cost: { gold: tech.gold }, time: tech.time }
     if (this.has(team, job.tech!) || this.towns.some(t => t.jobs.some(j => j.n < (job.n ?? Infinity) && j.team === team && j.tech === job.tech))) return { ...out, no: `${tech.name} is known or on its way` }
@@ -663,7 +682,7 @@ export class War {
     if (town.jobs.length >= 12) return `${town.name} already has 12 jobs`
     const { name, cost, time, no, yet } = this.needs(team, town, what, town.jobs)
     if (no || (yet && !patient)) return no ?? `${name}: not before ${yet}`
-    if (what.kind !== undefined && !again && this.room(team) - this.towns.reduce((sum, t) => sum + t.jobs.filter(j => j.team === team && j.kind !== undefined && !j.paid && !j.again).length, 0) < 1) return `You have the most units your towns can feed (${limit(this.levels(team), this.teams.length)}: ${this.of(team).length} in the field, the rest on order). Grow or take towns, merge weak units, or cancel an order`
+    if (what.kind !== undefined && !again && this.room(team) - this.towns.reduce((sum, t) => sum + t.jobs.filter(j => j.team === team && j.kind !== undefined && !j.paid && !j.again).length, 0) < 1) return `You have the most units your towns can feed (${limit(this.levels(team), this.teams.length, this.size)}: ${this.of(team).length} in the field, the rest on order). Grow or take towns, merge weak units, or cancel an order`
     const job: Job = { ...what, what: name, left: time, time, corps, rally, team, n: this.serial++, ...(again ? { again } : {}) }
     if (!patient) {
       if (!this.pay(team, cost)) return `${name}: costs ${price(cost)}; you have ${price(this.teams[team]!.store)}`
@@ -719,7 +738,7 @@ export class War {
       for (const key of ['gold', 'horses', 'powder'] as const) store[key] = Math.min(20000, store[key] + income[key] * t.level * share * dt / 60)
       // Every town has only so many sons. That ends wars, not a clock.
       const call = Math.min(t.people, Math.max(0, 8000 - store.men), income.men * t.level * share * dt / 60)
-      t.people += BIRTHS * t.level * dt / 60 - call
+      t.people += SIZES[this.size].births * t.level * dt / 60 - call
       store.men += call
       // Each building works by itself, so a barracks doesn't wait for the academy.
       const busy = new Set<string>()
@@ -764,7 +783,7 @@ export class War {
   private finish(t: Town, job: Town['jobs'][number]) {
     const mine = 1 << this.side(t)
     if (job.kind !== undefined) {
-      const away = this.side(t) ? 1 : -1, x = clamp(t.x + away * (60 + this.roll() * 90), 30, W - 30), y = clamp(t.y + (this.roll() - 0.5) * 260, 30, H - 30)
+      const away = this.side(t) ? 1 : -1, x = clamp(t.x + away * (60 + this.roll() * 90), 30, this.land.w - 30), y = clamp(t.y + (this.roll() - 0.5) * 260, 30, this.land.h - 30)
       const u = this.raise(t.team, job.kind, job.corps ?? 'R', x, y)
       this.tell('raised', `${u.name} (${KINDS[u.kind]!.name}) is ready in ${t.name}`, x, y, mine, t.team, 1, true)
       if (job.rally) this.apply([u.id], { do: 'move', at: job.rally })
@@ -774,7 +793,7 @@ export class War {
       this.tell('built', `${job.what} in ${t.name} is finished`, t.x, t.y, mine, t.team, 1, true)
     } else if (job.grow) {
       t.level++
-      t.people += PEOPLE
+      t.people += SIZES[this.size].people
       this.tell('grown', `${t.name} is now a ${LEVELS[t.level]}`, t.x, t.y, 3, t.team, 3, true)
     } else {
       // Who was full of courage before still is.
@@ -1028,8 +1047,8 @@ export class War {
       if (!raider || t.out || this.tick - (hq.fled ?? -FLIGHT) < FLIGHT) continue
       // To the nearest place without enemies: a town, or the edge of the land behind it.
       const calm = (p: { x: number; y: number }) => Math.hypot(p.x - hq.x, p.y - hq.y) > 500 && !this.units.some(u => !u.gone && !u.routing && this.side(u) !== t.side && Math.hypot(u.x - p.x, u.y - p.y) < 400)
-      const near = (list: { x: number; y: number }[]) => list.filter(calm).sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))[0], edge = t.side ? W - 200 : 200
-      const safe = near(this.towns.filter(o => this.side(o) === t.side)) ?? near([0.1, 0.3, 0.5, 0.7, 0.9].map(part => ({ x: edge, y: H * part }))) ?? { x: edge, y: H / 2 }
+      const near = (list: { x: number; y: number }[]) => list.filter(calm).sort((a, b) => Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y))[0], edge = t.side ? this.land.w - 200 : 200
+      const safe = near(this.towns.filter(o => this.side(o) === t.side)) ?? near([0.1, 0.3, 0.5, 0.7, 0.9].map(part => ({ x: edge, y: this.land.h * part }))) ?? { x: edge, y: this.land.h / 2 }
       this.tell('hq', `The headquarters of ${t.name} was overrun`, hq.x, hq.y, 3, i, 10, true)
       for (const u of this.units) if (this.side(u) === t.side) u.nerve = Math.max(5, u.nerve - 12)
       t.store.gold = Math.floor(t.store.gold * 0.7)
@@ -1048,7 +1067,7 @@ export class War {
       // Everything is everything: a town that nobody holds still has to be taken, unless the others gave up.
       if (!this.towns.every(t => this.side(t) === side) && !this.teams.some(t => t.side !== side && t.yielded)) continue
       this.won = side
-      this.tell('won', `${SIDES[side]} holds everything. The war is over.`, W / 2, H / 2, 3, -1, 10, true)
+      this.tell('won', `${SIDES[side]} holds everything. The war is over.`, this.land.w / 2, this.land.h / 2, 3, -1, 10, true)
     }
   }
   surrender(team: number) {
@@ -1146,8 +1165,8 @@ export class War {
     const walled = this.towns.find(t => t.walls > 0 && t.buildings.walls && this.side(t) !== this.side(u) && Math.hypot(t.x - nx, t.y - ny) < 150)
     if (walled && Math.hypot(walled.x - u.x, walled.y - u.y) >= 149) return true
     u.speed = Math.hypot(nx - u.x, ny - u.y) * RATE
-    u.x = clamp(nx, 10, W - 10)
-    u.y = clamp(ny, 10, H - 10)
+    u.x = clamp(nx, 10, this.land.w - 10)
+    u.y = clamp(ny, 10, this.land.h - 10)
     return far <= step
   }
 
@@ -1165,7 +1184,7 @@ export class War {
     for (const turned of [0, 12, -12, 25, -25, 40, -40, 60, -60, 90, -90, 130, -130, 180]) {
       for (const part of [1, 0.75, 0.5]) {
         const [fx, fy] = facing(from + turned), p: Point = [aim[0] + fx * reach * part, aim[1] + fy * reach * part]
-        if (p[0] < 30 || p[1] < 30 || p[0] > W - 30 || p[1] > H - 30) continue
+        if (p[0] < 30 || p[1] < 30 || p[0] > this.land.w - 30 || p[1] > this.land.h - 30) continue
         const ground = this.land.ground(...p)
         if (ground === WATER) continue
         let at: Point = [u.x, u.y], long = (ground === WOOD ? 300 : 0) + (blind(p) ? BLIND : 0)
@@ -1617,7 +1636,7 @@ export class War {
     }
     const { foe, gap } = this.nearest(u), other = this.byId.get(foe)
     if (other && gap < 4 && armOf(other) === 'horse') this.hurt(u, other.men * 0.006, 0, other)
-    const home = this.towns.filter(t => this.side(t) === this.side(u)).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0] ?? { x: this.side(u) ? W - 60 : 60, y: u.y }
+    const home = this.towns.filter(t => this.side(t) === this.side(u)).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0] ?? { x: this.side(u) ? this.land.w - 60 : 60, y: u.y }
     const way = this.route([u.x, u.y], [home.x, home.y])[0] ?? [home.x, home.y]
     // Nobody runs forever: who can't shake off the enemy is taken prisoner.
     if (gap > 320) u.ran = this.tick
@@ -1641,7 +1660,7 @@ export class War {
         const side = Math.hypot(hx, hy)
         ;[hx, hy] = side > 0.15 ? [hx / side, hy / side] : u.id % 2 ? [-ay, ax] : [ay, -ax]
       }
-      goal = [clamp(u.x + (ax * fear + hx * (1 - fear * 0.6)) * 120, 15, W - 15), clamp(u.y + (ay * fear + hy * (1 - fear * 0.6)) * 120, 15, H - 15)]
+      goal = [clamp(u.x + (ax * fear + hx * (1 - fear * 0.6)) * 120, 15, this.land.w - 15), clamp(u.y + (ay * fear + hy * (1 - fear * 0.6)) * 120, 15, this.land.h - 15)]
     }
     if (this.land.bank(...goal) !== this.land.bank(u.x, u.y) && !this.bridged(u.x, u.y)) goal = way
     // With the river behind them the only way out is the bridge.
@@ -1666,7 +1685,7 @@ export class War {
       if ((!u.speed && (o.speed || o.id > u.id)) || this.gap(u, o) > -3) continue
       const dx = u.x - o.x, dy = u.y - o.y, across = -dx * u.fy + dy * u.fx, ahead = dx * u.fx + dy * u.fy, way = Math.abs(across) < 2 ? (u.id > o.id ? 1 : -1) : Math.sign(across), m = u.speed ? 3.2 : 4.5
       const back = !u.speed && ahead < 0 ? -2.5 : 0, nx = u.x - u.fy * way * m + u.fx * back, ny = u.y + u.fx * way * m + u.fy * back
-      if (this.land.ground(nx, ny) !== WATER) [u.x, u.y] = [clamp(nx, 15, W - 15), clamp(ny, 15, H - 15)]
+      if (this.land.ground(nx, ny) !== WATER) [u.x, u.y] = [clamp(nx, 15, this.land.w - 15), clamp(ny, 15, this.land.h - 15)]
       return
     }
   }
@@ -1713,11 +1732,11 @@ export class War {
   // ——— Save and load ———
 
   save(): object {
-    const { seed, tick, won, units, towns, works, teams, riders, plans, news, ghosts, next, serial, rolls, skill } = this
-    return { seed, tick, won, units, towns, works, teams, riders, plans, news: news.slice(-150), ghosts, next, serial, rolls, skill }
+    const { seed, size, tick, won, units, towns, works, teams, riders, plans, news, ghosts, next, serial, rolls, skill } = this
+    return { seed, size, tick, won, units, towns, works, teams, riders, plans, news: news.slice(-150), ghosts, next, serial, rolls, skill }
   }
   static load(data: ReturnType<War['save']>): War {
-    const d = data as Record<string, unknown> & { seed: number; rolls: number; units: Unit[] }, war = new War(d.seed, [], true)
+    const d = data as Record<string, unknown> & { seed: number; size?: Size; rolls: number; units: Unit[] }, war = new War(d.seed, [], d.size, true)
     Object.assign(war, d)
     war.byId = new Map(d.units.map(u => [u.id, u]))
     // The dice needn't fall the same way again, as long as they aren't the same dice from the start.

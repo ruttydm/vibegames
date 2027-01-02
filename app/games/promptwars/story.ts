@@ -1,6 +1,6 @@
 import type { FieldView } from './view'
 import { squareOf } from './land'
-import { KINDS, LEVELS, RATE, TEAMS, W, H } from './rules'
+import { KINDS, LEVELS, RATE, TEAMS } from './rules'
 import { CAMP, MELEE, MOVES, RUNS, SQUARE_FLAG, type Frame, type Row } from './room'
 
 /** What the big screen says under the picture */
@@ -143,7 +143,7 @@ export class Storyteller {
     this.events = this.events.filter(o => o !== e && !(o.type === e.type && Math.hypot(o.x - e.x, o.y - e.y) < 500))
     if (e.drama >= 9 && ['town', 'hq', 'out', 'won', 'surrender', 'breach'].includes(e.type) && this.time - this.lastChapter > 12) this.title(e.type === 'won' ? 'The war is over' : e.text)
     const title = { town: 'A town changes hands', breach: 'The walls are open', hq: 'Headquarters overrun', charge: 'Charge!', rout: 'They run', gone: 'Lost', after: 'Afterwards', out: 'The end of an army', won: 'The war is over', surrender: 'White flags' }[e.type] ?? 'News from the front'
-    return this.make(e.x, e.y, e.type === 'won' ? W * 0.9 : e.type === 'town' ? 620 : e.type === 'after' ? 900 : 360, e.drama >= 9 ? 11 : 8, title, e.text, e.team, { key: 'event' + e.type, push: e.type === 'after' ? -0.3 : 0.2 })
+    return this.make(e.x, e.y, e.type === 'won' ? this.view.land.w * 0.9 : e.type === 'town' ? 620 : e.type === 'after' ? 900 : 360, e.drama >= 9 ? 11 : 8, title, e.text, e.team, { key: 'event' + e.type, push: e.type === 'after' ? -0.3 : 0.2 })
   }
   private fight(): Shot | undefined {
     const score = (s: Spot) => s.heat - Math.max(0, 9 - (this.time - (this.shown.get(`${Math.round(s.x / CELL)}.${Math.round(s.y / CELL)}.c`) ?? -99)) / 3), s = [...this.spots.values()].filter(o => o.heat > 1.2).sort((a, b) => score(b) - score(a))[0]
@@ -198,7 +198,7 @@ export class Storyteller {
     this.turns++
     const towns = this.view.land.sites.map((s, i) => ({ s, i, row: this.view.townRows[i], at: this.shown.get('town' + i) ?? -999 })).sort((a, b) => a.at - b.at), camp = this.view.list().find(({ row }) => row[8] & CAMP && this.time - (this.shown.get('camp' + row[1]) ?? -999) > 90)
     if (this.time - (this.shown.get('all') ?? -999) > 75) {
-      return this.make(W / 2, H / 2, W * 0.8, 9, 'The whole country', this.score(), -1, { key: 'all', turn: Math.round(this.turns / 4) * 4, push: 0.1 })
+      return this.make(this.view.land.w / 2, this.view.land.h / 2, this.view.land.w * 0.8, 9, 'The whole country', this.score(), -1, { key: 'all', turn: Math.round(this.turns / 4) * 4, push: 0.1 })
     }
     if (camp) return this.make(camp.row[3], camp.row[4], 520, 9, 'In camp', `The army of ${TEAMS[camp.row[1]]!.name}, in rows from A to Z. Somebody has to sort that out.`, camp.row[1], { key: 'camp' + camp.row[1] })
     const { s, i, row } = towns[0]!

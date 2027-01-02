@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FieldView } from './view'
-import { COLS, OPEN, ROWS, WATER, WOOD } from './land'
-import { H, TEAMS, W } from './rules'
+import { CELL, OPEN, WATER, WOOD } from './land'
+import { TEAMS } from './rules'
 
 /** The small map: where everybody is, and where the camera looks. Tap it to go there. */
 const props = defineProps<{ view: FieldView }>()
@@ -10,16 +10,16 @@ const el = ref<HTMLCanvasElement>()
 let ground: HTMLCanvasElement | undefined, timer: ReturnType<typeof setInterval>
 
 function paint() {
-  const { land } = props.view, c = document.createElement('canvas')
-  c.width = COLS
-  c.height = ROWS
-  const g = c.getContext('2d')!, image = g.createImageData(COLS, ROWS)
-  for (let y = 0; y < ROWS; y++) {
-    for (let x = 0; x < COLS; x++) {
-      const at = y * (COLS + 1) + x, h = land.height[at]!, slope = h - land.height[at + COLS + 2]!, kind = land.cover[y * COLS + x]
+  const { land } = props.view, { cols, rows } = land, c = document.createElement('canvas')
+  c.width = cols
+  c.height = rows
+  const g = c.getContext('2d')!, image = g.createImageData(cols, rows)
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const at = y * (cols + 1) + x, h = land.height[at]!, slope = h - land.height[at + cols + 2]!, kind = land.cover[y * cols + x]
       const ink = kind === WATER ? [84, 130, 178] : kind === WOOD ? [82, 112, 62] : [156 + h * 0.5, 162 + h * 0.3, 98 + h * 0.3], light = kind === WATER ? 0 : slope * 5
-      image.data.set([ink[0]! + light, ink[1]! + light, ink[2]! + light, 255], (y * COLS + x) * 4)
-      if (kind === OPEN && h < 3) image.data[(y * COLS + x) * 4 + 1]! -= 6
+      image.data.set([ink[0]! + light, ink[1]! + light, ink[2]! + light, 255], (y * cols + x) * 4)
+      if (kind === OPEN && h < 3) image.data[(y * cols + x) * 4 + 1]! -= 6
     }
   }
   g.putImageData(image, 0, 0)
@@ -27,17 +27,17 @@ function paint() {
   g.lineWidth = 1
   for (const { way } of land.roads) {
     g.beginPath()
-    for (const [x, y] of way) g.lineTo(x / W * COLS, y / H * ROWS)
+    for (const [x, y] of way) g.lineTo(x / CELL, y / CELL)
     g.stroke()
   }
   return c
 }
 function draw() {
-  const c = el.value, { view } = props
+  const c = el.value, { view } = props, { land } = view
   if (!c || !c.clientWidth) return
-  const k = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * k), h = Math.round(w * H / W)
+  const k = Math.min(2, devicePixelRatio || 1), w = Math.round(c.clientWidth * k), h = Math.round(w * land.h / land.w)
   if (c.width !== w || c.height !== h) Object.assign(c, { width: w, height: h })
-  const g = c.getContext('2d')!, s = w / W
+  const g = c.getContext('2d')!, s = w / land.w
   g.drawImage(ground ??= paint(), 0, 0, w, h)
   view.land.sites.forEach((t, i) => {
     const row = view.townRows[i], r = (4 + (row?.level ?? t.level)) * k
@@ -71,7 +71,7 @@ function go(event: PointerEvent) {
   if (event.type === 'pointermove' && !event.buttons) return
   const box = el.value!.getBoundingClientRect()
   if (event.type === 'pointerdown') el.value!.setPointerCapture(event.pointerId)
-  emit('go', (event.clientX - box.left) / box.width * W, (event.clientY - box.top) / box.height * H)
+  emit('go', (event.clientX - box.left) / box.width * land.w, (event.clientY - box.top) / box.height * land.h)
 }
 watch(() => props.view, () => {
   ground = undefined

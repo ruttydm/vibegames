@@ -2,9 +2,55 @@
 
 /** Ticks per second */
 export const RATE = 5
-export const W = 6000, H = 4000
-/** The map is a grid of lettered squares, A1 in the north-west to X16. */
+/** The map is a grid of lettered squares, A1 in the north-west. */
 export const SQUARE = 250
+
+/**
+ * How big a war is. What makes one long is less the walking than the towns: each one sends more men and has to be taken. So
+ * a smaller map also has fewer of them, and smaller armies. The width is a multiple of 750 m, so the map is three by two and
+ * ends with a whole square.
+ */
+export type Size = 'small' | 'medium' | 'large'
+type Between = [low: number, high: number]
+export interface Extent {
+  name: string
+  about: string
+  w: number
+  h: number
+  /** Where the towns of the western side are, the capital first; the eastern side has the same, turned half a circle */
+  towns: [x: number | Between, y: Between, trade: Trade][]
+  /** Pairs of towns along the river that nobody owns */
+  open: number
+  hills: number
+  woods: number
+  /** Towns this close get a road */
+  reach: number
+  fords: number[]
+  /** Units a side may have without towns, the most it can ever have, and how many live off the land: alone, and with two on a side */
+  room: number
+  most: [number, number]
+  free: [number, number]
+  /** Men a town can send for each level, and how many more come of age every minute. This ends wars, so it decides how long they are. */
+  people: number
+  births: number
+  /** The highest level of a town, and of its walls. Behind walls a handful of men can hold out for an hour. */
+  top: number
+  walls: number
+}
+export const SIZES: Record<Size, Extent> = {
+  small: {
+    name: 'Valley', about: 'ABOUT-S', w: 3000, h: 2000, towns: [[600, [850, 1150], 'market'], [[900, 1050], [330, 480], 'recruits'], [[900, 1050], [1520, 1670], 'horses']], open: 1,
+    hills: 4, woods: 6, reach: 1100, fords: [250, 1000, 1750], room: 20, most: [54, 32], free: [26, 14], people: 400, births: 3, top: 3, walls: 0
+  },
+  medium: {
+    name: 'Province', about: 'ABOUT-M', w: 4500, h: 3000, towns: [[500, [1250, 1750], 'market'], [900, [450, 700], 'recruits'], [1000, [2300, 2550], 'horses'], [1450, [1300, 1700], 'powder']], open: 1,
+    hills: 7, woods: 8, reach: 1300, fords: [320, 920, 1500, 2080, 2680], room: 31, most: [80, 46], free: [34, 19], people: 1000, births: 7, top: 4, walls: 1
+  },
+  large: {
+    name: 'Whole country', about: 'ABOUT-L', w: 6000, h: 4000, towns: [[480, [1650, 2350], 'market'], [1050, [560, 900], 'recruits'], [1150, [3050, 3400], 'horses'], [1850, [1350, 1750], 'powder'], [1950, [2400, 2750], 'recruits']], open: 2,
+    hills: 9, woods: 11, reach: 1500, fords: [420, 1230, 2000, 2770, 3580], room: 42, most: [110, 62], free: [44, 24], people: 2200, births: 16, top: 5, walls: 3
+  }
+}
 
 export type Arm = 'foot' | 'horse' | 'guns' | 'work'
 export interface Cost { gold: number; men: number; horses: number; powder: number }
@@ -59,6 +105,8 @@ export const BUILDINGS: Record<BuildingKey, { name: string; most: number; gold: 
   hospital: { name: 'Hospital', most: 2, gold: 160, time: 45, about: 'Troops resting near the town get men back.' },
   walls: { name: 'Walls', most: 3, gold: 240, time: 70, about: 'Nobody gets in until the walls are breached.' }
 }
+/** The highest level of a building, on a map of this size */
+export const tallest = (building: BuildingKey, size: Size) => building === 'walls' ? SIZES[size].walls : BUILDINGS[building].most
 export const TECHS: Record<TechKey, { name: string; level: number; gold: number; time: number; about: string }> = {
   drill: { name: 'Musket drill', level: 1, gold: 250, time: 70, about: 'Everybody loads 15% faster.' },
   bayonet: { name: 'Bayonet drill', level: 1, gold: 220, time: 60, about: 'Infantry fights 25% better hand to hand.' },
@@ -85,8 +133,6 @@ export type Trade = 'recruits' | 'horses' | 'powder' | 'market'
 export const INCOME: Record<Trade, Cost> = {
   recruits: cost(40, 420, 15, 12), horses: cost(40, 130, 110, 12), powder: cost(40, 130, 15, 60), market: cost(120, 130, 15, 12)
 }
-/** Men a town can send for each level, and how many more come of age every minute */
-export const PEOPLE = 2200, BIRTHS = 16
 export const LEVELS = ['', 'village', 'town', 'large town', 'city', 'fortress city']
 export const growth = (level: number) => ({ gold: 100 * level * (level + 1), time: 45 * level })
 /** Everybody within this distance belongs to the town's fight. */
@@ -95,9 +141,10 @@ export const DEPOT = 600
 export const RIDERS = 10, RIDE = 42, VOICE = 260
 export const CANISTER = 260
 /** How many units one team may have, by its towns and by the number of teams */
-export const limit = (levels: number, teams: number) => Math.min(teams > 2 ? 62 : 110, 42 + Math.floor(levels * 2.5))
+export const limit = (levels: number, teams: number, size: Size) => Math.min(mostOf(teams, size), SIZES[size].room + Math.floor(levels * 2.5))
+export const mostOf = (teams: number, size: Size) => SIZES[size].most[teams > 2 ? 1 : 0]
 /** So many units live off the land. Every one above it has to be paid each minute, so a big army needs many towns. */
-export const FREE = (teams: number) => teams > 2 ? 24 : 44
+export const FREE = (teams: number, size: Size) => SIZES[size].free[teams > 2 ? 1 : 0]
 export const WAGE = 11
 /** Gold for a horse or a barrel of powder in a market, and what one costs there */
 export const SELL = 0.3, BUY = 1.2
