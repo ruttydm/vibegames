@@ -83,7 +83,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   has a lease, so two servers never play the same one. `play.ts` is the browser's side,
   `stage.ts` paints a fight with layers, light and weather, `ui/` the panels. Rules to keep: nobody ever needs somebody else; no open chat, only
   `PHRASES` and `MOODS`; people only fight each other in the arena; nothing here is for sale; whatever goes from one person to another is saved in
-  one transaction with both. `tests/auralis.test.ts` plays every class from level 1 to the end: run it after every change of a number. Look at
+  one transaction with both (`deal()`), and what needs the database goes one at a time for each player (`slow()`). A guest's hero moves into an
+  account once, by its tag. `tests/auralis.test.ts` plays every class from level 1 to the end: run it after every change of a number. Look at
   a later land with `bun scripts/auralis/hero.ts`, which puts a seasoned hero in your own database. All pictures are paintings: `scripts/auralis/orders.ts`
   has the words they were ordered with, `pack.py` cuts and shrinks them into `public/games/auralis/art/` and writes `content/art.json`,
   and `map.ts` draws the roads of `content/places.ts` over a map to check them. A new painting follows those words, so it fits the others
@@ -263,11 +264,11 @@ Game components in `app/components/game/` must:
 ## Database and accounts
 
 - Nothing may wait for the database. Without one the server starts, every game works, the stars stay away and everybody is a guest. Ask it
-  through `database.ask()`, which gives `undefined` when it didn't happen. A new column is a new entry in `MIGRATIONS`; never change an old one.
+  through `database.ask()`, which gives `undefined` when it didn't happen; several things at once go through `database.whole()`, which also doesn't do them later. A new column is a new entry in `MIGRATIONS`; never change an old one.
 - The site has one connection, shared by everything. Keep questions short, and never hold it while you hash or wait.
 - An account is a username and a password. Nobody needs one: no wall before a game, a room or a public match, and the offer only shows in
   the name dialog and on a result. No email: a lost password is replaced with the recovery code that every
-  new account gets once (`/me` makes a new one), or in a browser that is still logged in.
+  new account gets once (`/me` makes a new one, and so does a new password), or in a browser that is still logged in.
 - We keep the name, a scrypt hash, a hash of the recovery code, the day, the browsers that are logged in (only a hash of their token), the achievements and the plays:
   which game, when, how long, with how many people, how it went and the few `marks` a game gives it. Never with whom, and never a room code. No address, ever. Limits on
   guessing count in memory. Deleting an account deletes everything about it, so a new table points at `accounts` with `on delete cascade`.

@@ -594,6 +594,10 @@ polyline {
   border-top-color: #f3e6cb;
   transform: translateX(-50%);
 }
+/* What somebody says lies over everybody who stands beside them. */
+.token:has(.said) {
+  z-index: 1;
+}
 .token .said + .medal, .token .said + .pet + .medal {
   margin-top: -58px;
 }

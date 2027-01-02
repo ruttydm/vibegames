@@ -35,7 +35,7 @@ const quiet = computed(() => !fight.value || fight.value.over)
       <div class="box scroll" role="dialog" aria-label="While you were away">
         <img :src="`/games/auralis/art/small/${away.beast}.webp`" alt="" class="beast">
         <h2>While you were away</h2>
-        <p>{{ hero.name }} hunted {{ beastOf(away.beast)?.name.toLowerCase() }} for {{ long(away.seconds) }}, won {{ away.wins }} {{ away.wins === 1 ? 'fight' : 'fights' }}{{ away.falls ? ` and fell ${away.falls === 1 ? 'once' : away.falls + ' times'}` : '' }}.</p>
+        <p>{{ hero.name }} hunted {{ beastOf(away.beast)?.name.toLowerCase() }} for {{ long(away.seconds) }}{{ away.falls ? ',' : ' and' }} won {{ away.wins }} {{ away.wins === 1 ? 'fight' : 'fights' }}{{ away.falls ? ` and fell ${away.falls === 1 ? 'once' : away.falls + ' times'}` : '' }}.</p>
         <p class="gains"><span>+{{ short(away.xp) }} experience</span><span class="gold">+{{ short(away.gold) }} gold</span><span v-if="away.levels" class="gold">{{ away.levels }} {{ away.levels > 1 ? 'levels' : 'level' }}</span></p>
         <p v-for="id in away.tamed" :key="id" class="good">{{ beastOf(id)?.name }} follows you now.</p>
         <div v-if="away.items.length" class="got"><div v-for="[id, n] in away.items.slice(0, 8)" :key="id"><ItemBox :id="id" as="span" :n="n" /></div></div>

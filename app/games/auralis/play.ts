@@ -348,7 +348,10 @@ export const clock = (ms: number) => {
   const s = Math.ceil(Math.max(0, ms) / 1000)
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`
 }
-export const long = (seconds: number) => seconds >= 3600 ? `${Math.floor(seconds / 3600)} h ${Math.round(seconds % 3600 / 60)} min` : `${Math.max(1, Math.round(seconds / 60))} min`
+export const long = (seconds: number) => {
+  const minutes = Math.max(1, Math.round(seconds / 60)), rest = minutes % 60
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`
+}
 /** A scissor, an ice golem */
 export const an = (name: string) => (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name.toLowerCase()
 export const short = (n: number) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'm' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : String(Math.round(n))

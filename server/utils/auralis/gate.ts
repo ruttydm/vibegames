@@ -10,7 +10,7 @@ import { Store } from './store'
 
 /** The one world of this server, and the sockets that lead into it */
 export const auralis = new Realm(new Store(database))
-interface Gate extends Line { from: string; hero?: string; /** Who is logged in, by what, and when we last asked */ account?: number; token?: string; asked: number; busy?: boolean; said: number; since: number }
+interface Gate extends Line { from: string; hero?: string; /** Who is logged in, by what, and when we last asked */ account?: number; token?: string; asked: number; /** What they asked at the door and didn't hear about yet */ busy: number; said: number; since: number }
 const lines = new Map<string, Gate>()
 /** New heroes from one address, so nobody fills the world with empty ones */
 const births = new Limit(40, 4000, 10 * 60000)
@@ -74,7 +74,7 @@ export async function recheck(account?: number) {
 export function enterWorld(peer: Peer) {
   const from = addressKey(caller(peer.request?.headers) || peer.remoteAddress)
   if ([...lines.values()].filter(line => line.from === from).length >= LINES) return void peer.close()
-  lines.set(peer.id, { from, send: (news: News) => void peer.send(JSON.stringify(news)), close: () => void peer.close(), asked: 0, said: 0, since: Date.now() })
+  lines.set(peer.id, { from, send: (news: News) => void peer.send(JSON.stringify(news)), close: () => void peer.close(), asked: 0, busy: 0, said: 0, since: Date.now() })
   wake()
 }
 export function leaveWorld(peer: Peer) {
@@ -96,19 +96,21 @@ export async function hearWorld(peer: Peer, text: string) {
   if (!ask || typeof ask !== 'object' || typeof ask.do !== 'string') return
   if (line.hero) return auralis.hear(line.hero, ask, line)
   // At the door, one thing at a time.
-  if (line.busy) return
+  if (line.busy >= 4) return
   if (!knocks.allow(line.from)) return line.send({ t: 'gone', why: 'full' })
-  line.busy = true
+  line.busy++
   const door = doors.get(line.from) ?? { last: Promise.resolve(), waits: 0 }
   doors.set(line.from, door)
   door.waits++
   const turn = door.last.then(() => lines.has(peer.id) ? atTheDoor(peer, line, ask) : undefined).catch(error => console.error('Auralis: ' + ask.do, error instanceof Error ? error.message : ''))
   door.last = turn
   await turn
-  line.busy = false
+  line.busy--
   if (!--door.waits) doors.delete(line.from)
 }
 async function atTheDoor(peer: Peer, line: Gate, ask: Ask) {
+  // In already, with what they asked before this
+  if (line.hero) return
   const token = tokenIn(peer.request?.headers.get('cookie')), me = await accounts.find(token)
   // They are logged in, but we can't see as who. They shouldn't think that their heroes are gone.
   if (token && !me && !accounts.open) return line.send({ t: 'gone', why: 'shut' })
