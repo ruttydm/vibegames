@@ -2,7 +2,7 @@ import { facing, far } from './math'
 
 const KEYS: Record<string, [x: number, y: number]> = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] }
 /** How far a thumb moves for full speed, in pixels, and how little doesn't count */
-export const STICK = 52
+const STICK = 52
 const LEAST = 11
 
 /** A thumb on the glass: where it came down, and how far it is from there. */

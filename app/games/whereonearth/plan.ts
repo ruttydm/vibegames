@@ -2,8 +2,6 @@ import { decode } from './world'
 
 /** A city from above, without a single name: water, parks, railways and roads in a square of 1000 by 1000 */
 export type CityPlan = Record<'water' | 'parks', string[][]> & Record<'rivers' | 'big' | 'small' | 'rail', string[]>
-/** What comes in, step by step */
-export const STEPS = ['water', 'big', 'small', 'rest'] as const
 
 const line = (text: string, close = '') => {
   const points = decode(text, 1)

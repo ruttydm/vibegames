@@ -113,7 +113,7 @@ function tap(target: Country, maker: Maker, help: Help, at: Place): Extract<Inpu
 }
 
 /** How close is next door? */
-export const nextDoor = (a: string, b: string) => touch(a, b) || apart(a, b) < 700
+const nextDoor = (a: string, b: string) => touch(a, b) || apart(a, b) < 700
 function find(target: Country, maker: Maker, kind: 'find' | 'post'): Question {
   const { random } = maker, { iso, name, part, fame, fact } = target, right = number(iso)
   return {
@@ -209,7 +209,7 @@ export function write(kind: Kind, target: Country, maker: Maker): Question {
   }
 }
 
-export function plan(city: City, maker: Maker): Question {
+function plan(city: City, maker: Maker): Question {
   const { random, hide, area } = maker, { part } = COUNTRY[city.iso]!, src = hide(`plan:${city.key}`), all = citiesOf(area).filter(other => other !== city)
   return {
     kind: 'plan', iso: city.iso, part, fame: city.fame, fact: city.fact, truth: city.name, ask: 'Which city is this, from above?', seconds: 30, picture: { t: 'plan', src }, judge: judgeChoice, play: playChoice(random),

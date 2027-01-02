@@ -8,8 +8,8 @@ export const COMPUTER = -2
 /** The second player on one shared laptop */
 export const GUEST = -3
 /** Milliseconds: meeting each other before the first round, and the result of a round */
-export const MEET = 2600
-export const RESULT = 3400
+const MEET = 2600
+const RESULT = 3400
 /** So long a shot waits before it goes, or every screen would start it late */
 const LEAD = 60
 /** Somebody who lost their connection keeps this long before the computer shoots for them. */
@@ -17,9 +17,9 @@ const PATIENCE = 6000
 const NAMES = ['Dozy', 'Nibbles', 'Gobbles']
 
 export type Who = 0 | 1
-export interface Aim { dx: number; dy: number; /** Let go: this is the shot */ set: boolean }
-export interface Person { id: number; name: string; online: boolean; look: string }
-export interface Side { id: number; name: string; look: string }
+interface Aim { dx: number; dy: number; /** Let go: this is the shot */ set: boolean }
+interface Person { id: number; name: string; online: boolean; look: string }
+interface Side { id: number; name: string; look: string }
 export interface CropView {
   code: string
   phase: 'lobby' | 'ready' | 'play' | 'round' | 'final'

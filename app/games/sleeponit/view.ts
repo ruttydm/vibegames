@@ -92,7 +92,7 @@ const still = (s: State, who: number): Body => {
   return { room: s.room[who]!, x, y, z: 0, alpha: 1, grip: s.grip[who]! }
 }
 
-export function poseOf(s: State): Pose {
+function poseOf(s: State): Pose {
   return { people: [still(s, 0), still(s, 1)], beds: s.beds.map(at), crates: s.crates.map(row => row.map(at)), lean: s.crates.map(() => [0, 0]) }
 }
 

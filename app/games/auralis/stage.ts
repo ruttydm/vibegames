@@ -63,9 +63,9 @@ interface Word { x: number; y: number; k: number; text: string; c: string; big: 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 const rgb = (hex: string): RGB => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255) as RGB
 const pictures = new Map<string, Promise<HTMLImageElement>>()
-export const ART = '/games/auralis/art/'
+const ART = '/games/auralis/art/'
 /** A painting, loaded once */
-export function picture(path: string) {
+function picture(path: string) {
   let one = pictures.get(path)
   if (!one) pictures.set(path, one = new Promise((resolve, reject) => {
     const image = new Image()

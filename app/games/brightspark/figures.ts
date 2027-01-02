@@ -49,7 +49,6 @@ export function shuffled<T>(random: Random, list: readonly T[]) {
   }
   return copy
 }
-export const draw = <T>(random: Random, list: readonly T[], n: number) => shuffled(random, list).slice(0, n)
 
 export const sign = (s: Shape, c: number, r = 30, more: Partial<Mark> = {}): Mark => ({ s, c, x: 50, y: 50, r, ...more })
 const label = (option: Option) => JSON.stringify(option)

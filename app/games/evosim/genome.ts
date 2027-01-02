@@ -13,10 +13,10 @@ export const parts = [
   ['Stomach', '#ffac6a', 'Improve digestion', 1],
   ['Gland', '#949aff', 'Signal and share with kin', 1.1]
 ] as const
-export type Gene = { type: number; x: number; y: number; size: number }
+type Gene = { type: number; x: number; y: number; size: number }
 export type DNA = { name: string; hue: number; cells: Gene[]; brain: Brain }
 export const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
-export const pick = (length: number, r: () => number) => Math.floor(r() * length)
+const pick = (length: number, r: () => number) => Math.floor(r() * length)
 export function template(i = 0): DNA {
   const [name, hue, types] = (
     [

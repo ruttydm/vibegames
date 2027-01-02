@@ -6,10 +6,10 @@ export const CREWS = 8
 export const LENGTHS = [4, 6, 8]
 export const MAX_SAILS = 3
 export const GUARDS = 2
-export const START_COINS = 10
-export const GROUP_PAY = 3
-export const CHEST = 3
-export const COMPUTERS = ['Captain Fizz', 'Barnacle Bea', 'Salty Pete', 'One-Eyed Olga', 'Rum Tum Tom', 'Peg-Leg Meg', 'Old Corky', 'Madame Bang']
+const START_COINS = 10
+const GROUP_PAY = 3
+const CHEST = 3
+const COMPUTERS = ['Captain Fizz', 'Barnacle Bea', 'Salty Pete', 'One-Eyed Olga', 'Rum Tum Tom', 'Peg-Leg Meg', 'Old Corky', 'Madame Bang']
 
 export type Phase = 'lobby' | 'orders' | 'answer' | 'call' | 'battle' | 'toll' | 'final'
 /** How long each phase may take, in seconds. A phase ends early when everyone is ready. */
@@ -24,14 +24,14 @@ export const TOASTS = {
   calm: ['Dead calm', 'No extra cards for the bigger fleet.'],
   midnight: ['The last hour', 'Bets count double, and islands pay double at midnight.']
 } as const
-export type Toast = keyof typeof TOASTS
+type Toast = keyof typeof TOASTS
 
 export interface Sail { from: number; to: number; ships: number; bet: number }
 export interface Orders { place: Record<number, number>; sails: Sail[] }
 export type Answer = 'flee' | 'fight' | 'double'
 export type Call = 'call' | 'back'
 
-export interface Side {
+interface Side {
   /** Captain, or -1 for the mermaids */
   who: number
   ships: number

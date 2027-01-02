@@ -1,12 +1,12 @@
 import { pick, shuffle, type Random } from '../gutfeeling/cast'
 import { COUNTRIES, COUNTRY, NO_CAPITAL, type Country } from './countries'
-import { AREAS, CHOICES, FIRST, KINDS, LENGTHS, ranking, SEATS, SETUP, STAKE, TICKETS, worthAt, type Area, type Card, type EarthMine, type EarthView, type Kind, type Phase, type Setup, type Told, type Traveller } from './kinds'
-import { hard, Mind, type Help } from './mind'
+import { AREAS, CHOICES, FIRST, KINDS, LENGTHS, ranking, SEATS, SETUP, STAKE, TICKETS, worthAt, type Card, type EarthMine, type EarthView, type Kind, type Phase, type Setup, type Told, type Traveller } from './kinds'
+import { Mind, type Help } from './mind'
 import { apart, byNumber, capitalAt, middle, number } from './places'
 import { CITIES } from './cities'
 import { fits, write, type Answer, type Hide, type Maker, type Question, type Sheet } from './questions'
 
-export const PAUSES = { first: 6, again: 2.8, choose: 25, reveal: 12 }
+const PAUSES = { first: 6, again: 2.8, choose: 25, reveal: 12 }
 /** Alone there is time to think. */
 const CALM = 1.7
 /** A postcard: what it brings the sender when the other one doesn't know it, and the other one when they do. Everybody knows the easy ones, and that is the trick. */
@@ -532,5 +532,3 @@ export function programme(random: Random, { length, kinds }: Setup, rivals: bool
   if (last) out.push('route')
   return out
 }
-export { hard, ranking }
-export type { Area }

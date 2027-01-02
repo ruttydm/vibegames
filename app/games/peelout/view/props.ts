@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Color, CylinderGeometry, InstancedMesh, Matrix4, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Material } from 'three/webgpu'
+import { Color, CylinderGeometry, InstancedMesh, Matrix4, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { skin } from '../../spud/materials'
 import { dice, lump } from '../../spud/potato'
@@ -139,7 +139,4 @@ export function heap(piles: [number, number, number][], y = 0) {
   o.frustumCulled = false
   return o
 }
-export const rope = (points: [number, number, number][], r: number) => new TubeGeometry(new CatmullRomCurve3(points.map(p => new Vector3(...p))), 30, r, 10)
 export const slab = (w: number, h: number, d: number, r = .1) => new RoundedBoxGeometry(w, h, d, 4, r)
-export type Props = ReturnType<typeof props>
-export type { Material }

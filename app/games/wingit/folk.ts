@@ -3,14 +3,14 @@
  * server agree without a word. What happens to them is a mood: for as long as it lasts their own clock stands still, and then they
  * go on from where they were.
  */
-import { BANDSTAND, floor, ground, props, SHOPS, XS, ZS } from './land'
+import { BANDSTAND, floor, ground, props, XS, ZS } from './land'
 import { clamp, dice, mix, pick, turn } from './maths'
 import type { Kind } from './rules'
 
-export type Point = [x: number, z: number]
+type Point = [x: number, z: number]
 /** A round trip over the ground */
 export interface Way { points: Point[]; ends: number[]; long: number }
-export const way = (points: Point[]): Way => {
+const way = (points: Point[]): Way => {
   const ends: number[] = []
   let long = 0
   points.forEach(([x, z], i) => {
@@ -21,7 +21,7 @@ export const way = (points: Point[]): Way => {
 }
 /** There and back again */
 const walk = (...points: Point[]) => way([...points, ...points.slice(1, -1).reverse()])
-export function along({ points, ends, long }: Way, far: number): { x: number; z: number; h: number } {
+function along({ points, ends, long }: Way, far: number): { x: number; z: number; h: number } {
   const d = ((far % long) + long) % long
   let i = 0
   while (i < ends.length - 1 && ends[i]! < d) i++
@@ -42,7 +42,7 @@ export const upset = (m: Mood, what: Mind, t: number, long: number, side = 1): M
 }
 export const feels = (m: Mood, t: number): Mind | '' => t >= m[1] && t < m[2] ? m[3] : ''
 
-export type Stance = 'walk' | 'jog' | 'stand' | 'sit' | 'lie' | 'work'
+type Stance = 'walk' | 'jog' | 'stand' | 'sit' | 'lie' | 'work'
 export interface Person {
   id: number
   /** "the mayor", for the news */
@@ -226,4 +226,3 @@ export function says(p: Person, [, since, , what]: Mood): string {
 }
 /** Which side of their way is away from this place: 1 on, -1 back */
 export const away = (p: Person, at: Where, x: number, z: number) => p.way && Math.abs(turn(Math.atan2(at.x - x, z - at.z) - at.h)) > Math.PI / 2 ? -1 : 1
-export const shopCount = SHOPS.length

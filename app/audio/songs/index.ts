@@ -76,10 +76,3 @@ export function registerSongs(): void {
     engine.registerSong(id, factory)
   }
 }
-
-/**
- * Get list of available song IDs
- */
-export function getSongIds(): SongId[] {
-  return Object.keys(songs) as SongId[]
-}

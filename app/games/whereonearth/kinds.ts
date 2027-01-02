@@ -67,7 +67,7 @@ export interface Told {
   sure?: boolean
 }
 export interface Card { from: number; to: number; shape: number; name: string; knew: boolean; gain: number; at?: Place }
-export interface Result {
+interface Result {
   /** The country that it was about */
   shape: number
   name: string
@@ -93,7 +93,7 @@ export interface Traveller {
   land: number
   award?: string
 }
-export interface Trip { /** Where you have been, in order */ stops: { at: Place; shape: number }[]; km: number; tickets: number; lap: number; /** Stops in this lap */ done: number; /** This stop was not right */ lost?: boolean; /** Once around */ round?: boolean; /** The start, by name */ home: string }
+interface Trip { /** Where you have been, in order */ stops: { at: Place; shape: number }[]; km: number; tickets: number; lap: number; /** Stops in this lap */ done: number; /** This stop was not right */ lost?: boolean; /** Once around */ round?: boolean; /** The start, by name */ home: string }
 export type Phase = 'lobby' | 'card' | 'choose' | 'ask' | 'reveal' | 'final'
 export interface EarthView {
   code: string

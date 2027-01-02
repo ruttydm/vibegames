@@ -6,9 +6,9 @@ import { closest, crumbs, kick, throwing } from './parts'
 
 export const DISHES: [number, number][] = [[-10, 2], [0, 4.6], [10, 2]]
 /** Dishes that have to go before he slips, per round */
-export const NEED = [3, 2, 2]
+const NEED = [3, 2, 2]
 /** Where his hat is while he leans on the counter */
-export const HAT: Place = [0, 4.3, -7]
+const HAT: Place = [0, 4.3, -7]
 const MILL: [number, number] = [5.5, 3], SPLASH = 3.1
 const SIEVES: Place[] = [[-14, 0, -2], [14, 0, -2]]
 

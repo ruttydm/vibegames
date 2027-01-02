@@ -30,7 +30,7 @@ export function relief(height: F, strength = 1) {
 const edges = (from = 3, to = 14) => smoothstep(from, to, normalView.fwidth().length().div(positionView.fwidth().length().max(1e-5))) as unknown as F
 
 /** The mouth is drawn in the skin, so it can morph. `smile` -1 to 1, `open` 0 to 1, `wide` around 1. */
-export interface Mouth { smile: { value: number }; open: { value: number }; wide: { value: number } }
+interface Mouth { smile: { value: number }; open: { value: number }; wide: { value: number } }
 
 /**
  * Potato skin: russet blotches, lenticels, earth in the folds and light that glows through thin edges.
@@ -167,4 +167,4 @@ export function liquid(tone: ColorRepresentation, { deep = '#0a3a52' as ColorRep
   m.normalNode = relief(wave.mul(.06).div(scale) as never) as never
   return m
 }
-export { at as detail, edges, fbm, noise }
+export { at as detail, fbm, noise }

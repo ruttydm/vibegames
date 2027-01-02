@@ -12,7 +12,7 @@ const LADLES: [number, number][] = [[13, 0], [16.1, .5], [19.2, 0]]
 const PADS: [number, number][] = [[35, -5.6], [35, 5.6]]
 const SIEVES: Place[] = [[-20, 0, 3], [3, 0, 1.5], [23.5, SHELF, 4]]
 /** A plate burns for this long, and shows on the TV for this long before */
-export const BURN = 150
+const BURN = 150
 
 export const stove: Room = {
   id: 'stove', scene: 'stove', start: [[-25, 0, -1], [-25, 0, 1.4]], deep: -5, way: [1, 0], door: [40.6, SHELF, 0],

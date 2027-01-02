@@ -18,12 +18,12 @@ const DAY: Hour[] = [
   { at: 1, top: '#5d9fd0', low: '#ffd9a8', light: [1.06, .97, .86], shade: [.68, .66, .87], gleam: '#ffe9b0', night: 0 }
 ]
 /** Seconds in a day */
-export const DAYLONG = 900
-export const dayAt = (t: number) => ((t / DAYLONG) % 1 + 1) % 1
+const DAYLONG = 900
+const dayAt = (t: number) => ((t / DAYLONG) % 1 + 1) % 1
 /** What the town clock says, in hours */
 export const hourAt = (t: number) => (7 + dayAt(t) * 24) % 24
 /** 0 dry to 1 pouring, and 0 clear to 1 fog. The same for everybody in town. */
-export function weatherAt(t: number): { rain: number; fog: number } {
+function weatherAt(t: number): { rain: number; fog: number } {
   const a = Math.sin(t / 173 + 2.1) + Math.sin(t / 71 + .4) * .6, b = Math.sin(t / 211 + 4.4) + Math.sin(t / 97) * .5
   return { rain: smooth(1.12, 1.42, a), fog: smooth(1.1, 1.4, b) * .8 }
 }

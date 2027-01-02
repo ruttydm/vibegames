@@ -392,7 +392,7 @@ function sea(group: Group) {
 }
 
 /** A boat, for the harbour and the bay */
-export function boat(c: Clay, tone: string, big = false) {
+function boat(c: Clay, tone: string, big = false) {
   const l = big ? 4.6 : 2.5, w = big ? 1.7 : 1, h = big ? 1.5 : .8, rim: P[] = [[-w, h, l * .8], [w, h, l * .8], [w * 1.05, h, -l * .2], [0, h * 1.35, -l], [-w * 1.05, h, -l * .2]], keel: P[] = [[-w * .6, -.5, l * .7], [w * .6, -.5, l * .7], [w * .6, -.5, -l * .2], [0, -.4, -l * .8], [-w * .6, -.5, -l * .2]]
   for (let i = 0; i < 5; i++) {
     const k = (i + 1) % 5, m = (a: P, b: P, q: number): P => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q]
@@ -403,7 +403,7 @@ export function boat(c: Clay, tone: string, big = false) {
   else c.box(0, h * .5, 0, w * 1.6, .1, .4, I.wood, { bottom: true })
 }
 
-export interface Moving { boats: Group[]; wheel: Group; cabins: Group; sails: Group; jib: Group; hands: readonly [Mesh[], Mesh[]]; lights: Mesh }
+interface Moving { boats: Group[]; wheel: Group; cabins: Group; sails: Group; jib: Group; hands: readonly [Mesh[], Mesh[]]; lights: Mesh }
 /** Everything that stands still, and the few big things that turn */
 export function buildTown(quick: boolean) {
   const group = new Group(), normal = land(group), parts = new Parts(), plain = inkMaterial()

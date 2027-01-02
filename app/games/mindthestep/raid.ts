@@ -4,9 +4,9 @@ import { DIZZY, KINDS, LATE, LEAP, LOOKS, NERVE, STUCK, SWING, type Kind, type T
 /** What one burglar means to do: every tile from a doorstep on (twice the same one is waiting), and which of those steps to look at first. */
 export interface Route { way: number[]; looks: number[] }
 export type Plan = [Route, Route]
-export type Who = 0 | 1
+type Who = 0 | 1
 
-export type Act =
+type Act =
   | { who: Who; act: 'walk'; from: number; to: number; chute?: boolean }
   | { who: Who; act: 'wait' | 'dizzy' | 'stuck' }
   | { who: Who; act: 'look'; at: number; found?: Kind }
@@ -388,7 +388,7 @@ export class Raid {
 }
 
 /** Where the bed spring throws somebody: the farthest free tile, and never up a floor or out of the house. */
-export function leap(from: number, dir: Dir) {
+function leap(from: number, dir: Dir) {
   const [x, y] = spot(from), [dx, dy] = STEPS[dir]!
   for (let far = LEAP; far > 0; far--) {
     const to = tile(x + dx * far, y + dy * far)

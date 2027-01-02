@@ -12,8 +12,6 @@ export const INKS = [INK, PAPER, RED, RED2, SUN, SUN2, WOOD, WOOD2, STRAW, STRAW
 
 /** A shape with an outline */
 export const shape = (d: string, ink: string, w = 3.5) => `<path d="${d}" fill="${ink}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`
-/** The same with holes in it */
-export const ring = (d: string, ink: string, w = 3.5) => shape(d, ink, w).replace('<path', '<path fill-rule="evenodd"')
 /** A shape without an outline: shade, glint, pattern */
 export const flat = (d: string, ink: string) => `<path d="${d}" fill="${ink}"/>`
 export const line = (d: string, ink = INK, w = 3.5, dash = '') => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${dash && ` stroke-dasharray="${dash}"`}/>`

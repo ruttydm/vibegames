@@ -4,7 +4,7 @@ import { WIDE } from './cast'
 import { paint, TRACKS, walking } from './pictures'
 import type { Picture } from './question'
 
-export interface Pin { id: number; at: number; ink: string; name: string }
+interface Pin { id: number; at: number; ink: string; name: string }
 /** One picture: a scene, a parade, something to measure, or something to put in its place. */
 const props = defineProps<{
   picture: Picture

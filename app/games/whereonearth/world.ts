@@ -122,7 +122,7 @@ export const loadWorld = () => loading ??= fetch('/games/whereonearth/world.json
 })
 
 /** Only the parts that make its form: without islands far away */
-export function form(shape: Shape) {
+function form(shape: Shape) {
   const spans = shape.parts.map(([outer]) => {
     let w = 999, s = 999, e = -999, n = -999
     for (let i = 0; i < outer!.length; i += 2) {

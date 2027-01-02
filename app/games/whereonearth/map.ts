@@ -29,7 +29,7 @@ export interface Scene {
 }
 interface Camera { lon: number; lat: number; /** Pixels per degree at the equator */ k: number }
 
-export const SEA = '#8cc6de', DEEP = '#5fa6c6', INK = '#151a2e', PAPER = '#fdfaf0', MATCH = '#d92b1e'
+const SEA = '#8cc6de', DEEP = '#5fa6c6', INK = '#151a2e', PAPER = '#fdfaf0', MATCH = '#d92b1e'
 const TINTS = ['#fbe3a4', '#f6c3a4', '#c9dfb0', '#f3eedb', '#dccbe6'], AWAY = '#dcdccf'
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (x: number, low: number, top: number) => Math.min(top, Math.max(low, x))

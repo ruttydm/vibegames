@@ -8,7 +8,7 @@ export const titles = {
   drop: 'Blind Drop',
   toast: 'Last Toast',
 }
-export type Act = keyof typeof titles
+type Act = keyof typeof titles
 export type Phase = 'lobby' | 'play' | 'vote' | 'reveal' | 'final'
 export interface Guest {
   id: string
@@ -26,7 +26,7 @@ export interface Card {
   star?: string
   target?: number
 }
-export interface Entry {
+interface Entry {
   key: string
   value: string
   author?: string

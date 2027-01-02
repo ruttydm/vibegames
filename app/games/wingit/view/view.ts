@@ -13,7 +13,7 @@ import { buildTown } from './town'
 
 /** How much a computer can take. It starts in the middle and finds its own step. */
 export interface Step { dots: number; shadow: number; reach: number; far: number }
-export const STEPS: Step[] = [
+const STEPS: Step[] = [
   { dots: .7, shadow: 0, reach: 40, far: 420 },
   { dots: .85, shadow: 1024, reach: 42, far: 520 },
   { dots: 1, shadow: 1024, reach: 55, far: 640 },

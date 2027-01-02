@@ -10,7 +10,6 @@ import { isReady, running, stepOf, type Thanks } from './errands'
 import type { Actor, Beat } from './fight'
 import type { Hero } from './hero'
 import { alongPath, lengthOf, type At } from './roads'
-import { NODE_REST } from './rules'
 import type { Ask, FightNews, ForHire, Mate, News, Other, Summary, Walk } from './talk'
 
 /** This browser's side of the world: what the server told us, and how to ask for something. */
@@ -365,7 +364,6 @@ export function stepNow(hero: Hero, quest: Quest): Errand {
   return { ...errand, tab: step.do === 'make' ? 'forge' : step.do === 'tame' ? 'beasts' : undefined }
 }
 export const errands = (hero: Hero) => running(hero).map(quest => stepNow(hero, quest))
-export const waitOf = (hero: Hero, place: string, now: number) => Math.min(NODE_REST, Math.max(0, (hero.back[place] ?? 0) - now))
 export const clock = (ms: number) => {
   const s = Math.ceil(Math.max(0, ms) / 1000)
   return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} s`

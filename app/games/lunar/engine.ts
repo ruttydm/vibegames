@@ -63,7 +63,7 @@ export type Happening =
   | { type: 'thud' }
   | { type: 'alarm' }
 
-export const freshControls = (): Controls =>
+const freshControls = (): Controls =>
   ({ turn: 0, slide: 0, thrust: false, throttle: 0, boost: false, brake: false, fire: false, steady: true })
 
 /** One pilot over one world. Knows nothing about screens, sound or sockets. */

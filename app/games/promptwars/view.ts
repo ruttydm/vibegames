@@ -14,7 +14,7 @@ import { FIGHTS, FLEES, MOVING, ON_LIMBER, patch, READY, type Shared } from './p
  */
 const M = 3, RISE = 1.5
 const sx = (x: number) => x / M, sz = sx
-export const toWorld = (x: number, z: number) => ({ x: x * M, y: z * M })
+const toWorld = (x: number, z: number) => ({ x: x * M, y: z * M })
 /** Somebody of 1.75 metres is this many times as tall on the field, or nobody would see them */
 const TALL = 1.3, GUN = 1.5, FLAG = 2.3
 /** From how wide a picture on the figures lose their buttons */

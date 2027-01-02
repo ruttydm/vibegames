@@ -2,7 +2,7 @@
 import DigPic from './DigPic.vue'
 import { CARDS, DEAD, LEAVES, STUFF } from './rules'
 
-export interface Guest { k: number; n: number; fresh: boolean }
+interface Guest { k: number; n: number; fresh: boolean }
 /** By day: who comes tonight, from how many graves, and the bell that lets them in. */
 const props = defineProps<{ night: number; guests: Guest[]; boss: number; offer: number[]; mine: number; ready: number; people: number; clock: number; closing: boolean; graves: number; all: number; keys: boolean }>()
 const emit = defineEmits<{ ring: [n: number]; close: [] }>()

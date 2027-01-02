@@ -1,8 +1,9 @@
 import type { News, War } from './engine'
-import { ALL_ARMS, BOMBS, FACTORY, HEAVY, IDEAS, MASKS, monthName, POWERS, PRESENTS, ROOM, SEASONS, SHELLING, SITES, TANKS, WATER, type Power } from './rules'
+import { ALL_ARMS, BOMBS, FACTORY, IDEAS, monthName, PRESENTS, ROOM, SEASONS, SHELLING, SITES, TANKS, WATER } from './rules'
 
 /** Everything the game says in words, for the player on `side`, or for a TV. */
-export const ARMIES = ['Blue', 'Red'], LEVELS = ['', 'shallow', 'proper', 'deep', 'bunker', 'fortress']
+export const ARMIES = ['Blue', 'Red']
+const LEVELS = ['', 'shallow', 'proper', 'deep', 'bunker', 'fortress']
 
 /** A telegram about something that happened, if this player should hear of it. */
 export function telegramFor(item: News, side: number): string | undefined {
@@ -93,11 +94,6 @@ export function suggest(w: War, side: number) {
 /** Where a big gun or an airship goes when nobody picked a place: their highest building, or their front trench. */
 export const prize = (w: War, side: number) => w.sites.reduce((best, site, slot) => site?.side === 1 - side && (best < 0 || site.level > w.sites[best]!.level) ? slot : best, -1)
 export const farShot = (power: number) => power === SHELLING || power === BOMBS
-/** Why a gun does not fire there */
-export function hint(w: War, side: number, power: number, { idea }: Power) {
-  if (power === 1 && w.knows(1 - side, MASKS)) return 'They have masks'
-  return idea === undefined && !w.knows(side, HEAVY) ? 'Heavy guns make it twice as long' : POWERS[power]!.name
-}
 
 /** The story at the end: who, when, and how little the line moved for years. */
 export function ending(w: War, side: number, tv: boolean) {

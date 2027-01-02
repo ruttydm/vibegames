@@ -9,7 +9,7 @@ import {
 } from './rules'
 
 /** A beast that you know: how far it is with trusting you, and once it's yours, what it became. */
-export interface Friend { /** From 0 to 1, then towards its next star */ tame: number; mine?: 1; stars?: number; bond?: number }
+interface Friend { /** From 0 to 1, then towards its next star */ tame: number; mine?: 1; stars?: number; bond?: number }
 /** How far a quest is: how much of each step is done. Steps that can be seen from the hero itself stay 0. */
 export type Errand = number[]
 /** Everything that is kept of a hero. Add to it, never rename: old ones come back after months. */
@@ -95,7 +95,7 @@ const BEST: Record<ClassId, string[]> = {
   warden: ['aimedshot', 'fetch', 'mendbeast', 'huntersmark', 'stampede', 'packcall', 'thornskin', 'arrowrain', 'snare']
 }
 /** The skills we would take */
-export function suggested(hero: Pick<Hero, 'who' | 'level'>) {
+function suggested(hero: Pick<Hero, 'who' | 'level'>) {
   const known = new Set(learned(hero).map(skill => skill.id))
   return BEST[hero.who].filter(id => known.has(id)).slice(0, barSize(hero.level))
 }
@@ -109,7 +109,7 @@ export const rankOf = (hero: Pick<Hero, 'ranks'>, id: string) => hero.ranks[id] 
 /** One for each level, spent on ranks. A higher rank costs more. */
 export const pointsLeft = (hero: Pick<Hero, 'ranks' | 'level' | 'claimed'>) => hero.level - 1 - Object.values(hero.ranks).reduce((all, rank) => all + spent(rank), 0) + hero.claimed.filter(id => id.endsWith(':places')).length
 const spent = (rank: number) => rank * (rank - 1) / 2
-export const more = (rank: number) => 1 + 0.12 * (rank - 1)
+const more = (rank: number) => 1 + 0.12 * (rank - 1)
 
 export function born(who: ClassId, look: 'm' | 'f', name: string, now = Date.now()): Hero {
   const hero: Hero = {
@@ -125,7 +125,7 @@ export function born(who: ClassId, look: 'm' | 'f', name: string, now = Date.now
   return hero
 }
 /** The order in which a hero does things by itself, until the player says otherwise */
-export const usual = ({ who, bar }: Pick<Hero, 'who' | 'bar'>): Rule[] => RULES[who].filter(id => bar.includes(id)).map(id => [id, skillOf(id)!.when])
+const usual = ({ who, bar }: Pick<Hero, 'who' | 'bar'>): Rule[] => RULES[who].filter(id => bar.includes(id)).map(id => [id, skillOf(id)!.when])
 /** New skills go on the bar by themselves, until somebody chooses their own. */
 export function teach(hero: Hero) {
   if (!hero.chosen) setBar(hero, suggested(hero))
@@ -151,8 +151,8 @@ export function setsOf(hero: Pick<Hero, 'worn'>) {
   return sets
 }
 /** What full pages of the Aurapedia give for good: each zone's creatures make you stronger, each zone's pieces healthier. */
-export const PAGE_GAIN = { beasts: 0.015, pieces: 0.015, rare: 0.01 }
-export function gainsOf({ claimed }: Pick<Hero, 'claimed'>) {
+const PAGE_GAIN = { beasts: 0.015, pieces: 0.015, rare: 0.01 }
+function gainsOf({ claimed }: Pick<Hero, 'claimed'>) {
   const count = (end: string) => claimed.filter(id => id.endsWith(end)).length
   return { attack: count(':beasts') * PAGE_GAIN.beasts, health: count(':pieces') * PAGE_GAIN.pieces }
 }
@@ -166,7 +166,7 @@ export function statsFor(hero: Pick<Hero, 'who' | 'level' | 'worn' | 'claimed'>)
   const gains = gainsOf(hero)
   return { attack: all.attack * (1 + bonus.attack + gains.attack), health: Math.round(all.health * (1 + bonus.health + gains.health)), mana: Math.round(all.mana), armour: all.armour, luck: Math.min(0.6, all.luck + bonus.luck), haste: Math.min(0.5, all.haste + bonus.haste) }
 }
-export const giftsOf = (hero: Pick<Hero, 'worn'>) => piecesWorn(hero).flatMap(({ gear }) => gear.gift ?? [])
+const giftsOf = (hero: Pick<Hero, 'worn'>) => piecesWorn(hero).flatMap(({ gear }) => gear.gift ?? [])
 /** One number for how strong somebody is */
 export const powerOf = ({ attack, health, armour, luck, haste }: Stats) => Math.round(attack * (1 + luck * 0.7) * (1 + haste) * 4 + health * 0.4 + armour * 1.6)
 
@@ -299,7 +299,7 @@ export function win(hero: Hero, beast: Beast, level: number, roll: Roll, { pair 
   return loot
 }
 /** Champions only follow somebody who knows every creature of their zone. */
-export const tameable = (hero: Hero, beast: Beast) => beast.rank !== 'world' && (beast.rank !== 'champion' || beastsOf(beast.zone).every(other => hero.won[other.id]))
+const tameable = (hero: Hero, beast: Beast) => beast.rank !== 'world' && (beast.rank !== 'champion' || beastsOf(beast.zone).every(other => hero.won[other.id]))
 function trust(hero: Hero, beast: Beast, loot: Loot) {
   if (!tameable(hero, beast)) return
   const friend = hero.friends[beast.id] ??= { tame: 0 }, stars = friend.stars ?? 0

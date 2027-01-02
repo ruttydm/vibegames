@@ -326,7 +326,8 @@ function horseHead(ctx: Ctx, x: number, y: number, ink: string) {
 }
 
 /** What a villager holds: nothing, an axe, a pick, a hoe or a hammer */
-export const BARE = 0, AXE = 1, PICK = 2, HOE = 3, HAMMER = 4
+export const BARE = 0, AXE = 1, HOE = 3, HAMMER = 4
+const PICK = 2
 export const toolFor = (trade: number) => trade === WOOD ? AXE : trade === GOLD || trade === STONE ? PICK : trade === FOOD ? HOE : BARE
 const SACK = ['#d9482b', '#8a5a33', SULPHUR, '#b9bfce']
 

@@ -46,11 +46,11 @@ const e = (id: string, name: string, what: string, count: string, goal = 1, secr
 const met = ({ id, name, answer }: Kind) => e(`met:${id}`, name, answer, `felled:${id}`)
 
 /** Everybody who walks around at night, once you have laid one of each to rest */
-export const WHO_WALKS = DEAD.filter(({ from }) => from < 99).map(met)
-export const WHO_LEADS = [...BOSSES, 'landlord'].map(id => met(DEAD.find(kind => kind.id === id)!))
-export const GOLDEN = GUNS.map(gun => e(`gold:${gun.id}`, gun.gold, gun.does, `gold:${gun.id}`))
-export const NIGHTS = CARDS.map(card => e(`card:${card.id}`, card.name, card.what, `card:${card.id}`))
-export const DEEDS: Entry[] = [
+const WHO_WALKS = DEAD.filter(({ from }) => from < 99).map(met)
+const WHO_LEADS = [...BOSSES, 'landlord'].map(id => met(DEAD.find(kind => kind.id === id)!))
+const GOLDEN = GUNS.map(gun => e(`gold:${gun.id}`, gun.gold, gun.does, `gold:${gun.id}`))
+const NIGHTS = CARDS.map(card => e(`card:${card.id}`, card.name, card.what, `card:${card.id}`))
+const DEEDS: Entry[] = [
   e('first', 'Still here', 'See the sun come up', 'nights'),
   e('tenth', 'Night shift', 'See the sun come up 25 times', 'nights', 25),
   e('hundred', 'Regular', 'See the sun come up 100 times', 'nights', 100),

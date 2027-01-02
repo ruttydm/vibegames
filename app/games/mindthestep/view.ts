@@ -23,7 +23,7 @@ const ROOMS = [
 
 const shades = new Map<string, string>()
 /** One ink with some of another in it */
-export function blend(a: string, b: string, part: number) {
+function blend(a: string, b: string, part: number) {
   const key = a + b + part, known = shades.get(key)
   if (known) return known
   const at = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)

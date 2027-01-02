@@ -45,7 +45,8 @@ export interface Clan {
   bump: number
   mind: Mind
 }
-export const TUNNEL = 0, WAIT = 1, HILL = 2, DUCK = 3, SAP = 4
+export const WAIT = 1, HILL = 2
+const TUNNEL = 0, DUCK = 3, SAP = 4
 export interface Unit {
   id: number; team: number; kind: number; big: boolean
   x: number; y: number; px: number; py: number
@@ -76,7 +77,7 @@ export type NewsType = 'sprout' | 'burst' | 'ambush' | 'stomp' | 'fooled' | 'fad
 const DEEP_NEWS: NewsType[] = ['knot', 'joined', 'crossing', 'boulder', 'push', 'smash', 'heave', 'spike']
 export interface News { type: NewsType; team: number; x: number; y: number; n: number }
 
-export type Mode = 'scene' | 'play' | 'result' | 'end'
+type Mode = 'scene' | 'play' | 'result' | 'end'
 export type Step = 'join' | 'under' | 'jam' | 'boulder'
 export interface Stage { mode: Mode; act: number; scene?: SceneId; t: number; /** Ticks until this is over by itself, 0 when it waits */ length: number; round: number }
 

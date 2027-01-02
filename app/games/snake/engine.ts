@@ -7,7 +7,7 @@ export const MAX_SNAKES = 16
 export const CELL = 120
 const PACE = 40, SPRINT = 76, FASTEST = 100
 /** Shortest snake that can still sprint */
-export const SPRINT_LENGTH = 5
+const SPRINT_LENGTH = 5
 /** The hedge starts to close in after this, and then again and again. */
 export const CLOSE_AFTER = 90 * RATE, CLOSE_EVERY = 7 * RATE, CLOSE_WARNING = 3 * RATE
 const GHOST_TIME = 6 * RATE
@@ -18,7 +18,7 @@ const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]
 export const SPRINT_ON = 4, SPRINT_OFF = 5
 
 export const APPLE = 1, GOLD = 2, GHOST = 3, SHEARS = 4, CRUMB = 5
-export const HEDGE = 1
+const HEDGE = 1
 
 export interface Field {
   id: string

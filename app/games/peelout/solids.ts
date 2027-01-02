@@ -1,7 +1,8 @@
 import { clamp } from './maths'
 
 /** What the world is made of: boxes that may turn and slope, round pots, bowls with a hollow, and things lying on their side. */
-export const BOX = 0, CYL = 1, RING = 2, LOG = 3
+export const RING = 2
+const BOX = 0, CYL = 1, LOG = 3
 
 /** How the ground feels: grip, and how hard it throws you back. */
 export const GROUND = {

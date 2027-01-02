@@ -6,7 +6,7 @@ import { between, RING } from '../solids'
 const { clamp, damp, lerp } = MathUtils
 /** Where a camera stands, what it looks at, and its lens */
 export interface Eye { at: Vector3; to: Vector3; lens: number }
-export const eye = (): Eye => ({ at: new Vector3(0, 9, 26), to: new Vector3(), lens: 36 })
+const eye = (): Eye => ({ at: new Vector3(0, 9, 26), to: new Vector3(), lens: 36 })
 export const aim = (camera: PerspectiveCamera, { at, to, lens }: Eye, roll = 0) => {
   camera.position.copy(at)
   camera.up.set(Math.sin(roll), Math.cos(roll), 0)

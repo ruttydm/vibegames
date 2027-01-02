@@ -9,7 +9,7 @@ import { MODES, type Wing } from './room'
 import { CLASSIC } from './rules'
 
 /** Names nobody has to be ashamed of */
-export const LOCALS: [name: string, bird: BirdId][] = [['Gary', 'gull'], ['Colin', 'pigeon'], ['Peep', 'sparrow'], ['Lady Tchak', 'magpie'], ['Zip', 'swift'], ['Bernice', 'goose'], ['Dusk', 'owl'], ['Maracas', 'parrot'], ['Coo Ripken', 'pigeon'], ['Salt', 'gull'], ['Pepper', 'gull'], ['Dot', 'sparrow']]
+const LOCALS: [name: string, bird: BirdId][] = [['Gary', 'gull'], ['Colin', 'pigeon'], ['Peep', 'sparrow'], ['Lady Tchak', 'magpie'], ['Zip', 'swift'], ['Bernice', 'goose'], ['Dusk', 'owl'], ['Maracas', 'parrot'], ['Coo Ripken', 'pigeon'], ['Salt', 'gull'], ['Pepper', 'gull'], ['Dot', 'sparrow']]
 export const wingOf = (f: Flyer, ride = -1): Wing => [f.x, f.y, f.z, f.h, f.g, f.bank, f.v, MODES.indexOf(f.mode), Math.min(9, f.beat), f.tuck, f.pace, ride, f.roll ? f.roll * f.rolls : 0]
 const NICE = perches.filter(p => p.kind !== 'bench' && Math.hypot(p.x + 20, p.z - 10) < 210)
 

@@ -62,7 +62,7 @@ export type Brush = Point & { tool: number; radius: number; angle: number; dna?:
 export const tile = (x: number, y: number) => Math.floor(x / S) + Math.floor(y / S) * C
 export const center = (i: number) => ({ x: ((i % C) + 0.5) * S, y: (Math.floor(i / C) + 0.5) * S })
 export const distance = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2
-export type Patch = {
+type Patch = {
   zone: number
   plants: number
   heat: number
@@ -117,7 +117,7 @@ export type Strain = {
   record: number
   zone: number
 }
-export type Sample = {
+type Sample = {
   tick: number
   pop: number
   hunters: number

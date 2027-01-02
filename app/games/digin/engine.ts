@@ -1559,6 +1559,6 @@ export class Dig {
   play = (beat: Beat<Order>) => this.step(beat)
 }
 /** Seconds that somebody has to stay near a fuse */
-export const FUSE = 12
+const FUSE = 12
 /** Seconds of day in a public match */
 export const DAY_OPEN = 75

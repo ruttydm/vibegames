@@ -55,7 +55,7 @@ export interface Beat<O = unknown> {
 }
 
 /** What a returning player still has to play: this many beats, all empty but the ones listed by place. */
-export interface Missed<O = unknown> {
+interface Missed<O = unknown> {
   beats: number
   log: [at: number, beat: Beat<O>][]
 }
