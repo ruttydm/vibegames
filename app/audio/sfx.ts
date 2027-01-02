@@ -2,6 +2,7 @@ import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { auralisSfx } from '~/games/auralis/audio'
 import { cropSfx } from '~/games/bumpercrop/audio'
+import { sleepSfx } from '~/games/sleeponit/audio'
 import { stepSfx } from '~/games/mindthestep/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
 import { furrowSfx } from '~/games/deepfurrow/audio'
@@ -242,6 +243,7 @@ const sfxRegistry: Record<string, () => void> = {
   ...auralisSfx,
   ...sparkSfx,
   ...cropSfx,
+  ...sleepSfx,
   ...stepSfx,
   ...furrowSfx,
   ...pokerSfx,
