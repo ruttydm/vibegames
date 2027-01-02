@@ -79,7 +79,7 @@ const mapOf = (zone: ZoneId) => {
   if (!map) nets.set(zone, map = { chart: CHARTS[zone]!, net: netOf(CHARTS[zone]!) })
   return map
 }
-export const START: At = [0.46, 0.69]
+export const START: At = [0.47, 0.7]
 const campOf = (zone: ZoneId): At => zone === 'town' ? START : placeAt(mapOf(zone).chart, zone + ':camp')!.at
 const scaled = (plan: Plan, as: number): Plan => {
   const size = grow(as) / grow(plan.level), stats: Stats = { ...plan.stats, attack: plan.stats.attack * size, health: Math.round(plan.stats.health * size), armour: plan.stats.armour * size }
