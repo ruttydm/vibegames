@@ -8,8 +8,9 @@ export interface OpenTable { name: string; about: string; size: number; starts: 
 /**
  * This screen's place in a room that the server runs (server/utils/table.ts): the TV or one player.
  * `result` says how it went for a player, and nothing while they are still in the game.
+ * `moving` gets the small messages of a game where somebody moves all the time.
  */
-export function useTable<View extends TableView, Mine>(path: string, game: string, result: (view: View, you: number) => Result | undefined, heard?: (view: View, last?: View) => void) {
+export function useTable<View extends TableView, Mine>(path: string, game: string, result: (view: View, you: number) => Result | undefined, heard?: (view: View, last?: View) => void, moving?: (pulse: unknown) => void) {
   const SEAT = `vibegames.${game}.seat`
   const { playerName } = usePlayer()
   const route = useRoute()
@@ -32,10 +33,14 @@ export function useTable<View extends TableView, Mine>(path: string, game: strin
   /** This screen opened the room for others, so it tells the game night about it. */
   let made = false
 
-  const link = useGameRoom<News<View, Mine> | { moved: string }>(path, (message) => {
+  const link = useGameRoom<News<View, Mine> | { moved: string } | { pulse: unknown; now: number }>(path, (message) => {
     if ('moved' in message) {
       link.close()
       return void navigateTo(publicPath(message.moved), { replace: true })
+    }
+    if ('pulse' in message) {
+      ahead = Math.max(ahead, message.now - Date.now())
+      return moving?.(message.pulse)
     }
     heard?.(message.view, view.value)
     offset = message.now - Date.now()

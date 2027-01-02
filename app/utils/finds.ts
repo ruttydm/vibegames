@@ -43,7 +43,7 @@ export const PICTURE_OF: Record<string, [id: string, title: string] | undefined>
   promptwars: ['orders', 'As you commanded'],
   liquidwar: ['tide', 'High tide'],
   evosim: ['shallow', 'The shallow end'],
-  pivot: ['garage', 'Worth a billion'],
+  pivot: ['garage', 'Worth a billion'], suepeople: ['garage', 'Worth a billion'],
   brightspark: ['exam', 'The control group'], gutfeeling: ['exam', 'The control group'],
   auralis: ['cupboard', 'Nine lands, three shelves'],
   whereonearth: ['luggage', 'Lost property'],

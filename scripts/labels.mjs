@@ -812,6 +812,32 @@ ${foot(168)}${foot(200)}
 <g transform="translate(262 176)"><path d="M-38 2H38V16H-38Z" fill="${INK}"/><path d="M-24-20H24L21 6H-21Z" fill="${INK}"/><path d="M-22.500-4H22.500L21.500 3H-21.500Z" fill="${RED}"/></g>`, 620)
 }
 
+// Move Fast, Sue People: out of the office with somebody else's idea, and a torch right behind.
+{
+  const G = '#6d4ee6', D = '#4a31b0', ORANGE = '#e8560a', GREEN = '#0fae86', SKIN = '#f1c27d', WOOD = '#d9a066'
+  const block = (x, y, w, h, ink) => `<path d="M${f(x)} ${f(y)}h${f(w)}v${f(h)}h${f(-w)}z" fill="${ink}"/>`
+  const windows = (x, y, w, h, glass) => Array.from({ length: w * h }, (_, i) => block(x + (i % w) * 17, y + Math.floor(i / w) * 20, 9, 11, glass)).join('')
+  // Straight blocks, like everybody in the game
+  const thief = `<g stroke="${INK}" stroke-width="3.500" stroke-linejoin="round">
+<path d="M-15 50L-34 70L-25 79L-3 58ZM5 52L20 62L17 78L30 80L33 56L16 42Z" fill="#2a2f45"/>
+<path d="M-20 4H20V54H-20Z" fill="${PAPER}"/></g><path d="M-18 12H18V20H-18ZM-18 28H18V36H-18ZM-18 44H18V52H-18Z" fill="${INK}"/>
+<g stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"><path d="M-26-42H26V4H-26Z" fill="${SKIN}"/><path d="M-26-30H26V-14H-26Z" fill="${INK}"/><path d="M-29-56H29V-40H-29Z" fill="${ORANGE}"/></g>
+<path d="M-2-27H8V-18H-2ZM14-27H23V-18H14Z" fill="${PAPER}"/><path d="M4-26H8V-18H4ZM19-26H23V-18H19Z" fill="${INK}"/><path d="M6-8H20V-4H6Z" fill="#7a2f2a"/>`
+  mkdirSync(`${out}/suepeople`, { recursive: true })
+  save('suepeople', 'A burglar in stripes runs off with a whiteboard, straight through the light of a torch', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<g fill="${D}"><path d="M8 150V52H70V150ZM82 150V24H132V150ZM232 150V40H312V150Z"/></g>
+${windows(17, 62, 3, 4, G)}${windows(92, 34, 2, 5, G)}${windows(242, 50, 4, 4, G)}
+<g data-hero><path d="M-700 150V96H-640V150ZM-624 150V58H-566V150ZM-548 150V80H-470V150ZM-452 150V36H-398V150ZM-380 150V70H-306V150ZM-288 150V44H-230V150ZM-212 150V88H-130V150ZM-112 150V60H-52V150Z" fill="${D}"/></g>
+<path d="M-760 146H340V190H-760Z" fill="${INK}"/><path d="M-760 150H340V190H-760Z" fill="#3a24a0"/>
+<path d="M30 92L320 34V176L30 108Z" fill="${SUN}"/>
+<path d="M44 156H320V168H60Z" fill="#e0a800"/>
+<g transform="translate(20 100)" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"><path d="M-18 6H16V58H-18Z" fill="${GREEN}"/><path d="M-20-36H18V6H-20Z" fill="${SKIN}"/><path d="M-32-46H30V-35H-32ZM-20-64H18V-46H-20Z" fill="${INK}"/><path d="M8 12H36V24H8Z" fill="${GREEN}"/><path d="M30-12H44V12H30Z" fill="${PAPER}" transform="rotate(84 34 4) translate(-2 -2)"/><path d="M4-22H11V-12H4Z" fill="${INK}" stroke="none"/></g>
+<g transform="translate(232 84) rotate(9)"><path d="M-58-44H58V34H-58Z" fill="${INK}" transform="translate(0 5)"/><path d="M-58-44H58V34H-58Z" fill="${WOOD}" stroke="${INK}" stroke-width="4"/><path d="M-50-36H50V26H-50Z" fill="${PAPER}"/>
+<path d="M8-30A17 17 0 0 1 20-1Q17 3 17 7H-1Q-1 3-4-1A17 17 0 0 1 8-30Z" fill="${SUN}" stroke="${INK}" stroke-width="3.500"/><path d="M1 12H15M3 18H13" stroke="${INK}" stroke-width="4"/><path d="M-42-24H-20M-42-12H-24M-42 0H-22M32-22H42M32-10H42" stroke="${RED}" stroke-width="4.500"/></g>
+<g transform="translate(166 86) rotate(7)">${thief}<path d="M14 16L62 2L66 14L18 30Z" fill="${PAPER}" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"/><path d="M29 11L39 8L43 21L33 24ZM48 5L55 3L59 16L52 18Z" fill="${INK}"/></g>`, 560)
+}
+
 // Mind the Step: the raccoon finds the marbles, and the one who lives here has seen it all from a cardboard box.
 {
   const G = '#3c4fb8', BOX = '#dba463', DARK = '#b57c43'

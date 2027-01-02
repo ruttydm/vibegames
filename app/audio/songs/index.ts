@@ -21,6 +21,7 @@ import { createRuleMess, createRuleSong } from '~/games/onemorerule/audio'
 import { createTopSong } from '~/games/overthetop/audio'
 import { createPromptWarsSong } from '~/games/promptwars/audio'
 import { createSnakeSong } from '~/games/snake/audio'
+import { createSueSong } from '~/games/suepeople/audio'
 import { createSandSong } from '~/games/treadlightly/audio'
 import { createNapoleonicMarch } from '~/games/waterloo/audio'
 import { createOrbitSong } from '~/games/whatgoesaround/audio'
@@ -58,6 +59,7 @@ const songs = {
   overthetop: createTopSong,
   promptwars: createPromptWarsSong,
   snake: createSnakeSong,
+  suepeople: createSueSong,
   treadlightly: createSandSong,
   waterloo: createNapoleonicMarch,
   whatgoesaround: createOrbitSong,

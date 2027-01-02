@@ -148,6 +148,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <LazyPeelOutGame v-else-if="slug === 'peelout'" @exit="leave" />
     <LazyPivotGame v-else-if="slug === 'pivot'" :key="route.query.create || route.query.join ? 'room' : 'local'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyPromptWarsGame v-else-if="slug === 'promptwars'" @exit="leave" />
+    <LazySuePeopleGame v-else-if="slug === 'suepeople'" :key="round" @exit="leave" />
     <LazyTreadLightlyGame v-else-if="slug === 'treadlightly'" @exit="leave" />
     <LazyWhereOnEarthGame v-else-if="slug === 'whereonearth'" :key="round" @score="score = $event" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" :key="round" @exit="leave" />
