@@ -285,4 +285,5 @@ def main():
         check(got.out)
 
 
-main()
+if __name__ == "__main__":
+    main()
