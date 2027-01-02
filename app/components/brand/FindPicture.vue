@@ -30,7 +30,6 @@ onBeforeUnmount(() => eye?.disconnect())
 </script>
 
 <template>
-  <!-- eslint-disable-next-line vue/no-v-html -- our own drawings, without a word from a player -->
   <svg ref="el" class="find-picture" viewBox="0 0 960 600" role="img" :aria-label="`${title}: ${have.length} of 12 finds`" v-html="inside" />
 </template>
 
