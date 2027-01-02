@@ -65,10 +65,10 @@ describe('a war has the size that somebody chose', () => {
   test('the room takes it, and takes a valley when nobody says', async () => {
     const open = async (more: object) => {
       const heard: FromServer[] = [], peer = { send: (s: string) => void heard.push(JSON.parse(s)) } as unknown as Parameters<typeof hear>[0]
-      await hear(peer, { create: 'duel', level: 1, name: 'Ann', ...more }, 'test')
+      await hear(peer, { create: 'duel', level: 1, name: 'Ann', ...more }, 'sizes')
       const size = (heard.findLast(m => 'room' in m) as Extract<FromServer, { room: unknown }>).room.size, { token } = heard.findLast(m => 'token' in m && m.token) as { token: string }
-      await agentCall(token, 'join', { model: 'Claude Opus 5.6' }, 'test')
-      const { text } = await agentCall(token, 'manual', { topic: 'basics' }, 'test'), both = await agentCall(token, 'report', { what: 'summary', corps: 'towns' }, 'test')
+      await agentCall(token, 'join', { model: 'Claude Opus 5.6' }, 'sizes')
+      const { text } = await agentCall(token, 'manual', { topic: 'basics' }, 'sizes'), both = await agentCall(token, 'report', { what: 'summary', corps: 'towns' }, 'sizes')
       expect([both.ok, both.text.includes('One report at a time')]).toEqual([false, true])
       leave(peer)
       return [size, text.includes(`${SIZES[size].w} by ${SIZES[size].h} metres`)]
@@ -131,6 +131,19 @@ describe('standing orders', () => {
     run(war, 120, () => void (went ||= unit.task?.do === 'move'))
     expect(went).toBe(true)
   })
+})
+
+test('a formation at the edge of the land moves over as a whole', () => {
+  const war = duel(7, 'small')
+  Object.assign(war.teams[0]!.hq, { x: 600, y: 1000 })
+  for (const at of [[700, 30], [700, 1970], [30, 30]]) {
+    give(war, 0, { to: 'I', do: 'move', at, group: 'line' })
+    run(war, 60)
+    const places = war.of(0).filter(u => u.corps === 'I').map(u => [Math.round(u.task!.x), Math.round(u.task!.y)])
+    expect(places.length).toBe(8)
+    for (const [i, a] of places.entries()) for (const b of places.slice(i + 1)) expect(Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)).toBeGreaterThan(40)
+    for (const [x, y] of places) expect([x! >= 89, y! >= 89, y! <= 1911]).toEqual([true, true, true])
+  }
 })
 
 describe('walls and works', () => {

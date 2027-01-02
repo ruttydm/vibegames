@@ -473,10 +473,19 @@ export class War {
         slots = list.map(u => ({ x: -(u.x - cx) * oy + (u.y - cy) * ox, y: (u.x - cx) * ox + (u.y - cy) * oy, face: 0 }))
       }
     }
+    const places = list.map((_, i): Point => {
+      const slot = slots?.[i]
+      return slot ? [goal[0] - look[1] * slot.x + look[0] * slot.y, goal[1] + look[0] * slot.x + look[1] * slot.y] : goal
+    })
+    // A formation that would stick out of the land moves over as a whole, as far as it fits.
+    const [right, down] = [this.land.w, this.land.h].map((most, k) => {
+      const edge = slots ? 90 : 20, low = Math.min(...places.map(p => p[k]!)), high = Math.max(...places.map(p => p[k]!))
+      return high - low > most - edge * 2 ? most / 2 - (low + high) / 2 : Math.max(0, edge - low) - Math.max(0, high - most + edge)
+    }) as [number, number]
     list.forEach((u, i) => {
-      const slot = slots?.[i], x = slot ? goal[0] - look[1] * slot.x + look[0] * slot.y : goal[0], y = slot ? goal[1] + look[0] * slot.x + look[1] * slot.y : goal[1]
+      const slot = slots?.[i], [x, y] = places[i]!
       const turned = slot?.face ? facing(bearing(...look) + slot.face) : look
-      this.give(u, order, [clamp(x, 20, this.land.w - 20), clamp(y, 20, this.land.h - 20)], turned, slot?.shape, rule, this.halts(order, [cx, cy], goal, slot, slots ? Math.max(...slots.map(s => Math.hypot(s.x, s.y))) : 0))
+      this.give(u, order, [clamp(x + right, 20, this.land.w - 20), clamp(y + down, 20, this.land.h - 20)], turned, slot?.shape, rule, this.halts(order, [cx, cy], goal, slot, slots ? Math.max(...slots.map(s => Math.hypot(s.x, s.y))) : 0))
     })
     this.after(ids, order)
   }

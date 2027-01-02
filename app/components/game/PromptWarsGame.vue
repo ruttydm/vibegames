@@ -858,6 +858,10 @@ legend {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.modes.sizes {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .modes label,
 .levels label {
   position: relative;
@@ -1513,7 +1517,8 @@ dd .low {
   .clock {
     padding-inline: 8px;
   }
-  .modes {
+  .modes,
+  .modes.sizes {
     grid-template-columns: 1fr;
   }
   .lobby {
