@@ -121,6 +121,10 @@ export interface Town {
   /** Seconds that somebody else has held it, and who */
   taking: number
   taker: number
+  /** True while both sides fight inside the town */
+  contested?: boolean
+  /** Midpoint flag-lowering alert already sent for this capture */
+  halfTold?: boolean
   walls: number
   buildings: Record<BuildingKey, number>
   jobs: Job[]
@@ -803,27 +807,61 @@ export class War {
       if (t.buildings.walls && t.alarm <= 0) t.walls = Math.min(this.wallsOf(t), t.walls + dt * 4)
     }
     t.alarm = Math.max(0, t.alarm - dt)
-    // Whoever stands in it alone takes it.
-    const inside = [0, 0], who = [-1, -1]
+    // Whoever holds the village takes it; larger forces push faster and overwhelming numbers can grind through a token garrison.
+    const inside = [0, 0], power = [0, 0], who = [-1, -1]
     for (const u of this.units) {
       if (u.gone || u.routing || armOf(u) === 'guns' || Math.abs(u.x - t.x) > TOWN || Math.hypot(u.x - t.x, u.y - t.y) > TOWN) continue
-      const side = this.side(u)
+      const side = this.side(u), weight = armOf(u) === 'horse' ? 0.75 : 1
       inside[side]! += u.men
+      power[side]! += u.men * weight
       who[side] = u.team
     }
-    const own = this.side(t), foe = own < 0 ? (inside[0]! && !inside[1]! ? 0 : inside[1]! && !inside[0]! ? 1 : -1) : 1 - own
+    const own = this.side(t), both = inside[0]! > 0 && inside[1]! > 0
+    const foe = own < 0 ? (inside[0]! && !inside[1]! ? 0 : inside[1]! && !inside[0]! ? 1 : -1) : 1 - own
+    const undefended = own >= 0 && t.walls > 0 && t.buildings.walls
+    const overwhelm = foe >= 0 && both && power[foe]! >= 100 && power[foe]! >= power[own]! * 3
     if (own >= 0 && inside[foe]! && t.alarm <= 0) this.tell('threat', `${t.name} is under attack`, t.x, t.y, 1 << own, t.team, 4, true)
     if (own >= 0 && inside[foe]!) t.alarm = 30
-    if (foe >= 0 && inside[foe]! >= 60 && !(own >= 0 && inside[own]!) && !(own >= 0 && t.walls > 0 && t.buildings.walls)) {
-      t.taking += dt
-      t.taker = who[foe]!
-      if (t.taking > 12 + t.level * 6) {
-        const old = t.team
-        Object.assign(t, { was: old, team: t.taker, taking: 0, taker: -1, jobs: [], walls: 0, alarm: 0 })
-        t.buildings.walls = Math.max(0, t.buildings.walls - 1)
-        this.tell('town', old < 0 ? `${this.teams[t.team]!.name} took ${t.name}` : `${this.teams[t.team]!.name} took ${t.name} from ${this.teams[old]!.name}`, t.x, t.y, 3, t.team, 9, true)
+    t.contested = both && (own < 0 || !overwhelm)
+    const need = this.captureTime(t)
+    const canPush = foe >= 0 && !undefended && (own < 0 ? !both && power[foe]! >= 60 : (!both && power[foe]! >= 60) || overwhelm)
+    if (canPush) {
+      const team = who[foe]!
+      if (t.taking > 0 && t.taker >= 0 && this.teams[t.taker]!.side !== foe) {
+        // Lower the other side's flag before raising this one.
+        t.taking = Math.max(0, t.taking - dt * 2.5)
+        if (t.taking === 0) {
+          t.taker = team
+          t.halfTold = false
+        }
+      } else {
+        const pace = clamp(0.65 + (power[foe]! - 60) / 700, 0.65, 1.85) * (overwhelm ? 0.38 : 1)
+        const was = t.taking
+        t.taking += dt * pace
+        t.taker = team
+        if (was < need / 2 && t.taking >= need / 2 && !t.halfTold) {
+          t.halfTold = true
+          this.tell('town', `The flag is coming down in ${t.name}`, t.x, t.y, 3, t.taker, 7, true)
+        }
+        if (t.taking >= need) {
+          const old = t.team, plunder = 40 * t.level
+          const store = this.teams[t.taker]!.store
+          store.gold = Math.min(20000, store.gold + plunder)
+          Object.assign(t, { was: old, team: t.taker, taking: 0, taker: -1, contested: false, halfTold: false, jobs: [], walls: 0, alarm: 0 })
+          t.buildings.walls = Math.max(0, t.buildings.walls - 1)
+          this.tell('town', old < 0 ? `${this.teams[t.team]!.name} took ${t.name}` : `${this.teams[t.team]!.name} took ${t.name} from ${this.teams[old]!.name}`, t.x, t.y, 3, t.team, 9, true)
+        }
       }
-    } else t.taking = Math.max(0, t.taking - dt * 2)
+    } else {
+      t.taking = Math.max(0, t.taking - dt * (t.contested ? 0.5 : 2))
+      if (t.taking === 0) {
+        t.taker = -1
+        t.halfTold = false
+      }
+    }
+  }
+  captureTime(t: Town) {
+    return 12 + t.level * 6
   }
   wallsOf(t: Town) {
     return t.buildings.walls * 700

@@ -817,6 +817,9 @@ onBeforeUnmount(() => {
 .labels :deep(.alarm) {
   outline: 2px solid var(--color-sulphur);
 }
+.labels :deep(.contested) {
+  outline: 2px solid #ff5a4a;
+}
 .tv .labels :deep(.pw-tag) {
   font-size: clamp(14px, 1.25cqw, 26px);
 }

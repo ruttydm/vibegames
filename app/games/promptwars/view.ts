@@ -285,6 +285,8 @@ export class FieldView {
   private hit: { b: Body; pool: Pool; n: number; at: number }[] = []
   private looked = -9
   private townGroup = new THREE.Group()
+  private townFlagGroup = new THREE.Group()
+  private townFlagKey = ''
   private workGroup = new THREE.Group()
   private markGroup = new THREE.Group()
   private camp = new THREE.Group()
@@ -408,7 +410,7 @@ export class FieldView {
     this.riderMesh = this.instances(merge(rider('shako', !light).filter(p => !p.when || p.when === UP).map(p => ({ ...p, ink: p.tint === 1 ? '#3f5f45' : p.tint === 4 ? '#5a351c' : p.tint ? '#d9a62e' : p.ink })), TALL), 24, '#fff', true)
     this.dashes = this.instances(box(0.8, 0.16, 2.6), 3000, '#ffcf21')
     this.dashes.castShadow = false
-    this.scene.add(this.townGroup, this.workGroup, this.markGroup, this.camp)
+    this.scene.add(this.townGroup, this.townFlagGroup, this.workGroup, this.markGroup, this.camp)
     this.look = { x: sx(land.w / 2), z: sz(land.h / 2), wide: 420, turn: 0 }
     this.aim = { ...this.look }
   }
@@ -543,10 +545,37 @@ export class FieldView {
       const town = this.towns[n]
       if (!town) return
       const X = sx(site.x), Z = sz(site.y), base = this.high(X, Z), parts = townOf(n, town.level, town.walls > 0, (x, z) => this.high(X + x, Z + z) - base)
-      if (town.team >= 0) for (const p of colours(town.team)) parts.push({ ...p, swing: undefined, g: p.g.scale(3.6, 3.6, 3.6).rotateY(2.3).translate(-14, 0, 11) })
+      // Permanent flagpole mast in every village so you see the colours come down and rise.
+      for (const p of colours(town.team >= 0 ? town.team : 0)) if (!p.swing) parts.push({ ...p, g: p.g.scale(3.6, 3.6, 3.6).rotateY(2.3).translate(-14, 0, 11) })
       const mesh = this.solid(parts)
       mesh.position.set(X, base, Z)
       this.townGroup.add(mesh)
+    })
+    this.buildTownFlags()
+  }
+  private buildTownFlags() {
+    const key = this.towns.map(t => {
+      const need = t.need ?? (12 + t.level * 6), p = t.taking > 0 ? Math.min(1, t.taking / need) : 0
+      return `${t.team}:${t.taker ?? -1}:${Math.round(p * 20)}`
+    }).join('|')
+    if (key === this.townFlagKey) return
+    this.townFlagKey = key
+    this.townFlagGroup.clear()
+    this.land.sites.forEach((site, n) => {
+      const t = this.towns[n]
+      if (!t) return
+      const need = t.need ?? (12 + t.level * 6), p = t.taking > 0 ? Math.min(1, t.taking / need) : 0
+      const shown = p >= 0.5 && (t.taker ?? -1) >= 0 ? t.taker! : p > 0 && t.team < 0 && (t.taker ?? -1) >= 0 ? t.taker! : t.team
+      if (shown < 0) return
+      // Slide down during 0 -> 0.5, swap colours, and hoist up during 0.5 -> 1.
+      const height = p <= 0 ? 1 : t.team < 0 ? p : p < 0.5 ? 1 - p * 2 : (p - 0.5) * 2
+      const hoist = (1 - Math.max(0.05, Math.min(1, height))) * -9.2
+      const X = sx(site.x), Z = sz(site.y), base = this.high(X, Z)
+      const cloth = colours(shown).filter(part => part.swing).map(part => ({ ...part, swing: undefined, g: part.g.scale(3.6, 3.6, 3.6).rotateY(2.3).translate(-14, hoist, 11) }))
+      if (!cloth.length) return
+      const mesh = this.solid(cloth)
+      mesh.position.set(X, base, Z)
+      this.townFlagGroup.add(mesh)
     })
   }
   private raise() {
@@ -579,6 +608,7 @@ export class FieldView {
       const changed = frame.towns.some((t, i) => !this.towns[i] || t.team !== this.towns[i].team || t.level !== this.towns[i].level || !t.walls !== !this.towns[i].walls)
       this.towns = frame.towns
       if (changed) this.build()
+      else this.buildTownFlags()
     }
     if (frame.works) {
       this.works = frame.works
@@ -1001,6 +1031,13 @@ export class FieldView {
           this.puff(this.puffs, b.x + x * c + z * s, 1, b.z + x * s - z * c, 0, 6 + Math.random() * 4, 0.45, 0, 0)
         }
       }
+      if (!calm && !this.o.light) {
+        this.land.sites.forEach((site, i) => {
+          const t = this.towns[i]
+          if (!t || (!t.taking && !t.contested && !t.alarm) || Math.random() < (t.taking ? 0.25 : 0.65)) return
+          this.puff(this.puffs, sx(site.x) + (Math.random() - 0.5) * 16, 4 + Math.random() * 2, sz(site.y) + (Math.random() - 0.5) * 16, 0, 5 + Math.random() * 4, t.taking ? 2.4 : 1.4, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.2)
+        })
+      }
       for (const wood of this.woods) for (const [k, mesh] of wood.entries()) mesh.visible = k === (look.wide < CLOSE * 1.3 ? 0 : 1)
       if (this.grass) this.grass.visible = look.wide < 190 && !this.thrift
       // From high up a soldier's shadow is smaller than a pixel.
@@ -1034,7 +1071,9 @@ export class FieldView {
     const out: { x: number; y: number; text: string; kind: string; bar?: number }[] = [], { wide } = this.look, near = wide * 9 / Math.max(500, this.width) * 100, spot = (x: number, z: number, up: number) => this.project(x, this.high(x, z) + up, z)
     this.land.sites.forEach((s, i) => {
       const t = this.towns[i], [x, y] = spot(sx(s.x), sz(s.y), wide < 300 ? 26 : 20)
-      if (t) out.push({ x, y, text: s.name + (t.taking ? ' …' : ''), kind: `town team${t.team}${t.alarm || t.taking ? ' alarm' : ''}` })
+      if (!t) return
+      const pct = t.taking > 0 ? Math.min(99, Math.round(t.taking / (t.need ?? (12 + t.level * 6)) * 100)) : undefined
+      out.push({ x, y, text: s.name + (t.contested ? ' ⚔' : pct ? ` ${pct}%` : ''), kind: `town team${t.team}${t.contested ? ' contested' : t.alarm || t.taking ? ' alarm' : ''}`, bar: pct })
     })
     for (const m of this.marks) {
       const line = m.kind === 'line', [x, y] = spot(sx(line ? (m.x + m.x2) / 2 : m.x), sz(line ? (m.y + m.y2) / 2 : m.y), 12)
