@@ -102,7 +102,7 @@ function die(g: Dig, z: Body, by: number, how: number, gun: number, broken: bool
     g.tooth(z.x + g.rnd() - 0.5, z.y + g.rnd() - 0.5, worth)
     n -= worth
   }
-  if (g.rnd() < 0.035) g.stock[g.rnd() < 0.5 ? SCRAP : WOOD]!++
+  g.leave(z)
   // A body stays, unless it burned, broke, or was never much of one.
   const gone = broken || how === HEAT || how === BANG && g.rnd() < 0.4 || sixFeet || flies(z.k) || z.k === Z.dog || z.k === Z.scarecrow || isBoss(z.k) || g.fire[i]! > 0
   if (!gone && g.bodies[i]! < (deep ? FULL : 4) && !g.kind[i] && g.ground[i] !== SEA) {
@@ -132,7 +132,6 @@ function die(g: Dig, z: Body, by: number, how: number, gun: number, broken: bool
   if (isBoss(z.k)) {
     g.count('bosses')
     g.say('bossdown', z.x, z.y, z.k)
-    g.stock[SCRAP]! += 10
     if (z.k === Z.landlord) return g.victory()
     g.gifts(z.k)
   }
@@ -687,7 +686,8 @@ function lead(g: Dig, z: Body) {
       break
     }
     case Z.organist: {
-      walk(11)
+      // Nobody has to go out there: once the others are gone he comes himself.
+      walk(g.queue.length || g.dead.some(o => o !== z && !o.poor && !o.asleep && o.hp > 0) ? 11 : 4)
       if (g.tick % (RATE * 5) === 0 && far(x - z.x, y - z.y) < 22) {
         let up = 0
         g.say('organ', z.x, z.y)
@@ -762,9 +762,12 @@ function lead(g: Dig, z: Body) {
         g.say('bite', c.x, c.y, z.k, g.crew.indexOf(c))
       }
       // It takes teeth along.
-      if (g.tick % 20 === 0 && g.teeth.length) {
-        const tooth = g.teeth[0]!
-        if (far(tooth[0]! - z.x, tooth[1]! - z.y) < 5) tooth[3]! += RATE * 30
+      if (g.tick % (RATE * 3) === 0) {
+        const tooth = g.teeth.find(tooth => tooth[2] && far(tooth[0]! - z.x, tooth[1]! - z.y) < 5)
+        if (tooth) {
+          g.say('crow', tooth[0]!, tooth[1]!)
+          tooth[2] = 0
+        }
       }
       break
     }

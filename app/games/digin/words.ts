@@ -33,7 +33,7 @@ export function choice(game: Dig, c: Crew, [what = 6, which = 0, extra = 0]: num
     const gift = GIFTS[extra]!
     return { image: `own:${gift.id}`, tag: `From ${DEAD[Z[gift.boss]!]!.name}`, name: gift.name, text: gift.what, more: `On your ${gun!.name.toLowerCase()}` }
   }
-  if (what === 7) return { image: 'own:scrap', tag: 'To take home', name: 'A full cart', text: 'Six wood, six scrap and two fuel.' }
+  if (what === 7) return { image: 'own:scrap', tag: 'For the store', name: 'A full cart', text: 'Six wood, six scrap and two fuel.' }
   return { image: 'built:kitchen', tag: 'To eat', name: 'Hot meal', text: 'You are as good as new.' }
 }
 
@@ -42,17 +42,18 @@ export function tip(game: Dig, me: number, touch: boolean): [id: string, text: s
   const c = game.crew[me]!, day = game.phase === 'day', has = (part: string) => game.things.some(i => game.kind[i] === P[part]), planned = game.plan.some(Boolean), near = game.dead.some(z => !z.under && far(z.x - c.x, z.y - c.y) < 6)
   const list: [id: string, when: boolean, text: string][] = [
     ['walk', !day && game.night === 1 && game.since > 8, touch ? 'Left thumb walks. Right thumb aims, or let go and you aim at the nearest.' : 'Walk with WASD or the arrows. Point with the mouse. Your guns fire by themselves.'],
-    ['teeth', game.teeth.length > 0 && !day, 'They drop teeth. Pick up enough and you get a card.'],
+    ['teeth', game.teeth.length > 0 && !day, 'They drop teeth, and the teeth come to you. Enough of them and you get a card.'],
+    ['goods', !day && game.goods.length > 0 && game.since > RATE * 16, 'They leave wood and scrap too. Stay where you are: it comes to you, and the rest at dawn.'],
     ['light', !day && game.night === 1 && !game.lit[game.at(c.x, c.y)] && near, 'Stay near the lamp. In its light you see them coming.'],
     ['day', day && game.night === 2, game.ground[game.at(c.x, c.y)] === CONCRETE ? 'Morning. The footprints show where they come from tonight. Concrete here: build walls.' : 'Morning. The footprints show where they come from tonight. Open Build and draw a ditch across them.'],
     ['near', day && planned && game.since > 60, 'Whatever you drew gets made while you stand near it. No need to press anything.'],
     ['stakes', day && (game.counts.dug ?? 0) > 3 && game.stock[WOOD]! > 3, 'They climb out of an empty ditch. Put stakes in it, and build a fence behind.'],
-    ['gather', day && game.stock[WOOD]! < 6 && !planned, 'Out of wood? Stand still next to a tree. Wrecks give scrap.'],
+    ['gather', day && game.stock[WOOD]! < 4 && !planned, 'Out of wood? No need to go anywhere. Tonight’s dead bring more.'],
     ['ring', day && !planned && game.since > RATE * 25, 'Nothing left to do? Ring the bell. There is no hurry, the night waits for you.'],
     ['bodies', day && game.bodies.some((n, i) => n > 2 && game.hole[i]), 'A ditch full of bodies is a bridge. Stand next to it to bury them.'],
     ['store', !day && game.night < 6 && c.guns.some(({ k, ammo }) => GUNS[k]!.ammo && ammo < 2), 'A gun is empty. It fills by itself in the light near your store.'],
     ['nest', day && game.night >= 2 && game.known(P.nest!) && !has('nest') && game.stock[2]! > 5, 'New: the rifle nest. Press where it goes, and pull to point it.'],
-    ['grave', day && game.night > 3 && game.known(P.nest!), 'Graves can be closed for good. Bring dynamite by night or by day, and stay close for twenty seconds.'],
+    ['grave', day && game.night > 3 && game.known(P.nest!), 'Graves can be closed for good. Bring dynamite by night or by day, and stay close for twelve seconds.'],
     ['last', day && game.closed > 0 && game.graves.filter(({ open }) => open).length === 1, 'One grave left. Close it and the Landlord wakes up. Beat him and you win.'],
     ['boss', day && game.night % 5 === 0, 'Tonight somebody leads them. Look at the list to see who, and what they can’t stand.'],
     ['lamp', day && game.night > 3 && game.things.filter(i => game.kind[i] === P.lamp).length < 2, 'You can build where there is light. A second lamp makes your garden bigger.'],
