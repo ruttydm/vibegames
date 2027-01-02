@@ -1,3 +1,4 @@
+import { freezeClock } from '../table'
 import { animal, ANIMALS } from './art'
 import { LEVELS, think } from './bot'
 import { calm, CALM, copy, launch, RATE, REACH, SHORTEST, sow, step, still, type Field } from './field'
@@ -221,17 +222,9 @@ export class Duel {
   }
 
   pause(now: number, on: boolean) {
-    const { view } = this
-    if (on === (view.paused !== null)) return
-    if (on) {
-      view.paused = Math.max(0, view.end - now)
-      view.frozen = now
-      return
-    }
-    const gone = now - view.frozen
-    view.paused = null
-    view.start += gone
-    if (view.end) view.end += gone
+    const gone = freezeClock(this.view, now, on)
+    if (!gone) return
+    this.view.start += gone
     this.settled += gone
     this.over += gone
     this.turn = this.turn.map(at => at + gone) as [number, number]

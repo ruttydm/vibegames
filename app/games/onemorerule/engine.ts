@@ -1,3 +1,4 @@
+import { pauseTimer } from '../table'
 import { blunder, LEVELS, strain, think } from './bot'
 import { at, BELT, edge, hasKing, home, inDanger, inside, moves, play, reach, row, skip, type Laws, type Move, type Piece, type Position, type Side, type Type } from './moves'
 import { ARRIVES, deal, lawsOf, type CardId, type Played } from './rules'
@@ -345,13 +346,7 @@ export class Match {
   }
 
   pause(now: number, on: boolean) {
-    const { view } = this
-    if (!view.end || on === (view.paused !== null)) return
-    if (on) view.paused = Math.max(0, view.end - now)
-    else {
-      view.end = now + view.paused!
-      view.paused = null
-    }
+    pauseTimer(this.view, now, on)
   }
   /** True when something changed. */
   tick(now: number) {

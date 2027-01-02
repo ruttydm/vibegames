@@ -1,3 +1,4 @@
+import { pauseTimer } from '../table'
 import { rankOf, shuffled, suitOf, type Card } from '../auldlangsea/cards'
 import { decide, fullDeck, keep, nature, odds, toss, type Nature, type Random } from './bots'
 import { bestCards, core, handName, NOTHING, value, type Rule } from './hands'
@@ -221,13 +222,7 @@ export class Poker {
     Object.assign(view, { phase, serial: view.serial + 1, duration: ms, end: ms ? now + ms : 0, paused: null })
   }
   pause(now: number, on: boolean) {
-    const { view } = this
-    if (!view.end || on === (view.paused !== null)) return
-    if (on) view.paused = Math.max(0, view.end - now)
-    else {
-      view.end = now + view.paused!
-      view.paused = null
-    }
+    pauseTimer(this.view, now, on)
   }
   tick(now: number) {
     const { view } = this
