@@ -1,14 +1,14 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import { CHANCES, PRICE } from '~/utils/finds'
 
 /** On your own page: the boxes that wait, and every picture with what you found so far. */
 const { shelf, unboxing, load } = useFinds()
-const { getGameBySlug } = useGames()
 onMounted(load)
 const pictures = computed(() => {
   const all = (shelf.value?.pictures ?? []).map(picture => ({
     ...picture, have: picture.finds.filter(({ have }) => have).map(({ id }) => id),
-    from: picture.games.map(game => getGameBySlug(game)?.label).join(', ') || 'The whole site',
+    from: picture.games.map(game => gameBySlug(game)?.label).join(', ') || 'The whole site',
     table: picture.id === shelf.value?.table
   }))
   // The one on your table first, then the fullest.

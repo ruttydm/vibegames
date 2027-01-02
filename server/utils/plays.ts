@@ -1,5 +1,5 @@
 import type { TransactionSql } from 'postgres'
-import { useGames } from '../../app/composables/useGames'
+import { endless, gameBySlug } from '../../app/catalog'
 import { marksOf } from '../../app/utils/achievements'
 import { A_DAY, ENDINGS, FROM_BEFORE, MOST_PEOPLE, POCKET, worth, type Ending, type Play, type Settled } from '../../app/utils/levels'
 import { KINDS, type Kind } from '../../app/utils/ratings'
@@ -29,13 +29,12 @@ const optional = (value: unknown, most: number, least = 1) => whole(value, least
 export function readPlay(data: unknown): Play | undefined {
   if (!data || typeof data !== 'object') return
   const { game, kind, people, seconds, ended, place, of, score, marks } = data as Record<string, unknown>
-  if (typeof game !== 'string' || !useGames().getGameBySlug(game) || !KINDS.includes(kind as Kind)) return
+  if (typeof game !== 'string' || !gameBySlug(game) || !KINDS.includes(kind as Kind)) return
   if (!whole(people, 1, MOST_PEOPLE) || !whole(seconds, 0, WEEK) || !ENDINGS.includes(ended as Ending)) return
   const seen = Array.isArray(marks) ? marksOf(game).filter(mark => marks.includes(mark)) : []
   const places = optional(of, 100), rank = places && optional(place, places)
   return { game, kind: kind as Kind, people, seconds, ended: ended as Ending, ...rank && { place: rank, of: places }, score: optional(score, 2e9, -2e9), ...seen.length && { marks: seen } }
 }
-const endless = (game: string) => useGames().getGameBySlug(game)?.endless
 
 /**
  * What people with an account play, one game at a time. The browser says what happened, because most games run there.
@@ -80,7 +79,7 @@ export class Plays {
     for (const old of pocket.slice(-POCKET).reverse()) {
       const play = readPlay(old), at = (old as { at?: unknown } | null)?.at
       if (!play) continue
-      const { total } = worth(play, endless(play.game)), sticks = Math.min(left, total)
+      const { total } = worth(play, endless(gameBySlug(play.game))), sticks = Math.min(left, total)
       // Without sticks left it still counts for achievements.
       if (!total) continue
       left -= sticks
@@ -101,7 +100,7 @@ export class Plays {
 
   private close(open: Open, now = Date.now()) {
     this.open.delete(open.account.id)
-    const { total } = worth(open.play, endless(open.play.game))
+    const { total } = worth(open.play, endless(gameBySlug(open.play.game)))
     return total ? this.settle(open.account, open.play, total, new Date(now)) : Promise.resolve(undefined)
   }
 

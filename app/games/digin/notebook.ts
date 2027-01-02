@@ -1,3 +1,4 @@
+import { readStorage, removeStorage, writeStorage } from '../storage'
 import { Dig, type Setup } from './engine'
 import { validSetup } from './room'
 import { BOSSES, CARDS, CREW, DEAD, GUNS, MAPS, VERSION, type Kind } from './rules'
@@ -10,18 +11,14 @@ export interface Kept { version: number; setup: Setup; state: unknown; banked: R
 const BOOK = 'digin.notebook', RUN = 'digin.run'
 const read = <T>(key: string): T | undefined => {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') ?? undefined
+    return JSON.parse(readStorage(key) ?? 'null') ?? undefined
   } catch {
     return undefined
   }
 }
 const write = (key: string, value: unknown) => {
-  try {
-    if (value === undefined) localStorage.removeItem(key)
-    else localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // No room, or no storage at all: then this browser forgets.
-  }
+  if (value === undefined) removeStorage(key)
+  else writeStorage(key, JSON.stringify(value))
 }
 export const open = (): Notebook => {
   const book = read<Partial<Notebook>>(BOOK), whole = (value: unknown) => !!value && typeof value === 'object' && !Array.isArray(value)

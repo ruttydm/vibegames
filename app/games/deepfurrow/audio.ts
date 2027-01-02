@@ -1,16 +1,10 @@
 import { getAudioEngine, Tone } from '~/audio/engine'
+import { cooldownPlayer } from '~/audio/kit'
 import { speech } from '~/audio/speech'
 
 /** Every sound has its own pause, so a crowd doesn't turn into noise. Nothing in here may sound different for a fake sprout. */
 type Thing = { dispose: () => unknown }
-const last: Record<string, number> = {}
-function play(name: string, pause: number, life: number, make: (out: Tone.InputNode, now: number) => Thing[]) {
-  const engine = getAudioEngine(), out = engine.getMasterOutput(), at = Date.now()
-  if (!out || !engine.isInitialized() || at - (last[name] ?? 0) < pause) return
-  last[name] = at
-  const parts = make(out, Tone.now() + .01)
-  setTimeout(() => parts.forEach(part => part.dispose()), life)
-}
+const play = cooldownPlayer(.01)
 const pluck = (out: Tone.InputNode, type: 'triangle' | 'square' | 'sawtooth' | 'sine', volume: number, decay = .12, attack = .002) => {
   const s = new Tone.Synth({ oscillator: { type }, envelope: { attack, decay, sustain: 0, release: .05 } }).connect(out)
   s.volume.value = volume

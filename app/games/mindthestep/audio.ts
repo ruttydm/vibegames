@@ -1,20 +1,17 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut, playNotes, type NoteLine } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-type Note = [note: string, at: number, length: number]
-type Out = NonNullable<ReturnType<ReturnType<typeof getAudioEngine>['getMasterOutput']>>
-function play<T extends { dispose: () => unknown }>(make: () => T, use: (synth: T, output: Out) => void, lasts = 1600) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+type Note = NoteLine[number]
+
+function play<T extends { dispose: () => unknown }>(make: () => T, use: (synth: T, output: Tone.InputNode) => void, lasts = 1600) {
+  const output = audioOut()
+  if (!output) return
   const synth = make()
   use(synth, output)
   setTimeout(() => synth.dispose(), lasts)
 }
-const notes = (type: 'sine' | 'square' | 'triangle', line: Note[], volume: number) => play(() => new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.003, decay: 0.09, sustain: 0.12, release: 0.12 }, volume }), (synth, output) => {
-  synth.connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-})
+const notes = (type: 'sine' | 'square' | 'triangle', line: NoteLine, volume: number) => playNotes(type, line, volume, { attack: 0.003, decay: 0.09, sustain: 0.12, release: 0.12, life: 1600 })
 /** From one note to another: up is a spring, down is a fall. */
 const swoop = (from: string, to: string, length: number, volume: number, type: 'sine' | 'triangle' | 'square' = 'triangle', wait = 0) => play(() => new Tone.Synth({ oscillator: { type }, envelope: { attack: 0.004, decay: length, sustain: 0.05, release: 0.05 }, volume }), (synth, output) => {
   synth.connect(output)

@@ -4,7 +4,8 @@ import postgres from 'postgres'
 import { kindOf } from '../app/utils/ratings'
 import { quoted, rank, report } from '../scripts/ratings.mjs'
 import { Database } from '../server/utils/database'
-import { Favourites, Limit, Ratings, addressKey, plain, readRating, weigh, type Rating } from '../server/utils/ratings'
+import { GameCharts, readVisit, weigh } from '../server/utils/charts'
+import { Limit, Ratings, addressKey, plain, readRating, type Rating } from '../server/utils/ratings'
 
 const one = '11111111-1111-4111-8111-111111111111', two = '22222222-2222-4222-8222-222222222222'
 const good: Rating = { game: 'snake', player: one, stars: 4, kind: 'solo', people: 1 }
@@ -61,17 +62,19 @@ test('a random pick leans to better games in the order of the ranking, never too
 })
 test('the weights are asked for every ten minutes, stay when the database goes, and nobody waits', async () => {
   let asked = 0, answer: unknown
-  const favourites = new Favourites({ ask: async () => (asked++, answer) as never })
+  const favourites = new GameCharts({ ask: async () => (asked++, answer) as never })
   await favourites.look(0)
   expect([asked, favourites.of('snake')]).toEqual([1, 1])
   // It wasn't there, so the next vote asks again.
-  answer = [{ game: 'snake', stars: 50, ratings: 10 }, { game: 'poker', stars: 20, ratings: 10 }]
+  answer = [[{ game: 'snake', stars: 50, ratings: 10 }, { game: 'poker', stars: 20, ratings: 10 }], [{ game: 'lunar', plays: 7, back: 1 }]]
   void favourites.look(1000)
   expect(favourites.of('snake')).toBe(1)
   await Promise.resolve()
   await new Promise(done => setTimeout(done))
   expect(favourites.of('snake')).toBeGreaterThan(1)
   expect([favourites.of('poker') < 1, favourites.of('lunar')]).toEqual([true, 1])
+  expect(favourites.board.games).toEqual({ snake: { stars: 5, ratings: 10, plays: 0 }, poker: { stars: 2, ratings: 10, plays: 0 }, lunar: { ratings: 0, plays: 7 } })
+  expect([favourites.board.liked[0], favourites.board.liked[1], favourites.board.liked.at(-1)]).toEqual(['snake', 'lunar', 'poker'])
   await favourites.look(600000)
   expect(asked).toBe(2)
   answer = undefined
@@ -141,11 +144,20 @@ describe.skipIf(!url)('with a database', () => {
     expect(rows.map(({ changed }) => changed)).toEqual([true, false, false])
   })
   test('a random pick learns from the stars that were saved', async () => {
-    const favourites = new Favourites(database)
+    const favourites = new GameCharts(database)
     await favourites.look()
     expect(favourites.of('poker')).toBeGreaterThan(1)
     expect(favourites.of('snake')).toBeLessThan(1)
     expect(favourites.of('lunar')).toBe(1)
+  })
+  test('plays are numbers per game and day, and count for the order', async () => {
+    const charts = new GameCharts(database)
+    for (const visit of ['first', 'again', 'back'] as const) expect(await charts.count({ game: 'lunar', visit })).toBe(true)
+    expect([...await sql`select game, plays, first, back from tally`]).toEqual([{ game: 'lunar', plays: 3, first: 1, back: 1 }])
+    await charts.look()
+    expect(charts.board.games.lunar).toEqual({ ratings: 0, plays: 3 })
+    expect(charts.board.liked).toContain('lunar')
+    for (const wrong of [null, {}, { game: 'nope', visit: 'first' }, { game: 'snake', visit: 'often' }]) expect(readVisit(wrong)).toBeUndefined()
   })
   test('there is no place for a name, an address or a room', async () => {
     const columns = await sql`select column_name from information_schema.columns where table_schema = ${schema} and table_name = 'ratings' order by 1`
@@ -164,7 +176,7 @@ describe.skipIf(!url)('with a database', () => {
     await Promise.all(more.map(other => other.start()))
     expect(more.every(({ open }) => open)).toBe(true)
     await Promise.all(more.map(other => other.stop()))
-    expect((await sql`select name from migrations`).map(({ name }) => name)).toEqual(['001_ratings', '002_accounts', '003_plays', '004_achievements', '005_finds', '006_auralis', '007_recovery', '008_moved'])
+    expect((await sql`select name from migrations`).map(({ name }) => name)).toEqual(['001_ratings', '002_accounts', '003_plays', '004_achievements', '005_finds', '006_auralis', '007_recovery', '008_moved', '009_tally'])
   })
   test('a stuck table drops the rating in time, closes, and opens again by itself', async () => {
     const hasty = new Database(url, { schema, patience: 400, pause: 200 }), rushed = new Ratings(hasty)

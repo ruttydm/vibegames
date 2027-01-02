@@ -1,14 +1,7 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { playNotes } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-function notes(type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [note: string, at: number, length: number][], volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-  const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.25, release: 0.15 }, volume }).connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 3500)
-}
+const notes = (type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [string, number, number][], volume: number) => playNotes(type, line, volume, { decay: 0.1, sustain: 0.25, release: 0.15 })
 
 export const earthSfx = {
   'earth.tap': () => notes('triangle', [['G5', 0, 0.02]], -15),

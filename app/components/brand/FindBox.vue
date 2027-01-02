@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { artOf, gameBySlug } from '~/catalog'
 /** A box with a find in it: the label of its game, and a drawer that nobody has opened yet. */
 const props = defineProps<{ game: string; open?: boolean; count?: number }>()
-const art = computed(() => useGames().getGameBySlug(props.game)?.thumbnail ?? '/games/snake/thumbnail.svg')
+const art = computed(() => artOf({ slug: gameBySlug(props.game) ? props.game : 'snake' }))
 </script>
 
 <template>

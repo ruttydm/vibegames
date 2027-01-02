@@ -1,17 +1,11 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut, playNotes } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-function notes(type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [note: string, at: number, length: number][], volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-  const synth = new Tone.Synth({ oscillator: { type }, envelope: { attack: 0.005, decay: 0.15, sustain: 0.25, release: 0.3 }, volume }).connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 3500)
-}
+const notes = (type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [string, number, number][], volume: number) => playNotes(type, line, volume, { decay: 0.15, sustain: 0.25, release: 0.3, mono: true })
 function boom(volume = -6, at = 0) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const drum = new Tone.MembraneSynth({ pitchDecay: 0.09, octaves: 5, envelope: { attack: 0.001, decay: 0.45, sustain: 0, release: 0.2 }, volume }).connect(output)
   const smoke = new Tone.NoiseSynth({ noise: { type: 'brown' }, envelope: { attack: 0.002, decay: 0.4, sustain: 0, release: 0.1 }, volume: volume - 4 }).connect(output)
   const now = Tone.now() + at

@@ -1,6 +1,7 @@
+import { gameBySlug } from '~/catalog'
 import type { Router } from 'vue-router'
 import { TV_SEAT, type NightNews, type NightView } from '~/utils/night'
-import { roomPath } from '~/utils/rooms'
+import { roomPath } from '~/catalog/rooms'
 
 interface Seat { code: string; ticket: string; tv: boolean }
 const KEY = 'vibegames.night'
@@ -151,7 +152,7 @@ async function follow() {
   // Whoever went to look at something else isn't dragged along.
   if (!inGame && path !== home.value) return
   if (!now.room) {
-    const game = useGames().getGameBySlug(now.game ?? '')
+    const game = gameBySlug(now.game)
     if (game?.sharedScreen) {
       if (!tv.value || made === now.serial) return
       made = now.serial

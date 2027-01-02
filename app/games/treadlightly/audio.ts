@@ -1,13 +1,7 @@
-import { getAudioEngine, Tone } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { cooldownPlayer, transportSong } from '~/audio/kit'
 
-const last: Record<string, number> = {}
-function play(name: string, pause: number, life: number, make: (out: Tone.InputNode, now: number) => { dispose: () => unknown }[]) {
-  const engine = getAudioEngine(), out = engine.getMasterOutput(), at = Date.now()
-  if (!out || !engine.isInitialized() || at - (last[name] ?? 0) < pause) return
-  last[name] = at
-  const parts = make(out, Tone.now())
-  setTimeout(() => parts.forEach(part => part.dispose()), life)
-}
+const play = cooldownPlayer()
 const pluck = (out: Tone.InputNode, type: 'triangle' | 'square' | 'sine', volume: number, decay = 0.12) => {
   const synth = new Tone.Synth({ oscillator: { type }, envelope: { attack: 0.004, decay, sustain: 0, release: 0.08 } }).connect(out)
   synth.volume.value = volume
@@ -55,20 +49,11 @@ export const sandSfx = {
 
 /** A sneaking tune of our own in D minor: a bass on tiptoe, a spoon on a pot, and a tune that stops to listen. */
 export function createSandSong() {
-  const out = getAudioEngine().getMasterOutput()
-  let parts: { stop: () => unknown; dispose: () => unknown }[] = [], synths: { dispose: () => unknown }[] = [], on = false
   const BASS = ['D2', null, null, 'A2', null, null, 'F2', null, 'D2', null, 'C#2', null, 'E2', null, 'A1', null, 'G2', null, null, 'D2', null, null, 'A#1', null, 'A1', null, 'C#2', null, 'D2', null, null, null]
   const TUNE = ['D4', null, 'F4', null, null, 'E4', 'D4', null, null, null, 'C#4', 'E4', null, null, null, null, 'A#4', null, 'G4', null, null, 'F4', 'D4', null, 'E4', 'C#4', null, null, 'D4', null, null, null]
 
-  function start() {
-    if (on || !out) return
-    on = true
-    const clock = Tone.getTransport()
-    clock.stop()
-    clock.position = 0
-    clock.bpm.value = 116
+  return transportSong(116, (out) => {
     const low = pluck(out, 'triangle', -13, 0.22), high = pluck(out, 'triangle', -21, 0.16), spoon = pluck(out, 'square', -35, 0.03)
-    synths = [low, high, spoon]
     let round = 0
     const bass = new Tone.Sequence((time, note: string | null) => {
       if (note) low.triggerAttackRelease(note, '8n', time)
@@ -80,21 +65,6 @@ export function createSandSong() {
       if (note) spoon.triggerAttackRelease(note, '32n', time)
     }, [null, null, 'D6', null, null, null, 'D6', 'A5'], '8n')
     const count = new Tone.Loop(() => void round++, '4m')
-    parts = [bass, song, tap, count]
-    for (const part of [bass, song, tap, count]) part.start(0)
-    setTimeout(() => {
-      if (on) clock.start()
-    }, 100)
-  }
-  function stop() {
-    if (!on) return
-    on = false
-    Tone.getTransport().stop()
-    Tone.getTransport().position = 0
-    for (const part of parts) part.stop()
-    for (const thing of [...parts, ...synths]) thing.dispose()
-    parts = []
-    synths = []
-  }
-  return { start, stop, dispose: stop }
+    return { parts: [bass, song, tap, count], synths: [low, high, spoon] }
+  })
 }

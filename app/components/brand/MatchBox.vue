@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { Game } from '~/types/game'
-import { gamePath, playerRange } from '~/composables/useGames'
+import { gamePath, playersOf, type Game } from '~/catalog'
 
 /** A game: printed sleeve on top, drawer sticking out below with one match per possible player. */
 withDefaults(defineProps<{ game: Game; dim?: boolean; heading?: 'h2' | 'h3' }>(), { dim: false, heading: 'h2' })
@@ -17,8 +16,8 @@ withDefaults(defineProps<{ game: Game; dim?: boolean; heading?: 'h2' | 'h3' }>()
       <span class="framed" />
     </div>
     <span class="drawer">
-      <span class="facts"><b>{{ playerRange(game) }}</b>{{ game.company }}</span>
-      <span class="sticks" :class="{ many: (game.maxPlayers || 1) > 4, full: (game.maxPlayers || 1) > 10, packed: (game.maxPlayers || 1) > 20 }"><MatchStick v-for="i in game.maxPlayers || 1" :key="i" /></span>
+      <span class="facts"><b>{{ playersOf(game) }}</b>{{ game.company }}</span>
+      <span class="sticks" :class="{ many: game.maxPlayers > 4, full: game.maxPlayers > 10, packed: game.maxPlayers > 20 }"><MatchStick v-for="i in game.maxPlayers" :key="i" /></span>
     </span>
   </NuxtLink>
 </template>

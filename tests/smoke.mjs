@@ -48,6 +48,12 @@ if (process.env.DATABASE_URL) {
   assert.equal((await rate(stars)).status, 200)
   assert.equal((await rate({ ...stars, stars: 5, feedback: 'More apples' })).status, 200)
 }
+// Every play counts as a number, also without an account. Only the test database gets some.
+const visit = body => fetch(at('/api/visit'), { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+assert.equal((await visit({ game: 'snake', visit: 'often' })).status, 400)
+if (process.env.DATABASE_URL) assert.equal((await visit({ game: 'snake', visit: 'first' })).status, 200)
+const charts = JSON.parse(await get('/api/charts'))
+assert.ok(Array.isArray(charts.liked) && typeof charts.games === 'object')
 console.log(`Star ratings are ${open ? 'open' : 'closed, and the games don’t mind'}.`)
 
 // Accounts. Only a server with the test database gets a real one, and it is deleted again.

@@ -1,10 +1,11 @@
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
+import { gameBySlug } from '~/catalog'
 import { PUBLIC } from '~/utils/matches'
 
 /** Solo play and rooms live in the URL, so the back button leaves the game. */
 export function playsFromUrl({ params, query }: Pick<RouteLocationNormalizedLoaded, 'params' | 'query'>) {
   if (query.play === '1') return true
-  return ['snake', 'asteroids', 'antcolony', 'auldlangsea', 'brightspark', 'bumpercrop', 'deepfurrow', 'digin', 'escargo', 'evosim', 'gutfeeling', 'heavystarch', 'liquidwar', 'lunar', 'mindthestep', 'mudcrowns', 'notmymess', 'onemorerule', 'overthetop', 'peelout', 'pivot', 'poker', 'promptwars', 'suepeople', 'treadlightly', 'waterloo', 'whatgoesaround', 'whereonearth', 'wingit'].includes(String(params.slug)) && !!(query.join || query.create)
+  return !!gameBySlug(String(params.slug))?.room && !!(query.join || query.create)
 }
 
 /** While the stage is up, the site chrome steps aside. */

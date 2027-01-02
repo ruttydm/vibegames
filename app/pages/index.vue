@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { seats } from '~/composables/useGames'
+import { GAMES as games, seats } from '~/catalog'
 import FeverStage from '~/components/party/shared/FeverStage.vue'
 import { newYear } from '~/games/party/protocol'
 
-const games = useGames().getAllGames()
 const people = ref(0)
 const fits = (n: number) => games.filter(g => seats(g, n))
 const sorted = computed(() => people.value

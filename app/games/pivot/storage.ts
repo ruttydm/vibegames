@@ -1,31 +1,10 @@
+import { readStorage, removeStorage, writeStorage } from '../storage'
 import { RULES, targets, type Deal, type State } from './engine/engine'
 import { MARKETS } from './engine/markets'
 
+export { readStorage, removeStorage, writeStorage }
+
 type Save = { state: State; names: [string, string] }
-
-export function readStorage(key: string) {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-export function writeStorage(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // Play can continue without persistence.
-  }
-}
-
-export function removeStorage(key: string) {
-  try {
-    localStorage.removeItem(key)
-  } catch {
-    // Storage may be blocked.
-  }
-}
 
 function readJSON<T>(key: string, valid: (value: T) => boolean): T | null {
   const raw = readStorage(key)

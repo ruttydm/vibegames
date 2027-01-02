@@ -1,27 +1,20 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut, playNotes, type NoteLine } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-type Note = [note: string, at: number, length: number]
-function notes(type: 'sine' | 'square' | 'triangle', line: Note[], volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-  const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.003, decay: 0.09, sustain: 0.12, release: 0.12 }, volume }).connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 2000)
-}
+const notes = (type: 'sine' | 'square' | 'triangle', line: NoteLine, volume: number) => playNotes(type, line, volume, { attack: 0.003, decay: 0.09, sustain: 0.12, release: 0.12, life: 2000 })
 /** Something round and soft hits something else: `to` is lower for a thud and higher for a spring. */
 function boing(from: string, to: string, length: number, volume: number, type: 'sine' | 'triangle' = 'triangle') {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const synth = new Tone.Synth({ oscillator: { type }, envelope: { attack: 0.002, decay: length, sustain: 0, release: 0.03 }, volume }).connect(output)
   synth.triggerAttackRelease(from, length)
   synth.frequency.rampTo(to, length * 0.8)
   setTimeout(() => synth.dispose(), 1200)
 }
 function puff(length: number, volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const noise = new Tone.NoiseSynth({ noise: { type: 'pink' }, envelope: { attack: 0.002, decay: length, sustain: 0, release: 0.02 }, volume }).connect(output)
   noise.triggerAttackRelease(length)
   setTimeout(() => noise.dispose(), 1200)

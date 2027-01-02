@@ -122,7 +122,21 @@ const MIGRATIONS: [string, string][] = [
   create index auralis_members_clan on auralis_members (clan)`],
   ['007_recovery', 'alter table accounts add column spare bytea'],
   // Guests' heroes that moved into an account: a random number for each, so none of them moves in twice. It points at nobody.
-  ['008_moved', 'create table auralis_moved (tag uuid primary key)']
+  ['008_moved', 'create table auralis_moved (tag uuid primary key)'],
+  // Plays per game and day, of everybody: in all, by who was new to the game, and by who came back to it on another day. It begins with what accounts played.
+  ['009_tally', `create table tally (
+    game text not null check (length(game) between 1 and 40),
+    day date not null default current_date,
+    plays integer not null default 0,
+    first integer not null default 0,
+    back integer not null default 0,
+    primary key (game, day)
+  );
+  insert into tally (game, day, plays, first, back)
+    select game, day, sum(plays), count(*) filter (where nth = 1), count(*) filter (where nth > 1) from (
+      select game, ended_at::date as day, count(*) as plays, row_number() over (partition by account, game order by ended_at::date) as nth
+      from plays group by account, game, ended_at::date
+    ) as days group by game, day`]
 ]
 /** What goes wrong in one question and says nothing about the database: bad data, a broken rule, two that waited for each other */
 const ITS_OWN = /^(2[23]|40)|^(UNDEFINED_VALUE|NOT_TAGGED_CALL|MAX_PARAMETERS_EXCEEDED)$/

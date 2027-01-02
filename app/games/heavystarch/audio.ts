@@ -1,21 +1,10 @@
 import { getAudioEngine, Tone } from '~/audio/engine'
+import { cooldownPlayer } from '~/audio/kit'
 import { speech } from '~/audio/speech'
 
 /** Brass, steam and boilerplate. Every shell has its own sound when it winds up, so you can hear which one comes. */
-const last: Record<string, number> = {}
 type Part = { dispose: () => unknown }
-function play(name: string, pause: number, life: number, make: (out: Tone.InputNode, now: number) => Part[]) {
-  const engine = getAudioEngine(), out = engine.getMasterOutput(), at = Date.now()
-  if (!out || !engine.isInitialized() || at - (last[name] ?? 0) < pause) return
-  last[name] = at
-  // A browser that was busy for a moment may refuse a note. The game goes on.
-  try {
-    const parts = make(out, Tone.now() + .01)
-    setTimeout(() => parts.forEach(part => part.dispose()), life)
-  } catch {
-    last[name] = 0
-  }
-}
+const play = cooldownPlayer(.01)
 type Wave = 'triangle' | 'square' | 'sawtooth' | 'sine'
 const tone = (out: Tone.InputNode, type: Wave, volume: number, { attack = .003, decay = .14, sustain = 0, release = .06 } = {}) => {
   const s = new Tone.Synth({ oscillator: { type }, envelope: { attack, decay, sustain, release } }).connect(out)

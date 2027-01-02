@@ -43,6 +43,13 @@ const table = (rows) => {
   return rows.map(row => row.map((cell, i) => i === 1 ? String(cell).padEnd(wide[i]) : String(cell).padStart(wide[i])).join('  ')).join('\n')
 }
 
+/** How much each game is played, and how many of the people who tried it came back on another day. */
+export function plays(rows, days = 30) {
+  if (!rows.length) return `No plays counted yet in the last ${days} days.`
+  return [`Plays in the last ${days} days, by everybody. "Came back" counts a person once for every other day they returned.`, '',
+    table([['', 'game', 'plays', 'new', 'came back', 'per new'], ...rows.map((row, i) => [i + 1, row.game, row.plays, row.first, row.back, row.first ? (row.back / row.first).toFixed(2) : '-'])])].join('\n')
+}
+
 export function report(rows, notes, { game, days } = {}) {
   const games = rank(rows), total = games.reduce((all, { ratings }) => all + ratings, 0)
   if (!total) return 'No ratings yet' + (days ? ` in the last ${days} days` : '') + '.'
@@ -66,6 +73,9 @@ async function here({ game, days, notes }) {
     const rows = await sql`select game, stars, count(*)::int as count from ratings ${since} group by game, stars`
     const words = await sql`select game, stars, feedback, kind, people, version, updated_at from ratings ${since} and feedback is not null ${game ? sql`and game = ${game}` : sql``} order by updated_at desc limit ${notes}`
     console.log(report(rows, words, { game, days }))
+    const played = await sql`select game, sum(plays)::int as plays, sum(first)::int as first, sum(back)::int as back from tally
+      where day > current_date - ${days || 30}::int ${game ? sql`and game = ${game}` : sql``} group by game order by 2 desc, 1`
+    console.log('\n' + plays(played, days || 30))
   } finally {
     await sql.end({ timeout: 2 })
   }

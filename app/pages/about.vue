@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { GAMES } from '~/catalog'
 import { CHANCES, FUSE, PRICE } from '~/utils/finds'
 
-const n = useGames().getAllGames().length
+const n = GAMES.length
 const count = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? n
 
 usePageTheme('drawer')
@@ -40,7 +41,11 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
           </div>
           <div>
             <dt>Stars</dt>
-            <dd>Rate a game and we keep your stars and your words, next to a random number from your browser. We don’t keep your player name, your account or your address.</dd>
+            <dd>Rate a game and we keep your stars and your words, next to a random number from your browser. We don’t keep your player name, your account or your address. Everybody sees the average, and only we read the words.</dd>
+          </div>
+          <div>
+            <dt>Counting</dt>
+            <dd>We count how often each game is played a day, and how often somebody comes back to it, so the best ones can come first. Those are numbers without names: your browser remembers which games you played, and we don’t.</dd>
           </div>
           <div>
             <dt>Rooms</dt>

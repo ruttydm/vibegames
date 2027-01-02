@@ -1,25 +1,19 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut, playNotes, type NoteLine, type Wave } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-type Note = [note: string, at: number, length: number]
-function notes(type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: Note[], volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-  const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.003, decay: 0.09, sustain: 0.12, release: 0.12 }, volume }).connect(output), now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 2600)
-}
+const notes = (type: Wave, line: NoteLine, volume: number) => playNotes(type, line, volume, { attack: 0.003, decay: 0.09, sustain: 0.12, release: 0.12, life: 2600 })
 function thud(from: string, to: string, length: number, volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const synth = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.002, decay: length, sustain: 0, release: 0.03 }, volume }).connect(output)
   synth.triggerAttackRelease(from, length)
   synth.frequency.rampTo(to, length * 0.8)
   setTimeout(() => synth.dispose(), 1400)
 }
 function hiss(length: number, volume: number, type: 'white' | 'pink' | 'brown' = 'pink') {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const noise = new Tone.NoiseSynth({ noise: { type }, envelope: { attack: 0.002, decay: length, sustain: 0, release: 0.02 }, volume }).connect(output)
   noise.triggerAttackRelease(length)
   setTimeout(() => noise.dispose(), length * 1000 + 900)

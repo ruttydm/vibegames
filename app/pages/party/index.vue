@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import FeverStage from '~/components/party/shared/FeverStage.vue'
 import { newYear, type Update } from '~/games/party/protocol'
-const game = useGames().getGameBySlug('party')!
+const game = gameBySlug('party')!
 usePageTheme(game)
 useSiteMeta('Midnight Fever, a New Year’s Eve party game', 'Turn your TV into a New Year’s Eve game show for 2 to 10 friends. Everyone joins with a phone.', '/games/party/og.png')
 const busy = ref(false)

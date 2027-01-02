@@ -1,6 +1,7 @@
 <script setup lang="ts">
-const { getCategoryBySlug } = useGames()
-const category = getCategoryBySlug(String(useRoute().params.slug))
+import { categoryBySlug } from '~/catalog'
+
+const category = categoryBySlug(String(useRoute().params.slug))
 if (!category) throw createError({ statusCode: 404, statusMessage: 'Category not found' })
 
 usePageTheme('drawer')
