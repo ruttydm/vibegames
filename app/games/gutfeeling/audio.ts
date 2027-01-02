@@ -1,18 +1,12 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut, playNotes } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-function notes(type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [note: string, at: number, length: number][], volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-  const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.25, release: 0.15 }, volume }).connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 3500)
-}
+const notes = (type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [string, number, number][], volume: number) => playNotes(type, line, volume, { decay: 0.1, sustain: 0.25, release: 0.15 })
 /** One note that slides down: for the guess that was really far off */
 function slide(from: string, to: string, length: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const synth = new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.02, decay: 0.1, sustain: 0.6, release: 0.2 }, volume: -19 }).connect(output), now = Tone.now() + 0.7
   synth.triggerAttackRelease(from, length, now)
   synth.frequency.linearRampToValueAtTime(Tone.Frequency(to).toFrequency(), now + length)

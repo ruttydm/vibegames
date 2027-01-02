@@ -1,14 +1,8 @@
-import { getAudioEngine, Tone } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { cooldownPlayer, transportSong } from '~/audio/kit'
 
 /** Sounds of a big battle. Each has its own pause, so two hundred battalions don't turn into noise. */
-const last: Record<string, number> = {}
-function play(name: string, pause: number, life: number, make: (out: Tone.InputNode, now: number) => { dispose: () => unknown }[]) {
-  const engine = getAudioEngine(), out = engine.getMasterOutput(), at = Date.now()
-  if (!out || !engine.isInitialized() || at - (last[name] ?? 0) < pause) return
-  last[name] = at
-  const parts = make(out, Tone.now())
-  setTimeout(() => parts.forEach(part => part.dispose()), life)
-}
+const play = cooldownPlayer()
 const voice = (out: Tone.InputNode, type: 'triangle' | 'square' | 'sawtooth' | 'sine', volume: number, attack = 0.005, decay = 0.12, sustain = 0.2, release = 0.1) => {
   const synth = new Tone.Synth({ oscillator: { type }, envelope: { attack, decay, sustain, release } }).connect(out)
   synth.volume.value = volume
@@ -94,27 +88,18 @@ export const promptWarsSfx = {
 
 /** A fife and a field drum, somewhere down the road. It comes, goes quiet for a while and comes back: a war takes long. */
 export function createPromptWarsSong() {
-  const out = getAudioEngine().getMasterOutput()
-  let parts: { stop: () => unknown; dispose: () => unknown }[] = [], synths: { dispose: () => unknown }[] = [], on = false
   const FIFE = ['D5', null, 'G5', 'A5', 'B5', null, 'G5', null, 'A5', 'B5', 'C6', 'A5', 'B5', null, 'G5', null,
     'E5', null, 'A5', 'B5', 'C6', null, 'A5', null, 'F#5', 'G5', 'A5', 'F#5', 'G5', null, null, null,
     'B5', null, 'B5', 'C6', 'D6', null, 'B5', null, 'C6', 'B5', 'A5', 'G5', 'F#5', null, 'D5', null,
     'E5', 'F#5', 'G5', 'E5', 'D5', null, 'G5', null, 'A5', 'G5', 'F#5', 'A5', 'G5', null, null, null]
   const BASS = ['G2', 'D3', 'G2', 'D3', 'C3', 'G2', 'D3', 'D2']
 
-  function start() {
-    if (on || !out) return
-    on = true
-    const clock = Tone.getTransport()
-    clock.stop()
-    clock.position = 0
-    clock.bpm.value = 92
+  return transportSong(92, (out) => {
     const fife = new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.03, decay: 0.08, sustain: 0.55, release: 0.12 } }), sway = new Tone.Vibrato({ frequency: 5.5, depth: 0.08 }).connect(out)
     fife.connect(sway)
     fife.volume.value = -25
     const bass = voice(out, 'triangle', -22, 0.01, 0.25, 0), drum = hiss(out, 'pink', -35, 0.06), boom = thud(out, -24, 0.25)
-    synths = [fife, sway, bass, drum, boom]
-    let round = 0
+    let round = -1
     const song = new Tone.Sequence((time, note: string | null) => {
       if (note && round % 4 < 2) fife.triggerAttackRelease(note, '8n', time)
     }, FIFE, '8n')
@@ -128,22 +113,6 @@ export function createPromptWarsSong() {
       if (round % 4 !== 3) boom.triggerAttackRelease('G1', '8n', time)
     }, '2n')
     const count = new Tone.Loop(() => void round++, '8m')
-    parts = [song, low, roll, step, count]
-    round = -1
-    for (const part of [count, song, low, roll, step]) part.start(0)
-    setTimeout(() => {
-      if (on) clock.start()
-    }, 100)
-  }
-  function stop() {
-    if (!on) return
-    on = false
-    Tone.getTransport().stop()
-    Tone.getTransport().position = 0
-    for (const part of parts) part.stop()
-    for (const thing of [...parts, ...synths]) thing.dispose()
-    parts = []
-    synths = []
-  }
-  return { start, stop, dispose: stop }
+    return { parts: [count, song, low, roll, step], synths: [fife, sway, bass, drum, boom] }
+  })
 }
