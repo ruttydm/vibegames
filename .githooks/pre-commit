@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Fast pre-commit guard: scans only staged files so normal commits finish in ~1-2 seconds.
+set -Eeuo pipefail
+
+staged_all=()
+while IFS= read -r -d '' file; do
+  staged_all+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+[[ ${#staged_all[@]} -gt 0 ]] || exit 0
+
+bun scripts/check-secrets.ts --staged
+bun scripts/check-hook.ts --staged
+
+needs_full_guards=false
+needs_guard_tests=false
+lint_files=()
+
+for file in "${staged_all[@]}"; do
+  case "$file" in
+    *.md|package.json|.agents/skills/*|.claude/skills/*|scripts/check-guards.ts|scripts/guards/*|scripts/guards-ratchet.json)
+      needs_full_guards=true
+      ;;
+  esac
+  case "$file" in
+    scripts/check-guards.ts|scripts/check-secrets.ts|scripts/check-hook.ts|scripts/guards/*|tests/guards.test.ts|tests/secrets-and-hooks.test.ts)
+      needs_guard_tests=true
+      ;;
+  esac
+  case "$file" in
+    *.ts|*.tsx|*.js|*.jsx|*.mjs|*.vue)
+      lint_files+=("$file")
+      ;;
+  esac
+done
+
+if [[ "$needs_full_guards" == true ]]; then
+  bun run guards
+fi
+
+if [[ "$needs_guard_tests" == true ]]; then
+  bun test tests/guards.test.ts tests/secrets-and-hooks.test.ts
+fi
+
+if [[ ${#lint_files[@]} -gt 0 ]]; then
+  if [[ ! -f .nuxt/eslint.config.mjs ]]; then
+    bunx nuxt prepare --logLevel silent
+  fi
+  bunx eslint --max-warnings 0 --no-warn-ignored -- "${lint_files[@]}"
+fi
