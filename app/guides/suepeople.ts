@@ -10,7 +10,14 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Place feature rooms to match your target neighbourhoods',
-      body: 'Start in January with $14k in the bank and one free feature room. Pick from six features (Chat, Viral, Video, Pay, Login, AI), rotate the room with R and place it on your office floor — or rush a second room in the same month at higher cost and two extra bug holes. Watch the four neighbourhoods: Campus loves Chat+Viral+Video and cheap prices; Banks wants Pay+Login+AI and ignores price; Old Town wants Login+AI+Chat; Arcade wants Viral+Video+Pay.'
+      body: 'Start in January with $14k in the bank and one free feature room. Pick from six features (Chat, Viral, Video, Pay, Login, AI), rotate the room with R and place it on your office floor — or rush a second room in the same month at higher cost and two extra bug holes. Watch the four neighbourhoods: Campus loves Chat+Viral+Video and cheap prices; Banks wants Pay+Login+AI and ignores price; Old Town wants Login+AI+Chat; Arcade wants Viral+Video+Pay.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Move Fast, Sue People city board showing four neighbourhoods with orange and green customers and two rival startup rockets on launch pads',
+        caption: 'The city board: customers across Campus, Banks, Old Town and Arcade walk toward whichever startup matches their tastes and price.'
+      }
     },
     {
       title: 'Win enterprise pitches and tune Cheap, Fair or Premium pricing',
@@ -18,11 +25,25 @@ const guide: GameGuide = {
     },
     {
       title: 'Break into your rival’s office at night — and guard your own',
-      body: 'From month 3 onward, spend $3k to sneak through your rival’s office floor at night (WASD/Arrows to sneak, Shift to run louder and leave footprints) and photograph their whiteboard — letting you build a copied feature for zero development cost, needing only office space. Drag guards around your own floor plan to catch intruders, and from month 4 file three-month Patents ($5k) or send Robots ($8k) to disrupt the rival’s servers unless blocked by a Bouncer.'
+      body: 'From month 3 onward, spend $3k to sneak through your rival’s office floor at night (WASD/Arrows to sneak, Shift to run louder and leave footprints) and photograph their whiteboard — letting you build a copied feature for zero development cost, needing only office space. Drag guards around your own floor plan to catch intruders, and from month 4 file three-month Patents ($5k) or send Robots ($8k) to disrupt the rival’s servers unless blocked by a Bouncer.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Nighttime office break-in in Move Fast, Sue People showing a striped burglar copying a corner whiteboard while a guard’s torch beam sweeps a doorway',
+        caption: 'Nighttime break-in: slip past the guard’s torch beam to copy a rival’s whiteboard without leaving running footprints behind.'
+      }
     },
     {
       title: 'Bluff or prove crimes in court and finish with the highest valuation',
-      body: 'Whenever you have fresh evidence from this quarter or last — for Burglary, Robots, Patent infringement or Broken pitch promises — take your rival to court (or bluff with an empty folder!). Settling costs $5k, a guilty verdict costs $10k, and getting caught with an empty folder costs the accuser $5k. At year’s end, valuation equals bank cash plus six months of monthly revenue — or a runaway leader can end a hopeless match early with a buyout offer.'
+      body: 'Whenever you have fresh evidence from this quarter or last — for Burglary, Robots, Patent infringement or Broken pitch promises — take your rival to court (or bluff with an empty folder!). Settling costs $5k, a guilty verdict costs $10k, and getting caught with an empty folder costs the accuser $5k. At year’s end, valuation equals bank cash plus six months of monthly revenue — or a runaway leader can end a hopeless match early with a buyout offer.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Court of Big Feelings scene titled Meowly against Purrpay with a blindfolded blocky judge, wooden gavel, spectators and an orange evidence folder',
+        caption: 'Court of Big Feelings: bring fresh proof of burglary, robots, patent breach or broken promises — or dare your rival to call an empty-folder bluff.'
+      }
     }
   ],
   mistakes: [

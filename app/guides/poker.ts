@@ -14,15 +14,36 @@ const guide: GameGuide = {
     },
     {
       title: 'Bet, check, raise or draw on your turn',
-      body: 'The server deals every card and keeps hole cards strictly private to each player’s own screen. Act with taps or shortcuts: F to fold, C to check or call, R to bet or raise, and the slider or Up/Down arrows to pick how many matches to push in. In draw, Pineapple or Irish rounds, tap cards (or keys 1–5) to select discards.'
+      body: 'The server deals every card and keeps hole cards strictly private to each player’s own screen. Act with taps or shortcuts: F to fold, C to check or call, R to bet or raise, and the slider or Up/Down arrows to pick how many matches to push in. In draw, Pineapple or Irish rounds, tap cards (or keys 1–5) to select discards.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Matchstick Poker green felt table showing four seats with matchstick stacks, private Ace-Jack hole cards, and Fold, Call and Raise controls',
+        caption: 'Pre-flop at a Texas hold’em table: your hole cards sit privately at the bottom beside quick pot-fraction buttons and the matchstick raise slider.'
+      }
     },
     {
       title: 'Watch the variant-specific rules that catch players out',
-      body: 'Different games flip familiar instincts: in Omaha you MUST use exactly two of your own cards and three from the board (never one or three); in Short deck (6 through Ace) a flush beats a full house and A-6-7-8-9 counts as a straight; in Hi-lo games the low hand requires five distinct cards of eight or lower (Ace = 1) or the high hand scoops the entire pot; in Stud games there are no community cards and the best visible hand acts first.'
+      body: 'Different games flip familiar instincts: in Omaha you MUST use exactly two of your own cards and three from the board (never one or three); in Short deck (6 through Ace) a flush beats a full house and A-6-7-8-9 counts as a straight; in Hi-lo games the low hand requires five distinct cards of eight or lower (Ace = 1) or the high hand scoops the entire pot; in Stud games there are no community cards and the best visible hand acts first.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Matchstick Poker turn betting round with four community cards on the felt, a 28-match pot and Blaze pushing an 18-match raise',
+        caption: 'On the turn, the pot climbs to 28 matches and Blaze pushes a heavy raise — weigh your pair against what the shared board makes possible.'
+      }
     },
     {
       title: 'Collect the table’s matches to win the knockout',
-      body: 'Blinds and antes push the action forward so nobody can fold forever. Read computer and human betting patterns, avoid calling big raises in pot-limit or fixed-limit spots without real equity, and take every opponent’s last match to win the table.'
+      body: 'Blinds and antes push the action forward so nobody can fold forever. Read computer and human betting patterns, avoid calling big raises in pot-limit or fixed-limit spots without real equity, and take every opponent’s last match to win the table.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Matchstick Poker river showdown with five community cards revealed and Wick winning a 16-match pot with two pair, tens and eights',
+        caption: 'Showdown on the river: winning cards highlight automatically and the pot slides straight across the felt.'
+      }
     }
   ],
   mistakes: [

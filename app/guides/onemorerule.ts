@@ -10,7 +10,14 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Pick a rule pace and learn the first cards',
-      body: 'Choose Steady, Wild (a new rule every round) or Slow pace before starting. Every incoming rule card is shown one full round before it takes effect so nobody loses a king to a surprise. While the rulebook is still open, tap any active rule card along the side to reread its exact wording.'
+      body: 'Choose Steady, Wild (a new rule every round) or Slow pace before starting. Every incoming rule card is shown one full round before it takes effect so nobody loses a king to a surprise. While the rulebook is still open, tap any active rule card along the side to reread its exact wording.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Opening One More Rule 6×6 chessboard with pawns, a rook and a king on each side, and a yellow preview card announcing Crowned pawns next round',
+        caption: 'Round one starts simple on a 6×6 board, while the yellow banner warns you one round ahead about the next rule joining the table.'
+      }
     },
     {
       title: 'Adapt as odd pieces and board hazards stack up',
@@ -18,11 +25,25 @@ const guide: GameGuide = {
     },
     {
       title: 'Keep your head when Lights out turns off the dots',
-      body: 'Mid-game, Lights out removes legal-move dots — from then on, attempting an illegal move burns one of your matches. Keep tracking movement restrictions like No encores (never move the same piece twice in a row), Hungry (if you can capture, you must), Crooked pawns (step diagonally, capture straight) and move-swaps like Rooks and bishops trade or Merry-go-round.'
+      body: 'Mid-game, Lights out removes legal-move dots — from then on, attempting an illegal move burns one of your matches. Keep tracking movement restrictions like No encores (never move the same piece twice in a row), Hungry (if you can capture, you must), Crooked pawns (step diagonally, capture straight) and move-swaps like Rooks and bishops trade or Merry-go-round.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Mid-game One More Rule 8×8 board with red wraparound edges and six active rules, with Lights out highlighted as next round’s rule',
+        caption: 'Six rules in: the board has grown to 8×8 with wraparound sides, and Lights out is about to turn off move dots so illegal tries burn a match.'
+      }
     },
     {
       title: 'Outlast your opponent’s memory or take their king',
-      body: 'Late cards strip away check warnings (Nobody says check), halve your turn clock (Hurry up), rotate the board a quarter turn each round (The turntable), shut the rulebook, mask every piece so all look identical, and turn both sides grey with Covered in soot. Win by capturing the enemy king or holding onto your matches after your opponent burns their last one on an illegal move.'
+      body: 'Late cards strip away check warnings (Nobody says check), halve your turn clock (Hurry up), rotate the board a quarter turn each round (The turntable), shut the rulebook, mask every piece so all look identical, and turn both sides grey with Covered in soot. Win by capturing the enemy king or holding onto your matches after your opponent burns their last one on an illegal move.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Late-game One More Rule board with 12 active rules including Queens, Archers, Copycats and Nobody says check, and Rooks and bishops trade coming next',
+        caption: 'Twelve rules stacked at once: queens, archers, crooked pawns and copycats collide while Rooks and bishops trade looms next round.'
+      }
     }
   ],
   mistakes: [

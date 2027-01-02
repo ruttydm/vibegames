@@ -10,7 +10,14 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Spend 18 coins building chain-reaction traps',
-      body: 'During the Rig phase, spend up to 18 coins placing traps anywhere except directly under loot tiles. Marbles (2) slide a burglar until something stops them; Skateboards (2, rotatable with R) launch them in the direction they point; Paint cans (3) deal 1 bump and knock them 2 tiles back; Bed springs (3) deal 1 bump and vault them 3 tiles over walls and sofas; Flat irons (4) deal 2 bumps on the spot; Hot doorknobs (3) trap doors for 1 bump; Honey (2) sticks them for 4 steps and halts slides; and Rubber ducks (1) do nothing except pad your receipt. Press T to test any trap live before locking in.'
+      body: 'During the Rig phase, spend up to 18 coins placing traps anywhere except directly under loot tiles. Marbles (2) slide a burglar until something stops them; Skateboards (2, rotatable with R) launch them in the direction they point; Paint cans (3) deal 1 bump and knock them 2 tiles back; Bed springs (3) deal 1 bump and vault them 3 tiles over walls and sofas; Flat irons (4) deal 2 bumps on the spot; Hot doorknobs (3) trap doors for 1 bump; Honey (2) sticks them for 4 steps and halts slides; and Rubber ducks (1) do nothing except pad your receipt. Press T to test any trap live before locking in.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Isometric house cutaway in Mind the Step showing a raccoon and goose entering rooms rigged with marbles, ducks, bed springs and skateboards',
+        caption: 'Rooms rigged with marbles, rubber ducks, bed springs and skateboards wait for the raccoon and goose to step inside.'
+      }
     },
     {
       title: 'Read the receipt and peek into two rooms',
@@ -18,11 +25,25 @@ const guide: GameGuide = {
     },
     {
       title: 'Plot a 28-step raid with three careful looks',
-      body: 'Trace a path through your opponent’s house to grab the loot and escape before the parents come home after 28 steps. Each burglar can survive three bumps before calling it quits, and gets up to three Look moves (key L) to check the next tile safely before stepping onto it. Balance grabbing loot quickly against skirting suspect doors and narrow halls.'
+      body: 'Trace a path through your opponent’s house to grab the loot and escape before the parents come home after 28 steps. Each burglar can survive three bumps before calling it quits, and gets up to three Look moves (key L) to check the next tile safely before stepping onto it. Balance grabbing loot quickly against skirting suspect doors and narrow halls.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Upstairs cutaway in Mind the Step with the goose rolling on a skateboard toward the staircase near a pink piggy bank and golden crown',
+        caption: 'The top HUD tracks remaining steps before curfew and each burglar’s three nerve circles while raids wind upstairs toward the loot.'
+      }
     },
     {
       title: 'Sit back and watch both break-ins unfold',
-      body: 'Once both plans lock in, the server reveals both houses and plays both raids back-to-back in full animation. Chain reactions shine here — a Skateboard sliding a burglar straight onto a Bed spring and into a Flat iron can burn all three points of nerve in one slapstick cascade. Whoever gets out with more loot (and fewer dizzy retreats) wins the duel.'
+      body: 'Once both plans lock in, the server reveals both houses and plays both raids back-to-back in full animation. Chain reactions shine here — a Skateboard sliding a burglar straight onto a Bed spring and into a Flat iron can burn all three points of nerve in one slapstick cascade. Whoever gets out with more loot (and fewer dizzy retreats) wins the duel.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Mind the Step slapstick playback showing a 2 in a row combo banner and Thud impact on the goose while the raccoon slips out of the kitchen with loot',
+        caption: 'When traps chain together, a single slide sets off a 2-in-a-row cascade that sends one burglar spinning while the other grabs the kitchen loot.'
+      }
     }
   ],
   mistakes: [
