@@ -5,15 +5,34 @@ import { CREW, INK as OUTLINE, kidPortrait, portrait, TRAPS } from '../app/games
 import { unfold } from '../app/games/whereonearth/world.ts'
 import { ART } from '../app/games/notmymess/art.ts'
 
-// Draws every game's label art: thumbnail.svg (320x180) and hero.svg (same art with room for words on the left).
+// Draws every game's art: thumbnail.svg (320x180), hero.svg (the same with room for words on the left) and card.svg (for its card:
+// with room for the name above it, and its floor running on below, where the time and the stars are).
 // Run: bun scripts/labels.mjs
 const out = 'public/games'
 const INK = '#151a2e', PAPER = '#fdfaf0', RED = '#d92b1e', SUN = '#ffcf21'
 const f = n => +n.toFixed(1)
 const svg = (label, body, box = '0 0 320 180"') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box} role="img" aria-label="${label}">\n${body.trim()}\n</svg>\n`
+/** What the bottom of the picture stands on, when that isn't the ground of the game. On a card it runs on below the picture. */
+const FLOOR = {
+  suepeople: '#3a24a0',
+  antcolony: '#8c2a1c', liquidwar: '#1f6fd6', lunar: '#fff0c9', waterloo: '#151a2e', mudcrowns: '#7a4b2a', digin: '#54301f',
+  overthetop: '#6b4a31', auralis: '#b87527', wingit: '#77b1c6', auldlangsea: '#0d3a69', gutfeeling: '#4fae54', onemorerule: '#f4eeff',
+  bumpercrop: '#34984f', mindthestep: '#b57c43', escargo: '#a9cf4e', pivot: '#07302a', peelout: '#fdfaf0', poker: '#151a2e',
+  notmymess: '#f2a273', heavystarch: '#8a3f16'
+}
+/** Where a card stops showing the picture, for the ones that would run into the name or show their raw edge below */
+const CROP = { antcolony: [-70, 184], digin: [-70, 188], liquidwar: [-70, 190], onemorerule: [-70, 186], peelout: [-14, 230], whereonearth: [-5, 230] }
+/** What only a card has, where the picture starts */
+const EDGE = { whereonearth: `<path fill="${INK}" d="M0-9h320v5H0z"/>`, party: `<path fill="${INK}" d="M0-15h320v6H0z"/>` }
+const cardOf = (slug, art) => {
+  const [top, bottom] = CROP[slug] ?? [], seen = CROP[slug] ? `<clipPath id="seen"><path d="M0 ${top}h320V${bottom}H0z"/></clipPath>\n<g clip-path="url(#seen)">\n${art.trim()}\n</g>` : art.trim()
+  return (FLOOR[slug] ? `<path fill="${FLOOR[slug]}" d="M0 176h320v60H0z"/>\n` : '') + seen + (EDGE[slug] ?? '')
+}
 // hero.svg is the same print with room for words on the left: the art keeps to the right edge
 const save = (slug, label, body, w, fit = 'xMaxYMax') => {
-  writeFileSync(`${out}/${slug}/thumbnail.svg`, svg(label, body.replace(/<g data-hero[^>]*>.*?<\/g>/s, '').replace(/ data-label/g, '')))
+  const art = body.replace(/<g data-hero[^>]*>.*?<\/g>/s, '').replace(/ data-label/g, '')
+  writeFileSync(`${out}/${slug}/thumbnail.svg`, svg(label, art))
+  if (slug !== 'random') writeFileSync(`${out}/${slug}/card.svg`, svg(label, cardOf(slug, art), '12 -70 296 300"'))
   if (w) writeFileSync(`${out}/${slug}/hero.svg`, svg(label, body.replace(/<g data-label[^>]*>.*?<\/g>\n?/s, '').replace(/ data-hero/g, ''), `${320 - w} -10 ${w} 190" preserveAspectRatio="${fit}"`))
 }
 let seed = 7

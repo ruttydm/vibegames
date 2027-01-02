@@ -1,13 +1,7 @@
 <script setup lang="ts">
-import { GAMES as games, seats } from '~/catalog'
+import { GAMES } from '~/catalog'
 import FeverStage from '~/components/party/shared/FeverStage.vue'
 import { newYear } from '~/games/party/protocol'
-
-const people = ref(0)
-const fits = (n: number) => games.filter(g => seats(g, n))
-const sorted = computed(() => people.value
-  ? [...fits(people.value), ...games.filter(g => !seats(g, people.value))]
-  : games)
 
 // The countdown needs the visitor's own clock, so it starts after mount.
 const left = ref(0)
@@ -28,8 +22,8 @@ const clock = computed(() => [
   [left.value % 60, 'sec']
 ] as const)
 
-usePageTheme('drawer')
-useSiteMeta('Small games, open one and play', 'Free browser games for up to 32 players. Snake, Asteroids, Liquid War, a moon lander, an ant colony, an evolution lab, a tiny Waterloo, a medieval town war, a trench war, a potato war under a hill, a space war on real orbits, a war for your AI agent, pirate poker, an IQ test, a guessing party, chess with too many rules, a Grand Prix for snails, poker for matches, junk that flies from phone to phone and a New Year’s party. No account, no download.')
+usePageTheme('table')
+useSiteMeta('Free browser games, alone or together', `${GAMES.length} free browser games for one to 32 players. Filter by players, time and kind, and play at once: in your browser, with friends on their phones or on a TV. No account, no download.`)
 useHead({
   script: [{
     type: 'application/ld+json',
@@ -50,38 +44,18 @@ useHead({
 
 <template>
   <div>
-    <MatchBoard />
-    <section class="wrap tray" aria-label="All games">
-      <div class="intro">
-        <h1>Small games. Open a box and play.</h1>
-        <p>Free, in your browser, with nothing to install and no account to make.</p>
-        <PeoplePicker v-model="people" />
-        <p class="sr-only" aria-live="polite">{{ people ? fits(people).length + ' games fit' : '' }}</p>
+    <section class="wrap hero">
+      <div>
+        <h1>Small games for right now.</h1>
+        <p>Free, in your browser. Nothing to install, no account.</p>
       </div>
-      <TransitionGroup name="shuffle">
-        <MatchBox
-          v-for="(game, i) in sorted"
-          :key="game.slug"
-          :game="game"
-          :dim="!!people && !seats(game, people)"
-          :style="{ '--i': i }"
-        />
-      </TransitionGroup>
+      <PlayNow />
     </section>
+    <div class="wrap games"><GameFinder heading="h2" /></div>
 
-    <section class="together">
-      <div class="wrap cols">
-        <div>
-          <h2>Got a room code?</h2>
-          <p>Every game uses the same box. We’ll take you to the right table.</p>
-          <CodeForm />
-        </div>
-        <div>
-          <h2>Play on TV</h2>
-          <p>Everyone scans one code, once. Then you go from game to game together, and vote for the next one on your phone.</p>
-          <Button to="/tv" size="lg" variant="line" icon="mdi:television">Start on this screen</Button>
-        </div>
-      </div>
+    <section class="wrap together">
+      <h2>Playing with others?</h2>
+      <WaysIn />
     </section>
 
     <section v-if="soon" class="nye" data-on="paper">
@@ -101,43 +75,33 @@ useHead({
 </template>
 
 <style scoped>
-.tray {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 26px clamp(18px, 2.2vw, 32px);
-  padding-block: 18px 64px;
-}
-.intro {
-  grid-column: span 2;
-  grid-row: span 2;
-  align-self: center;
-  padding-right: 24px;
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 40px;
+  padding-block: clamp(14px, 3vw, 40px) clamp(18px, 2.4vw, 32px);
 }
 h1 {
-  font-size: clamp(36px, 5.6vw, 84px);
-  max-width: 8.6em;
+  max-width: 11em;
+  font-size: clamp(30px, 5.2vw, 68px);
 }
-.intro > p {
+.hero p {
+  margin-top: 10px;
   font-size: 20px;
-  margin: 16px 0 22px;
 }
-.shuffle-move {
-  transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
+.games {
+  padding-bottom: 72px;
 }
 .together {
-  background: var(--banner);
-  padding-block: 64px;
-}
-.cols {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 48px clamp(32px, 7vw, 110px);
+  padding-bottom: 80px;
 }
 h2 {
   font-size: clamp(26px, 2.6vw, 38px);
 }
-.cols p {
-  margin: 10px 0 20px;
+.together h2 {
+  margin-bottom: 20px;
 }
 .nye {
   position: relative;
@@ -174,19 +138,7 @@ h2 {
   min-width: 1.6em;
   color: var(--color-sulphur);
 }
-@media (max-width: 1100px) {
-  .tray {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .intro {
-    grid-row: auto;
-    padding-block: 12px 10px;
-  }
-}
 @media (max-width: 759px) {
-  .cols {
-    grid-template-columns: 1fr;
-  }
   .show {
     position: static;
     height: 300px;
@@ -195,14 +147,12 @@ h2 {
     padding-block: 28px 56px;
   }
 }
-@media (max-width: 600px) {
-  .tray {
-    grid-template-columns: 1fr;
-    gap: 30px;
+@media (max-width: 560px) {
+  .hero > div:first-child > p {
+    display: none;
   }
-  .intro {
-    grid-column: auto;
-    padding-right: 0;
+  .hero > * {
+    width: 100%;
   }
 }
 </style>

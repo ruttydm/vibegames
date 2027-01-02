@@ -29,7 +29,7 @@ const how = ({ kind, people, ended, place, places, score }: Row) => [
       </NuxtLink>
       <span class="how">{{ endless(gameBySlug(play.game)) ? 'Alone' : how(play) }}</span>
       <span class="time">{{ when(play.at) }}, {{ time(play.seconds) }}</span>
-      <span class="got"><template v-if="play.sticks">+{{ play.sticks }}<span class="sr-only"> sticks</span><MatchStick /></template></span>
+      <span class="got"><template v-if="play.sticks">+{{ play.sticks }}<span class="sr-only"> points</span></template></span>
     </li>
   </ul>
 </template>
@@ -60,8 +60,8 @@ img {
   flex: none;
   width: 84px;
   height: auto;
-  border: 3px solid var(--color-paper);
-  outline: 1.5px solid var(--color-ink);
+  border: 2px solid var(--line);
+  border-radius: 8px;
 }
 .got {
   display: flex;
@@ -69,10 +69,6 @@ img {
   align-items: center;
   gap: 8px;
   font-weight: 700;
-}
-.got :deep(.match) {
-  width: 7px;
-  height: 30px;
 }
 @media (max-width: 720px) {
   li {

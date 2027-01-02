@@ -117,7 +117,7 @@ const rounds = [
         </div>
       </div>
       <div class="wrap programme">
-        <div class="framed">
+        <div class="sheet">
           <h2>Tonight’s programme</h2>
           <dl>
             <div v-for="[name, what] in rounds" :key="name">
@@ -128,7 +128,7 @@ const rounds = [
         </div>
       </div>
       <GameGuide :game="game" :guide="guide" />
-      <MoreBoxes slug="party" />
+      <MoreGames slug="party" />
     </section>
   </div>
 </template>
@@ -220,11 +220,11 @@ li::before {
 .programme {
   margin-block: 56px 64px;
 }
-.programme .framed {
+.sheet {
+  padding: clamp(20px, 2.6vw, 36px);
   background: var(--sheet);
-  outline: 8px solid var(--sheet);
-  outline-offset: -1px;
-  padding: 18px clamp(4px, 2vw, 28px);
+  border: 2px solid var(--line);
+  border-radius: 12px;
 }
 dl {
   display: grid;

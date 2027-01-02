@@ -2,7 +2,7 @@
 
 For every agent. `CLAUDE.md` only points here. This repository is public: no secrets, no private details, nobody's name.
 
-Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a matchbox: a printed label on a sleeve, with one match in the drawer per possible player.
+Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a card in a deck: flat art in a dark outline, its name, and how many can play in the corner.
 
 ## Tech Stack
 
@@ -36,8 +36,10 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 ## Project Structure
 
 - `app/components/ui/` - Button, Dialog
-- `app/components/brand/` - MatchBox (a game's label and drawer), GameLabel (its printed picture, which shows the game being played while you point at the box), MatchDrawer (a match per place, lit for who is in), MatchStick, SiteWordmark
-- `app/components/site/` - Page parts: room code form, MatchBoard (public matches about to start), game index, name dialog, AccountDialog
+- `app/components/brand/` - GameCard (a game, everywhere on the site), GameTime and GameStars (its two stickers), GameFacts (the same facts in a row, on its own page), GameGlimpse (shows the game being played while you point at the card), LevelBadge, LevelBar, FindPack, SiteWordmark
+- `app/components/site/` - Page parts: GameFinder (search, filters and order; its question lives in the address), PlayNow (the next public match in one button), WaysIn (a code, a TV, or each their own screen), MatchBoard (public matches about to start), MoreGames, CodeForm, AccountDialog
+- `app/components/guide/` - GameGuide (plain-words overview, walkthrough steps with 960×540 screenshots, beginner mistakes, multiplayer notes, agent notes and FAQ) and GuideCrumbs
+- `app/guides/` - Per-game guide content (`app/guides/[slug].ts`, lazy-loaded via `load.ts`) and shared SEO/agent renderers (`render.ts`). One source of truth for game pages, `useGameHead()` (`VideoGame`, `BreadcrumbList`, `FAQPage`, `aggregateRating` from `/api/charts` when real ratings exist), `/sitemap.xml`, `/llms.txt`, `/games/[slug].md` (`server/middleware/markdown.ts`) and `/party.md`. Every catalog game must have a guide and `guide-*.webp` screenshots (`bun scripts/pictures.ts guide <slug> <n...>`); `tests/guides.test.ts` enforces it
 - `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), RateGame (the stars on a result), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), MatchLobby and NextUp (before and after a public match), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV), NightVote, NightNext, NightPill (the game night: voting, calling for the next game, the way back)
 - `app/components/layout/` - AppHeader, AppFooter
 - `app/components/game/` - Game components (SnakeGame, etc.) plus shared shells: `TableDoor`, `TableLobby`, `TableTicket`, `TableChoice`, `TableLost` (for server-run table games) and `BattleSetup`, `BattleOver` (for in-step battle games)
@@ -51,7 +53,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `server/utils/ratings.ts`, `app/composables/useRatings.ts`, `app/utils/ratings.ts` - Star ratings in PostgreSQL; `scripts/ratings.mjs` makes the ranking (`bun run ratings`)
 - `server/utils/database.ts` - The one connection to PostgreSQL and every table (`MIGRATIONS`), for whatever is kept for good
 - `server/utils/accounts.ts`, `server/utils/passwords.ts`, `server/api/account/`, `app/composables/useAccount.ts` - Accounts of a name and a password; `AccountDialog` has the forms, `/me` is a player's own page
-- `app/utils/levels.ts`, `server/utils/plays.ts`, `server/api/play/`, `app/composables/usePlays.ts` - Plays, sticks and levels; `PlayHaul` shows what a play brought, `WornBy` what somebody wears beside their name
+- `app/utils/levels.ts`, `server/utils/plays.ts`, `server/api/play/`, `app/composables/usePlays.ts` - Plays, points and levels; `PlayHaul` shows what a play brought, `WornBy` what somebody wears beside their name
 - `app/utils/achievements.ts`, `server/utils/achievements.ts`, `server/api/shelf.get.ts` - Achievements: the list with its rules, giving them, and what `/me` shows. `bun scripts/achievements.mjs` draws those that belong to no game
 - `app/catalog/` - The catalog, and the only place for facts about a game: one file per game in `games/` (players, minutes, kind, devices, rooms and
   their codes, texts, colours), `types.ts` says what each fact means. Pages, filters, the vote of a game night and the server all read it,
@@ -175,9 +177,9 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   is one you can sit on. Names of shops and people are jokes, never real ones. After a change in `land.ts` run `tests/wingit.test.ts`: it checks that
   nobody stands in the sea or in a wall, and that every bird gets out of a dive
 - `app/games/whatgoesaround/` - What Goes Around, a space war on real orbits for one to six: `orbit.ts` holds the maths (kilometres and seconds of flight, `CLOCK` seconds of flight in one second on the clock), `worlds.ts` the made-up system, `trip.ts` what a journey costs, `rules.ts` every cost and strength, `engine.ts` the war, `captains.ts` the computer players; `plan.ts` is the planner on the phone, `view.ts` draws it. The phone and the server work a trip out with the same code and the server never takes the phone's word for it. A plan is a secret until the burn: it stays in `mine`, and `view` only says what everybody could work out (`near`). No clock: only holding every world ends it. A public war is short because its system is `SMALL`, and until `LATE` a newcomer gets the computer's place that `spare` finds. After a change of a number, let computers fight a few dozen wars for 2, 3 and 6 players: inner and outer homes must win about as often
-- `app/finds/` - Finds, the small things that come out of a box after a game: pictures of twelve finds each, in the art style of their
+- `app/finds/` - Finds, the small things that come out of a pack after a game: pictures of twelve finds each, in the art style of their
   game. `ink.ts` is the kit to draw with, each other file one picture with its ground and its finds (six common, then four uncommon, then
-  two rare), `index.ts` puts them together, `load.ts` gives a browser one at a time. One drawing serves the box, the picture and the hole.
+  two rare), `index.ts` puts them together, `load.ts` gives a browser one at a time. One drawing serves the pack, the picture and the hole.
   A find fits in -60..60 and stands at y = 45, in the inks of `INKS`, without text, gradients or filters. Never change an id or move a find
   to another rarity: people have it. Look at them with `bun scripts/finds.ts [picture]`, also at 48 pixels
 - `app/finds/baked/`, `scripts/finds-bake.ts`, `scripts/finds-looks.ts` - Games that aren't flat ink have a picture with a `look`: `pixel`
@@ -189,7 +191,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, Mind the Step, One More Rule, PIVOT!, Matchstick Poker, Move Fast, Sue People, Not My Mess, What Goes Around, Where on Earth): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts`, `wing.ts` - Rooms of the games that run their own
-- `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
+- `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `card.svg` per game, drawn by `scripts/labels.mjs`, and `og.png`, drawn by `scripts/share.ts`
 
 ## Code Style
 
@@ -201,21 +203,26 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 
 ## Styling Rules
 
-- Flat printed inks: no gradients as decoration, no glows, no blur, no rounded cards. Corners are 4px.
-- Tailwind's default palette is removed. Use the tokens: `ink`, `paper`, `drawer`, `tray`, `match`, `sulphur`,
-  `splint`, `striker`, and `stage`, `stage-panel`, `stage-line`, `stage-text`, `stage-dim` for play screens.
+- The idea: a deck of cards on a quiet table. The games bring the colour, the site stays calm. The theme is in the pictures and the shapes;
+  the words stay plain (Play, room, points, pack), so nobody has to solve a pun to find a button. No casino: no felt, chips or suits.
+- Flat inks with a 2px dark outline (`--line`): no gradients as decoration, no glows, no blur, no shadows. Corners are 12px for cards, sheets
+  and pictures, and 8px for buttons, fields and menus.
+- A game always shows as `GameCard`: name and what it is top left, the most players top right (one person under it: you can also play alone; two: you
+  need somebody), time and stars as stickers on the floor of its art. Never make a second design for a game; give the card a slot or a size.
+- Red is for what is live or new, yellow for what is chosen or won. Nothing else gets a colour of its own.
+- Tailwind's default palette is removed. Use the tokens: `ink`, `paper`, `table`, `match` (red), `sulphur` (yellow),
+  `splint`, and `stage`, `stage-panel`, `stage-line`, `stage-text`, `stage-dim` for play screens.
 - Each page sets one ground with `usePageTheme()`. Components on it read `--ground`, `--on` (text) and `--off`
-  (text on a filled `--on` shape), so they work on any label. Set `data-on="ink"` or `data-on="paper"` on a
+  (text on a filled `--on` shape), so they work on any game's colour. Set `data-on="ink"` or `data-on="paper"` on a
   section that has its own background.
 - Dark mode follows the system, without a switch ("Lights off" in `main.css`). `usePageTheme()` gives each ground its dark version (`atNight()`).
   Anything with a background of its own that isn't printed takes a surface that goes dark by itself: `--sheet`, `--shelf`, `--banner`, `--board`,
-  `--chip`, `--tag` or `--field`, with `data-on="sheet"` on it, and `--faint`, `--accent` or `--warn` for words. Labels, boxes and matches keep their
+  `--chip`, `--tag` or `--field`, with `data-on="sheet"` on it, and `--faint`, `--accent` or `--warn` for words. Cards keep their
   printed inks, and the stage and the games keep their own colours. Look at a new page in both (`colorScheme` in Playwright)
 - Fonts: `--font-display` (Dela Gothic One) for headings, `--font-body` (Sofia Sans) for text, `--font-label`
-  (Sofia Sans Condensed) for small label copy. Sentence case everywhere, body text 16px or larger.
-- Every button is `Button`: `solid` for the one main action, `line` for the rest. The dark striker strip on a
-  solid button turns red on hover.
-- `.wrap` is the page gutter, `.framed` the notched label keyline, `.striker` the rough strip, `.text-field` an
+  (Sofia Sans Condensed) for small copy. Sentence case everywhere, body text 16px or larger.
+- Every button is `Button`: `solid` for the one main action, `line` for the rest. A solid button turns yellow on hover.
+- `.wrap` is the page gutter, `.cards` a grid of game cards, `.text-field` an
   input, `.key` an on-screen game key. These are global, so don't reuse the names inside a game.
 - Respect `prefers-reduced-motion`; `main.css` shortens CSS animation, canvases check it themselves.
 - Never show an email address or a personal name.
@@ -256,7 +263,7 @@ Game components in `app/components/game/` must:
   code, has `<NightNext big />` on its result, and doesn't ask a guest's name again.
 - "Random game" (`RANDOM` in `app/utils/night.ts`) is one choice in the vote, and a pick for the TV's remote. The server draws from `lot()`: what
   suits the people who are here and starts right away (so never Prompt Wars, see `bring` in the catalog), never what they just played. Better rated games come up more often (`charts` in `server/utils/charts.ts`, asked at
-  most every ten minutes, never waited for), and players never see those weights. `useWinner()` shuffles the labels before it shows the game.
+  most every ten minutes, never waited for), and players never see those weights. `useWinner()` shuffles the cards before it shows the game.
 - Laptop and TV: `?tv=1&join=CODE` shows a battle room that is already open, also halfway through a battle (up to four screens,
   never a public match). `&window=1` marks the window that a laptop opened for its TV: it shows `TvGuide` while it is still
   on the laptop screen, and hides it once the window moves to the TV, goes full screen, or is dismissed. `app/utils/screen.ts`
@@ -307,10 +314,13 @@ Game components in `app/components/game/` must:
 - Star ratings stay apart: never link one to an account.
 - Hashing goes through `passwords.ts`, one at a time on its own thread, so a running battle doesn't feel it.
 
-## Plays, sticks and levels
+## Plays, points and levels
 
-- A play is one person in one game, from its start to its end or until they leave, and at least half a minute long. Five sticks a minute, and a
-  fifth more each for playing to the end, for winning and with real people. A level needs 50 sticks more than the one before, and a day has a
+Players see points and packs. In the code, the database and the API they are still `sticks` and `boxes`, because versions run next to each other.
+
+
+- A play is one person in one game, from its start to its end or until they leave, and at least half a minute long. Five points a minute, and a
+  fifth more each for playing to the end, for winning and with real people. A level needs 50 points more than the one before, and a day has a
   limit. Nothing you earn makes you stronger in a game, and there is no leaderboard.
 - **A new game** gets this almost for free. With `useBattle()`: start a round alone with `alone(...)` instead of `begin(...)`, and say how it went
   with `done({ won, place, of, score })`, also alone. With `useTable()`: the third argument says how it went for a player, or nothing while they are
@@ -321,8 +331,8 @@ Game components in `app/components/game/` must:
   something else. The server measures too, and never gives more time than went by. One game at a time for one account.
 - `Plays.settle()` is the one place where a finished play turns into something you have, in one transaction. More to earn is one more `Step` in
   `STEPS`; when a step breaks, only that step is undone. The browser gets one answer, `Settled`, and shows it in the one row that `PlayHaul` keeps
-  free: no button may move. A "box" is only what the collectibles use that word for.
-- Guests: nothing about them is on the server. Their browser remembers the last 20 plays, and a new account takes up to 300 sticks of it along.
+  free: no button may move. 
+- Guests: nothing about them is on the server. Their browser remembers the last 20 plays, and a new account takes up to 300 points of it along.
 - Other people see what is in `Worn` beside a name, and nothing else. It comes from the server, so nobody can make it up. Rooms take it from
   memory (`accounts.at(peer)`) and never wait for the database. A shared TV earns nothing and never shows what somebody earned.
 
@@ -333,21 +343,21 @@ Game components in `app/components/game/` must:
   checks that `pastOf()` gives the same there and in the database.
 - **A new one for a game** is one line, when its rule can be read from wins, score, time or people. For anything else the game says a word when it
   happens, `usePlays().mark('long')`, and the achievement lists that word in `marks`. Several words are a collection, like the nine worlds of Lunar.
-  Every game has exactly one, which wears the game's label; `tests/achievements.test.ts` asks for it. Ask for something that fits the game and that takes skill, luck or friends; never for
+  Every game has exactly one, which wears the game's art; `tests/achievements.test.ts` asks for it. Ask for something that fits the game and that takes skill, luck or friends; never for
   hours of the same.
-- They give no sticks, nobody loses one, and only you see yours. Something that isn't a play gives one with `award(sql, account, ids)`, inside its own
-  transaction, has `given` in the list, and shows what came back with `NewAchievements`. The boxes do this.
+- They give no points, nobody loses one, and only you see yours. Something that isn't a play gives one with `award(sql, account, ids)`, inside its own
+  transaction, has `given` in the list, and shows what came back with `NewAchievements`. The packs do this.
 
-## Boxes, finds and pictures
+## Packs, finds and pictures
 
-- A box comes out of a play after somewhere between 90 and 190 sticks, and always out of the first one. It holds a find, which fits in the picture
-  of a game. A find you already have is a spare; three spares buy any find you miss. Say box, find, picture and spare for these, and nothing else.
+- A pack comes out of a play after somewhere between 90 and 190 points, and always out of the first one. It holds a find, which fits in the picture
+  of a game. A find you already have is a spare; three spares buy any find you miss. Say pack, find, picture and spare for these, and nothing else.
 - `server/utils/finds.ts` decides everything: `boxes` is a `Step` of a settled play, and what is inside is only drawn when somebody opens it. Half of
-  the boxes are for the picture of their own game, the rest for the one on the table, which they choose. `CHANCES`, `FUSE` and `PRICE` in
+  the packs are for the picture of their own game, the rest for the one on the table, which they choose. `CHANCES`, `FUSE` and `PRICE` in
   `app/utils/finds.ts` are shown on the site, so the texts follow when you change them.
-- Firm limits: no money, nothing to buy, no countdown, no loss for staying away, chances in the open. Nothing here gives sticks or makes anybody
-  stronger, and a box never opens by itself. Without the database no box shows, and nothing says that one is missing.
-- `OpenBox` is the opening, `FindPicture` a picture with its holes (it only moves once it is complete), `MyPictures` the part on `/me`, and
+- Firm limits: no money, nothing to buy, no countdown, no loss for staying away, chances in the open. Nothing here gives points or makes anybody
+  stronger, and a pack never opens by itself. Without the database no pack shows, and nothing says that one is missing.
+- `OpenPack` is the opening, `FindPicture` a picture with its holes (it only moves once it is complete), `MyPictures` the part on `/me`, and
   `/pictures/[id]` one picture. `/finds/ID.svg` serves one drawing. A browser loads pictures one by one through `app/finds/load.ts`; never import
   `app/finds/index.ts` in a component, because it holds every drawing. A missing find doesn't tell its name.
 - **Every game has finds, and they look like that game.** A new game joins the `games` of a picture with its subject and its style, or brings a
@@ -356,10 +366,11 @@ Game components in `app/components/game/` must:
 ## Assets
 
 - `thumbnail.svg` is 320x180 flat art whose background equals the game's `ground`; no text and no filters
-- `hero.svg` is the same art with empty ground on the left for the page's words
-- `og.png` and `/og-image.png` are 1200x630 share cards
+- `hero.svg` is the same art with empty ground on the left for the page's words, and `card.svg` the same for its card: room for the name above and
+  a floor that runs on below. `FLOOR` in `scripts/labels.mjs` says what colour that floor is, and `CROP` keeps a picture out of the name
+- `og.png` and `/og-image.png` are 1200x630 share cards. `bun scripts/share.ts [game]` draws them from the catalog and the art
 - `play-1.webp` to `play-3.webp` are 480x270 pictures of the game while it is being played, under 25 KB each. They show when somebody
-  points at the box. Make them with `bun scripts/pictures.ts $(dev url) <game>`: a browser plays the game against the computer, the way
+  points at the card. Make them with `bun scripts/pictures.ts $(dev url) <game>`: a browser plays the game against the computer, the way
   `scripts/pictures/games.ts` says, and puts a sheet of everything in a folder. Look at it, then `bun scripts/pictures.ts keep <game> 2 5 9` keeps
   the three best. No menus or lobbies, no room codes, and only made-up names. Make them again when a game looks different
 - No external image URLs - all assets must be local

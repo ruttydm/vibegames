@@ -313,7 +313,7 @@ export function renderLlmsTxt(
   lines.push(`- [Home](${SITE}/): Full catalog with player-count filter and live public match board.`)
   lines.push(`- [All games](${SITE}/games): Searchable index of all ${games.length} games with player counts and input requirements.`)
   lines.push(`- [Play together](${SITE}/multiplayer): Enter any room code, join a public match or open a private room.`)
-  lines.push(`- [About](${SITE}/about): How VibeGames, accounts, sticks, achievements and boxes work.`)
+  lines.push(`- [About](${SITE}/about): How VibeGames, accounts, points, achievements and packs work.`)
   for (const category of CATEGORIES) {
     lines.push(`- [${category.name} games](${SITE}/category/${category.slug}): ${CATEGORY_DESCRIPTIONS[category.slug]}`)
   }

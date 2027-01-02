@@ -41,7 +41,7 @@ const kinds = CATEGORIES.filter(({ slug }) => GAMES.some(({ categories }) => cat
 
 <style scoped>
 footer {
-  background: var(--color-striker);
+  background: var(--board);
   color: var(--color-paper);
 }
 .inner {

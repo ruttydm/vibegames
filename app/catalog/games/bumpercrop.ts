@@ -5,7 +5,7 @@ export const bumpercrop: Game = {
   since: '2027-01-02',
   title: 'Bumper Crop',
   label: 'Bumper Crop',
-  what: 'Aim-and-shoot fruit duel',
+  what: 'Fruit-bumping duel',
   tagline: 'Two animals, one field of fruit',
   description: 'You and a friend share one field. Drag an arrow from your animal, let go, and you both shoot off at the same moment: bounce off the hay bales, eat the fruit, knock down the rosettes. Hit each other and the top of your pile flies off. First to three rounds wins, and the next one is a tap away.',
   together: 'Two animals, one field of fruit. You both aim, you both shoot at the same moment, and every crash costs you the top of your pile. First to three rounds.',

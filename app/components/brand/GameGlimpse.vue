@@ -1,15 +1,15 @@
 <script lang="ts">
-import { artOf, picturesOf, type Game } from '~/catalog'
+import { picturesOf, type Game } from '~/catalog'
 
-/** One box at a time shows its pictures without a pointer on it. */
+/** One card at a time shows its pictures without a pointer on it. */
 let quiet: (() => void) | undefined
 </script>
 
 <script setup lang="ts">
 /**
- * The printed picture on a box. While somebody points at the box or reaches it with the keyboard, pictures of the game while it is
- * being played take its place, one after the other. Nothing loads before that.
- * `drifts`: on a phone, where nobody can point, the box that rests in the middle of the screen shows them once.
+ * Pictures of the game while it is being played, one after the other over its artwork. They come while somebody points at the card
+ * or reaches it with the keyboard, and nothing loads before that.
+ * `drifts`: on a phone, where nobody can point, the card that rests in the middle of the screen shows them once.
  */
 const props = defineProps<{ game: Game; drifts?: boolean }>()
 /** Long enough to pass by without a picture, and to look at each one */
@@ -37,7 +37,7 @@ function begin(wait: number, once = false) {
     return image.src
   }
   async function show(n: number, ready: Promise<string>) {
-    // Offline or not there: then it stays the label, or the picture that was there.
+    // Offline or not there: then it stays the artwork, or the picture that was there.
     const picture = await ready.catch(() => undefined)
     if (mine !== turn || !picture) return
     before.value = shown.value
@@ -51,7 +51,7 @@ function begin(wait: number, once = false) {
 }
 
 onMounted(() => {
-  const box = root.value!.closest<HTMLElement>('a') ?? root.value!.parentElement!
+  const card = root.value!.closest<HTMLElement>('a') ?? root.value!.parentElement!
   let pointed = false, focused = false
   const look = () => {
     if (!pointed && !focused) stop()
@@ -78,7 +78,7 @@ onMounted(() => {
       look()
     }
   }
-  for (const [name, act] of Object.entries(on)) box.addEventListener(name, act as EventListener)
+  for (const [name, act] of Object.entries(on)) card.addEventListener(name, act as EventListener)
 
   const saves = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
   const middle = props.drifts && !saves && matchMedia('(hover: none) and (prefers-reduced-motion: no-preference)').matches
@@ -93,15 +93,14 @@ onMounted(() => {
   middle?.observe(root.value!)
   onBeforeUnmount(() => {
     middle?.disconnect()
-    for (const [name, act] of Object.entries(on)) box.removeEventListener(name, act as EventListener)
+    for (const [name, act] of Object.entries(on)) card.removeEventListener(name, act as EventListener)
     stop()
   })
 })
 </script>
 
 <template>
-  <span ref="root" class="game-label">
-    <img :src="artOf(game)" alt="" width="320" height="180">
+  <span ref="root" class="glimpse">
     <Transition name="play">
       <span v-if="shown" class="play">
         <img v-if="before" :src="before" alt="">
@@ -112,11 +111,10 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.game-label {
-  position: relative;
-  display: block;
+.glimpse {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  aspect-ratio: 16 / 9;
 }
 img {
   display: block;

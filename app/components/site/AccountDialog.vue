@@ -62,8 +62,8 @@ async function enter() {
         </div>
       </form>
       <section v-if="ready" class="offer">
-        <p><b>Want to keep your name?</b> Make an account: a name and a password, no email. Then your games give sticks that take you up a level, now and then a box with something in it, and achievements. You never need one to play.</p>
-        <p v-if="waiting" class="pocket"><MatchStick lit /><span><b>{{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }}</b> from games you played are waiting in this browser.</span></p>
+        <p><b>Want to keep your name?</b> Make an account: a name and a password, no email. Then your games give points that take you up a level, now and then a pack with something in it, and achievements. You never need one to play.</p>
+        <p v-if="waiting" class="pocket"><Icon name="mdi:cards" /><span><b>{{ waiting }} {{ waiting === 1 ? 'point' : 'points' }}</b> from games you played are waiting in this browser.</span></p>
         <div class="actions">
           <Button variant="line" icon="mdi:fire" @click="door = 'new'">Make an account</Button>
           <Button variant="line" @click="door = 'login'">Log in</Button>
@@ -74,7 +74,7 @@ async function enter() {
     <RecoveryCode v-else-if="door === 'code' && code" :code="code" @kept="open = false" />
 
     <form v-else-if="door && door !== 'code'" :key="door" novalidate @submit.prevent="enter">
-      <p v-if="door === 'new'" class="lead">A username and a password. That’s all we ask.<template v-if="waiting"> The {{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }} you already have come along, and so does your first box.</template></p>
+      <p v-if="door === 'new'" class="lead">A username and a password. That’s all we ask.<template v-if="waiting"> The {{ waiting }} {{ waiting === 1 ? 'point' : 'points' }} you already have come along, and so does your first pack.</template></p>
       <label for="account-name">Username</label>
       <input
         id="account-name" v-model="name" autofocus class="text-field" name="username" maxlength="16" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required

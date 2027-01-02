@@ -12,7 +12,7 @@ test('each listed game has a thumbnail and a playable category', async () => {
     expect(game.plays).toContain('touch')
     const art = await Bun.file('public' + artOf(game)).text()
     expect(art).toContain(`fill="${game.ground}" d="M0 0h320v180H0z"`)
-    expect(await Bun.file(`public/games/${game.slug}/og.png`).exists()).toBe(true)
+    for (const file of ['card.svg', 'og.png']) expect([game.slug, file, await Bun.file(`public/games/${game.slug}/${file}`).exists()]).toEqual([game.slug, file, true])
     for (const picture of picturesOf(game)) {
       const file = Bun.file('public' + picture)
       expect([picture, await file.exists()]).toEqual([picture, true])
@@ -38,7 +38,7 @@ test('each listed game has a thumbnail and a playable category', async () => {
 
 test('a browser can read every label: each tag that opens also closes', async () => {
   for (const { slug } of GAMES) {
-    for (const name of ['thumbnail', 'hero']) {
+    for (const name of ['thumbnail', 'hero', 'card']) {
       const file = Bun.file(`public/games/${slug}/${name}.svg`), open: string[] = []
       if (!await file.exists()) continue
       for (const [, end, tag, alone] of (await file.text()).matchAll(/<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g)) {

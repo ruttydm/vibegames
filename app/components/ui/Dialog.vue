@@ -27,7 +27,8 @@ dialog {
   width: min(440px, calc(100vw - 32px));
   background: var(--sheet);
   color: var(--on);
-  border-radius: 4px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
 }
 dialog.wide {
   width: min(660px, calc(100vw - 32px));

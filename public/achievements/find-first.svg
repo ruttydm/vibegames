@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="An open matchbox with something shiny in it">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="An open pack with a star coming out">
 <path fill="#0f7a46" d="M0 0h320v180H0z"/>
-<path d="M70 112h180v52H70z" fill="#151a2e"/><path d="M70 104h180v52H70z" fill="#fdfaf0"/><path d="M80 104h160v40H80z" fill="#6ba3cf"/><path d="M160 26l14 30 33 4-24 23 6 33-29-16-29 16 6-33-24-23 33-4z" fill="#ffcf21"/><path d="M70 124h180v32H70z" fill="#d92b1e"/><path d="M70 124h180v5H70z" fill="#fdfaf0"/>
+<path d="M106 92h108v84H106z" fill="#151a2e"/><path d="M106 86h108v88H106z" fill="#d92b1e" stroke="#151a2e" stroke-width="5"/><path d="M106 92l9-12 9 12 9-12 9 12 9-12 9 12 9-12 9 12 9-12 9 12 9-12 9 12" fill="#fdfaf0" stroke="#151a2e" stroke-width="4" stroke-linejoin="round"/><path d="M160 10l14 30 33 4-24 23 6 33-29-16-29 16 6-33-24-23 33-4z" fill="#ffcf21" stroke="#151a2e" stroke-width="5" stroke-linejoin="round"/><path d="M118 104h84v70h-84z" fill="#d92b1e"/><path d="M134 138h52" stroke="#fdfaf0" stroke-width="10" stroke-linecap="round"/>
 </svg>
