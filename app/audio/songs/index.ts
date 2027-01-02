@@ -1,6 +1,7 @@
 import { createColonySong } from '~/games/antcolony/audio'
 import { createSeaSong, createSyneSong } from '~/games/auldlangsea/audio'
 import { createSparkSong } from '~/games/brightspark/audio'
+import { createCropSong } from '~/games/bumpercrop/audio'
 import { furrowSongs } from '~/games/deepfurrow/audio'
 import { createDigSong } from '~/games/digin/audio'
 import { starchSongs } from '~/games/heavystarch/audio'
@@ -33,6 +34,7 @@ const songs = {
   auldlangsea: createSeaSong,
   auldlangsyne: createSyneSong,
   brightspark: createSparkSong,
+  bumpercrop: createCropSong,
   ...furrowSongs,
   digin: createDigSong,
   ...starchSongs,

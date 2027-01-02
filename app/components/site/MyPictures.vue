@@ -152,4 +152,29 @@ h3 {
 .odds {
   margin-top: 30px;
 }
+/* Two beside each other on a phone, or you scroll for ages. */
+@media (max-width: 640px) {
+  ul {
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 12px;
+  }
+  .sleeve {
+    border-width: 5px;
+  }
+  .plate {
+    padding: 8px 4px 10px;
+    font-size: 16px;
+  }
+  h3 {
+    font-size: 17px;
+  }
+  .tray {
+    justify-content: center;
+    height: 42px;
+    margin-inline: 7px;
+  }
+  .tray i {
+    display: none;
+  }
+}
 </style>

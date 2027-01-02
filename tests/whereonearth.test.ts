@@ -490,12 +490,14 @@ describe('alone around the world', () => {
     return [earth, on(earth, ({ view }) => view.phase === 'final', answers(right))] as const
   }
   test('always further east, and home at the end', () => {
-    for (let seed = 0; seed < 25; seed++) {
+    for (let seed = 0; seed < 60; seed++) {
       const [earth, now] = solo(seed, true, { length: LENGTHS[seed % 3] }), { trip, setup } = earth.view
       expect([trip!.round, trip!.tickets, trip!.stops.length]).toEqual([true, TICKETS, setup.length + 1])
       expect(trip!.stops.at(-1)!.shape).toBe(trip!.stops[0]!.shape)
-      const east = trip!.stops.slice(1).reduce((sum, { at }, i) => sum + ((at[0] - trip!.stops[i]!.at[0]) % 360 + 360) % 360, 0)
-      expect(Math.round(east / 360)).toBe(1)
+      // Right before home there may be nothing left to the east. Then it is a small step back, and never a second lap.
+      const ways = trip!.stops.slice(1).map(({ at }, i) => ((at[0] - trip!.stops[i]!.at[0]) % 360 + 360) % 360).map(way => way > 320 ? way - 360 : way)
+      expect(Math.round(ways.reduce((sum, way) => sum + way) / 360)).toBe(1)
+      expect(ways.filter(way => way < 0).length).toBeLessThan(3)
       expect(trip!.km).toBeGreaterThan(20000)
       // Once more around
       expect(earth.command(0, true, { on: true }, now)).toBe(true)

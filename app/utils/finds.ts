@@ -32,12 +32,23 @@ export interface Swapped { achievements: string[] }
 export const PICTURE_OF: Record<string, [id: string, title: string] | undefined> = {
   overthetop: ['trench', 'All quiet, mostly'],
   auldlangsea: ['ship', 'The Damp Biscuit'],
-  snake: ['garden', 'Dawn patrol'], escargo: ['garden', 'Dawn patrol'], antcolony: ['garden', 'Dawn patrol'], digin: ['garden', 'Dawn patrol'],
+  snake: ['garden', 'Dawn patrol'], escargo: ['garden', 'Dawn patrol'], bumpercrop: ['garden', 'Dawn patrol'],
+  antcolony: ['anthill', 'The long way home'],
   whatgoesaround: ['orbit', 'Parking orbit'], lunar: ['orbit', 'Parking orbit'], asteroids: ['orbit', 'Parking orbit'],
   poker: ['room', 'The back room'], onemorerule: ['room', 'The back room'],
   notmymess: ['block', 'Number 14'], treadlightly: ['block', 'Number 14'],
   mudcrowns: ['market', 'Mud market'],
-  heavystarch: ['spud', 'Below decks'], deepfurrow: ['spud', 'Below decks'], peelout: ['spud', 'Below decks']
+  heavystarch: ['spud', 'Below decks'], deepfurrow: ['spud', 'Below decks'], peelout: ['spud', 'Below decks'],
+  waterloo: ['tent', 'Plan B'],
+  promptwars: ['orders', 'As you commanded'],
+  liquidwar: ['tide', 'High tide'],
+  evosim: ['shallow', 'The shallow end'],
+  pivot: ['garage', 'Worth a billion'],
+  brightspark: ['exam', 'The control group'], gutfeeling: ['exam', 'The control group'],
+  whereonearth: ['luggage', 'Lost property'],
+  party: ['saturday', '1:47 a.m.'],
+  digin: ['plot', 'Somebody’s coming up']
 }
 
-export const findArt = (id: string) => `/finds/${id}.svg`
+/** A browser keeps a drawing for a week, so raise the number when drawings that people have change. */
+export const findArt = (id: string) => `/finds/${id}.svg?2`

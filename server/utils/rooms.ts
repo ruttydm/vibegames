@@ -5,8 +5,9 @@ const QUIET = 30 * 60000
 /** Who is here, and until when they count */
 const heard = new Map<string, number>()
 
-/** Somebody is playing in this copy. An agent says it with each call, and its war is on disk anyway, so it counts for less long. */
+/** Somebody is playing in this copy. An agent says it with each call while somebody watches its war; without them the war is safe on disk. */
 export const stir = (who: string, quiet = QUIET) => void heard.set(who, Date.now() + quiet)
+export const settle = (who: string) => void heard.delete(who)
 /** How many people are playing here. A release only takes the place of a copy where nobody is. */
 export function playing(now = Date.now()) {
   for (const [who, until] of heard) if (now > until) heard.delete(who)
@@ -15,7 +16,7 @@ export function playing(now = Date.now()) {
 
 /** Every socket of a game goes through here, so a release knows that somebody is playing. */
 export function defineRooms(hooks: Partial<Hooks>) {
-  const gone = (peer: Peer) => void heard.delete(peer.id)
+  const gone = (peer: Peer) => settle(peer.id)
   return defineWebSocketHandler({
     ...hooks,
     message(peer, message) {

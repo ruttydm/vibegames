@@ -100,8 +100,10 @@ watch([phase, () => laws.value.book], () => {
 })
 /** The rule that has just come into force */
 const fresh = ref<{ id: CardId; number: number }>()
+const { mark } = usePlays()
 let fading: ReturnType<typeof setTimeout> | undefined
 watch(() => view.value?.cards.length ?? 0, (now, before) => {
+  if (now >= 8 && me.value && !view.value!.result) mark('eight')
   clearTimeout(fading)
   fresh.value = undefined
   const card = view.value?.cards.at(-1)

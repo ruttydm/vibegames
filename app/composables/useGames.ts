@@ -420,6 +420,28 @@ const games: Game[] = [
     company: 'Solo, one against one, or in two teams'
   },
   {
+    slug: 'bumpercrop',
+    title: 'Bumper Crop',
+    label: 'Bumper Crop',
+    tagline: 'Two animals, one field of fruit',
+    description: 'You and a friend share one field. Drag an arrow from your animal, let go, and you both shoot off at the same moment: bounce off the hay bales, eat the fruit, knock down the rosettes. Hit each other and the top of your pile flies off. First to three rounds wins, and the next one is a tap away.',
+    thumbnail: '/games/bumpercrop/thumbnail.svg',
+    categories: ['arcade', 'classic'],
+    mode: 'coop',
+    controls: [
+      { key: 'Drag', action: 'Point the arrow from your animal to where it should go, and let go' },
+      { key: 'Arrow Keys / Enter', action: 'Turn the arrow, make it longer or shorter, and shoot' },
+      { key: 'A D W S / Space', action: 'The same for the second player on one computer' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#2b62c9',
+    on: 'paper',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or side by side'
+  },
+  {
     slug: 'escargo',
     title: 'Escargo!',
     label: 'Escargo!',

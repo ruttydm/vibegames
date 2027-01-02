@@ -7,8 +7,8 @@ export const findSvg = ({ art }: Find) => `<svg xmlns="http://www.w3.org/2000/sv
 /** What goes inside the svg of a picture, 960 by 600: these finds in their places, and a hole for each of the others. */
 export function paint({ back, finds, hole: [ink, strong] }: Picture, have: (id: string) => boolean) {
   const all = finds.every(({ id }) => have(id))
-  return back + finds.map(({ id, art, at: [x, y, size, turn = 0], move }) => {
-    const on = have(id), inside = on ? art : hole(art, ink)
+  return back + finds.map(({ id, art, cut = art, at: [x, y, size, turn = 0], move }) => {
+    const on = have(id), inside = on ? art : hole(cut, ink)
     return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"${on ? ` data-find="${id}"` : ` opacity="${strong}"`}>${all && move ? `<g class="mv-on mv-${move}" style="transform-origin:0 45px">${inside}</g>` : inside}</g>`
   }).join('')
 }

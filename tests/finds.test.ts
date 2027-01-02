@@ -1,19 +1,17 @@
 import { expect, test } from 'bun:test'
 import { useGames } from '../app/composables/useGames'
 import { INKS } from '../app/finds/ink'
-import { PICTURES, findSvg, hole, paint, pictureOf } from '../app/finds'
+import { DRAWN, PICTURES, findSvg, hole, paint, pictureOf } from '../app/finds'
+import { stampOf } from '../app/finds/dress'
 import { loadPicture } from '../app/finds/load'
 import { PICTURE_OF, rarity } from '../app/utils/finds'
 
 const finds = PICTURES.flatMap(picture => picture.finds.map(find => ({ ...find, picture })))
-/** Games that have no picture of their own. Their boxes come from the picture on your table. */
-const TABLE = ['liquidwar', 'waterloo', 'evosim', 'brightspark', 'gutfeeling', 'pivot', 'promptwars', 'whereonearth', 'party']
 
-test('ten pictures of twelve finds: six common, four uncommon and two rare', () => {
-  expect(PICTURES).toHaveLength(10)
+test('pictures of twelve finds: six common, four uncommon and two rare', () => {
   for (const { finds } of PICTURES) expect(finds.map((_, i) => rarity(i)).join(' ')).toBe('common '.repeat(6) + 'uncommon '.repeat(4) + 'rare rare')
-  for (const key of ['id', 'name', 'text'] as const) expect(new Set(finds.map(find => find[key])).size).toBe(120)
-  expect(new Set(PICTURES.map(({ id }) => id)).size).toBe(10)
+  for (const key of ['id', 'name', 'text'] as const) expect(new Set(finds.map(find => find[key])).size).toBe(PICTURES.length * 12)
+  expect(new Set(PICTURES.map(({ id }) => id)).size).toBe(PICTURES.length)
   for (const { id, name, text, place } of finds) {
     // An id goes into the database and into a URL, so it never changes
     expect(id).toMatch(/^[a-z]{3,12}$/)
@@ -23,20 +21,37 @@ test('ten pictures of twelve finds: six common, four uncommon and two rare', () 
   }
 })
 
-test('every game gives finds from its own picture, or says that it uses the table', () => {
+// A new game joins the picture that fits its style, or brings one of its own.
+test('every game gives finds from one picture', () => {
   const games = useGames().getAllGames().map(({ slug }) => slug)
-  expect(PICTURES.flatMap(({ games }) => games).concat(TABLE).sort()).toEqual([...games].sort())
-  for (const game of games) expect(PICTURE_OF[game]).toEqual(pictureOf(game) && [pictureOf(game)!.id, pictureOf(game)!.title])
+  expect(PICTURES.flatMap(({ games }) => games).sort()).toEqual([...games].sort())
+  for (const game of games) expect(PICTURE_OF[game]).toEqual([pictureOf(game)!.id, pictureOf(game)!.title])
   expect(pictureOf('snake')?.id).toBe('garden')
-  expect(pictureOf('pivot')).toBeUndefined()
 })
 
 test('a find is a small flat drawing in our own inks', () => {
-  for (const { id, art } of finds) {
+  for (const { id, art } of DRAWN.flatMap(({ finds }) => finds)) {
     for (const [ink] of art.matchAll(/#[0-9a-f]+/gi)) expect([id, INKS.includes(ink!)]).toEqual([id, true])
     expect([id, /<(?!\/?(g|path|rect|ellipse|circle)\b)/.test(art)]).toEqual([id, false])
     expect([id, /url|href|NaN|undefined|Infinity/.test(art)]).toEqual([id, false])
     expect([id, art.length < 5500]).toEqual([id, true])
+  }
+})
+
+// Otherwise people see an older drawing than the one in the source.
+test('a picture with a look was baked after its last change: bun scripts/finds-bake.ts', async () => {
+  for (const picture of DRAWN.filter(({ look }) => look)) {
+    const { of: from, finds } = await Bun.file(`app/finds/baked/${picture.id}.json`).json()
+    expect([picture.id, from]).toEqual([picture.id, stampOf(picture)])
+    expect(Object.keys(finds)).toEqual(picture.finds.map(({ id }) => id))
+  }
+  for (const { look, back, finds } of PICTURES.filter(({ look }) => look)) {
+    for (const { art, cut } of finds) {
+      expect(art.length).toBeLessThan(60000)
+      if (look === 'pixel') expect(art).not.toContain('<image')
+      else expect([art.startsWith('<image href="data:image/webp'), !!cut]).toEqual([true, true])
+    }
+    expect(back).toStartWith('<image href="data:image/webp')
   }
 })
 
@@ -75,6 +90,6 @@ test('a hole has one ink, and only a finished picture moves', () => {
 })
 
 test('a browser can load every picture by itself', async () => {
-  for (const picture of PICTURES) expect(await loadPicture(picture.id)).toBe(picture)
+  for (const picture of PICTURES) expect(await loadPicture(picture.id)).toEqual(picture)
   expect(await loadPicture('nothing')).toBeUndefined()
 })

@@ -88,6 +88,12 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - `app/games/onemorerule/` - One More Rule (chess that keeps adding rules): `rules.ts` holds the cards and the order they come in, `moves.ts` the board under any set of laws, `engine.ts` the match, `bot.ts` the computer, which forgets rules too. A new rule needs a card, a law in `lawsOf()` and a sentence in `why()`. Every rule is shown one round before it starts, so nobody loses a king to a surprise
 - `app/games/escargo/` - Escargo! (Quoridor for snails, as a kart cup): `gardens.ts` draws the five courses as text, `race.ts` holds the rules as plain functions that the server, the bots and the screens share, `engine.ts` runs the cup, `bot.ts` the computer snails; `RaceBoard.vue` is the board and `show.ts` turns what happened (`news`) into movement. A garden must look the same after a quarter turn, or one side wins more. No fence, and no item, may close off a square: `refusal()` checks that. A new item goes in `ITEMS`, `unpack()` and `use()`
 - `app/games/pivot/` - PIVOT! (voice-controlled 2-player startup push-your-luck game for one shared screen or optional phone controllers): `engine/` holds the pure seeded rules and practice turn, `room.ts` & `server/routes/pivot.ts` the optional `PIV-XXXX` table room, `PivotPhone.vue` the phone controller, `scene/` the 3D Three.js board, `ui/` the scaled HUD and Web Audio SFX, `voice/` local Vosk speech recognition (model & AudioWorklet live in `public/games/pivot/`), `onboarding.ts` the guided first-turn tutorial, and `director.ts` the mount/dispose lifecycle wrappers (`mountPivot` and `mountPivotRoom`)
+- `app/games/bumpercrop/` - Bumper Crop, a remake of a duel from the chat windows of 2009, for two: `field.ts` is the physics and the
+  layouts, `engine.ts` the rounds, `bot.ts` the computer, `view.ts` draws, `art.ts` holds every drawing. The server and every screen roll the same field on from
+  `view.field` at `view.start`, 120 steps a second, so `step()` may only use + - * / and square roots and never `Math.random`. Sizes, speeds and rules are measured from
+  recordings of the original: both shoot in the same moment, the first to aim and the last bite get a point, a crash costs both their top point
+  unless that is a rosette, and there is no clock. Change them only for a good reason, and `tests/bumpercrop.test.ts` checks the speeds. Its name, animals, art and sounds
+  are ours; never copy any of the original's. Everybody sees themselves start bottom right (`flip`), except on a TV and on one shared screen
 - `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
 - `app/games/notmymess/` - Not My Mess: the TV is a street and each phone is a room under it. `air.ts` works out a whole flight when something is thrown, `engine.ts` holds the rules, `neighbours.ts` the computer neighbours; `street.ts` draws the TV, `den.ts` is the phone and its physics, `art.ts` all junk as path data (the label uses it too). The server only knows who has what; where junk lies in a room is the phone's own business. Shaft width on the TV equals screen width on the phone, so keep positions and sizes as parts of it
 - `app/games/treadlightly/` - Tread Lightly, for two: `engine.ts` holds the rules, what the Landlady hears and the computer tinker; `view.ts` draws it. It runs in step like the battles, but with two seats it has no public matches. Two people can also share one keyboard
@@ -116,12 +122,17 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   measure after a change to it. `view/` only draws: `bernard.ts` the cook, `story.ts` the camera and acting of each shot, `mats.ts` the materials.
   What only the TV may show lies on the layer `SECRET`. Look at a room or a shot with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/peelout.ts tv3 ending-5`
 - `app/games/whatgoesaround/` - What Goes Around, a space war on real orbits for one to six: `orbit.ts` holds the maths (kilometres and seconds of flight, `CLOCK` seconds of flight in one second on the clock), `worlds.ts` the made-up system, `trip.ts` what a journey costs, `rules.ts` every cost and strength, `engine.ts` the war, `captains.ts` the computer players; `plan.ts` is the planner on the phone, `view.ts` draws it. The phone and the server work a trip out with the same code and the server never takes the phone's word for it. A plan is a secret until the burn: it stays in `mine`, and `view` only says what everybody could work out (`near`). No clock: only holding every world ends it. A public war is short because its system is `SMALL`, and until `LATE` a newcomer gets the computer's place that `spare` finds. After a change of a number, let computers fight a few dozen wars for 2, 3 and 6 players: inner and outer homes must win about as often
-- `app/finds/` - Finds, the small things that come out of a box after a game: ten pictures of twelve finds each. `ink.ts` is the kit to draw
-  with, each other file one picture with its ground and its finds (six common, then four uncommon, then two rare), `index.ts` puts them
-  together. One drawing serves the box, the picture and the hole. A find fits in -60..60 and stands at y = 45, in the inks of `INKS`, without
-  text, gradients or filters. Never change an id or move a find to another rarity: people have it. Look at them with
-  `bun scripts/finds.ts [picture]`, also at 48 pixels. A new game joins the `games` of a picture, or the `TABLE` list in `tests/finds.test.ts`
-- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess, What Goes Around, Where on Earth): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
+- `app/finds/` - Finds, the small things that come out of a box after a game: pictures of twelve finds each, in the art style of their
+  game. `ink.ts` is the kit to draw with, each other file one picture with its ground and its finds (six common, then four uncommon, then
+  two rare), `index.ts` puts them together, `load.ts` gives a browser one at a time. One drawing serves the box, the picture and the hole.
+  A find fits in -60..60 and stands at y = 45, in the inks of `INKS`, without text, gradients or filters. Never change an id or move a find
+  to another rarity: people have it. Look at them with `bun scripts/finds.ts [picture]`, also at 48 pixels
+- `app/finds/baked/`, `scripts/finds-bake.ts`, `scripts/finds-looks.ts` - Games that aren't flat ink have a picture with a `look`: `pixel`
+  (Over the Top), `clay` (the potatoes), `toy` (PIVOT!, Prompt Wars), `liquid` (Liquid War), `glow` (EvoSim), `soil` (Ant Colony). You still
+  draw flat, with the outlines; `bun scripts/finds-bake.ts [picture]` turns that into what people see, and the flat shape stays as the
+  hole. Run it after every change of such a picture and commit both, or `tests/finds.test.ts` fails. `data-print` keeps something flat in
+  a baked background. When drawings that people have change, raise the number in `findArt()`
+- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess, What Goes Around, Where on Earth): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
@@ -178,7 +189,7 @@ Game components in `app/components/game/` must:
   strangers. A battle also passes `standing` to `useBattle()`, so the server knows which computer teams are still in it, and shows
   `<NextUp />` on its result. A table game passes a `PublicTable` to `defineTable()` and shows `MatchLobby` and `NextUp` when `useTable()`
   has `open`. Nobody leads there, so every phase needs a clock; a result in another phase than `final` needs `over`. Left out: Bright Spark, Gut Feeling, Lunar, Asteroids, EvoSim and Ant
-  Colony (no computer players), Tread Lightly, Heavy Starch, Deep Furrow and Peel Out (two places), PIVOT! and Midnight Fever (one shared screen), and Prompt Wars (everybody brings an agent).
+  Colony (no computer players), Tread Lightly, Bumper Crop, Heavy Starch, Deep Furrow and Peel Out (two places), PIVOT! and Midnight Fever (one shared screen), and Prompt Wars (everybody brings an agent).
 - Names in a public match go through `publicName()`, which filters the worst words.
 - Game night: one `PLAY-XXXX` code for the whole evening, while the games change. The TV (or the first guest, when there is none)
   opens each game's room and reports its code; `useNight()` lives outside the pages and takes every screen along. Every private
@@ -263,15 +274,15 @@ Game components in `app/components/game/` must:
   checks that `pastOf()` gives the same there and in the database.
 - **A new one for a game** is one line, when its rule can be read from wins, score, time or people. For anything else the game says a word when it
   happens, `usePlays().mark('long')`, and the achievement lists that word in `marks`. Several words are a collection, like the nine worlds of Lunar.
-  One for each game at most, since it wears the game's label. Ask for something that fits the game and that takes skill, luck or friends; never for
+  Every game has exactly one, which wears the game's label; `tests/achievements.test.ts` asks for it. Ask for something that fits the game and that takes skill, luck or friends; never for
   hours of the same.
 - They give no sticks, nobody loses one, and only you see yours. Something that isn't a play gives one with `award(sql, account, ids)`, inside its own
   transaction, has `given` in the list, and shows what came back with `NewAchievements`. The boxes do this.
 
 ## Boxes, finds and pictures
 
-- A box comes out of a play after somewhere between 90 and 190 sticks, and always out of the first one. It holds a find, which fits in one of ten
-  pictures. A find you already have is a spare; three spares buy any find you miss. Say box, find, picture and spare for these, and nothing else.
+- A box comes out of a play after somewhere between 90 and 190 sticks, and always out of the first one. It holds a find, which fits in the picture
+  of a game. A find you already have is a spare; three spares buy any find you miss. Say box, find, picture and spare for these, and nothing else.
 - `server/utils/finds.ts` decides everything: `boxes` is a `Step` of a settled play, and what is inside is only drawn when somebody opens it. Half of
   the boxes are for the picture of their own game, the rest for the one on the table, which they choose. `CHANCES`, `FUSE` and `PRICE` in
   `app/utils/finds.ts` are shown on the site, so the texts follow when you change them.
@@ -280,7 +291,8 @@ Game components in `app/components/game/` must:
 - `OpenBox` is the opening, `FindPicture` a picture with its holes (it only moves once it is complete), `MyPictures` the part on `/me`, and
   `/pictures/[id]` one picture. `/finds/ID.svg` serves one drawing. A browser loads pictures one by one through `app/finds/load.ts`; never import
   `app/finds/index.ts` in a component, because it holds every drawing. A missing find doesn't tell its name.
-- A game that gets a picture also goes in `PICTURE_OF`, so its page names it.
+- **Every game has finds, and they look like that game.** A new game joins the `games` of a picture with its subject and its style, or brings a
+  picture of its own, and goes in `PICTURE_OF`, so its page names it. At most three games share one. `drawer` belongs to the whole site.
 
 ## Assets
 
