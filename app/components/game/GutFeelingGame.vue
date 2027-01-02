@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import { seatLook } from '~/games/brightspark/look'
 import SparkFuse from '~/games/brightspark/SparkFuse.vue'
 import { CLOSEST, LENGTHS, ranking, trust, type Guest, type GutMine, type GutView } from '~/games/gutfeeling/engine'
@@ -10,47 +9,17 @@ import { comma, FORMATS, type Format } from '~/games/gutfeeling/question'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 const BEST = 'vibegames.gutfeeling.best'
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
-const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, seconds, problem, lost, opening, code, create, join, resume, send } = useTable<GutView, GutMine>('/gut', 'gutfeeling', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ score }) => score), people.find(({ id }) => id === you)?.score ?? 0) : undefined)
-
-/** With a TV in the room the phones stay quiet. */
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
+const { playSfx, stopSong } = useAudio()
+const table = useTable<GutView, GutMine>('/gut', 'gutfeeling', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ score }) => score), people.find(({ id }) => id === you)?.score ?? 0) : undefined)
+const { view, mine, you, tv, leading, left, seconds, problem, lost, opening, code, send } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table)
+const { best, wasBest, record } = useBestScore(BEST)
 const typed = ref('')
 const placed = ref<number>()
 /** Somebody who can't see the TV */
 const here = ref(false)
-const best = ref(0)
-const wasBest = ref(false)
 
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value || known.value) return enter()
-  asking.value = true
-}
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  try {
-    best.value = Number(localStorage.getItem(BEST)) || 0
-  } catch {
-    // Storage is blocked; the best score lasts as long as the page.
-  }
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
 })
 onBeforeUnmount(() => {
@@ -112,12 +81,6 @@ const sure = computed(() => trust(me.value?.sheet))
 const rank = (percent: number) => percent < 25 ? 'Gut of a brick' : percent < 40 ? 'Butterflies' : percent < 55 ? 'Trusty tummy' : percent < 70 ? 'Iron stomach' : percent < 85 ? 'Sixth sense' : 'Are you a witch?'
 const sheet = computed(() => Object.entries(me.value?.sheet ?? {}) as [Format, number][])
 
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 /** When this screen first showed the question, for the clock in your head */
 let began = 0
 watch(() => view.value?.serial, () => {
@@ -147,34 +110,26 @@ function keys(event: KeyboardEvent) {
 }
 
 // ---- Sound
-watch(() => [loud.value, phase.value, view.value?.serial, paused.value] as const, ([on, phase, serial, paused], before) => {
-  if (!on || paused) return stopSong()
-  if (serial === before?.[2] && !before?.[3]) return
+usePhaseAudio(
+  () => [loud.value, phase.value, view.value?.serial, paused.value] as const,
+  'gutfeeling',
   // Music has a beat, and a beat helps you count.
-  if ((phase === 'ask' || phase === 'look' || phase === 'confess') && !clock.value) void startSong('gutfeeling')
-  else stopSong()
-  if (serial === before?.[2]) return
-  if (phase === 'card') playSfx('gut.card')
-  else if (phase === 'ask') playSfx(clock.value ? 'countdown.go' : 'gut.curtain')
-  else if (phase === 'reveal') {
-    playSfx(tv.value || !verdict.value ? 'gut.reveal' : verdict.value.good ? 'gut.right' : 'gut.wrong')
-    if (result.value?.note) playSfx('gut.wah')
-  } else if (phase === 'final') playSfx('gut.final')
-})
+  phase => (phase === 'ask' || phase === 'look' || phase === 'confess') && !clock.value,
+  (phase) => {
+    if (phase === 'card') playSfx('gut.card')
+    else if (phase === 'ask') playSfx(clock.value ? 'countdown.go' : 'gut.curtain')
+    else if (phase === 'reveal') {
+      playSfx(tv.value || !verdict.value ? 'gut.reveal' : verdict.value.good ? 'gut.right' : 'gut.wrong')
+      if (result.value?.note) playSfx('gut.wah')
+    } else if (phase === 'final') playSfx('gut.final')
+  }
+)
 watch(() => paused.value || (phase.value !== 'ask' && phase.value !== 'card') || (phase.value === 'card') !== clock.value ? 9 : seconds.value ?? 9, (seconds) => {
   if (loud.value && seconds > 0 && seconds <= 3) playSfx('countdown.beep')
 })
 
 watch(phase, (now) => {
-  if (now !== 'final' || !me.value?.sheet) return
-  wasBest.value = sure.value > best.value
-  if (!wasBest.value) return
-  best.value = sure.value
-  try {
-    localStorage.setItem(BEST, String(best.value))
-  } catch {
-    // Without storage it is forgotten.
-  }
+  if (now === 'final' && me.value?.sheet) record(sure.value)
 })
 const names = (people: Guest[]) => people.map(({ id, name }) => ({ id, name }))
 const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { background: seatLook(id).ink } })
@@ -183,20 +138,7 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
 <template>
   <div class="game" :class="{ crowd: (view?.people.length ?? 0) > 6 }" data-on="ink">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="box" @submit.prevent="enter">
-        <h2>{{ code ? 'Come in' : 'Open a room' }}</h2>
-        <label for="guest">What should we call you?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:door-open" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="box">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Counting the sheep…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:door-open" join-title="Come in" prompt="What should we call you?" loading="Counting the sheep…" @enter="enter" @retry="begin" />
 
     <!-- Before the game -->
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names(view.people)" :inks="view.people.map(({ id }) => seatLook(id).ink)" tip="Look at the TV, guess on your phone. Nobody has to know anything.">
@@ -205,8 +147,7 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
       </div>
       <Button size="lg" icon="mdi:play" :disabled="!view.people.length" @click="send({ start: true })">Start</Button>
     </TvLobby>
-    <div v-else-if="phase === 'lobby'" class="lobby">
-      <div class="inner">
+    <TableLobby v-else-if="phase === 'lobby'" style="--lobby-max: 1180px">
         <section>
           <h2>{{ view.solo ? 'Trust your gut' : `Room ${pass?.code}` }}</h2>
           <ul v-if="!view.solo" class="list">
@@ -230,13 +171,8 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
           <li><b>Look at everything.</b> We may ask about the sheep. We may ask about the tree.</li>
           <li><b>The last round counts double.</b></li>
         </ul>
-        <div v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button variant="line" icon="mdi:share-variant" @click="invite('Gut Feeling', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </div>
-      </div>
-    </div>
+        <TableTicket v-if="!view.solo && !view.tv" title="Gut Feeling" :code="pass?.code" :qr :address />
+    </TableLobby>
 
     <!-- What kind of round comes now -->
     <div v-else-if="phase === 'card' && format" :key="`card${view.serial}`" class="card" :data-on="format.on" :style="{ background: format.ground }">
@@ -355,10 +291,11 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
       <p>The game is paused, and the picture is covered.</p>
       <template v-if="leading" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your seat again…</p>
+    <TableLost :lost />
   </div>
 </template>
 
+<style scoped src="~/games/brightspark/quiz.css"></style>
 <style scoped>
 .game {
   --coral: #ff7d6b;
@@ -379,132 +316,6 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
 .n {
   font: 400 1.1em/1 var(--font-display);
   font-variant-numeric: tabular-nums;
-}
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.box {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.box h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  background: var(--color-paper);
-  border-left: 10px solid var(--color-match);
-}
-
-/* ---- Before the game */
-.lobby {
-  display: grid;
-  height: 100%;
-  overflow-y: auto;
-  padding: clamp(16px, 3cqw, 56px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
-  gap: 28px clamp(24px, 4cqw, 64px);
-  width: min(100%, 1180px);
-  margin: auto;
-}
-.lobby section {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-}
-.lobby h2 {
-  font-size: clamp(28px, 3cqw, 44px);
-}
-.list {
-  display: grid;
-  gap: 5px;
-}
-.list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 2.4em;
-  padding: 2px 12px;
-  color: var(--on);
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-  line-height: 1.2;
-}
-.list b {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.list button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-right: -12px;
-}
-.away {
-  opacity: 0.55;
-}
-.lengths {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.lengths button {
-  flex: 1;
-  display: grid;
-  justify-items: center;
-  min-height: 62px;
-  padding: 6px 10px;
-  font-weight: 600;
-  line-height: 1.15;
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-  white-space: nowrap;
-}
-.lengths b {
-  font: 400 1.3em/1 var(--font-display);
-}
-.lengths .on {
-  background: var(--color-sulphur);
-  box-shadow: inset 0 0 0 2px var(--color-ink);
-}
-.rules {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-  line-height: 1.4;
-}
-.rules b {
-  display: block;
-  font: 400 1.1em/1.3 var(--font-display);
-}
-.ticket {
-  display: grid;
-  justify-items: center;
-  align-self: start;
-  gap: 10px;
-  padding: 16px;
-  background: var(--color-paper);
-  border-radius: 4px;
-}
-.ticket img {
-  width: min(100%, 220px);
-  height: auto;
-}
-.code {
-  font: 400 clamp(28px, 3cqw, 44px)/1 var(--font-display);
-  white-space: nowrap;
-  user-select: all;
 }
 
 /* ---- The card before a round */
@@ -562,36 +373,10 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
   background: var(--color-paper);
 }
 .sheet header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 36px;
-  font-size: clamp(16px, 1.5cqw, 28px);
-  font-weight: 700;
   white-space: nowrap;
-}
-.tab {
-  padding: 0.2em 0.7em;
-  font: 400 1.05em/1.3 var(--font-display);
-  color: var(--on);
-  border-radius: 4px;
-}
-.worth {
-  margin-left: auto;
-}
-.hold {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -6px -10px -6px -6px;
-  font-size: 24px;
 }
 .nofuse {
   height: 2px;
-}
-.sheet > .fuse {
-  margin-top: clamp(4px, 1cqh, 12px);
 }
 .work {
   display: grid;
@@ -770,40 +555,6 @@ const chip = (id: number) => ({ 'data-on': seatLook(id).on, 'style': { backgroun
 .stop:active {
   border-bottom-width: 3px;
   translate: 0 11px;
-}
-.sheet footer {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.sheet footer ol {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: clamp(15px, 1.3cqw, 26px);
-}
-.sheet footer li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 1 13.2cqw;
-  min-width: 0;
-  padding: 0.25em 0.6em;
-  color: var(--on);
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-  line-height: 1.3;
-}
-.sheet footer li b {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.done {
-  translate: 0 -5px;
 }
 .near {
   box-shadow: 0 0 0 4px var(--color-sulphur);

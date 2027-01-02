@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import { ANIMALS, animal } from '~/games/bumpercrop/art'
 import { LEVELS } from '~/games/bumpercrop/bot'
 import CropAnimal from '~/games/bumpercrop/CropAnimal.vue'
@@ -11,36 +10,14 @@ import { FieldView, type Arrow } from '~/games/bumpercrop/view'
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 /** So much out of one shot is a feast. */
 const FEAST = 8
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
 const { mark } = usePlays()
-const { view, you, tv, leading, problem, lost, opening, code, create, join, resume, send, serverTime } = useTable<CropView, undefined>('/crop', 'bumpercrop', ({ phase, sides, wins, shared }, you) => {
+const table = useTable<CropView, undefined>('/crop', 'bumpercrop', ({ phase, sides, wins, shared }, you) => {
   const side = sides.findIndex(({ id }) => id === you)
   if (phase === 'final') return shared || side < 0 ? {} : { won: wins[side]! > wins[1 - side]! }
 })
-
-/** With a TV in the room the phones stay quiet. */
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
-
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value || known.value) return enter()
-  asking.value = true
-}
+const { view, you, tv, leading, problem, lost, opening, code, send, serverTime } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table)
 
 const phase = computed(() => view.value?.phase)
 const paused = computed(() => view.value?.paused != null)
@@ -317,12 +294,6 @@ const status = computed(() => {
 })
 
 // ---- Before and after
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 const taken = (look: string) => view.value!.people.some(person => person.look === look && person.id !== you.value)
 const winner = computed<Who>(() => view.value!.wins[0] > view.value!.wins[1] ? 0 : 1)
 const won = computed(() => own.value < 0 || view.value!.shared ? undefined : winner.value === own.value)
@@ -349,9 +320,6 @@ function won_round() {
 watch(() => hands.value.length === 1 && !!view.value?.aims[far.value]?.set, set => set && playing.value && sound('crop.set'))
 
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
   window.addEventListener('keyup', lift)
   window.addEventListener('blur', letGo)
@@ -371,27 +339,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="game" data-on="paper">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Take on your friend' : 'Invite a friend' }}</h2>
-        <label for="guest">What’s your name?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:fruit-cherries" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Scattering the fruit…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:fruit-cherries" join-title="Take on your friend" open-title="Invite a friend" loading="Scattering the fruit…" @enter="enter" @retry="begin" />
 
     <!-- Before the game -->
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names" :inks="inks" tip="One against one. Aim on your phone, and watch it here. Alone, you play the computer.">
       <Button size="lg" icon="mdi:fruit-cherries" :disabled="!view.people.length" @click="send({ start: true })">Start the game</Button>
     </TvLobby>
-    <div v-else-if="phase === 'lobby'" class="lobby">
-      <div class="inner">
+    <TableLobby v-else-if="phase === 'lobby'">
         <section>
           <h2>{{ view.solo ? 'Who are you?' : `Room ${pass?.code}` }}</h2>
           <div class="animals" role="group" aria-label="Your animal">
@@ -421,11 +375,7 @@ onBeforeUnmount(() => {
           <Button v-if="leading" size="lg" icon="mdi:fruit-cherries" @click="send({ start: true })">{{ view.people.length > 1 || view.shared ? 'Start the game' : 'Play the computer' }}</Button>
           <p v-else>{{ view.tv ? 'The TV or the first one in starts the game.' : `${view.people[0]?.name ?? 'The first one in'} starts the game.` }}</p>
         </section>
-        <section v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button icon="mdi:share-variant" @click="invite('Bumper Crop', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </section>
+        <TableTicket v-if="!view.solo && !view.tv" title="Bumper Crop" :code="pass?.code" :qr :address solid />
         <section class="how">
           <h2>How to play</h2>
           <ol>
@@ -438,8 +388,7 @@ onBeforeUnmount(() => {
           <p v-if="view.shared">One mouse or touchscreen is enough: each of you drags from your own animal. Or use the keys: A, D, W, S and the space bar for the animal on the left, the arrow keys and Enter for the one on the right.</p>
           <p v-else class="keys">Keyboard: arrow keys to aim, Enter to shoot.</p>
         </section>
-      </div>
-    </div>
+    </TableLobby>
 
     <!-- The game -->
     <div v-else class="table" :class="{ big: tv, sided }">
@@ -491,7 +440,7 @@ onBeforeUnmount(() => {
       <p>{{ leading || hands.length ? 'The fruit stays where it is.' : 'One of the players paused the game.' }}</p>
       <template v-if="leading || hands.length" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your seat again…</p>
+    <TableLost :lost />
   </div>
 </template>
 
@@ -504,55 +453,11 @@ onBeforeUnmount(() => {
   background: #2b62c9;
   --ground: #2b62c9;
 }
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.sheet {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  color: var(--color-ink);
-  background: var(--color-sulphur);
-}
 .away {
   opacity: 0.55;
 }
 
 /* ---- Before the game */
-.lobby {
-  display: grid;
-  height: 100%;
-  overflow-y: auto;
-  padding: clamp(16px, 3cqw, 56px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 32px clamp(24px, 4cqw, 64px);
-  width: min(100%, 1220px);
-  margin: auto;
-}
-.inner section {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 18px;
-}
-.inner h2 {
-  font-size: clamp(28px, 3cqw, 44px);
-}
-.inner h3 {
-  font-size: 20px;
-}
 .animals {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -580,30 +485,6 @@ onBeforeUnmount(() => {
 }
 .animals :disabled {
   opacity: 0.35;
-}
-.setting {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-}
-.choice {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
-.choice button {
-  flex: 1;
-  min-height: 48px;
-  padding: 4px 8px;
-  font-weight: 700;
-  line-height: 1.15;
-  border: 2px solid var(--color-paper);
-  border-radius: 4px;
-}
-.choice [aria-pressed='true'] {
-  color: var(--color-ink);
-  background: var(--color-sulphur);
-  border-color: var(--color-sulphur);
 }
 .setting p {
   min-height: 1.4em;

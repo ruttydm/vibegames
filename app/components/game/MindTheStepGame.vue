@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import { CREW, kidPortrait, pieceArt, portrait, TRAPS } from '~/games/mindthestep/art'
 import { LEVELS } from '~/games/mindthestep/bot'
 import { COMPUTER, winnerOf, type Side, type StepMine, type StepView } from '~/games/mindthestep/engine'
@@ -14,33 +13,14 @@ import { HouseView, throwsOf } from '~/games/mindthestep/view'
 const emit = defineEmits<{ exit: [] }>()
 /** Links in a chain that people will talk about */
 const FAMOUS = 5
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
 const { mark } = usePlays()
-const { view, mine, you, tv, leading, problem, seconds, lost, opening, code, create, join, resume, send, serverTime } = useTable<StepView, StepMine | undefined>('/step', 'mindthestep', ({ phase, sides, tallies }, you) => {
+const table = useTable<StepView, StepMine | undefined>('/step', 'mindthestep', ({ phase, sides, tallies }, you) => {
   const side = sides.findIndex(({ id }) => id === you)
   if (phase === 'final') return side < 0 ? {} : { won: winnerOf(tallies) === side, score: tallies[side]?.worth }
 })
-
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  if (active.value || known.value) return enter()
-  asking.value = true
-}
+const { view, mine, you, tv, leading, problem, seconds, lost, opening, code, send, serverTime } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table)
 
 const phase = computed(() => view.value?.phase)
 const paused = computed(() => view.value?.paused != null)
@@ -407,12 +387,6 @@ const bestChain = computed(() => Math.max(0, ...film.value?.scenes.map(({ cue })
 watch(() => reel.value?.part, (part, last) => part === 'curtain' && last && sound(raider.value === own.value || own.value < 0 ? worthOf(brought.value) ? 'victory' : 'game.over' : worthOf(brought.value) > 5 ? 'game.over' : 'victory'))
 
 // ---- Before and after
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 const winner = computed(() => view.value ? winnerOf(view.value.tallies) : null)
 const headline = computed(() => winner.value === null ? 'Nobody wins. Nobody learns.' : winner.value === own.value ? 'You win the evening' : `${nameOf(winner.value)} wins the evening`)
 const reason = computed(() => {
@@ -427,9 +401,6 @@ watch(() => loud.value && !paused.value && ['rig', 'plan', 'show'].includes(phas
 watch(phase, now => now === 'final' && sound(winner.value === null || winner.value === own.value || own.value < 0 ? 'victory' : 'game.over'))
 
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
   frame = requestAnimationFrame(draw)
 })
@@ -444,27 +415,13 @@ onBeforeUnmount(() => {
 <template>
   <div class="game" data-on="paper">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Break into a friend’s house' : 'Invite a friend' }}</h2>
-        <label for="guest">What’s your name?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:home-alert" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Waiting until the parents leave…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:home-alert" join-title="Break into a friend’s house" open-title="Invite a friend" loading="Waiting until the parents leave…" @enter="enter" @retry="begin" />
 
     <!-- Before the evening -->
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names" :inks="[CREW[0].ink, CREW[1].ink]" tip="One against one. Rig and plan on your phone, and watch the raids here. Alone, you play the computer.">
       <Button size="lg" icon="mdi:home-alert" :disabled="!view.people.length" @click="send({ start: true })">Start the evening</Button>
     </TvLobby>
-    <div v-else-if="phase === 'lobby'" class="lobby">
-      <div class="inner">
+    <TableLobby v-else-if="phase === 'lobby'">
         <section>
           <h2>{{ view.solo ? 'Two visitors tonight' : `Room ${pass?.code}` }}</h2>
           <div class="cast" aria-hidden="true"><StepArt v-for="one in CREW" :key="one.name" :parts="portrait(one)" box="-72 -150 150 158" /><StepArt :parts="[{ at: [0, 0], shapes: kidPortrait }]" box="-76 -128 152 158" /></div>
@@ -485,11 +442,7 @@ onBeforeUnmount(() => {
           <Button v-if="leading" size="lg" icon="mdi:home-alert" @click="send({ start: true })">{{ view.people.length > 1 ? 'Start the evening' : 'Play the computer' }}</Button>
           <p v-else>{{ view.tv ? 'The TV or the first one in starts the evening.' : `${view.people[0]?.name ?? 'The first one in'} starts the evening.` }}</p>
         </section>
-        <section v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button icon="mdi:share-variant" @click="invite('Mind the Step', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </section>
+        <TableTicket v-if="!view.solo && !view.tv" title="Mind the Step" :code="pass?.code" :qr :address solid />
         <section class="how">
           <h2>How to play</h2>
           <ol>
@@ -499,8 +452,7 @@ onBeforeUnmount(() => {
             <li><b>Most loot wins.</b> You have the same house and the same loot, so it comes down to who is sneakier.</li>
           </ol>
         </section>
-      </div>
-    </div>
+    </TableLobby>
 
     <!-- The evening -->
     <div v-else class="evening" :class="{ work: phase === 'rig' || phase === 'plan', film: phase === 'show', big: tv }">
@@ -642,7 +594,7 @@ onBeforeUnmount(() => {
       <p>{{ own >= 0 || leading ? 'Nobody moves.' : 'One of the players paused the evening.' }}</p>
       <template v-if="own >= 0 || leading" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your seat again…</p>
+    <TableLost :lost />
   </div>
 </template>
 
@@ -657,55 +609,11 @@ onBeforeUnmount(() => {
   user-select: none;
   -webkit-user-select: none;
 }
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.sheet {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(30px, 8cqw, 46px);
-}
-.problem {
-  padding: 12px 16px;
-  color: var(--color-ink);
-  background: var(--color-sulphur);
-}
 .away {
   opacity: 0.55;
 }
 
 /* ---- Before the evening */
-.lobby {
-  display: grid;
-  height: 100%;
-  overflow-y: auto;
-  padding: clamp(16px, 3cqw, 56px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 32px clamp(24px, 4cqw, 64px);
-  width: min(100%, 1220px);
-  margin: auto;
-}
-.inner section {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 18px;
-}
-.inner h2 {
-  font-size: clamp(28px, 3cqw, 44px);
-}
-.inner h3 {
-  font-size: 20px;
-}
 .cast {
   display: flex;
   align-items: end;

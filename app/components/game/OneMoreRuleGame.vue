@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import RuleBoard from '~/games/onemorerule/RuleBoard.vue'
 import RuleCard from '~/games/onemorerule/RuleCard.vue'
 import RuleMoves from '~/games/onemorerule/RuleMoves.vue'
@@ -12,43 +11,13 @@ import { CARDS, lawsOf, type CardId } from '~/games/onemorerule/rules'
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 const BEST = 'vibegames.onemorerule.best'
 const COLOURS = ['White', 'Black'] as const
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
-const { view, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<RuleView, undefined>('/rule', 'onemorerule', ({ result, people }, you) => result && { won: people.find(({ id }) => id === you)?.side === result.winner })
+const table = useTable<RuleView, undefined>('/rule', 'onemorerule', ({ result, people }, you) => result && { won: people.find(({ id }) => id === you)?.side === result.winner })
+const { view, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, send } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table, { public: true })
+const { best, wasBest, record } = useBestScore(BEST)
 
-/** With a TV in the room the phones stay quiet. */
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
-const best = ref(0)
-const wasBest = ref(false)
-
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door, and a public match doesn't wait.
-  if (active.value || known.value || code.value === PUBLIC) return enter()
-  asking.value = true
-}
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  try {
-    best.value = Number(localStorage.getItem(BEST)) || 0
-  } catch {
-    // Storage is blocked; the best score lasts as long as the page.
-  }
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
 })
 onBeforeUnmount(() => {
@@ -114,13 +83,6 @@ watch(() => view.value?.cards.length ?? 0, (now, before) => {
   }, 2400)
 })
 
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
-
 function move(from: number, to: number) {
   if (playing.value) send({ from, to })
 }
@@ -162,16 +124,7 @@ watch(() => playing.value && view.value!.end ? seconds.value ?? 9 : 9, (left) =>
 })
 
 watch(phase, (now) => {
-  if (now !== 'final' || !me.value || !view.value) return
-  const { length } = view.value.cards
-  wasBest.value = length > best.value
-  if (!wasBest.value) return
-  best.value = length
-  try {
-    localStorage.setItem(BEST, String(length))
-  } catch {
-    // Without storage it is forgotten.
-  }
+  if (now === 'final' && me.value && view.value) record(view.value.cards.length)
 })
 const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} rules`
 </script>
@@ -179,31 +132,17 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
 <template>
   <div class="game" data-on="ink">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Sit down at the board' : 'Open a room' }}</h2>
-        <label for="guest">What’s your name?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:chess-pawn" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Setting up the board…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:chess-pawn" join-title="Sit down at the board" loading="Setting up the board…" @enter="enter" @retry="begin" />
 
     <!-- Before the game -->
     <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="onemorerule" title="One More Rule" :open="stage" :left="wait" :people="view.people" :you="you" :inks="inks ?? []" rule="Take the king, and keep every rule in your head. The next person in sits across from you." />
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names" :inks="inks" tip="Two sides, up to four people each. Teammates take turns. Alone, you play the computer.">
-      <div class="choice" role="group" aria-label="How fast new rules come">
+      <TableChoice label="How fast new rules come">
         <button v-for="(pace, i) in PACES" :key="pace.name" :aria-pressed="view.pace === i" @click="send({ pace: i })">{{ pace.name }}</button>
-      </div>
+      </TableChoice>
       <Button size="lg" icon="mdi:chess-pawn" :disabled="!view.people.length" @click="send({ start: true })">Start the game</Button>
     </TvLobby>
-    <div v-else-if="phase === 'lobby'" class="lobby">
-      <div class="inner">
+    <TableLobby v-else-if="phase === 'lobby'">
         <section>
           <h2>{{ view.solo ? 'Three pieces. For now' : `Room ${pass?.code}` }}</h2>
           <div class="sides">
@@ -243,13 +182,8 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
           <p><b>Then comes one more rule.</b> And another. They all stay, and after a while the board stops helping you.</p>
           <div class="matchy"><span><MatchStick v-for="i in MATCHES" :key="i" /></span><p><b>Don’t lose track.</b> A move that isn’t allowed burns a match, and so does running out of time. No matches left? You lose.</p></div>
         </section>
-        <section v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button variant="line" icon="mdi:share-variant" @click="invite('One More Rule', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </section>
-      </div>
-    </div>
+        <TableTicket v-if="!view.solo && !view.tv" title="One More Rule" :code="pass?.code" :qr :address />
+    </TableLobby>
 
     <!-- The game -->
     <div v-else class="table" :class="{ shared: tv }">
@@ -333,7 +267,7 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
       <p>The game is paused, and the board is covered.</p>
       <template v-if="leading" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your seat again…</p>
+    <TableLost :lost />
   </div>
 </template>
 
@@ -347,24 +281,6 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
 }
 .game :focus-visible {
   outline-color: var(--color-ink);
-}
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.door .sheet {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  background: var(--color-paper);
 }
 .away {
   opacity: 0.55;
@@ -381,31 +297,6 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
 }
 
 /* ---- Before the game */
-.lobby {
-  display: grid;
-  height: 100%;
-  overflow-y: auto;
-  padding: clamp(16px, 3cqw, 56px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 32px clamp(24px, 4cqw, 64px);
-  width: min(100%, 1220px);
-  margin: auto;
-}
-.inner section {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 18px;
-}
-.inner h2 {
-  font-size: clamp(28px, 3cqw, 44px);
-}
-.inner h3 {
-  font-size: 20px;
-}
 .sides {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -445,37 +336,6 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
 .camp .btn {
   justify-self: start;
 }
-.setting {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-}
-.choice {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 4px;
-}
-.choice button {
-  flex: 1;
-  min-height: 48px;
-  padding: 4px 8px;
-  font-weight: 700;
-  line-height: 1.15;
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-}
-.choice [aria-pressed='true'] {
-  background: var(--color-sulphur);
-  box-shadow: inset 0 0 0 2px var(--color-ink);
-}
-.rules p {
-  line-height: 1.4;
-}
-.rules p b {
-  display: block;
-  font: 400 1.1em/1.3 var(--font-display);
-}
 .trio {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -490,23 +350,6 @@ const count = (n: number) => !n ? 'No extra rules' : n === 1 ? '1 rule' : `${n} 
   display: flex;
   gap: 3px;
   height: 84px;
-}
-.inner .ticket {
-  justify-items: center;
-  align-self: start;
-  gap: 10px;
-  padding: 16px;
-  background: var(--color-paper);
-  border-radius: 4px;
-}
-.ticket img {
-  width: min(100%, 220px);
-  height: auto;
-}
-.code {
-  font: 400 clamp(28px, 3cqw, 40px)/1 var(--font-display);
-  white-space: nowrap;
-  user-select: all;
 }
 
 /* ---- The game */
