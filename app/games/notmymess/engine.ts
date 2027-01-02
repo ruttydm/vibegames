@@ -1,10 +1,10 @@
-import { along, drift, fall, landsAt, launch, middle, shaft, stroll, toss, type Leg, type Truck } from './air'
+import { drift, fall, landsAt, launch, middle, shaft, stroll, toss, type Leg, type Truck } from './air'
 import { BIN, KINDS, LIFT, PLAIN, RING, ROUNDS, SKY, SMASH, TRUCK, type Kind } from './junk'
 import { Neighbour } from './neighbours'
 
-export const PLAYERS = 8
+const PLAYERS = 8
 /** Computer neighbours move in until the street has this many rooms. */
-export const LEAST = 3
+const LEAST = 3
 const SOLO = 4
 const SECONDS = { first: 11, ready: 8, play: 60, bell: 2.8, tally: 7 }
 /** Junk everybody starts a round with */
@@ -422,4 +422,3 @@ export class Street {
 
 /** The cleanest first */
 export const ranking = (people: Person[]) => [...people].sort((a, b) => a.total - b.total)
-export const whereIs = (flight: Flight, now: number) => along(flight.legs, now)

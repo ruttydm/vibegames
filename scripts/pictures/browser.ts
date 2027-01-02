@@ -5,9 +5,14 @@ import { join } from 'node:path'
 
 export const wait = (seconds: number) => new Promise(done => setTimeout(done, seconds * 1000))
 
-/** Where the browser is, and what a box without a graphics card needs. */
-export const ON_LINUX = process.platform === 'linux' ? ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] : []
-const GRAPHICS = ON_LINUX.length ? ON_LINUX : process.env.SOFTWARE ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas', '--ignore-gpu-blocklist'] : []
+/** The real graphics card, only when somebody asks for it: a page can hang a Mac's so badly that the whole machine restarts. */
+export const ON_CARD = process.platform !== 'linux' && process.env.GPU === '1'
+/** What every browser without a window gets: the processor draws, unless `ON_CARD`. */
+export const GRAPHICS = ON_CARD ? ['--use-angle=metal', '--enable-unsafe-webgpu'] : [
+  '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+  ...process.platform === 'linux' ? ['--no-sandbox'] : ['--use-angle=swiftshader', '--disable-accelerated-2d-canvas']
+]
+/** Where the browser is. */
 export function chrome() {
   if (process.env.CHROME) return process.env.CHROME
   const caches = [

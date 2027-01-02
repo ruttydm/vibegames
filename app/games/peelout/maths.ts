@@ -12,11 +12,6 @@ export function swing(t: number, period: number, from = 0) {
   const half = k < .5 ? k * 2 : k * 2 - 1, q = half * (1 - half), s = 16 * q / (5 - 4 * q)
   return k < .5 ? s : -s
 }
-/** Ease in and out */
-export const ease = (k: number) => {
-  k = clamp(k, 0, 1)
-  return k * k * (3 - 2 * k)
-}
 
 /** Unit vectors, made by halving a right angle: no sines. */
 export const DIRS: [number, number][] = (() => {

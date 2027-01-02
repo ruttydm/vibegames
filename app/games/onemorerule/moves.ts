@@ -35,7 +35,7 @@ export interface Laws {
   soot: boolean
 }
 
-export const SIZE = 8
+const SIZE = 8
 /** The rows the belt runs through; water and tunnels stay out of them. */
 export const BELT = [3, 4] as const
 export const at = (x: number, y: number) => y * SIZE + x

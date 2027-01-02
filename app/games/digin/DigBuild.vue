@@ -2,7 +2,7 @@
 import DigPic from './DigPic.vue'
 import { PARTS, STUFF, type Cost, type Tab } from './rules'
 
-export interface Piece { id: number; known: boolean; can: boolean; cost: Cost; needs: string; fresh: boolean }
+interface Piece { id: number; known: boolean; can: boolean; cost: Cost; needs: string; fresh: boolean }
 /** Everything there is to build. Pick one, and then draw it on the ground. */
 const props = defineProps<{ pieces: Piece[]; tab: Tab; stock: number[]; waits: boolean }>()
 const emit = defineEmits<{ tab: [tab: Tab]; pick: [part: number]; raze: []; close: [] }>()

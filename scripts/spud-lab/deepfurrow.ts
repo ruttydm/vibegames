@@ -25,11 +25,10 @@ function table(weather: Weather, distance = 14, high = 3): { scene: Scene; camer
   camera.lookAt(0, high * .7, 0)
   return { scene, camera, lab: { scene, camera, sun: air.sun, look: { rays: .2 }, ready: r => air.reflect(r) } }
 }
-function under(act: number, seconds: number, team: number, seed = 5): LabScene {
-  const f = match(act, seconds, seed), it = new Under(f, { team })
+function live(f: Furrow, it: Under | Hill, sun: LabScene['sun'], aspect: number): LabScene {
   let time = 0
-  it.frame(0, 16 / 10)
-  return { scene: it.scene, camera: it.camera, sun: it.sun, look: it.look, ready: r => it.reflect(r), update(dt) {
+  it.frame(0, aspect)
+  return { scene: it.scene, camera: it.camera, sun, look: it.look, ready: r => it.reflect(r), update(dt) {
     time += dt
     while (time > 1 / 30) {
       time -= 1 / 30
@@ -40,20 +39,13 @@ function under(act: number, seconds: number, team: number, seed = 5): LabScene {
     it.frame(dt, it.camera.aspect)
   } }
 }
+function under(act: number, seconds: number, team: number, seed = 5): LabScene {
+  const f = match(act, seconds, seed), it = new Under(f, { team })
+  return live(f, it, it.sun, 16 / 10)
+}
 function hill(act: number, seconds: number, seed = 5): LabScene {
   const f = match(act, seconds, seed), it = new Hill(f)
-  let time = 0
-  it.frame(0, 16 / 9)
-  return { scene: it.scene, camera: it.camera, sun: it.air.sun, look: it.look, ready: r => it.reflect(r), update(dt) {
-    time += dt
-    while (time > 1 / 30) {
-      time -= 1 / 30
-      f.step()
-      for (const item of f.news.splice(0)) it.tell(item)
-    }
-    it.update(dt, time * 30)
-    it.frame(dt, it.camera.aspect)
-  } }
+  return live(f, it, it.air.sun, 16 / 9)
 }
 void lab({
   rain: () => hill(1, 24),

@@ -1,4 +1,4 @@
-import { beside, column, GARDENS, row, WAYS, type Way } from './gardens'
+import { beside, column, GARDENS, row, WAYS } from './gardens'
 import { PACE } from './engine'
 import type { Happened, Race, Snail } from './race'
 
@@ -89,4 +89,3 @@ export function pose(track: Track, at: number): Pose {
   const mix = (from: number, to: number) => from + (to - from) * k
   return { x: mix(a.x, b.x), y: mix(a.y, b.y), turn: mix(a.turn, b.turn), size: mix(a.size, b.size) }
 }
-export type { Way }

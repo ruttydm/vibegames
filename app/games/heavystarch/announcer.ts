@@ -9,11 +9,11 @@ import { rehearse, say, silence } from './audio'
 import { CLIPS } from './voices'
 
 /** The answer to each shell, as a sign above the machine that has to give it */
-export const ANSWERS = ['mdi:shield', 'mdi:arrow-up-bold', 'mdi:bullhorn']
-export const THINGS = ['Fry lance', 'Mash mortar', 'Tot swarm', 'Coal', 'Heavy Starch']
+const ANSWERS = ['mdi:shield', 'mdi:arrow-up-bold', 'mdi:bullhorn']
+const THINGS = ['Fry lance', 'Mash mortar', 'Tot swarm', 'Coal', 'Heavy Starch']
 
-export interface Caption { name: string; ink: string; text: string; story: boolean }
-export interface Sign { id: number; team: number; icon: string; tone: string; /** How much time is left, 1 to 0 */ left: number; near: boolean }
+interface Caption { name: string; ink: string; text: string; story: boolean }
+interface Sign { id: number; team: number; icon: string; tone: string; /** How much time is left, 1 to 0 */ left: number; near: boolean }
 export interface Words {
   caption?: Caption
   shout?: { id: number; text: string; tone: string }

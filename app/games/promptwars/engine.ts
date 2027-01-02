@@ -135,7 +135,7 @@ export interface Town {
 export interface Work { id: number; team: number; kind: WorkKey; x: number; y: number; fx: number; fy: number; built: number; hp: number; /** Gold to pay before the first spade goes in */ owed?: number }
 /** A pencil mark on the map: a pin, a line or an area */
 export interface Mark { name: string; kind: 'pin' | 'line' | 'area' | 'route'; x: number; y: number; /** The other end of a line, or a point on the edge of an area */ x2: number; y2: number; /** Every point of a route, first to last */ points?: Point[] }
-export interface Mind { next: number; /** The town that all corps go for together */ main?: { goal: number; strike: boolean; since: number }; corps: Record<string, { goal: number; state: 'gather' | 'march' | 'fight' | 'rest'; since: number }> }
+interface Mind { next: number; /** The town that all corps go for together */ main?: { goal: number; strike: boolean; since: number }; corps: Record<string, { goal: number; state: 'gather' | 'march' | 'fight' | 'rest'; since: number }> }
 export interface Team {
   name: string
   side: number
@@ -204,7 +204,7 @@ const PLANS = 300
 const BLIND = 500
 
 /** What officers do when nobody told them anything; an agent can change or remove every line. */
-export const DEFAULT_RULES: Rule[] = [
+const DEFAULT_RULES: Rule[] = [
   { name: 'fall back before breaking', when: { k: 'all', of: [{ k: 'stat', what: 'resolve', below: true, n: 22 }, { k: 'within', who: 'enemy', m: 250 }] }, order: { do: 'retreat', keep: 260 }, resume: false, wait: 40 },
   { name: 'square against horse', when: { k: 'all', of: [{ k: 'within', who: 'horse', m: 170 }, { k: 'not', of: { k: 'within', who: 'foot', m: 90 } }] }, order: { do: 'form', shape: 'square' }, resume: true, wait: 6 }
 ]
@@ -1917,4 +1917,4 @@ export class War {
     return war
   }
 }
-export const price = (c: Partial<Cost>) => (['gold', 'men', 'horses', 'powder'] as const).filter(k => c[k]).map(k => `${Math.floor(c[k]!)} ${k}`).join(', ') || 'nothing'
+const price = (c: Partial<Cost>) => (['gold', 'men', 'horses', 'powder'] as const).filter(k => c[k]).map(k => `${Math.floor(c[k]!)} ${k}`).join(', ') || 'nothing'

@@ -25,7 +25,7 @@ export const fire = (seed: number, big = 1) => pic(`fire${seed & 3}${big}`, [10,
 export const boom = () => pic('boom', [26, 34, 26, 12], (c) => { for (let i = 0; i < 9; i++) { const a = i * 0.7; blob(c, Math.cos(a) * 15, -10 + Math.sin(a) * 11, 7, 6, '#5a2b35') } blob(c, 0, -11, 17, 14, '#c23a2c'); blob(c, 0, -11, 14, 11, FIRE); blob(c, 1, -12, 10, 8, GOLD); blob(c, 1, -12, 5, 4, PAPER); for (let i = 0; i < 12; i++) { const a = i * 0.53; rect(c, Math.cos(a) * 23, -11 + Math.sin(a) * 18, 2, 2, i % 3 ? FIRE : GLOW) } }, true)
 export const brick = (front = true, hurt = 0) => pic(`brick${front}${hurt}`, [8, 24, 8, 1], (c) => { rect(c, -8, -18, 16, 18, '#a8503c'); for (let j = 0; j < 12; j += 3) for (let i = 0; i < 16; i += 5) rect(c, -8 + (i + (j % 2) * 2) % 15, -11 + j, 3, 1, j % 2 ? '#8a3c33' : '#c96b4c'); rect(c, -8, -19, 16, 7, '#d68a68'); rect(c, -8, -19, 16, 1, '#ecb091'); for (const x of [-5, 1, 6]) rect(c, x, -18, 1, 5, '#b5644a'); rect(c, -8, -12, 16, 1, '#6f3034'); if (hurt) { line(c, -3, -16, 1, -9, INK); line(c, 1, -9, -2, -3, INK); line(c, 1, -9, 5, -6, INK) } })
 export const fence = (hurt = 0) => pic(`fence${hurt}`, [8, 18, 8, 1], (c) => { for (let i = 0; i < 4; i++) { const h = 14 + (i & 1) - (hurt && i === 2 ? 6 : 0); rect(c, -8 + i * 4, -h, 4, h, i & 1 ? '#a8713f' : '#94623a'); rect(c, -8 + i * 4, -h, 1, h, PL); rect(c, -8 + i * 4, -h, 4, 1, '#ecc98a') } rect(c, -8, -10, 16, 2, WD); rect(c, -8, -4, 16, 2, WD) })
-export const gate = (open = false) => pic(`gate${open}`, [18, 26, 18, 1], (c) => { for (const x of [-17, 13]) { rect(c, x, -22, 4, 22, WOOD); rect(c, x, -22, 1, 22, PL); rect(c, x - 1, -24, 6, 2, GOLD) } if (!open) { rect(c, -13, -17, 26, 16, '#94623a'); for (let i = 0; i < 7; i++) rect(c, -13 + i * 4, -17, 1, 16, WD); line(c, -12, -3, 11, -15, PL, 2); rect(c, -13, -15, 26, 2, SD); rect(c, -13, -5, 26, 2, SD); rect(c, -1, -10, 3, 3, GOLD) } })
+const gate = (open = false) => pic(`gate${open}`, [18, 26, 18, 1], (c) => { for (const x of [-17, 13]) { rect(c, x, -22, 4, 22, WOOD); rect(c, x, -22, 1, 22, PL); rect(c, x - 1, -24, 6, 2, GOLD) } if (!open) { rect(c, -13, -17, 26, 16, '#94623a'); for (let i = 0; i < 7; i++) rect(c, -13 + i * 4, -17, 1, 16, WD); line(c, -12, -3, 11, -15, PL, 2); rect(c, -13, -15, 26, 2, SD); rect(c, -13, -5, 26, 2, SD); rect(c, -1, -10, 3, 3, GOLD) } })
 export const bank = (seed: number) => pic(`bank${seed & 3}`, [10, 14, 10, 3], (c) => { poly(c, [-9, 2, -7, -6, -3, -10, 3, -11, 7, -7, 9, 2], '#80573a'); poly(c, [-7, -5, -3, -10, 3, -11, 6, -7, 1, -6], '#a8713f'); for (let i = 0; i < 6; i++) rect(c, -7 + hash(i + seed) * 12, -6 + hash(i * 3 + seed) * 6, 2, 1, i & 1 ? '#64412f' : '#c99255'); rect(c, -2, -11, 1, 2, '#8dab4e') })
 /** What a tree looks like from below */
 export const roots = (seed: number) => pic(`roots${seed & 3}`, [10, 20, 10, 2], (c) => { const s = seed & 3; for (const [x, high, lean] of [[-6, 9, -2], [-2, 16, 1], [3, 13, 3], [7, 8, 1]] as const) { const h = high + (s * 5 + x) % 4, way = s & 1 ? -lean : lean; line(c, x, 1, x + way, -h, INK, 4); line(c, x, 0, x + way, -h, WD, 2); line(c, x, 0, x + way, -h, WOOD); dot(c, x + way, -h, PL) } line(c, -8, -3, 8, -6 - s, WD, 2); blob(c, -1, -1, 6, 3, WOOD); rect(c, -4, -3, 6, 1, PL) })
@@ -33,7 +33,7 @@ export const wire = (seed: number) => pic(`wire${seed & 1}`, [9, 12, 9, 1], (c) 
 export const lamp = (big = false) => pic(`lamp${big}`, [8, 40, 8, 1], (c) => { const h = big ? 34 : 24; rect(c, -1, -h, 2, h, '#3c3554'); rect(c, -1, -h, 1, h, '#6a5ca6'); rect(c, -3, -2, 6, 2, '#3c3554'); rect(c, -4, -h - 1, 8, 1, GOLD); rect(c, -3, -h - 6, 6, 5, GLOW); rect(c, -1, -h - 5, 2, 3, '#ffffff'); poly(c, [-5, -h - 6, 0, -h - 9, 5, -h - 6], '#3c3554') })
 export const grave = (open: boolean) => pic(`gr${open}`, [20, 28, 20, 5], (c) => { if (open) { poly(c, [-17, 4, -12, -5, 12, -5, 17, 4], '#a8713f'); poly(c, [-13, 3, -9, -4, 9, -4, 13, 3], INK); weave(c, -9, -3, 18, 6, '#587f41', 0.5); rect(c, -4, -8, 2, 8, '#8fbf5a'); rect(c, -6, -10, 5, 3, '#8fbf5a'); rect(c, 4, -5, 2, 5, '#587f41') } else { poly(c, [-14, 3, -10, -4, 10, -4, 14, 3], '#a8713f'); rect(c, -11, -4, 22, 2, PL); line(c, -9, 2, 9, -5, WOOD, 2) } rect(c, -7, -24, 14, 19, '#8c93a1'); rect(c, -5, -26, 10, 2, '#8c93a1'); rect(c, -7, -24, 2, 19, '#b6bdc8'); rect(c, -5, -26, 10, 1, '#dfe7ef'); rect(c, 5, -24, 2, 19, '#5d6478'); rect(c, -1, -21, 2, 8, '#5d6478'); rect(c, -3, -19, 6, 2, '#5d6478') })
 // ---- turrets
-export const TURRET: Record<string, [[number, number, number, number], (c: Ctx) => void]> = {
+const TURRET: Record<string, [[number, number, number, number], (c: Ctx) => void]> = {
   nest: [[14, 26, 20, 2], (c) => { put(c, bags(3, 1), 0, 0); rect(c, -3, -19, 7, 5, WOOD); rect(c, -3, -19, 7, 1, PL); rect(c, 4, -18, 12, 2, SD); rect(c, 4, -18, 12, 1, SL); blob(c, 1, -21, 2, 2, RED); rect(c, -5, -14, 10, 2, WD) }],
   /** The same without its gun, which the picture points itself */
   mount: [[14, 26, 20, 2], (c) => { put(c, bags(3, 1), 0, 0); rect(c, -3, -19, 7, 5, WOOD); rect(c, -3, -19, 7, 1, PL); blob(c, 0, -21, 2, 2, RED); rect(c, -5, -14, 10, 2, WD) }],
@@ -49,7 +49,7 @@ export const TURRET: Record<string, [[number, number, number, number], (c: Ctx) 
 }
 export const turret = (k: string) => pic('t' + k, TURRET[k]![0], TURRET[k]![1])
 // ---- buildings
-export const BUILT: Record<string, [[number, number, number, number], (c: Ctx) => void]> = {
+const BUILT: Record<string, [[number, number, number, number], (c: Ctx) => void]> = {
   store: [[18, 26, 18, 2], (c) => { rect(c, -14, -12, 14, 12, '#5f7a45'); rect(c, -14, -12, 14, 2, '#8ba765'); rect(c, -14, -6, 14, 1, '#42582f'); rect(c, -9, -9, 5, 3, GOLD); rect(c, 1, -9, 13, 9, WOOD); rect(c, 1, -9, 13, 2, PL); rect(c, 1, -4, 13, 1, WD); rect(c, -11, -21, 13, 9, '#94623a'); rect(c, -11, -21, 13, 2, PL); for (let i = 0; i < 4; i++) { rect(c, 3 + i * 3, -14, 2, 5, '#b98f3f'); rect(c, 3 + i * 3, -15, 2, 1, RED) } }],
   bench: [[18, 24, 18, 2], (c) => { for (const x of [-14, 11]) rect(c, x, -9, 3, 9, WD); rect(c, -16, -12, 32, 4, WOOD); rect(c, -16, -12, 32, 1, PL); rect(c, -12, -17, 7, 5, SD); rect(c, -14, -17, 11, 2, STEEL); line(c, 1, -13, 8, -17, WOOD, 2); rect(c, 7, -20, 4, 5, STEEL); rect(c, 11, -14, 3, 2, RED); rect(c, -1, -14, 2, 2, GOLD) }],
   kitchen: [[18, 28, 18, 2], (c) => { line(c, -12, 0, 0, -24, WOOD, 2); line(c, 12, 0, 0, -24, WOOD, 2); line(c, 0, -23, 0, -15, SD); blob(c, 0, -9, 8, 6, '#2c2740'); rect(c, -8, -14, 16, 2, SD); rect(c, -6, -15, 12, 1, '#c8692b'); poly(c, [-6, 0, -3, -4, 0, -1, 3, -5, 6, 0], FIRE); rect(c, -1, -2, 2, 2, GLOW) }],
@@ -82,8 +82,7 @@ const W: Record<string, (c: Ctx) => void> = {
   bees(c) { blob(c, 11, 8, 8, 7, '#d9a62e'); for (const y of [4, 7, 10]) rect(c, 4, y, 14, 1, '#96701c'); rect(c, 15, 6, 4, 4, INK); rect(c, 18, 7, 4, 2, WOOD); for (const [x, y] of [[24, 4], [28, 8], [25, 12], [32, 5]] as const) { rect(c, x, y, 3, 2, GOLD); dot(c, x + 1, y, INK); dot(c, x + 1, y - 1, PAPER) } },
   records(c) { rect(c, 2, 7, 13, 6, WOOD); rect(c, 2, 7, 13, 1, PL); rect(c, 4, 13, 3, 3, WD); rect(c, 13, 8, 5, 2, SD); for (const [x, r] of [[24, 6], [9, 4]] as const) { blob(c, x, r === 4 ? 5 : 8, r, r - (r === 4 ? 2.5 : 0), INK); if (r === 6) { blob(c, x, 8, 5, 5, '#2c2740'); blob(c, x, 8, 2, 2, RED); dot(c, x - 3, 5, '#6a5ca6') } } },
 }
-export const GUNS = Object.keys(W)
-export const weapon = (k: string) => pic('w' + k, [0, 0, 36, 17], W[k]!)
+const weapon = (k: string) => pic('w' + k, [0, 0, 36, 17], W[k]!)
 /** Small things without a place in the kit: ditches with something in them, and what you carry */
 export function own(k: string): Picture {
   const fill = { dry: 1, boards: 1, water: 1, live: 1, oil: 1, fire: 1, stakes: 1, dead: 1 }
@@ -156,8 +155,6 @@ export const roof = () => pic('roofed', [9, 26, 9, 2], (c) => { rect(c, -7, -20,
 export const crate = (what: number) => pic(`crate${what}`, [14, 34, 14, 2], (c) => { rect(c, -8, -12, 16, 12, WOOD); rect(c, -8, -12, 16, 2, PL); rect(c, -8, -6, 16, 1, WD); line(c, -7, -1, 6, -10, PL, 2); rect(c, -8, -12, 2, 12, PL); rect(c, 6, -12, 2, 12, PL); if (what) { poly(c, [0, -25, 2, -20, 7, -20, 3, -17, 5, -12, 0, -15, -5, -12, -3, -17, -7, -20, -2, -20], GOLD) } })
 export const hill = (seed: number) => pic(`hill${seed & 1}`, [10, 8, 10, 4], (c) => { blob(c, 0, 0, 9, 4, '#64412f'); blob(c, 0, -2, 6, 3, '#80573a'); blob(c, 1, -3, 3, 1, '#a8713f'); for (let i = 0; i < 4; i++) rect(c, -8 + hash(i + seed) * 15, -3 + hash(i * 5 + seed) * 5, 2, 1, '#c99255') }, true)
 export const hand = (step: number) => pic(`hand${step & 1}`, [8, 18, 8, 2], (c) => { const o = step & 1; rect(c, -2, -11, 4, 11, '#587f41'); rect(c, -2, -11, 1, 11, '#8fbf5a'); rect(c, -4, -15, 8, 5, '#8fbf5a'); for (let i = 0; i < 4; i++) rect(c, -4 + i * 2 + o * (i > 1 ? 1 : 0), -18 + (i === 0 ? 2 : 0), 1, 4, '#8fbf5a'); rect(c, 4, -14, 2, 2, '#8fbf5a') })
-/** Flat things that lie on the ground, seen from above: their own drawing from `own`, a bit lower */
-export const flat = (k: string) => own(k)
 const SMALL: Record<string, (c: Ctx) => void> = {
   sawmill(c) { rect(c, 0, 7, 20, 6, WOOD); rect(c, 0, 7, 20, 1, PL); blob(c, 9, 6, 6, 6, STEEL); blob(c, 9, 6, 2, 2, INK); for (const [x, y] of [[9, 0], [3, 3], [15, 3], [4, 9], [14, 9]] as const) rect(c, x, y, 1, 2, PAPER) },
   floor(c) { rect(c, 0, 0, 16, 14, '#a8503c'); for (let j = 0; j < 14; j += 4) for (let i = 0; i < 16; i += 6) rect(c, i + (j & 4 ? 3 : 0) - 1, j, 1, 4, '#6f3034'); for (let j = 3; j < 14; j += 4) rect(c, 0, j, 16, 1, '#6f3034'); rect(c, 0, 0, 16, 1, '#d68a68') },
@@ -180,7 +177,7 @@ const SMALL: Record<string, (c: Ctx) => void> = {
   chain(c) { for (const [x, y] of [[2, 2], [1, 6], [4, 10], [10, 10], [13, 6], [12, 2]] as const) blob(c, x, y, 2, 2, GOLD); blob(c, 7, 12, 3, 3, RED); dot(c, 7, 11, PAPER) },
   bulb(c) { blob(c, 7, 6, 5, 5, GLOW); blob(c, 6, 5, 2, 2, '#ffffff'); rect(c, 5, 10, 5, 4, SD); rect(c, 5, 11, 5, 1, STEEL) }
 }
-export const small = (k: string) => k in SMALL ? picture('digins' + k, [2, 4, 24, 18], SMALL[k]!) : own(k)
+const small = (k: string) => k in SMALL ? picture('digins' + k, [2, 4, 24, 18], SMALL[k]!) : own(k)
 
 const urls = new Map<string, { src: string; wide: number; high: number }>()
 /** Any drawing as an image for a button or a card: `turret:nest`, `weapon:rifle`, `own:rake`. Only the part with ink on it. */

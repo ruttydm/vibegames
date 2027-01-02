@@ -1,5 +1,5 @@
 import { Group, MathUtils, Mesh, Vector3 } from 'three/webgpu'
-import { Forge, TONES, ball, box, cog, cone, hang, inks, lamp, lampEye, lathe, pill, pipe, ring, rivets, rod, sign, thing } from './forge'
+import { Forge, TONES, ball, box, hang, inks, lamp, lampEye, lathe, pill, pipe, ring, rivets, rod, sign, thing } from './forge'
 import { glow } from '../spud/materials'
 import { Potato, type Mood } from '../spud/potato'
 import { partModel } from './parts'
@@ -27,7 +27,7 @@ const slice = (from: number, to: number, grow: number) => {
 }
 /** Floors of the three decks inside the body */
 export const FLOORS = [1.1, 3.9, 6.6]
-export const KEEL = 6.4
+const KEEL = 6.4
 export const PATCHES = 6
 /** The order in which they come off */
 const ORDER = [3, 0, 4, 1, 2, 5]
@@ -532,4 +532,3 @@ export function dress(p: Potato, team: number) {
   }
   f.weld()
 }
-export { cog, cone }

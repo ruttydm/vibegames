@@ -3,7 +3,7 @@ import type { Crew, Dig } from './engine'
 import { flow, inside, NOWHERE } from './flow'
 import { MIDDLE } from './land'
 import { apart, COS, facing, far, floor, SIN, TURNS } from './math'
-import { BOARDS, CONCRETE, FULL, G, N, P, PARTS, PLANK, RATE, SCRAP, SEA, STONE, TRAPDOOR, W, WATER, WOOD } from './rules'
+import { BOARDS, CONCRETE, FULL, G, N, P, PARTS, PLANK, SCRAP, SEA, STONE, TRAPDOOR, W, WATER, WOOD } from './rules'
 
 /**
  * The computer's people. They do what anybody would do without being told: work on your plans, bury, stand on the side
@@ -34,7 +34,7 @@ function path(g: Dig, from: number, to: number) {
   }
   return field[i] === NOWHERE ? [] : way
 }
-export function go(g: Dig, c: Crew, to: number, near: number) {
+function go(g: Dig, c: Crew, to: number, near: number) {
   const here = g.at(c.x, c.y), d = far(to % W - here % W, floor(to / W) - floor(here / W))
   const aside = (i: number) => far(i % W + 0.5 - c.x, floor(i / W) + 0.5 - c.y)
   if (g.plan[to] && (!d || (PARTS[g.plan[to]!]!.solid && aside(to) < 1))) {
@@ -51,7 +51,7 @@ export function go(g: Dig, c: Crew, to: number, near: number) {
   c.way = path(g, here, to)
 }
 /** Towards the middle of the next cell */
-export function follow(g: Dig, c: Crew) {
+function follow(g: Dig, c: Crew) {
   const i = c.way[0]
   if (i === undefined) return void (c.walk = 0)
   const dx = i % W + 0.5 - c.x, dy = floor(i / W) + 0.5 - c.y
@@ -223,4 +223,3 @@ export function architect(g: Dig, team: number, list = blueprint(g)) {
     plans++
   }
 }
-export const idle = (g: Dig) => !g.plan.some(Boolean) && g.since > RATE * 12

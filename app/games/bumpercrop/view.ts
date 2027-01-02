@@ -4,7 +4,7 @@ import { BALL, BIG, copy, H, RATE, SMALL, step, W, type Field, type Fruit, type 
 /** Where somebody points: from the animal's middle. */
 export interface Arrow { who: number; dx: number; dy: number; set: boolean }
 /** Around the field, in its own measure */
-export const EDGE = 14
+const EDGE = 14
 
 const paths = new Map<string, Path2D>()
 function path(d: string) {

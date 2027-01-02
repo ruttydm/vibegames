@@ -4,7 +4,7 @@ import type { Matches, PublicMatch } from '../../app/utils/matches'
 export interface Offer { name: string; about: string; size: number; setup?: unknown }
 export interface PublicGame { title: string; /** Most people */ seats: number; offer: (turn: number) => Offer }
 /** The room behind a match. There is none until somebody comes in. */
-export interface PublicRoom {
+interface PublicRoom {
   code: string
   /** Real people who are in, and still playing once it is on */
   people: () => number

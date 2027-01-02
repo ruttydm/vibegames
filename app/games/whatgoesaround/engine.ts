@@ -7,8 +7,8 @@ import {
 import { along, aside, nextHit, strike, trip, type Arc, type End, type Place, type Trip } from './trip'
 import { BODIES, grab, HOMES, WILD, worldAt, type Spot } from './worlds'
 
-export interface Player { id: number; name: string; online: boolean; bot: boolean; /** Who shares a side never shoots each other. */ side: number; /** When the last world was gone */ out?: number; /** Wants the clock to run faster */ hurry: boolean }
-export interface Built { kind: Kind; /** Still being built until then */ done?: number; /** A slinger that loads */ ready?: number }
+interface Player { id: number; name: string; online: boolean; bot: boolean; /** Who shares a side never shoots each other. */ side: number; /** When the last world was gone */ out?: number; /** Wants the clock to run faster */ hurry: boolean }
+interface Built { kind: Kind; /** Still being built until then */ done?: number; /** A slinger that loads */ ready?: number }
 export interface World extends Spot { who: number | null; home?: number; guards: number; places: (Built | null)[] }
 export interface Near { t: number; world?: string; fleet?: number; rock?: number }
 export interface Fleet {
@@ -31,7 +31,7 @@ export interface Fleet {
   /** On its way down to a fleet that arrives: burned at `burn`, crosses at `meet`. */
   strike?: Dive
 }
-export interface Dive { enemy: number; burn: number; meet: number; speed: number }
+interface Dive { enemy: number; burn: number; meet: number; speed: number }
 export interface Rock { id: number; who: number | null; arc: Arc; hit?: { t: number; key: string } }
 export type What = 'built' | 'ships' | 'learned' | 'left' | 'arrived' | 'fight' | 'salvo' | 'lost' | 'took' | 'captured' | 'thrown' | 'rock' | 'aside' | 'missed' | 'out' | 'landing' | 'joined'
 export interface News { n: number; t: number; what: What; who: number; world?: string; other?: number; count?: number; kind?: Kind | Ship | Tech }
@@ -58,7 +58,7 @@ export interface OrbitView {
 }
 export interface Goal { world?: string; fleet?: number; rock?: number }
 export interface Course extends Trip { to: Goal; end: End; /** The leg it is on */ leg: number; /** Push the rock aside as soon as it is there. */ aside?: boolean }
-export interface Secret { tank: Tank; range: number; course?: Course; next?: Course; /** The number it had while it waited */ was?: number }
+interface Secret { tank: Tank; range: number; course?: Course; next?: Course; /** The number it had while it waited */ was?: number }
 export interface OrbitMine {
   metal: number
   fuel: number

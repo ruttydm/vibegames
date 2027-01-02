@@ -1,4 +1,4 @@
-import type { Option, Random } from './figures'
+import type { Random } from './figures'
 import { ORDER, type Draft, type Level, type Paper, type Question } from './question'
 import { knowledge } from './knowledge'
 import { memory } from './memory'
@@ -18,7 +18,7 @@ const SECONDS: Record<Paper, readonly [number, number, number]> = {
 }
 const WRITERS: Record<Paper, (random: Random, level: Level) => Draft> = { patterns, numbers, space, memory, words, knowledge }
 /** How long the other moments last, in seconds */
-export const PAUSES = { first: 5, intro: 8, reveal: 10 }
+const PAUSES = { first: 5, intro: 8, reveal: 10 }
 
 export function write(random: Random, paper: Paper, level: Level, used: Set<string>): Question {
   let draft = WRITERS[paper](random, level)
@@ -254,4 +254,4 @@ export function brighterThan(iq: number) {
   const tail = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))))
   return Math.min(99, Math.max(1, Math.round(100 * (iq < 100 ? tail : 1 - tail))))
 }
-export type { Option, Paper, Question }
+export type { Paper, Question }

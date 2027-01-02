@@ -1,6 +1,6 @@
 import { blunder, LEVELS, strain, think } from './bot'
 import { at, BELT, edge, hasKing, home, inDanger, inside, moves, play, reach, row, skip, type Laws, type Move, type Piece, type Position, type Side, type Type } from './moves'
-import { ARRIVES, CARDS, deal, lawsOf, type CardId, type Played } from './rules'
+import { ARRIVES, deal, lawsOf, type CardId, type Played } from './rules'
 
 export const PLAYERS = 8
 export const MATCHES = 3
@@ -16,11 +16,11 @@ const READ = 14
 /** The clock drops to this quickly, and then crawls on towards one second. Two bare kings must end too. */
 const SHORT = 5
 
-export interface Person { id: number; name: string; side: Side; online: boolean; ready: boolean }
+interface Person { id: number; name: string; side: Side; online: boolean; ready: boolean }
 /** A piece as the players see it: with a mask on, or too sooty to tell whose it is */
 export interface Seen { id: number; side: 0 | 1 | 2 | 3; type: Type | 'mask' }
-export interface Slip { side: Side; who: string; text: string; from?: number; to?: number; n: number }
-export interface Happened { from: number; to: number; side: Side; took?: Type; bang?: boolean; n: number }
+interface Slip { side: Side; who: string; text: string; from?: number; to?: number; n: number }
+interface Happened { from: number; to: number; side: Side; took?: Type; bang?: boolean; n: number }
 export interface RuleView {
   code: string
   tv: boolean
@@ -400,4 +400,3 @@ export class Match {
 
 /** What a screen knows, as a position: enough for the dots while nobody wears a mask. */
 export const seenPosition = ({ cells, turn, round, moved }: RuleView): Position => ({ cells: cells as (Piece | null)[], turn, round, last: moved })
-export { CARDS }

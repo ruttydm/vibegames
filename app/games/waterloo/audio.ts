@@ -66,35 +66,7 @@ export function playCannonFire(): void {
     boom.dispose()
   }, 800)
 }
-
-// Rate limiting for impact sounds
-let lastImpactTime = 0
-const IMPACT_COOLDOWN = 150 // ms between impact sounds
-
-/**
- * Play cannonball impact sound (with rate limiting)
- */
-export function playCannonImpact(): void {
-  const engine = getAudioEngine()
-  const output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-
-  // Rate limit to prevent overlapping sounds
-  const now = Date.now()
-  if (now - lastImpactTime < IMPACT_COOLDOWN) return
-  lastImpactTime = now
-
-  const impact = new Tone.MembraneSynth({
-    pitchDecay: 0.05,
-    octaves: 3,
-    oscillator: { type: 'sine' },
-    envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 }
-  }).connect(output)
-  impact.volume.value = -6
-
-  impact.triggerAttackRelease('E1', '8n')
-  setTimeout(() => impact.dispose(), 400)
-}
+ // ms between impact sounds
 
 /**
  * Play cavalry charge bugle call
@@ -117,23 +89,6 @@ export function playCavalryCharge(): void {
   bugle.triggerAttackRelease('G5', '8n', now + 0.3)
 
   setTimeout(() => bugle.dispose(), 700)
-}
-
-/**
- * Play unit hit/death sound
- */
-export function playUnitHit(): void {
-  const engine = getAudioEngine()
-  const output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-
-  const hit = new Tone.NoiseSynth({
-    noise: { type: 'pink' },
-    envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 }
-  }).connect(output)
-
-  hit.triggerAttackRelease('32n')
-  setTimeout(() => hit.dispose(), 100)
 }
 
 /**

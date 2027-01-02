@@ -5,7 +5,7 @@ import type { Place, Room } from '.'
 import { chase, closest, kick, leads, leave, thing, throwing } from './parts'
 
 /** The floor of ice: five rows of four slabs, from x -16 on */
-export const ICE = { cols: 5, rows: 4, size: 4, x: -14, z: -6 }
+const ICE = { cols: 5, rows: 4, size: 4, x: -14, z: -6 }
 const CUBE: [number, number] = [10, 0], LATCH: [number, number] = [22.6, 4.4], STUCK = 3.5
 /** Ticks until the door falls shut */
 export const SHUT = 30 * 60

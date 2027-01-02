@@ -1,7 +1,7 @@
 import { BASKET, CHUTE, DOOR, DOORS, doorBetween, height, LOOT, outside, spot, stairs, type Dir } from './house'
 import { lasts } from './film'
 import { Raid, raid, type Cue, type Plan } from './raid'
-import { NERVE, type Kind, type Trap } from './traps'
+import type { Kind, Trap } from './traps'
 
 /** Where somebody stands: the middle of a tile, and how high. */
 export type Point = readonly [x: number, y: number, z: number]
@@ -14,9 +14,9 @@ export const middle = (at: number): Point => {
   return [x + 0.5, y + 0.5, height(at)]
 }
 /** On the plan, right and up look right on the screen; down and left look left. */
-export const facing = (dir: number) => dir === 0 || dir === 3 ? 1 : -1
+const facing = (dir: number) => dir === 0 || dir === 3 ? 1 : -1
 
-export interface Actor {
+interface Actor {
   at: number
   face: 1 | -1
   bumps: number
@@ -134,7 +134,7 @@ export class Film {
   }
 }
 
-export type Eyes = 'open' | 'wide' | 'shut' | 'swirl'
+type Eyes = 'open' | 'wide' | 'shut' | 'swirl'
 export interface Pose {
   x: number
   y: number
@@ -265,5 +265,4 @@ export function pose(scene: Scene | undefined, state: State, who: 0 | 1, p: numb
   now.z += at[2]
   return now
 }
-export const beaten = (one: Actor) => one.bumps >= NERVE
 export const worthOf = (pieces: readonly number[]) => pieces.reduce((sum, piece) => sum + LOOT[piece]!.worth, 0)

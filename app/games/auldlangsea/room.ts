@@ -1,5 +1,5 @@
 /** One look per captain, in the order they take their seats. */
-export const CREW_LOOKS = [
+const CREW_LOOKS = [
   { ink: '#e8412f', icon: 'mdi:skull-crossbones', on: 'paper' },
   { ink: '#ffcf21', icon: 'mdi:anchor', on: 'ink' },
   { ink: '#4fc06a', icon: 'mdi:bird', on: 'ink' },
@@ -10,4 +10,3 @@ export const CREW_LOOKS = [
   { ink: '#63d3f0', icon: 'mdi:compass-rose', on: 'ink' }
 ] as const
 export const look = (id: number) => CREW_LOOKS[id] ?? { ink: '#1d7f86', icon: 'mdi:music-note', on: 'paper' }
-export const isSeaCode = (code: string) => /^SEA-[A-Z0-9]{4}$/.test(code)

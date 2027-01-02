@@ -148,7 +148,6 @@ export function wingSound(name: string, k = 1, pan = 0) {
   const out = spot(k, pan, it[0])
   if (out) it[1](out)
 }
-export const wingNames = Object.keys(SOUNDS)
 
 /** What is always there: the wind past your ears, the sea when it is near, and now and then somebody in a tree */
 export function createSky() {

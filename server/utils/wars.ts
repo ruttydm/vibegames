@@ -5,10 +5,10 @@ import { renderAsync } from '@resvg/resvg-js'
 import type { Peer } from 'crossws'
 import { Desk, type Said } from '../../app/games/promptwars/commands'
 import { bearing, War, type Mark, type Unit } from '../../app/games/promptwars/engine'
-import { manual, TOPICS } from '../../app/games/promptwars/manual'
+import { manual } from '../../app/games/promptwars/manual'
 import { command } from '../../app/games/promptwars/marshal'
 import { CAMP, MELEE, MODES, MOVES, RUNS, SQUARE_FLAG, type Entry, type Frame, type FromServer, type Mode, type RoomView, SECRET, type Row, type Told, type TownRow, type WorkRow } from '../../app/games/promptwars/room'
-import { KINDS, limit, RATE, SIDES, SIZES, type Size } from '../../app/games/promptwars/rules'
+import { limit, RATE, SIDES, SIZES, type Size } from '../../app/games/promptwars/rules'
 import { clockOf, dangers, report, roll, staffMap, type Section } from '../../app/games/promptwars/staff'
 import { squareOf } from '../../app/games/promptwars/land'
 import { accounts } from './accounts'
@@ -780,8 +780,5 @@ setInterval(() => {
     if (away > 30 * 60000) void putAway(room)
   }
 }, 60000).unref?.()
-
-export const warTopics = TOPICS
-export const warKinds = KINDS.length
 /** For the tests and the health page */
 export const warLoad = () => [...rooms.values()].map(r => ({ code: r.code, phase: r.phase, units: r.war.units.length, ms: Math.round(r.slow * 100) / 100, film: r.film.length }))

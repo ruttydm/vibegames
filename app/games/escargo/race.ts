@@ -13,9 +13,9 @@ export const ITEMS: Record<ItemId, { name: string; short: string; aim: Aim }> = 
   thrush: { name: 'Hungry thrush', short: 'Carries the snail in front four squares back.', aim: 'none' }
 }
 /** Squares a slime trail stays wet */
-export const TRAIL = 8
+const TRAIL = 8
 /** How far a shell knocks you */
-export const KNOCK = 2
+const KNOCK = 2
 const BACK = 4
 /** Fences per snail, by the number of snails */
 const STOCK = [0, 0, 7, 5, 4]
@@ -57,7 +57,7 @@ export type Happened =
   | { kind: 'pass'; id: number }
 
 // ---- Fences. One lies on two edges, with its middle on a crossing (1 to 8, both ways).
-export const SLOTS = 128
+const SLOTS = 128
 export const slotAt = (x: number, y: number, upright: boolean) => ((y - 1) * 8 + x - 1) * 2 + (upright ? 1 : 0)
 export const slotOf = (slot: number) => ({ x: (slot >> 1) % 8 + 1, y: (slot >> 4) + 1, upright: slot % 2 === 1 })
 /** The edges a fence stands on, as a square and the way out of it */
@@ -75,7 +75,7 @@ const ends = (slot: number) => {
   const { x, y, upright } = slotOf(slot)
   return [-1, 0, 1].map(i => upright ? x + (y + i) * 10 : x + i + y * 10)
 }
-export const touching = (a: number, b: number) => {
+const touching = (a: number, b: number) => {
   const points = ends(a)
   return ends(b).some(point => points.includes(point))
 }
@@ -192,7 +192,7 @@ export function refusal(race: Race, slot: number, without?: number) {
 
 // ---- Crawling
 export interface Crawl { to: number; path: number[]; hop: boolean; slid: boolean }
-export const slimy = (race: Race, cell: number) => race.rain > 0 || race.snails.some(({ trail }) => trail.includes(cell))
+const slimy = (race: Race, cell: number) => race.rain > 0 || race.snails.some(({ trail }) => trail.includes(cell))
 
 /** Every place this snail can crawl to in one go */
 export function crawls(race: Race, snail: Snail, walls: Uint8Array = wallsOf(race.fences)): Crawl[] {
@@ -249,7 +249,7 @@ export function standings(race: Race) {
 }
 
 /** The further behind, the better the matchbox. */
-export function unpack(race: Race, snail: Snail, random: () => number): ItemId {
+function unpack(race: Race, snail: Snail, random: () => number): ItemId {
   const walls = wallsOf(race.fences), others = race.snails.filter(other => other !== snail)
   const gap = toGo(race, snail, walls) - Math.min(...others.map(other => toGo(race, other, walls)))
   const chances: Record<ItemId, number> = gap <= 0
@@ -358,7 +358,7 @@ export function roll(race: Race, way: Way) {
   return { path, hit, knocked, sunk }
 }
 /** Whom the thrush takes, and where it drops them */
-export function prey(race: Race) {
+function prey(race: Race) {
   const me = current(race), victim = standings(race).map(({ id }) => race.snails.find(snail => snail.id === id)!).find(snail => snail !== me)!
   const { trail } = victim, free = (cell: number) => !race.snails.some(snail => snail.cell === cell)
   // Somebody in the way? Then not quite as far back, never further.

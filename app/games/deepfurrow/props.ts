@@ -71,8 +71,6 @@ export function blade(long: number, wide: number, bend = .4) {
 }
 
 // ---------------------------------------------------------------- what stands on the hill, and what it does below
-
-export const SIGNS = ['#c98a4a', '#3d8fd1', '#e2574a', '#ffd23e', '#d8402f', '#9aa4ad']
 /** Six landmarks. Above and below share a colour and a shape, so you find the place on the hill from your own tunnel. */
 export function landmark(place: number): { above: Group; below: Group } {
   const above = new Group(), below = new Group(), roll = dice(place + 3)

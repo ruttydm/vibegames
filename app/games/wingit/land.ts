@@ -8,8 +8,8 @@ export const SEA = -3
 /** You can't get further from the middle than this: the wind turns you round. */
 export const EDGE = 400
 
-export type Roof = 'flat' | 'gable' | 'hip' | 'cone'
-export type Look = 'house' | 'shop' | 'hall' | 'church' | 'shed' | 'stone' | 'plain' | 'glass' | 'wood' | 'stall' | 'brick' | 'stripes'
+type Roof = 'flat' | 'gable' | 'hip' | 'cone'
+type Look = 'house' | 'shop' | 'hall' | 'church' | 'shed' | 'stone' | 'plain' | 'glass' | 'wood' | 'stall' | 'brick' | 'stripes'
 /** Something you can bump into and stand on. Its front looks to its own +z, turned by `a`. */
 export interface Solid {
   x: number
@@ -29,7 +29,7 @@ export interface Solid {
   round?: boolean
   name?: string
 }
-export type PerchKind = 'wire' | 'lamp' | 'chimney' | 'tree' | 'top' | 'bench' | 'sign'
+type PerchKind = 'wire' | 'lamp' | 'chimney' | 'tree' | 'top' | 'bench' | 'sign'
 export interface Perch { x: number; y: number; z: number; kind: PerchKind; /** For the list of silly things */ name?: string }
 export interface Tree { x: number; y: number; z: number; s: number; kind: 'round' | 'pine' | 'palm' | 'oak' }
 export interface Prop { kind: 'lamp' | 'pole' | 'bench' | 'bin' | 'table' | 'parasol' | 'line' | 'goal' | 'gnome' | 'fence' | 'boat' | 'buoy' | 'deckchair' | 'towel' | 'grave' | 'flower' | 'sign' | 'bush' | 'rock' | 'sheep' | 'hay' | 'goalpost' | 'swing'; x: number; y: number; z: number; a: number; tone?: string; s?: number }
@@ -52,7 +52,7 @@ export const MILL = { x: 230, z: -190, h: 30, r: 120 }
 export const ISLAND = { x: 170, z: 285, h: 13, r: 52 }
 /** Where the land ends, for each x. West are the cliffs, then the beach, then the quay, and in the east it gets marshy. */
 export const coast = (x: number) => x < -150 ? 112 + Math.sin(x * .03) * 14 - smooth(-150, -330, x) * 40 : x < 0 ? 118 - Math.sin((x + 150) / 150 * Math.PI) * 12 : x < 142 ? 104 : 104 + smooth(142, 230, x) * 30 + Math.sin(x * .05) * 7
-export const POND = { x: -112, z: -62, rx: 17, rz: 12 }
+const POND = { x: -112, z: -62, rx: 17, rz: 12 }
 
 /** How high the ground is, under everything that stands on it */
 export function ground(x: number, z: number) {
@@ -80,7 +80,7 @@ export function ground(x: number, z: number) {
   return y
 }
 /** The water above this place, or nothing */
-export function water(x: number, z: number): number | undefined {
+function water(x: number, z: number): number | undefined {
   if (Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) < 1.05) return -.55
   return (z > 60 || Math.hypot(x, z) > 420) && ground(x, z) < SEA ? SEA : undefined
 }
@@ -131,7 +131,8 @@ const disc = (x: number, z: number, rx: number, rz = rx, n = 28): [number, numbe
 const patch = (points: [number, number][], tone: string, layer: number, y = 0) => void patches.push({ points, tone, layer, y })
 
 /** Streets between the blocks. Cars keep to the left. */
-export const XS = [-140, -70, 0, 70, 140], ZS = [-105, -45, 15, 75], ROAD = 7.5
+export const XS = [-140, -70, 0, 70, 140], ZS = [-105, -45, 15, 75]
+const ROAD = 7.5
 /** From the middle of the street to the house fronts */
 const FRONT = 8.5
 patch(quad(-149.5, -117, 141.5, 90.5), I.pave, 1)
@@ -454,7 +455,7 @@ export function perchesNear(x: number, z: number, far: number): Perch[] {
   return found
 }
 /** This place as the solid itself sees it */
-export const inside = (s: Solid, x: number, z: number): [number, number] => {
+const inside = (s: Solid, x: number, z: number): [number, number] => {
   const dx = x - s.x, dz = z - s.z, c = Math.cos(s.a), n = Math.sin(s.a)
   return [dx * c - dz * n, dx * n + dz * c]
 }

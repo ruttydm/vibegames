@@ -5,7 +5,7 @@ export const INTRO = 4200
 /** And after it: what it came to */
 export const CURTAIN = 4200
 /** One tile of a slide */
-export const GLIDE = 105
+const GLIDE = 105
 
 const SPRING = { marbles: 520, board: 520, paint: 760, spring: 480, iron: 1050, knob: 1150, honey: 700, duck: 650 }
 /** How long something takes on the screen */

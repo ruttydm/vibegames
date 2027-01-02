@@ -6,7 +6,7 @@ import { dark, DIG_TIME, FIELDGUN, GAP, GUNNERS, HELMETS, HORSE, KINDS, LANDSHIP
 /** A place is this many pixels wide, so a pace is a bit more than half a pixel. */
 const TILE = 64, PX = TILE / GAP
 /** The strip at the bottom with the whole front on it, in CSS pixels */
-export const STRIP = 40
+const STRIP = 40
 /** How deep the floor of a trench is at every level */
 const FLOOR = [0, 7, 11, 13, 14, 15], HALF = 30
 const SOIL = ['#80573a', '#64412f', '#4b2f2b', '#362127', '#261823'], MUDDY = ['#6e4c3a', '#8d654a'], CONCRETE = ['#8d93a0', '#656b7d', '#b9bfca'], BOARD = ['#8f5f38', '#64402c', '#b98350'], SMOKY = ['#58495c', '#7d6d7e', '#a497a3']

@@ -18,9 +18,9 @@ export const inputs = [
   'Bias'
 ]
 export const outputs = ['Turn', 'Swim', 'Bite', 'Flee', 'Divide', 'Signal', 'Share', 'Cloak', 'Attach']
-export const N = inputs.length,
-  M = outputs.length
-export type Wire = [from: number, to: number, weight: number]
+export const N = inputs.length
+const M = outputs.length
+type Wire = [from: number, to: number, weight: number]
 export interface Brain {
   hidden: number
   wires: Wire[]

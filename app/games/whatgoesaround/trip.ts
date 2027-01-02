@@ -8,14 +8,14 @@ export type Place = { spot: Spot } | { arc: Arc }
 export type End = 'brake' | 'air' | 'meet' | 'cross'
 
 /** Lower than this and the sun has you. */
-export const SCORCH = 15e3
+const SCORCH = 15e3
 /** Coming in faster than this, the air burns you up: km/s */
-export const HOT = 2.2
+const HOT = 2.2
 /** How deep an air brake goes, in km under the top of the air */
 const DIP = 30
 
 export const along = (arc: Arc, t: number): State => coast(arc, (t - arc.t) * CLOCK)
-export const placeAt = (place: Place, t: number): State => 'spot' in place ? worldAt(place.spot, t) : along(place.arc, t)
+const placeAt = (place: Place, t: number): State => 'spot' in place ? worldAt(place.spot, t) : along(place.arc, t)
 
 export interface Wish { from: Place; to: Place; leave: number; /** Seconds on the clock */ fly: number; end: End; /** Swing past this world on the way, after so many seconds */ via?: { spot: Spot; fly: number }; /** Heat shields */ shield?: boolean }
 export interface Trip {
@@ -118,7 +118,7 @@ export function trip(wish: Wish): Trip | Trouble {
 }
 
 /** Flight times worth trying between two places, in seconds on the clock */
-export function span(from: Place, to: Place, t: number): [number, number] {
+function span(from: Place, to: Place, t: number): [number, number] {
   const a = placeAt(from, t), b = placeAt(to, t), r = (size(a.x, a.y) + size(b.x, b.y)) / 2
   const half = Math.PI * Math.sqrt(r ** 3 / 1.83e6) / CLOCK
   return [half * 0.16, half * 1.55]

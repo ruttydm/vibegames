@@ -7,7 +7,7 @@ const ROMAN = ['IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', '
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 const arm = (u: Unit) => KINDS[u.kind]!.arm
 /** What a unit is worth in a fight */
-export const worth = (war: War, u: Unit) => u.men / KINDS[u.kind]!.men * (KINDS[u.kind]!.cost.gold + 120) * (0.3 + 0.7 * war.resolve(u) / 100)
+const worth = (war: War, u: Unit) => u.men / KINDS[u.kind]!.men * (KINDS[u.kind]!.cost.gold + 120) * (0.3 + 0.7 * war.resolve(u) / 100)
 
 export function command(war: War, team: number, skill: number) {
   const t = war.teams[team]!, mind = t.mind ??= { next: war.tick + 20, corps: {} }

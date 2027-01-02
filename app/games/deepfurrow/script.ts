@@ -4,7 +4,7 @@ import { CLIPS } from './voices'
 /** The story. Everything on the TV is read from 3 metres: at most 2 lines. Whole sentences that somebody would really say: fragments sound like a robot. Jokes live here, never in an instruction. */
 export type Voice = 'narrator' | 'marrow' | 'bramble' | 'thresher' | 'both'
 /** How somebody says it: one sentence, no capitals to shout with, and numbers as words */
-export const aloud = (line: string) => {
+const aloud = (line: string) => {
   const text = line.replace(/\s+/g, ' ').replace('#9', 'number nine')
   return text === text.toUpperCase() ? text.toLowerCase().replace(/(^|[.!?] )([a-z])/g, (_, before, letter) => before + letter.toUpperCase()) : text
 }
@@ -87,7 +87,7 @@ export const SCENES: Record<SceneId, Shot[]> = {
 }
 
 type Talk = [who: 'marrow' | 'bramble', line: string, mood: Mood]
-export const BETWEEN: Record<'act1' | 'act2', Record<'red' | 'gold' | 'even', Talk[]>> = {
+const BETWEEN: Record<'act1' | 'act2', Record<'red' | 'gold' | 'even', Talk[]>> = {
   act1: {
     red: [['marrow', 'Now that is a textbook conquest!\nThe puddle is ours!', 'smug'], ['bramble', 'Oh, enjoy your mud bath.\nThe worms say the rain will turn.', 'smug']],
     gold: [['bramble', 'The Golden-Eyes drink first!\nDo check your map, General.', 'smug'], ['marrow', 'That was a minor setback!\nNext time we dig deeper!', 'angry']],

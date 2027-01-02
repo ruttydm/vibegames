@@ -10,7 +10,8 @@ export const cabinAt = (i: number, t: number): [number, number, number] => {
 }
 /** Which way the crane looks */
 export const jibAt = (t: number) => Math.sin(t / 47) * 1.3 + .6
-export const CABIN = 100, HOOK = 200, HEAD = 300
+export const CABIN = 100
+const HOOK = 200, HEAD = 300
 export interface Ride { x: number; y: number; z: number; h: number }
 /** Where this ride is. The number says what it is: a car, a cabin, the hook or a head. */
 export function rideAt(key: number, s: TownState, t: number): Ride | undefined {

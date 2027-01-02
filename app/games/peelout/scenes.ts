@@ -1,7 +1,7 @@
 /** The story between the rooms. Lengths are in seconds and belong to the rules: every screen waits for the same scene. */
 export type SceneId = 'prologue' | 'sink' | 'stove' | 'colander' | 'freezer' | 'boss' | 'dazed' | 'ending'
 /** N tells, V is Violetta, L is Lump, B is Bernard, C the critic. `win` has the sticker, `lose` doesn't. */
-export type Voice = 'N' | 'V' | 'L' | 'B' | 'C' | 'win' | 'lose'
+type Voice = 'N' | 'V' | 'L' | 'B' | 'C' | 'win' | 'lose'
 export interface Shot {
   /** The camera and the acting, in `view/scenes.ts` */
   id: string

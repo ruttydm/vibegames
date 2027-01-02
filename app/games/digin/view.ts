@@ -72,7 +72,7 @@ const digit = (n: number, ink: string) => picture(`digin${n}${ink}`, [0, 0, 3, 5
 })
 
 /** What a building looks like. `i` is its cell, and `way` which side it looks. */
-export function look(part: number, i: number, hurt = 0, open = false): Picture {
+function look(part: number, i: number, hurt = 0, open = false): Picture {
   const { id, icon } = PARTS[part]!
   if (TURRETS[part]) return turret(part === P.nest && open ? 'mount' : TURRETS[part]!)
   switch (id) {

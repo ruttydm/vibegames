@@ -84,10 +84,10 @@ export const peek = (loot: readonly number[], random: Random) => shuffled(ROOMS.
 
 /** What somebody sees who shines a torch into a room: that there is something, not what it is. */
 export const marksIn = (traps: readonly Trap[], room: number) => traps.filter(({ at }) => roomsAt(at).includes(room)).map(({ at }) => at)
-export const roomsAt = (at: number) => at >= DOOR ? [roomOf(DOORS[at - DOOR]!.a), roomOf(DOORS[at - DOOR]!.b)] : [roomOf(at)]
+const roomsAt = (at: number) => at >= DOOR ? [roomOf(DOORS[at - DOOR]!.a), roomOf(DOORS[at - DOOR]!.b)] : [roomOf(at)]
 
 /** A house that could be this one, going by the receipt and what the torch showed */
-export function guess({ receipt, rooms, marks }: Clues, loot: readonly number[], random: Random): Trap[] {
+function guess({ receipt, rooms, marks }: Clues, loot: readonly number[], random: Random): Trap[] {
   const traps: Trap[] = [], known = [...marks]
   for (const kind of shuffled(receipt, random)) {
     const fit = known.filter(at => fits(kind, at, loot))

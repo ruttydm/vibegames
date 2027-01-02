@@ -1,6 +1,5 @@
 """Clones the lines that say.ts sends from the takes in cast/. Every recording is listened back to, and spoken again when words are wrong."""
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -8,9 +7,9 @@ import time
 from pathlib import Path
 
 import mlx.core as mx
-import numpy as np
 import soundfile as sf
 from mlx_audio.tts.utils import load_model
+from voices import plain, trim, whole, wrong
 
 HERE = Path(__file__).parent
 BASE = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
@@ -37,42 +36,6 @@ for row in sys.stdin:
     parts, _ = ear.transcribe(a, beam_size=1, temperature=0, language="en", without_timestamps=True, condition_on_previous_text=False)
     print(json.dumps(" ".join(p.text for p in parts)), flush=True)
 """
-ONES = "zero one two three four five six seven eight nine ten eleven twelve".split()
-
-
-def plain(text):
-    text = re.sub(r"[’']", "", text.lower()).replace("-", " ").replace("200", "two hundred").replace("mr.", "mister")
-    text = re.sub(r"4[:.]?50", "four fifty", text)
-    text = re.sub(r"\b(1[0-2]|\d)\b", lambda m: ONES[int(m[1])], text)
-    return "".join(re.findall(r"[a-z]", text))
-
-
-def wrong(said, meant):
-    """The part of the letters that is off: small for a spelling, big for a missing word"""
-    a, b = plain(said), plain(meant)
-    row = list(range(len(b) + 1))
-    for i, x in enumerate(a, 1):
-        last, row[0] = row[0], i
-        for j, y in enumerate(b, 1):
-            last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (x != y))
-    return row[-1] / max(1, len(b))
-
-
-def trim(a, sr):
-    """Cuts the silence off both ends, and makes every line equally loud."""
-    n = int(sr * .01)
-    loud = np.sqrt(np.convolve(a ** 2, np.ones(n) / n, "same"))
-    top = np.percentile(loud, 95)
-    on = np.flatnonzero(loud > top * .035)
-    a = a[max(0, on[0] - int(sr * .03)):on[-1] + int(sr * .09)].copy()
-    voiced = np.sqrt(np.convolve(a ** 2, np.ones(n) / n, "same"))
-    a *= .13 / max(1e-4, np.sqrt((a[voiced > top * .2] ** 2).mean()))
-    edge = int(sr * .012)
-    a[:edge] *= np.linspace(0, 1, edge)
-    a[-edge * 4:] *= np.linspace(1, 0, edge * 4)
-    return a
-
-
 def main():
     jobs, book = json.load(sys.stdin), json.loads((HERE / "cast.json").read_text())
     model = load_model(BASE)
@@ -94,7 +57,7 @@ def main():
             mx.random.seed(n * 31 + turn * 7)
             began = time.time()
             got = model.generate(text=text.replace("’", "'"), ref_audio=audio, ref_text=words, lang_code="english", max_tokens=30 + len(text) * 2, repetition_penalty=1.08)
-            a = trim(np.concatenate([np.asarray(r.audio, dtype=np.float32) for r in got]), sr)
+            a = trim(whole(got), sr)
             wav = tmp / "line.wav"
             sf.write(wav, a, sr)
             ear.stdin.write(f"{wav}\n")

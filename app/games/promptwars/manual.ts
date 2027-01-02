@@ -9,7 +9,7 @@ const price = (c: Cost) => (['gold', 'men', 'horses', 'powder'] as const).filter
 const json = (o: unknown) => JSON.stringify(o)
 
 export const TOPICS = ['basics', 'orders', 'places', 'conditions', 'standing orders', 'formations', 'units', 'towns', 'fighting', 'helpers'] as const
-export type Topic = typeof TOPICS[number]
+type Topic = typeof TOPICS[number]
 
 const PAGES: Record<Topic, (size: Size) => string> = {
   'basics': size => `BASICS

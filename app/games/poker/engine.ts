@@ -7,7 +7,7 @@ export const SEATS = 8
 /** A full box */
 export const BOX = 100
 export const CLOCKS = [20, 45, 0]
-export const FORMATS = ['knockout', 'friendly'] as const
+const FORMATS = ['knockout', 'friendly'] as const
 /** The big blind of each level. The small one is half of it. */
 export const LEVELS = [2, 4, 6, 10, 16, 24, 40, 60, 100, 160, 240, 400]
 export const HANDS_PER_LEVEL = 8
@@ -44,7 +44,7 @@ export interface Player {
   ready: boolean
 }
 export interface Pot { size: number; who: number[] }
-export interface Win {
+interface Win {
   pot: number
   size: number
   /** With two halves: which one */

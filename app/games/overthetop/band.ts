@@ -32,7 +32,7 @@ function store(key: string, { data, loop }: Recorded) {
 }
 let maker: Worker | undefined
 /** Has everything made that a tune needs, and says whether it is all there. */
-export function learn(name: TuneName) {
+function learn(name: TuneName) {
   let all = true
   for (const sound of sheetOf(name).sounds) {
     const [key, who, note] = taken(sound)
@@ -50,7 +50,7 @@ export function learn(name: TuneName) {
 }
 
 /** The players take their seats. */
-export function seat(out: Tone.InputNode) {
+function seat(out: Tone.InputNode) {
   const { room } = open(out), bus = new Tone.Gain(0.68).connect(out), hall = new Tone.Gain(0.28).connect(room), parts: { dispose: () => unknown }[] = [bus, hall], chairs: Partial<Record<Instrument, Tone.Gain>> = {}
   const chair = (who: Instrument) => {
     if (chairs[who]) return chairs[who]
