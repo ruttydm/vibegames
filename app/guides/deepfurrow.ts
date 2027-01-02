@@ -10,11 +10,25 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Carve secret tunnels and watch your water meter',
-      body: 'Hold the mouse button to dig toward your pointer through soft loam (fast) and thick clay (slower) beneath landmarks like the stump, pump, scarecrow, sunflower, mailbox and well. Water refills slowly up to 10 (plus bonus pockets underground) and fuels everything you grow, flood or fake.'
+      body: 'Hold the mouse button to dig toward your pointer through soft loam (fast) and thick clay (slower) beneath landmarks like the stump, pump, scarecrow, sunflower, mailbox and well. Water refills slowly up to 10 (plus bonus pockets underground) and fuels everything you grow, flood or fake.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Deep Furrow underground cross-section showing potato tunnels dug through loam and purple clay beneath a scarecrow, sunflower, water pump and well',
+        caption: 'Your private underground view: carve paths through faster loam around thick purple clay and tap water pockets beneath the hill.'
+      }
     },
     {
       title: 'Grow troops, plant fake leaves and burst onto the hill',
-      body: 'Press E to cycle unlocked potato troops across the acts — Spudlings (cheap fighters), Jackets (tough 95-HP tanks), Rotters and Talkers — and press Space to grow them. Press Q to push up fake leaves above ground (real and fake sprouts take the exact same time to emerge, forcing your rival to guess where an ambush is coming), then press W to pop your hero onto the hill or dive back below.'
+      body: 'Press E to cycle unlocked potato troops across the acts — Spudlings (cheap fighters), Jackets (tough 95-HP tanks), Rotters and Talkers — and press Space to grow them. Press Q to push up fake leaves above ground (real and fake sprouts take the exact same time to emerge, forcing your rival to guess where an ambush is coming), then press W to pop your hero onto the hill or dive back below.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Deep Furrow rainy hilltop skirmish showing pink and gold potato clans clashing beside a red scarecrow, sunflower and red mailbox',
+        caption: 'The TV shows only what breaks through above ground — both clans spill out of tunnels to fight over landmarks in the rain.'
+      }
     },
     {
       title: 'Mind the sun above ground and hold contested heaps',
@@ -22,7 +36,14 @@ const guide: GameGuide = {
     },
     {
       title: 'Join forces to undermine the giant harvester',
-      body: 'In the finale, both laptops stitch side by side beneath one long 144-unit field as a towering harvester rolls across three packed-earth zones. Dig out the dense soil directly beneath its wheels until fewer than 24% of firm cells remain so the whole machine sinks cleanly into the furrow.'
+      body: 'In the finale, both laptops stitch side by side beneath one long 144-unit field as a towering harvester rolls across three packed-earth zones. Dig out the dense soil directly beneath its wheels until fewer than 24% of firm cells remain so the whole machine sinks cleanly into the furrow.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Deep Furrow sunset finale showing a towering harvester with glowing headlights cresting the hill between red and gold potato clans',
+        caption: 'The harvester finale: drop the clan feud at dusk and tunnel out the packed earth under its wheels before it flattens the hill.'
+      }
     }
   ],
   mistakes: [

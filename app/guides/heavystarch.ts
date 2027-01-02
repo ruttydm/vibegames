@@ -10,11 +10,25 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Learn the three decks and every station inside your hull',
-      body: 'Run with WASD or Arrow keys, climb the central ladder, press Down on a trapdoor to drop fast, and hold E to grab, load or work stations. Deck 0 holds Coal, the Boiler and the Jump pad; Deck 1 holds three shell racks (Fry, Mash and Tots), the Cannon and the Hatch; Deck 2 holds the Shield lever and the Whistle.'
+      body: 'Run with WASD or Arrow keys, climb the central ladder, press Down on a trapdoor to drop fast, and hold E to grab, load or work stations. Deck 0 holds Coal, the Boiler and the Jump pad; Deck 1 holds three shell racks (Fry, Mash and Tots), the Cannon and the Hatch; Deck 2 holds the Shield lever and the Whistle.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Cross-section of Heavy Starch’s three wooden decks showing a potato beside the shell racks, cannon, coal boiler, jump pad, shield lever and whistle',
+        caption: 'Inside your half of the war machine: coal and jump pad on the bottom deck, shell racks and cannon in the middle, shield and whistle up top.'
+      }
     },
     {
       title: 'Keep the boiler fed and counter each shell on the TV',
-      body: 'Watch the shared TV (or press Tab without a TV to enlarge the outside view) because only the outside camera shows the wind-up of incoming shots. Every shell has one exact counter: pull the Shield lever on Deck 2 against fast Fry shots, hit Space on the Deck 0 Jump pad to hop the whole machine over heavy Mash shells, and blow the Deck 2 Whistle against Tots.'
+      body: 'Watch the shared TV (or press Tab without a TV to enlarge the outside view) because only the outside camera shows the wind-up of incoming shots. Every shell has one exact counter: pull the Shield lever on Deck 2 against fast Fry shots, hit Space on the Deck 0 Jump pad to hop the whole machine over heavy Mash shells, and blow the Deck 2 Whistle against Tots.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Heavy Starch TV duel showing red and blue walking potato war machines facing off across Yukon and Sons Scrap with a purple shell arcing overhead',
+        caption: 'The TV shows the driveway duel from outside — spot the shell’s colour during wind-up to reach the right defensive station in time.'
+      }
     },
     {
       title: 'Pick workbench upgrades between duels',
@@ -22,7 +36,14 @@ const guide: GameGuide = {
     },
     {
       title: 'Weld both halves together for the co-op county finale',
-      body: 'Once the sibling rivalry settles, both war-machine halves weld into one giant mech for the finale against the county. Use F to toss coal, shells or starch straight through the central hatch to your partner’s side so one potato can keep the boiler roaring while the other fires and dodges.'
+      body: 'Once the sibling rivalry settles, both war-machine halves weld into one giant mech for the finale against the county. Use F to toss coal, shells or starch straight through the central hatch to your partner’s side so one potato can keep the boiler roaring while the other fires and dodges.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Heavy Starch finale showing both potato war machines firing up at a giant flying County Repo briefcase drone and helicopter in the desert',
+        caption: 'When the county arrives to repossess the yard, both potatoes fight together against flying repo drones and toss supplies through the hatch.'
+      }
     }
   ],
   mistakes: [

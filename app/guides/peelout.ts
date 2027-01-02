@@ -10,15 +10,36 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Run, jump, roll and play dead when Bernard looks',
-      body: 'Move with WASD or Arrow keys, jump with Space, hold and drag the mouse to look around, and tap Shift while moving for a fast dash-roll. Most importantly, stand completely still and hold Shift whenever Bernard’s shadow or gaze sweeps across the counter: after a split second you pass for an ordinary unmoving potato.'
+      body: 'Move with WASD or Arrow keys, jump with Space, hold and drag the mouse to look around, and tap Shift while moving for a fast dash-roll. Most importantly, stand completely still and hold Shift whenever Bernard’s shadow or gaze sweeps across the counter: after a split second you pass for an ordinary unmoving potato.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Peel Out TV view showing giant chef Bernard peering over a soapy kitchen sink while two tiny potatoes navigate a yellow sponge toward a dangling gold sticker',
+        caption: 'On the TV, giant chef Bernard sweeps the sink and tiled counter while both potatoes scramble across sponges toward the gold Grade A sticker.'
+      }
     },
     {
       title: 'Grab and throw your partner — or the gold sticker',
-      body: 'Press E near your partner to pick them up and press E again to heave them onto high shelves, across soapy sinks or over bubbling pans (and if they grab you first, mash keys to wriggle free). Whoever carries the gold sticker moves slightly slower, making them a tempting target for a mid-room tackle right before the exit.'
+      body: 'Press E near your partner to pick them up and press E again to heave them onto high shelves, across soapy sinks or over bubbling pans (and if they grab you first, mash keys to wriggle free). Whoever carries the gold sticker moves slightly slower, making them a tempting target for a mid-room tackle right before the exit.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Peel Out laptop perspective behind purple crowned potato Violetta on a yellow sponge overlooking brown potato Lump wading near the chrome faucet',
+        caption: 'Each laptop gives its own close third-person camera — line up throws across the sink or time a tackle for the sticker.'
+      }
     },
     {
       title: 'Survive hazards across all six kitchen rooms',
-      body: 'Every room adds new kitchen slapstick: soapy bubbles in the Sink, sizzling heat and butter slicks on the Stove, blinding flour clouds and sieves in the Colander, freezing ice blocks in the Freezer, and Bernard’s frantic final chase. If Bernard scoops your partner under a sieve or freezes them solid, run over to free them — neither potato opens the big doors alone.'
+      body: 'Every room adds new kitchen slapstick: soapy bubbles in the Sink, sizzling heat and butter slicks on the Stove, blinding flour clouds and sieves in the Colander, freezing ice blocks in the Freezer, and Bernard’s frantic final chase. If Bernard scoops your partner under a sieve or freezes them solid, run over to free them — neither potato opens the big doors alone.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Peel Out Freezer room covered in frost and rolling green peas as Lump dashes forward carrying the glowing gold Grade A sticker under Bernard’s gaze',
+        caption: 'Later rooms raise the stakes: icy counters, rolling peas and Bernard watching closely while one potato tries to keep the gold sticker.'
+      }
     },
     {
       title: 'Survive together, then settle the gold sticker at the gate',

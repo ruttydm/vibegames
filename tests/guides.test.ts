@@ -64,9 +64,8 @@ test('aggregateRating appears in JSON-LD only when real ratings exist', () => {
 
 /** Games whose 960x540 walkthrough captures are queued for a quiet machine; new games must not be added here. */
 const PENDING_SHOTS = new Set([
-  'overthetop', 'onemorerule', 'escargo', 'mindthestep', 'auralis', 'pivot',
-  'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'poker', 'party',
-  'heavystarch', 'deepfurrow', 'peelout', 'suepeople'
+  'overthetop', 'auralis', 'pivot',
+  'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'party'
 ])
 
 test('every game in the catalog has a guide with valid copy, structured data, Markdown, and screenshots on disk', async () => {
