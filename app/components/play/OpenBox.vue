@@ -123,11 +123,11 @@ watch(phase, () => row.value?.querySelector('button')?.focus({ focusVisible: fal
   margin-top: 6px;
 }
 .earned {
-  --soft: #4a5068;
+  --soft: var(--faint);
   margin-top: 12px;
 }
 .dim {
-  color: #4a5068;
+  color: var(--faint);
 }
 .row {
   display: flex;

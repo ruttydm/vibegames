@@ -86,7 +86,7 @@ const rounds = [
       </div>
     </section>
 
-    <section class="inside" data-on="ink">
+    <section class="inside" data-on="sheet">
       <div class="wrap cols">
         <div>
           <h2>Set it up in a minute</h2>
@@ -166,8 +166,8 @@ h1 {
   padding: 12px 16px;
 }
 .inside {
-  background: var(--color-drawer);
-  color: var(--color-ink);
+  background: var(--shelf);
+  color: var(--on);
   padding-block: 60px 72px;
 }
 h2 {
@@ -206,8 +206,8 @@ li::before {
   margin-block: 56px 64px;
 }
 .programme .framed {
-  background: var(--color-paper);
-  outline: 8px solid var(--color-paper);
+  background: var(--sheet);
+  outline: 8px solid var(--sheet);
   outline-offset: -1px;
   padding: 18px clamp(4px, 2vw, 28px);
 }
@@ -218,7 +218,7 @@ dl {
 }
 dt {
   font: 400 20px/1.2 var(--font-display);
-  color: #4a1c9c;
+  color: var(--violet);
   margin-bottom: 4px;
 }
 @media (max-width: 1100px) {

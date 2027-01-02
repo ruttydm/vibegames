@@ -121,7 +121,7 @@ nav a {
   border-radius: 4px;
 }
 nav a:hover {
-  background: var(--color-tray);
+  background: var(--chip);
 }
 nav a.on {
   background: var(--on);

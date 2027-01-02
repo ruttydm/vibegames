@@ -131,7 +131,7 @@ p {
 }
 .problem {
   font-weight: 700;
-  color: #b01f14;
+  color: var(--warn);
 }
 .actions {
   display: flex;
