@@ -43,21 +43,25 @@ const tokens = new Map<string, HTMLElement>()
 const token = (id: string) => (el: unknown) => void (el ? tokens.set(id, el as HTMLElement) : tokens.delete(id))
 const aside = new WeakMap<HTMLElement, [x: number, y: number]>()
 /** Whoever stands still next to somebody or something steps in front of it, so both can be seen. */
+/** The place you stand at: you are in front of its name */
+const stood = ref<string>()
 function put(el: HTMLElement | undefined, [x, y]: At, walking: boolean, spread = 0) {
   if (!el) return
-  const near = !walking && spots.value.some(({ at, kind }) => kind !== 'sight' && Math.hypot(at[0] - x, at[1] - y) < 0.022), step = aside.get(el) ?? [0, 0], k = calm ? 1 : 0.14
+  const spot = walking ? undefined : spots.value.find(({ at, kind }) => kind !== 'sight' && Math.hypot(at[0] - x, at[1] - y) < 0.022), near = !!spot, step = aside.get(el) ?? [0, 0], k = calm ? 1 : 0.14
   step[0] += ((near ? spread : 0) - step[0]) * k
   step[1] += ((near ? 47 : 0) - step[1]) * k
   aside.set(el, step)
   el.style.transform = `translate3d(${x * wide.value + step[0]}px,${y * wide.value + step[1]}px,0)`
   el.style.zIndex = String(100 + Math.round(y * 200))
   el.classList.toggle('walks', walking)
+  return spot?.id
 }
 function draw() {
   frame = requestAnimationFrame(draw)
   if (!size.w || !land.value) return
   const at = game.here(), w = wide.value, [top, bottom] = props.over
-  put(me.value, at, !!walk.value && game.serverNow() < walk.value.since + walk.value.long)
+  const here = put(me.value, at, !!walk.value && game.serverNow() < walk.value.since + walk.value.long)
+  if (here !== stood.value) stood.value = here
   for (const other of others.values()) put(tokens.get(other.id), game.where(other), !!other.walk && game.serverNow() < other.walk.since + other.walk.long, [-46, 46, -92, 92][(other.id.charCodeAt(0) + other.id.length) % 4])
   const half = [size.w / 2 / w, size.h / 2 / w] as const, shift = (bottom - top) / 2 / w
   if (!cam.free) {
@@ -207,7 +211,7 @@ onBeforeUnmount(() => {
       <svg v-if="path" viewBox="0 0 1000 1500" aria-hidden="true"><polyline :points="path" /></svg>
       <canvas v-show="zone.id !== 'town'" ref="fog" />
       <button
-        v-for="spot in spots" :key="spot.id" class="spot" :class="[spot.kind, { on: place === spot.id, goal: goals.has(spot.id), away: back(spot.kind === 'champion' ? spot.who! : spot.id) > 0 }]"
+        v-for="spot in spots" :key="spot.id" class="spot" :class="[spot.kind, { on: place === spot.id, stood: stood === spot.id, goal: goals.has(spot.id), away: back(spot.kind === 'champion' ? spot.who! : spot.id) > 0 }]"
         :style="{ left: spot.at[0] * 100 + '%', top: spot.at[1] / 1.5 * 100 + '%', zIndex: 20 + Math.round(spot.at[1] * 40) }" @click.stop="choose(spot)"
       >
         <span v-if="goals.has(spot.id)" class="here" aria-hidden="true" />
@@ -488,6 +492,9 @@ polyline {
   line-height: 1.2;
   font-weight: 700;
   white-space: nowrap;
+}
+.spot.stood .tag {
+  visibility: hidden;
 }
 .tag.hard {
   color: #ff9b7c;

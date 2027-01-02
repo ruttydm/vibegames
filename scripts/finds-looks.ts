@@ -53,7 +53,7 @@ const glow = (art: string, area: string) => `<defs><filter id="cell" ${area} fil
 <filter id="dark" ${area} filterUnits="userSpaceOnUse"><feColorMatrix values="0 0 0 0 .02 0 0 0 0 .1 0 0 0 0 .14 0 0 0 .95 0"/></filter>
 <filter id="halo" ${area} filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5"/><feColorMatrix values="1.1 0 0 0 .05 0 1.1 0 0 .12 0 0 1.1 0 .12 0 0 0 .75 0" result="far"/><feMerge><feMergeNode in="far"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#halo)">${each(bare(art), (ink) => ink === INK ? 'dark' : 'cell')}</g>`
 
-export const LOOKS: Record<Exclude<Look, 'pixel' | 'liquid'>, (art: string, area: string) => string> = { clay: solid(CLAY), toy: solid(TOY), soil, glow }
+export const LOOKS: Record<Exclude<Look, 'pixel' | 'liquid' | 'paint'>, (art: string, area: string) => string> = { clay: solid(CLAY), toy: solid(TOY), soil, glow }
 
 /** The inks of a drawing, as numbers */
 const rgb = (ink: string) => [1, 3, 5].map(i => parseInt(ink.slice(i, i + 2), 16)) as [number, number, number]

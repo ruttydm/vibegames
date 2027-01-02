@@ -21,6 +21,11 @@ const PLACES: Record<string, Place> = {
   tundra: { ...DAY, h: [0.44, 0.46], light: [0.3, -0.2], sun: [0.78, 0.9, 1], amb: [0.94, 0.98, 1.05], rays: 0.08, shade: 0.3, bits: 'snow' }, 'tundra-lair': { ...DAY, h: [0.5, 0.5], light: [0.5, 0.35], sun: [1, 0.8, 0.5], amb: [0.8, 0.92, 1.08], rays: 0.14, shade: 0.5, bits: 'snow' },
   arena: { ...DAY, h: [0.5, 0.5], light: [0.05, -0.1], sun: [1, 0.8, 0.45], rays: 0.3, haze: 1, bits: 'dust' }, 'arena-lair': { ...DAY, h: [0.5, 0.5], light: [0.5, 0.1], sun: [1, 0.5, 0.2], amb: [0.86, 0.7, 0.62], shade: 0.7, bits: 'ember' }
 }
+/** Where somebody can stand: below the sea, the trees and the stands. Parts of the painting's height again, tall and wide. */
+const FLOOR: Record<string, [number, number]> = {
+  'steppe': [0.47, 0.54], 'steppe-lair': [0.53, 0.6], 'beach': [0.57, 0.62], 'beach-lair': [0.6, 0.52], 'boreal': [0.56, 0.59], 'boreal-lair': [0.54, 0.55], 'jungle': [0.54, 0.57], 'jungle-lair': [0.49, 0.57],
+  'dark': [0.55, 0.56], 'dark-lair': [0.58, 0.64], 'desert': [0.55, 0.6], 'desert-lair': [0.6, 0.62], 'tundra': [0.42, 0.54], 'tundra-lair': [0.57, 0.57], 'arena': [0.65, 0.67], 'arena-lair': [0.57, 0.65]
+}
 const SIZES = art as Record<string, number[]>
 type Pose = '' | 'hit' | 'hurt'
 interface Body {
@@ -114,6 +119,9 @@ export class Stage {
   private bodies: Body[] = []
   private place: Place = PLACES.steppe!
   private ground = ''
+  /** Where the ground begins on the screen */
+  private floor = 0
+  private laid = 0
   private bits: { x: number; y: number; z: number; p: number; s: number }[] = []
   private bolts: Bolt[] = []
   private sparks: Spark[] = []
@@ -236,26 +244,29 @@ export class Stage {
   }
   /** Everybody gets a place: you in front on the left, your friends behind you, and the others across. */
   arrange() {
+    const seen = this.backdrop()
+    if (seen) this.window(seen.image!)
+    this.laid = this.floor
     const wide = this.w > this.h * 1.1, ours = this.bodies.filter(body => body.side === 0), theirs = this.bodies.filter(body => body.side === 1)
-    const [top, bottom] = this.inset, low = 1 - bottom, room = low - top
+    const [top, bottom] = this.inset, low = 1 - bottom, room = low - top, tall = wide ? low - Math.min(top, 0.14) : room
     const heroes = ours.filter(body => body.kind === 'heroes').sort((a, b) => Number(b.id === this.me) - Number(a.id === this.me)), pets = ours.filter(body => body.kind === 'beasts').sort((a, b) => Number(b.id.startsWith(this.me)) - Number(a.id.startsWith(this.me)))
     heroes.forEach((body, i) => {
       const row = Math.floor(i / 2)
       body.x = wide ? 0.27 - i * 0.045 + (i % 2) * 0.1 : i ? 0.1 + (i % 2 ? 0.42 : 0) - row * 0.02 : 0.25
       body.feet = low - 0.015 - (i ? 0.07 + row * 0.055 : 0)
-      body.size = (i ? 0.25 - row * 0.02 : 0.36) * room * (wide ? 1.3 : 1)
+      body.size = (i ? 0.25 - row * 0.02 : 0.36) * tall * (wide ? 1.3 : 1)
     })
     pets.forEach((body, i) => {
       const mine = body.id.startsWith(this.me), beast = beastOf(body.art)
       body.x = wide ? 0.4 + i * 0.05 - (mine ? 0 : 0.2) : mine ? 0.56 + i * 0.17 : 0.12 + i * 0.16
       body.feet = low - (mine ? 0.035 : 0.13 + i * 0.03) + (mine && i ? -0.03 : 0)
-      body.size = Math.min(0.24, (beast?.size ?? 0.4) * 0.5) * room * (wide ? 1.3 : 1)
+      body.size = Math.min(0.24, (beast?.size ?? 0.4) * 0.5) * tall * (wide ? 1.3 : 1)
     })
     theirs.forEach((body, i) => {
       const beast = body.kind === 'beasts' ? beastOf(body.art) : undefined, big = beast?.rank === 'world', pet = body.id.includes('.'), many = theirs.length > 1
       body.x = (wide ? 0.69 : 0.64) + (many && !big ? (i ? 0.17 : -0.1) * (wide ? 0.8 : 1) : 0)
-      body.feet = top + room * (big ? 0.7 : 0.6) + (i ? 0.035 : 0)
-      body.size = (beast ? Math.max(0.24, beast.size) : 0.36) * (many && !big ? 0.82 : 1) * (pet ? 0.7 : 1) * room * (wide ? 1.42 : 1.06)
+      body.feet = Math.min(low - room * 0.14, Math.max(top + room * (big ? 0.7 : 0.6), this.floor + room * 0.06) + (i ? 0.035 : 0))
+      body.size = (beast ? Math.max(0.24, beast.size) : 0.36) * (many && !big ? 0.82 : 1) * (pet ? 0.7 : 1) * tall * (wide ? 1.42 : 1.06)
     })
   }
 
@@ -417,6 +428,8 @@ export class Stage {
     if (this.slow > 0.026 && this.quality > 0.8) [this.quality, this.slow] = [this.quality * 0.8, 0.016]
     const w = Math.round(this.canvas.clientWidth * this.quality), h = Math.round(this.canvas.clientHeight * this.quality)
     if (!w || !h) return
+    // The painting came in after the fighters did.
+    if (this.floor !== this.laid && this.w === w && this.h === h) this.arrange()
     if (this.w !== w || this.h !== h) {
       this.canvas.width = this.fx.canvas.width = this.w = w
       this.canvas.height = this.fx.canvas.height = this.h = h
@@ -446,9 +459,10 @@ export class Stage {
   private window(image: HTMLImageElement) {
     const ratio = this.w / this.h, own = image.naturalWidth / image.naturalHeight, slack = 1.07, wide = own > 1
     const view: [number, number] = ratio > own ? [1 / slack, own / ratio / slack] : [ratio / own / slack, 1 / slack]
-    const h = this.place.h[wide ? 1 : 0]
-    // Keep the horizon about a third down, above the heads.
-    const y = Math.min(1 - view[1] / 2 - 0.01, Math.max(view[1] / 2 + 0.01, h + view[1] * (0.5 - (0.3 + this.inset[0] * 0.6))))
+    const h = this.place.h[wide ? 1 : 0], floor = FLOOR[this.ground.slice(7)]![wide ? 1 : 0], [top, bottom] = this.inset
+    // Keep the horizon about a third down, above the heads, and the ground below the middle.
+    const y = Math.min(1 - view[1] / 2 - 0.01, Math.max(view[1] / 2 + 0.01, h + view[1] * (0.5 - (0.3 + top * 0.6)), floor - view[1] * (top + (1 - top - bottom) * 0.52 - 0.5)))
+    this.floor = (floor - y) / view[1] + 0.5
     return { view, mid: [0.5, y] as [number, number], h }
   }
   private backdrop() {

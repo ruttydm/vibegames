@@ -2,6 +2,7 @@
 import { dress, type Baked } from './dress'
 import type { Picture } from './ink'
 import anthillBaked from './baked/anthill.json'
+import cupboardBaked from './baked/cupboard.json'
 import garageBaked from './baked/garage.json'
 import ordersBaked from './baked/orders.json'
 import shallowBaked from './baked/shallow.json'
@@ -10,6 +11,7 @@ import tideBaked from './baked/tide.json'
 import trenchBaked from './baked/trench.json'
 import { anthill } from './anthill'
 import { block } from './block'
+import { cupboard } from './cupboard'
 import { drawer } from './drawer'
 import { exam } from './exam'
 import { garage } from './garage'
@@ -29,7 +31,7 @@ import { trench } from './trench'
 export type { Find, Picture } from './ink'
 export * from './paint'
 /** As they are drawn, before a look */
-export const DRAWN: Picture[] = [drawer, trench, ship, garden, orbit, room, block, market, spud, tent, orders, tide, anthill, shallow, garage, exam, saturday]
-const BAKED: Record<string, Baked | undefined> = { trench: trenchBaked, spud: spudBaked, orders: ordersBaked, tide: tideBaked, anthill: anthillBaked, shallow: shallowBaked, garage: garageBaked }
+export const DRAWN: Picture[] = [drawer, trench, ship, garden, orbit, room, block, market, spud, tent, orders, tide, anthill, shallow, garage, exam, saturday, cupboard]
+const BAKED: Record<string, Baked | undefined> = { trench: trenchBaked, spud: spudBaked, orders: ordersBaked, tide: tideBaked, anthill: anthillBaked, shallow: shallowBaked, garage: garageBaked, cupboard: cupboardBaked }
 export const PICTURES = DRAWN.map(picture => BAKED[picture.id] ? dress(picture, BAKED[picture.id]!) : picture)
 export const pictureOf = (game: string) => PICTURES.find(({ games }) => games.includes(game))

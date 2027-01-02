@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { DRAWN } from '../app/finds'
 import { stampOf, type Baked } from '../app/finds/dress'
 
-const wanted = process.argv.slice(2), todo = DRAWN.filter(({ id, look }) => look && (!wanted.length || wanted.includes(id)))
+const wanted = process.argv.slice(2), todo = DRAWN.filter(({ id, look }) => look && look !== 'paint' && (!wanted.length || wanted.includes(id)))
 if (!todo.length) throw new Error('No picture with a look by that name')
 const chrome = process.env.CHROME ?? [...new Bun.Glob('chromium_headless_shell-*/*/*headless*').scanSync({ cwd: join(homedir(), '.cache/ms-playwright'), onlyFiles: true })].map(path => join(homedir(), '.cache/ms-playwright', path)).filter(path => /shell$/.test(path)).sort().at(-1) ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 if (!existsSync(chrome)) throw new Error('No Chrome. Say where it is with CHROME=')

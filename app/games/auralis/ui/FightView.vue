@@ -586,6 +586,26 @@ h3 {
   }
 }
 @container aur (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .head {
+    padding: 5px 12px 8px;
+  }
+  .who {
+    margin-bottom: 2px;
+  }
+  .meter.big {
+    height: 14px;
+  }
+  .cast {
+    height: 15px;
+    margin-top: 3px;
+  }
+  .foes {
+    margin-top: 2px;
+  }
+  .foe {
+    min-height: 30px;
+    padding: 2px 8px 5px;
+  }
   .foot {
     padding: 6px 10px 7px;
   }

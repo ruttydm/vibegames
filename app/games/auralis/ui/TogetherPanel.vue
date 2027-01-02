@@ -4,7 +4,7 @@ import { SLOTS, gearOf, itemOf } from '../content/items'
 import { CHARTS } from '../content/places'
 import { CLASS_NAMES } from '../content/skills'
 import { ZONES, zoneOf, type ZoneId } from '../content/zones'
-import { clock, short, useAuralis } from '../play'
+import { an, clock, short, useAuralis } from '../play'
 import { CLAN, DUELS, HIRE, LAUREL_SHOP, MARKET, PARTY, RARITIES, clanGain, priceOf, rankNow, sellPrice } from '../rules'
 import { MOODS, PHRASES } from '../talk'
 import { useDesk } from './desk'
@@ -88,7 +88,7 @@ const CRESTS = ['mdi:fire', 'mdi:waves', 'mdi:paw', 'mdi:shield', 'mdi:sword-cro
       <p class="dim">Somebody from the inn fights next to you for {{ HIRE.minutes }} minutes, as strong as somebody of your level. Real players earn something when you take their hero along.</p>
       <div v-if="hero.ally && hero.ally.until > now" class="plank on person"><img class="face" width="42" height="42" :src="`/games/auralis/art/faces/${hero.ally.plan.who}-${hero.ally.plan.look}.webp`" alt=""><span class="grow"><b>{{ hero.ally.name }}</b> walks with you<br><span class="small dim">{{ clock(hero.ally.until - now) }} left</span></span><button class="b slim" @click="game.say({ do: 'goodbye' })">Say goodbye</button></div>
       <div v-for="one in inn" :key="one.id" class="person">
-        <img class="face" width="42" height="42" :src="`/games/auralis/art/faces/${one.who}-${one.look}.webp`" alt=""><span class="grow"><b>{{ one.name }}</b><br><span class="small dim">Level {{ one.level }} {{ CLASS_NAMES[one.who].name.toLowerCase() }}{{ one.pets[0] ? ', with a ' + beastOf(one.pets[0])?.name.toLowerCase() : '' }}</span></span>
+        <img class="face" width="42" height="42" :src="`/games/auralis/art/faces/${one.who}-${one.look}.webp`" alt=""><span class="grow"><b>{{ one.name }}</b><br><span class="small dim">Level {{ one.level }} {{ CLASS_NAMES[one.who].name.toLowerCase() }}{{ one.pets[0] ? ', with ' + an(beastOf(one.pets[0])!.name) : '' }}</span></span>
         <button class="b slim" :disabled="hero.gold < one.price" @click="game.say({ do: 'hire', id: one.id }); game.hear('coins')">{{ one.price }} gold</button>
       </div>
       <p class="small dim">New faces every hour.</p>
@@ -99,7 +99,7 @@ const CRESTS = ['mdi:fire', 'mdi:waves', 'mdi:paw', 'mdi:shield', 'mdi:sword-cro
       <template v-else>
         <div class="plank"><h3>{{ rankNow(hero.arena?.favour ?? DUELS.start) }}</h3><p class="small dim">Favour {{ hero.arena?.favour ?? DUELS.start }}<template v-if="games?.place">, number {{ games.place }} of {{ games.of }}</template>. {{ hero.stock.laurels ?? 0 }} laurels. {{ Math.max(0, DUELS.day - (hero.arena?.paid ?? 0)) }} duels still pay today.</p></div>
         <h3>Who do you fight?</h3>
-        <div v-for="one in games?.rivals" :key="one.id" class="person"><img class="face" width="42" height="42" :src="`/games/auralis/art/faces/${one.who}-${one.look}.webp`" alt=""><span class="grow"><b>{{ one.name }}</b><br><span class="small dim">{{ CLASS_NAMES[one.who].name }}{{ one.pet ? ' with a ' + beastOf(one.pet)?.name.toLowerCase() : '' }}, favour {{ one.favour }}</span></span><button class="b slim go" @click="game.say({ do: 'duel', id: one.id })">Duel</button></div>
+        <div v-for="one in games?.rivals" :key="one.id" class="person"><img class="face" width="42" height="42" :src="`/games/auralis/art/faces/${one.who}-${one.look}.webp`" alt=""><span class="grow"><b>{{ one.name }}</b><br><span class="small dim">{{ CLASS_NAMES[one.who].name }}{{ one.pet ? ' with ' + an(beastOf(one.pet)!.name) : '' }}, favour {{ one.favour }}</span></span><button class="b slim go" @click="game.say({ do: 'duel', id: one.id })">Duel</button></div>
         <p class="small dim">Both of you start fresh, without potions, and the other one is fought by the computer. Real players can challenge each other in the arena itself.</p>
         <h3>For laurels</h3>
         <div v-for="ware in LAUREL_SHOP" :key="ware.id" class="person"><span class="grow">{{ ware.name }}</span><button class="b slim" :disabled="(hero.stock.laurels ?? 0) < ware.price || !!ware.title && hero.titles?.includes(ware.title)" @click="game.say({ do: 'laurels', id: ware.id })">{{ ware.title && hero.titles?.includes(ware.title) ? 'Yours' : ware.price }}</button></div>

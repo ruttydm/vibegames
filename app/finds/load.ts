@@ -19,6 +19,7 @@ const FILES: Record<string, () => Promise<Picture>> = {
   anthill: () => baked(import('./anthill').then(file => file.anthill), import('./baked/anthill.json')),
   shallow: () => baked(import('./shallow').then(file => file.shallow), import('./baked/shallow.json')),
   garage: () => baked(import('./garage').then(file => file.garage), import('./baked/garage.json')),
+  cupboard: () => baked(import('./cupboard').then(file => file.cupboard), import('./baked/cupboard.json')),
   exam: () => import('./exam').then(file => file.exam),
   saturday: () => import('./saturday').then(file => file.saturday)
 }

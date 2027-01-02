@@ -47,8 +47,9 @@ export const move = (how: Move, x: number, y: number, ...inside: string[]) => `<
 /**
  * What a picture is made of, because finds look like their game: clay for the potatoes, plastic for a board game, pixels, grains that flow,
  * cells that glow, or things that lie on soil. None is flat ink. `scripts/finds-looks.ts` has them, `scripts/finds-bake.ts` applies them.
+ * `paint` is a real painting, packed by `scripts/auralis/finds.py`.
  */
-export type Look = 'clay' | 'toy' | 'pixel' | 'liquid' | 'glow' | 'soil'
+export type Look = 'clay' | 'toy' | 'pixel' | 'liquid' | 'glow' | 'soil' | 'paint'
 
 export interface Find {
   /** Kept in the database: never change one */

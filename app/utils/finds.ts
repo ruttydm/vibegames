@@ -45,6 +45,7 @@ export const PICTURE_OF: Record<string, [id: string, title: string] | undefined>
   evosim: ['shallow', 'The shallow end'],
   pivot: ['garage', 'Worth a billion'],
   brightspark: ['exam', 'The control group'], gutfeeling: ['exam', 'The control group'],
+  auralis: ['cupboard', 'Nine lands, three shelves'],
   party: ['saturday', '1:47 a.m.']
 }
 
