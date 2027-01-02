@@ -272,7 +272,7 @@ describe('the rooms', () => {
     expect(live.running).toHaveLength(0)
   })
 
-  const TABLES = { poker: 'poker', auldlangsea: 'sea', onemorerule: 'rule', notmymess: 'mess', escargo: 'snail', whatgoesaround: 'orbit' }
+  const TABLES = { poker: 'poker', auldlangsea: 'sea', onemorerule: 'rule', notmymess: 'mess', escargo: 'snail', whatgoesaround: 'orbit', whereonearth: 'globe' }
   for (const [slug, file] of Object.entries(TABLES)) {
     test(`${slug} starts by itself, nobody leads, and a stranger can sit down`, async () => {
       const table = await route(file), ann = new Somebody(table).say({ join: 'PUBLIC', name: 'Ann' })

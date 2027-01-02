@@ -8,6 +8,7 @@ import { starchSongs } from '~/games/heavystarch/audio'
 import { createPokerSong } from '~/games/poker/audio'
 import { getAudioEngine } from '../engine'
 import { createSnailSong, createSnailSprint } from '~/games/escargo/audio'
+import { createEarthSong } from '~/games/whereonearth/audio'
 import { createGutSong } from '~/games/gutfeeling/audio'
 import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
@@ -41,6 +42,7 @@ const songs = {
   escargo: createSnailSong,
   escargosprint: createSnailSprint,
   gutfeeling: createGutSong,
+  whereonearth: createEarthSong,
   liquidwar: createLiquidWarSong,
   lunar: createLunarSong,
   mudcrowns: createMudSong,

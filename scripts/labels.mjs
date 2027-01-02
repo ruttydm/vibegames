@@ -1,6 +1,7 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { ANIMALS, bale, FRUITS, rosette } from '../app/games/bumpercrop/art.ts'
 import { draw } from '../app/games/gutfeeling/art.ts'
+import { unfold } from '../app/games/whereonearth/world.ts'
 import { ART } from '../app/games/notmymess/art.ts'
 
 // Draws every game's label art: thumbnail.svg (320x180) and hero.svg (same art with room for words on the left).
@@ -564,6 +565,38 @@ ${put('sneaker', 92, 54, 29, -28)}${put('duck', 256, 48, 27, 16)}${put('pizza', 
 ${one('sun', 52, 72, 1.5)}${one('sun', 262, 66, 1.5)}
 <path d="M-760 138Q-300 118 0 134T340 126V220H-760Z" fill="${INK}"/><path d="M-760 143Q-300 123 0 139T340 131V220H-760Z" fill="#4fae54"/>
 ${one('sheep', 20, 158, 3.1)}${one('sheep', 96, 164, 3.3)}${one('sheep', 288, 164, 3.3, { f: true })}${one('penguin', 190, 170, 4.3, { hat: true })}`, 720)
+}
+
+// Where on Earth: everybody knows this boot, and it looks like it has just been found.
+{
+  const { shapes } = unfold(JSON.parse(readFileSync(`${out}/whereonearth/world.json`, 'utf8')))
+  const K = 13.6, at = (lon, lat) => [196 + (lon - 12.6) * .74 * K, 84 - (lat - 42.1) * K], TINTS = ['#fbe3a4', '#f6c3a4', '#c9dfb0', '#f3eedb', '#dccbe6']
+  const trace = (ring, least = 2.6) => {
+    let d = '', last
+    for (let i = 0; i < ring.length; i += 2) {
+      const [x, y] = at(ring[i], ring[i + 1]).map(n => f(Math.max(-460, Math.min(400, n))))
+      if (last && Math.hypot(x - last[0], y - last[1]) < least) continue
+      d += last ? `l${f(x - last[0])} ${f(y - last[1])}` : `M${x} ${y}`
+      last = [x, y]
+    }
+    return d.replace(/ -/g, '-') + 'z'
+  }
+  const seen = shapes.flatMap((shape) => {
+    const parts = shape.parts.filter(([ring]) => {
+      const xs = [...ring].filter((_, i) => !(i % 2)), ys = [...ring].filter((_, i) => i % 2), [l, t] = at(Math.min(...xs), Math.max(...ys)), [r, b] = at(Math.max(...xs), Math.min(...ys))
+      return r > -310 && l < 330 && b > -14 && t < 194 && Math.max(r - l, b - t) > 4
+    })
+    return parts.length ? [{ shape, d: parts.flat().map(ring => trace(ring)).join(''), low: parts.map(([ring]) => trace(ring, 7)).join('') }] : []
+  })
+  const boot = seen.filter(({ shape }) => shape.size > 5 && !shape.kind).sort((a, b) => Math.hypot(a.shape.lon - 12, a.shape.lat - 42.5) - Math.hypot(b.shape.lon - 12, b.shape.lat - 42.5))[0]
+  save('whereonearth', 'A map of southern Europe. Italy is red, has eyes, and looks surprised that somebody found it', `
+<path fill="#4aa8d8" d="M0 0h320v180H0z"/>
+<g fill="#2f86b5" transform="translate(0 5)"><path d="${seen.map(({ low }) => low).join('')}"/></g>
+<g stroke="${INK}" stroke-width="1.600" stroke-linejoin="round">${seen.filter(one => one !== boot).map(({ shape, d }) => `<path fill="${shape.kind ? '#dcdccf' : TINTS[shape.tint]}" d="${d}"/>`).join('')}</g>
+<g data-hero><path fill="#2f86b5" d="M-320-20H17L9 36L19 92L8 148L16 200H-320Z"/><path fill="${INK}" d="M-320-20H13L5 36L15 92L4 148L12 200H-320Z"/><path fill="#4aa8d8" d="M-320-20H9L1 36L11 92L0 148L8 200H-320Z"/></g>
+<path d="${boot.d}" fill="${RED}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+<g transform="translate(166 47)"><circle r="12" fill="${PAPER}" stroke="${INK}" stroke-width="3"/><circle cx="25" cy="3" r="12" fill="${PAPER}" stroke="${INK}" stroke-width="3"/><circle cx="4" cy="-4" r="5" fill="${INK}"/><circle cx="29" cy="-1" r="5" fill="${INK}"/><ellipse cx="17" cy="25" rx="5" ry="6.500" fill="${INK}"/></g>
+<g transform="translate(252 122) rotate(7)" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"><path d="M-3.500 0V-92H3.500V0Z" fill="#eec88c"/><path d="M4-90H54L44-72L54-54H4Z" fill="${SUN}"/><path d="M18-77Q19-84 26-84T34-77Q34-72 26-71V-67M26-61.500v.1" fill="none" stroke-width="5" stroke-linecap="round"/></g>`, 620)
 }
 
 // What Goes Around: a planet watches its own rock come back round the sun.
