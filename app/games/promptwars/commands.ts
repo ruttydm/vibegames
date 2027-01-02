@@ -1,4 +1,4 @@
-import { bearing, facing, type Chore, type Cut, type Fire, type Job, type Load, type Order, type Parcel, type Rule, type Spot, type Stop, type Town, type Unit, type Verb, type War } from './engine'
+import { bearing, curved, facing, fits, type Chore, type Cut, type Fire, type Job, type Load, type Order, type Parcel, type Rule, type Spot, type Stop, type Town, type Unit, type Verb, type War } from './engine'
 import { GROUPS, SHAPES, type GroupName, type Shape, type ShapeName, type Slot, type Spacing } from './formations'
 import { squareOf, type Point } from './land'
 import { BUILDINGS, BUY, H, KINDS, limit, RATE, SELL, SQUARE, TECHS, VOICE, W, WORKS, type BuildingKey, type Cost, type TechKey, type WorkKey } from './rules'
@@ -28,7 +28,7 @@ const DOES: Record<Verb, string> = {
   hold: 'Stand there, turn to whoever comes and shoot',
   retreat: 'Step back, facing them when they are close. Without "at": away from the enemy, "keep" metres',
   threaten: 'Stay "keep" metres from the target: horse that does this keeps infantry in square',
-  bombard: 'Shoot at a place or a target from far away',
+  bombard: 'Guns: go where they can hit that place or target, unlimber and fire at who is there. They need a clear line: no hill and no friends in front',
   follow: 'Stay "keep" metres behind a unit of yours ("target")',
   skirmish: 'Shoot from "keep" metres and step back when they come closer',
   build: 'Engineers build "what" there',
@@ -392,8 +392,9 @@ export class Desk {
     if (s.then !== undefined) {
       if (depth > 5) wrong('"then" goes too deep: at most 6 steps')
       order.then = list(s.then as Said | Said[]).slice(0, 8).map((t) => {
-        const { when, ...rest } = t && typeof t === 'object' ? t : wrong('"then" is a list of orders: [{"when": "arrived", "do": "hold"}]')
-        return { when: when === undefined ? undefined : this.when(when), order: this.order(rest, units, depth + 1) }
+        const { when, each, ...rest } = t && typeof t === 'object' ? t : wrong('"then" is a list of orders: [{"when": "arrived", "do": "hold"}]')
+        if (each && rest.group !== undefined) wrong('"each" and "group" don\'t go together in "then": a formation needs everybody')
+        return { when: when === undefined ? undefined : this.when(when), each: each === undefined ? undefined : !!each, order: this.order(rest, units, depth + 1) }
       })
     }
     return order
@@ -485,7 +486,7 @@ export class Desk {
       const more = s.add !== undefined, rules = this.rules(more ? s.add : s.rules)
       add({ kind: 'rules', rules, more, text: 'standing orders' })
       const lost = more ? [] : [...new Set(units.flatMap(u => u.rules.map(r => r.name)))].filter(r => !rules.some(n => n.name === r))
-      return `${names}: ${rules.length} standing order${rules.length === 1 ? '' : 's'} ${more ? 'added in front of what they have' : ''}(${rules.map(r => r.name).join(', ')})${lost.length ? `. This replaces: ${lost.slice(0, 5).join(', ')}. Use "add" to keep them` : ''}`
+      return `${names}: ${rules.length} standing order${rules.length === 1 ? '' : 's'} ${more ? 'added in front of what they have' : ''}(${rules.map(r => r.name).join(', ')})${lost.length ? `. This replaces: ${lost.slice(0, 5).join(', ')}. Use "add" to keep them` : ''}${others(units, rules)}`
     }
     if (s.do === undefined && s.cancel !== undefined) {
       const gone = war.plans.filter(p => p.team === this.by.team && p.units.some(id => ids.includes(id))).length
@@ -508,7 +509,7 @@ export class Desk {
       return `${names}: now in corps ${order.name}`
     }
     add({ kind: 'order', order, text: this.words(order) }, order.do === 'signal')
-    return `${names}: ${this.words(order)}${this.forecast(units, order)}`
+    return `${names}: ${this.words(order)}${this.forecast(units, order)}${others(units, order.rules)}`
   }
 
   /** "Corps I" when everybody of it goes, names when they are few */
@@ -525,7 +526,7 @@ export class Desk {
     const running = units.filter(u => u.routing)
     if (running.length) notes.push(`${running.length > 3 ? `${running.length} of them` : running.map(u => u.name).join(', ')} ${running.length > 1 ? 'are' : 'is'} running and won't listen until rallied`)
     if (!goal || ['form', 'halt', 'corps', 'signal', 'merge', 'follow'].includes(order.do)) return notes.length ? ` | ${notes.join('; ')}` : ''
-    const slow = [...units].sort((a, b) => KINDS[a.kind]!.speed - KINDS[b.kind]!.speed)[0]!, shells = order.do === 'bombard' && KINDS[slow.kind]!.range > 0, end = shells ? war.battery(slow, goal, KINDS[slow.kind]!.range * 0.85) : goal, path = war.route([slow.x, slow.y], end, order.stops?.map(v => war.where(v.at)) ?? [], order.road)
+    const slow = [...units].sort((a, b) => KINDS[a.kind]!.speed - KINDS[b.kind]!.speed)[0]!, shells = order.do === 'bombard' && KINDS[slow.kind]!.range > 0, end = shells ? war.battery(slow, goal, KINDS[slow.kind]!.range * 0.85, curved(slow)) : goal, path = war.route([slow.x, slow.y], end, order.stops?.map(v => war.where(v.at)) ?? [], order.road)
     let far = 0, at: Point = [slow.x, slow.y]
     const risks = new Set<string>()
     const enemies = war.units.filter(u => !u.gone && !u.routing && war.side(u) !== this.side && war.visible(u, this.side))
@@ -553,6 +554,18 @@ export class Desk {
       }
       if (by.length) notes.push(`way: ${(by.length > 9 ? by.filter((n, i) => i % Math.ceil(by.length / 9) === 0 || n.length > 3) : by).join(', ')}${far > straight * 1.3 ? ` (${Math.round(straight)} m as the crow flies)` : ''}`)
       else if (order.road) notes.push('no road is quicker, so straight on')
+    }
+    if (order.do === 'bombard') {
+      // What will be in the way of each battery, as everybody stands now
+      const friends = new Set<string>(), hidden: string[] = []
+      for (const u of units) {
+        if (KINDS[u.kind]!.arm !== 'guns' || curved(u)) continue
+        const [x, y] = war.battery(u, goal, KINDS[u.kind]!.range * 0.85), wall = war.masked({ id: u.id, team: u.team, x, y }, { x: goal[0], y: goal[1] })
+        if (wall === 'a hill') hidden.push(u.name)
+        else if (wall) friends.add(wall)
+      }
+      if (friends.size) notes.push(`IN THE LINE OF FIRE: ${[...friends].slice(0, 5).join(', ')}. Guns don't shoot through friends: put them in a gap, on a wing or in front`)
+      if (hidden.length) notes.push(`a hill hides it from ${hidden.slice(0, 5).join(', ')}: choose another place, or use howitzers`)
     }
     const climb = war.land.high(...end) - war.land.high(slow.x, slow.y)
     if (climb > 15) notes.push(`${Math.round(climb)} m uphill`)
@@ -687,5 +700,10 @@ export class Desk {
       throw e
     }
   }
+}
+/** A word about those who don't get a standing order that is only for infantry */
+function others(units: Unit[], rules: Rule[] = []) {
+  const out = units.filter(u => rules.some(r => !fits(u, r)))
+  return out.length ? `. Only foot forms square, so ${out.length > 4 ? `${out.length} units of horse, guns or engineers` : out.map(u => u.name).join(', ')} ${out.length > 1 ? 'leave' : 'leaves'} that one out` : ''
 }
 const KEYS = ['do', 'at', 'target', 'face', 'shape', 'group', 'spacing', 'pace', 'road', 'path', 'loop', 'via', 'keep', 'fire', 'what', 'name', 'then', 'rules', 'add', 'when', 'each', 'to']

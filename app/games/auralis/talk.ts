@@ -82,4 +82,4 @@ export type News =
   | { t: 'market'; offers: Offer[]; mine: Offer[] }
   | { t: 'clans'; list: ClanRow[]; mine?: ClanView }
   | { t: 'sealed'; data: string }
-  | { t: 'gone'; why: 'elsewhere' | 'asleep' | 'moved' | 'full' | 'shut' }
+  | { t: 'gone'; why: 'elsewhere' | 'asleep' | 'moved' | 'full' | 'shut' | 'out' }

@@ -164,7 +164,7 @@ describe.skipIf(!url)('with a database', () => {
     await Promise.all(more.map(other => other.start()))
     expect(more.every(({ open }) => open)).toBe(true)
     await Promise.all(more.map(other => other.stop()))
-    expect((await sql`select name from migrations`).map(({ name }) => name)).toEqual(['001_ratings', '002_accounts', '003_plays', '004_achievements', '005_finds'])
+    expect((await sql`select name from migrations`).map(({ name }) => name)).toEqual(['001_ratings', '002_accounts', '003_plays', '004_achievements', '005_finds', '006_auralis', '007_recovery', '008_moved'])
   })
   test('a stuck table drops the rating in time, closes, and opens again by itself', async () => {
     const hasty = new Database(url, { schema, patience: 400, pause: 200 }), rushed = new Ratings(hasty)

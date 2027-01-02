@@ -99,6 +99,8 @@ export function playAuralis() {
         heroes.value = news.list
         named.value = news.account
         shut.value = !!news.shut
+        // Back at the door: whoever we were isn't there.
+        entered = undefined
         phase.value = 'door'
         return
       case 'in': {

@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
   watcher?.disconnect()
   window.removeEventListener('keydown', keys)
 })
-const GONE = { elsewhere: ['You are somewhere else', 'This hero is in the world on another screen now.'], asleep: ['Your hero sat down', 'Nobody was here for a while. What you started goes on, at half the speed.'], full: ['The world is full', 'Too many people at once. Try again in a minute.'], shut: ['The gate is closed', 'Auralis can’t reach its book of heroes. Try again in a minute.'], moved: ['A new version', 'One moment.'] }
+const GONE = { elsewhere: ['You are somewhere else', 'This hero is in the world on another screen now.'], asleep: ['Your hero sat down', 'Nobody was here for a while. What you started goes on, at half the speed.'], full: ['The world is full', 'Too many people at once. Try again in a minute.'], shut: ['The gate is closed', 'Auralis can’t reach its book of heroes. Try again in a minute.'], moved: ['A new version', 'One moment.'], out: ['You are logged out', 'Your hero is safe in your account. Log in, and you go on from here.'] }
 </script>
 
 <template>

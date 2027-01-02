@@ -34,6 +34,7 @@ Send a list of JSON objects, 1 to 80. Each is checked; mistakes are explained an
 
 {"to": WHO, "do": WHAT, "at": PLACE, …}
 "to": "3/I" · "corps II" · "guns of I" · "hussars" · "all horse" · "all" · "idle" · "weak" · "running" · ["1/I", "2/I"]
+      A corps is everybody who is in it when you send the order, new units from your towns too.
 "do":
 ${Object.entries(VERBS).map(([k, v]) => `  ${k.padEnd(10)} ${v}`).join('\n')}
 Also, all optional:
@@ -51,7 +52,8 @@ Also, all optional:
   "keep": 150               distance for threaten, skirmish, follow, retreat, pursue; for attack: stand and shoot from there
   "fire": "volley within 60 m" | "platoon" | "never" | {"hold": 60, "at": "horse", "target": "Br12"}
   "when": "Br12 breaks"     don't do it now, but when this happens (see: conditions). "each": true: every unit for itself
-  "then": [{"when": "arrived", "do": "hold", "shape": "line"}]     next steps; without "when": when it got there
+  "then": [{"when": "arrived", "do": "hold", "shape": "line"}]     next steps; without "when": when it got there.
+                            A group waits until ALL are there, guns too, unless the step is only "form", "hold" or "rest" without "group" or "at", or says "each": true
   "rules": […]              standing orders that come with it; "add": […] keeps the ones they have
 Cancel waiting plans: {"to": "I", "cancel": true}
 
@@ -90,7 +92,7 @@ What officers do by themselves. A rider brings them once (see "orders"); after t
 ${json({ to: 'all foot', rules: [{ name: 'square', when: 'horse within 170 m and not foot within 90 m', do: 'form', shape: 'square', resume: true }, { name: 'counter-charge', when: 'foot within 60 m and resolve above 60', do: 'assault', resume: false }] })}
 "resume": true goes back to the earlier order when it is over. "wait": seconds before it may happen again (10).
 "rules" replaces ALL standing orders of those units; [] removes them. "add" puts new ones in front and keeps the others: {"to": "all guns", "add": [{"name": "guns flee horse", "when": "horse within 220 m and not foot within 150 m", "do": "retreat", "keep": 220}]}. Everybody starts with these two:
-  square against horse: horse within 170 m and not foot within 90 m → square
+  square against horse (only foot): horse within 170 m and not foot within 90 m → square
   fall back before breaking: resolve below 22 and enemy within 250 m → retreat 260 m
 For units raised later: {"doctrine": [the same kind of list]}. {"doctrine": "default"} goes back.
 Good ones to have: guns fall back when horse is near and they are alone; skirmishers step back when foot is within 120 m; a reserve that attacks when the unit in front of it breaks.`,
@@ -139,7 +141,7 @@ Engineers build: ${Object.entries(WORKS).map(([k, w]) => `${k} (${w.gold} gold, 
 - From the side or behind everything hurts about twice as much. Turn flanks, and protect your own: woods, a river, a refused wing or horse.
 - Foot, horse and guns beat each other in a circle: horse near infantry makes it form square; a square is a feast for guns and lines; so threaten with horse, then shoot.
 - Horse in line charges best from 250 m, at units that are shaken, busy, loose, or at guns. Never at a fresh square. Call it back: it tires and can't hold ground.
-- Guns reach 850 to 1,150 m, can't shoot through hills or friends, and within 260 m fire canister, which tears lines apart. Never leave them without infantry.
+- Guns reach 850 to 1,150 m, can't shoot through hills or friends (put them in a gap, on a wing or in front of the line, not behind it; the report says GUNS SILENT and why), and within 260 m fire canister, which tears lines apart. Never leave them without infantry.
 - A charge with bayonets works on a shaken enemy (resolve below 40), with friends at its side. Against a steady line it fails.
 - The one who attacks needs about one and a half times the strength at that place. Towns, woods, redoubts and higher ground favour the defender. Bridges and fords are deadly when somebody waits on the other side.
 - Keep a third back as a reserve. Pull tired units (tired above 60, resolve below 40) behind the line and let them rest before they break: one that runs takes its neighbours along.

@@ -70,6 +70,7 @@ export function useAccount() {
     },
     makeCode: () => post('code'),
     logOut: () => post('logout'),
+    /** A new password also brings a new recovery code, because somebody may have made one with the old password. */
     setPassword: (password: string) => post('password', { password }),
     remove: async (password: string) => {
       const problem = await post('delete', { password })

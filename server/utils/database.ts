@@ -120,8 +120,14 @@ const MIGRATIONS: [string, string][] = [
     joined date not null default current_date
   );
   create index auralis_members_clan on auralis_members (clan)`],
-  ['007_recovery', 'alter table accounts add column spare bytea']
+  ['007_recovery', 'alter table accounts add column spare bytea'],
+  // Guests' heroes that moved into an account: a random number for each, so none of them moves in twice. It points at nobody.
+  ['008_moved', 'create table auralis_moved (tag uuid primary key)']
 ]
+/** What goes wrong in one question and says nothing about the database: bad data, a broken rule, two that waited for each other */
+const ITS_OWN = /^(2[23]|40)|^(UNDEFINED_VALUE|NOT_TAGGED_CALL|MAX_PARAMETERS_EXCEEDED)$/
+
+const LATE = new Error('no answer in time')
 
 interface Options { /** Milliseconds before a question to the database is given up */ patience?: number; /** Between two tries to reach it */ pause?: number; schema?: string }
 
@@ -174,8 +180,9 @@ export class Database {
     try {
       return await this.inTime(this.patient(() => work(sql)))
     } catch (error) {
-      // Something about this one question (bad data, a broken rule) says nothing about the database: nobody else may notice.
-      if (/^2[23]/.test(String((error as { code?: unknown }).code))) this.say('dropped one: ' + (error as { code: string }).code)
+      // When the fault is in the question itself, nobody else may notice. Without a code it went wrong before it got to the database.
+      const { code } = error as { code?: unknown }
+      if (code === undefined && error !== LATE || ITS_OWN.test(String(code))) this.say('dropped one: ' + (code ?? (error instanceof Error ? error.name : 'error')))
       else this.fail(error)
     } finally {
       this.busy--
@@ -219,7 +226,7 @@ export class Database {
     work.catch(() => {})
     try {
       return await Promise.race([work, new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('no answer in time')), this.patience)
+        timer = setTimeout(() => reject(LATE), this.patience)
       })])
     } finally {
       clearTimeout(timer)
@@ -228,8 +235,7 @@ export class Database {
   private fail(error: unknown) {
     if (this.ended) return
     // Never the error itself: it can hold what somebody typed.
-    const { code, message } = error as { code?: string; message?: string }
-    this.say('closed for now: ' + (code ?? (message === 'no answer in time' ? message : 'error')))
+    this.say('closed for now: ' + (error === LATE ? LATE.message : (error as { code?: string }).code ?? 'error'))
     this.open = false
     clearTimeout(this.timer)
     this.timer = setTimeout(() => void this.start(), this.pause)

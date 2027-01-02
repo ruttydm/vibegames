@@ -84,9 +84,13 @@ describe.skipIf(!url)('with a database', () => {
     const here = made(await accounts.login('Kestrel', 'nine lives')), there = made(await accounts.login('Kestrel', 'nine lives'))
     expect(there.account).toBe(here.account)
     expect(await accounts.change(here.token, here.account, 'short')).toBe('password')
-    expect(await accounts.change(here.token, here.account, 'ten lives now')).toBeUndefined()
+    // Somebody who knew the old password may have made a code with it. That one stops working too.
+    const old = await accounts.spare(here.account), done = await accounts.change(here.token, here.account, 'ten lives now')
+    if (typeof done === 'string') throw new Error(done)
+    expect(await accounts.recover('Kestrel', old, 'ten lives now')).toBe('wrong')
     expect([(await accounts.find(here.token))?.name, await accounts.find(there.token), (await again().find(here.token))?.name]).toEqual(['Kestrel', undefined, 'Kestrel'])
     expect([await accounts.login('Kestrel', 'nine lives'), typeof await accounts.login('Kestrel', 'ten lives now')]).toEqual(['wrong', 'object'])
+    expect(typeof await accounts.recover('Kestrel', done.code, 'ten lives now')).toBe('object')
   })
   test('the recovery code opens the account once, sets a new password, and logs everybody else out', async () => {
     const { code, token } = made(await accounts.create('Heron', 'nine lives'))

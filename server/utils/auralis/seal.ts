@@ -18,7 +18,9 @@ export function unseal(text: unknown): Hero | undefined {
   try {
     const all = Buffer.from(text, 'base64url'), body = all.subarray(18), right = sign(body)
     if (all.length < 30 || !timingSafeEqual(all.subarray(0, 18), right)) return
-    return revive(JSON.parse(inflateRawSync(body, { maxOutputLength: 400000 }).toString()))
+    const hero = revive(JSON.parse(inflateRawSync(body, { maxOutputLength: 400000 }).toString()))
+    // The tag says which hero this is, so it can move into an account only once.
+    return hero?.tag ? hero : undefined
   } catch {
     return
   }

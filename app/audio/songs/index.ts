@@ -2,12 +2,14 @@ import { auralisSongs } from '~/games/auralis/audio'
 import { createColonySong } from '~/games/antcolony/audio'
 import { createSeaSong, createSyneSong } from '~/games/auldlangsea/audio'
 import { createSparkSong } from '~/games/brightspark/audio'
+import { createCropSong } from '~/games/bumpercrop/audio'
 import { furrowSongs } from '~/games/deepfurrow/audio'
 import { createDigSong } from '~/games/digin/audio'
 import { starchSongs } from '~/games/heavystarch/audio'
 import { createPokerSong } from '~/games/poker/audio'
 import { getAudioEngine } from '../engine'
 import { createSnailSong, createSnailSprint } from '~/games/escargo/audio'
+import { createEarthSong } from '~/games/whereonearth/audio'
 import { createGutSong } from '~/games/gutfeeling/audio'
 import { createLiquidWarSong } from '~/games/liquidwar/audio'
 import { createLunarSong } from '~/games/lunar/audio'
@@ -34,6 +36,7 @@ const songs = {
   auldlangsyne: createSyneSong,
   ...auralisSongs,
   brightspark: createSparkSong,
+  bumpercrop: createCropSong,
   ...furrowSongs,
   digin: createDigSong,
   ...starchSongs,
@@ -41,6 +44,7 @@ const songs = {
   escargo: createSnailSong,
   escargosprint: createSnailSprint,
   gutfeeling: createGutSong,
+  whereonearth: createEarthSong,
   liquidwar: createLiquidWarSong,
   lunar: createLunarSong,
   mudcrowns: createMudSong,

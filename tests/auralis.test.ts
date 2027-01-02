@@ -159,7 +159,7 @@ test('a night away brings something, and never rare things', () => {
   expect(hero.hunt).toBeUndefined()
 })
 test('a guest’s hero comes back as it was, and nobody can write their own', () => {
-  const hero = readyMade('mage', 'm', 'Ash', 20, diceOf(9)), text = seal(hero)
+  const hero = { ...readyMade('mage', 'm', 'Ash', 20, diceOf(9)), tag: crypto.randomUUID() }, text = seal(hero)
   expect(unseal(text)).toEqual(JSON.parse(JSON.stringify(hero)))
   expect(unseal(text.slice(0, -4) + 'AAAA')).toBeUndefined()
   expect(unseal('nonsense')).toBeUndefined()
@@ -312,6 +312,57 @@ test('a guest keeps their hero, and it hunts on while they are away', async () =
   expect(again.last('away')!.report.wins).toBeGreaterThan(20)
   expect(again.hero.won.ostrich).toBeGreaterThan(20)
 })
+test('nonsense changes nothing, whatever it is called', async () => {
+  const { come, pass, realm } = world(), one = await come('mage', 'Vera'), before = JSON.stringify([one.hero.bag, one.hero.worn, one.hero.rules, one.hero.gold, one.hero.stock])
+  for (const word of ['constructor', '__proto__', 'toString', undefined, null, -7, {}, ['mage']]) {
+    for (const ask of [{ do: 'doff', slot: word }, { do: 'rules', list: [[one.hero.bar[0], word]] }, { do: 'say', n: word }, { do: 'mood', n: 'length' }, { do: 'train', id: word }, { do: 'feed', id: word, food: word }, { do: 'sellstuff', id: word, n: 1 }, { do: 'apply', id: word }, { do: 'laurels', id: word }, { do: 'hire', id: word }, { do: 'duel', id: word }, { do: 'use', what: word }, { do: word }]) await one.say(ask as never)
+    expect(await realm.enter(one, undefined, { do: 'enter', who: word as never, look: 'm', name: 'Nobody' })).toBeUndefined()
+    expect(await realm.forget(1, word as never)).toBe(false)
+  }
+  pass(3)
+  expect(JSON.stringify([one.hero.bag, one.hero.worn, one.hero.rules, one.hero.gold, one.hero.stock])).toBe(before)
+  expect([realm.players.size, one.last('say')]).toEqual([1, undefined])
+})
+test('what somebody drinks in a fight is gone, also when they run, and what they buy meanwhile stays', async () => {
+  const { come, pass, realm } = world(), one = await come('mage', 'Vera')
+  await one.say({ do: 'travel', to: 'steppe' })
+  pass(40)
+  for (const ending of ['run', 'stay', 'leave']) {
+    Object.assign(one.hero, { gold: 1000, sip: 0, stock: { healthpotion: 5 }, hp: 1 })
+    await one.say({ do: 'hunt', beast: 'ostrich' })
+    for (let i = 0; i < 40 && !realm.players.get(one.id)!.battle; i++) pass(1)
+    const { hero } = one, me = realm.players.get(one.id)!.battle!.fight.actors.find(actor => actor.id === one.id)!
+    await one.say({ do: 'buy', id: 'healthpotion', n: 3 })
+    me.belt!.health -= 2
+    if (ending === 'run') await one.say({ do: 'flee' })
+    else if (ending === 'stay') {
+      await one.say({ do: 'stop' })
+      pass(60)
+    } else await realm.close()
+    expect([ending, hero.stock.healthpotion]).toEqual([ending, 6])
+  }
+})
+test('one fight that breaks is only the problem of who is in it', async () => {
+  const { come, pass, realm } = world(), quiet = console.error, one = await come('mage', 'Vera'), two = await come('warden', 'Nell')
+  for (const guest of [one, two]) await guest.say({ do: 'travel', to: 'steppe' })
+  pass(40)
+  for (const guest of [one, two]) await guest.say({ do: 'hunt', beast: 'ostrich' })
+  for (let i = 0; i < 60 && !realm.players.get(one.id)!.battle; i++) pass(1)
+  realm.players.get(one.id)!.battle!.fight.actors = undefined as never
+  console.error = () => {}
+  pass(120)
+  console.error = quiet
+  expect([one.last('over')!.won, realm.players.get(one.id)!.battle]).toEqual([false, undefined])
+  expect(two.hero.won.ostrich).toBeGreaterThan(0)
+})
+test('a line that another tab took over has nothing to say any more', async () => {
+  const { come, realm } = world(), one = await come('mage', 'Vera'), two = await come('mage', 'Vera', undefined, seal(one.hero))
+  two.hero.gold = 500
+  await realm.hear(one.id, { do: 'buy', id: 'healthpotion', n: 1 }, one)
+  expect(two.hero.gold).toBe(500)
+  await realm.hear(two.id, { do: 'buy', id: 'healthpotion', n: 1 }, two)
+  expect(two.hero.gold).toBeLessThan(500)
+})
 
 const url = process.env.DATABASE_URL
 describe.skipIf(!url)('with a database', () => {
@@ -364,7 +415,7 @@ describe.skipIf(!url)('with a database', () => {
     expect(realm.players.size).toBe(1)
   })
   test('a guest who makes an account takes their hero along', async () => {
-    const { come } = world(database), guest = readyMade('warden', 'f', 'Somebody', 9, diceOf(1)), one = await come('warden', '', people[1], seal(guest))
+    const { come } = world(database), guest = { ...readyMade('warden', 'f', 'Somebody', 9, diceOf(1)), tag: crypto.randomUUID() }, one = await come('warden', '', people[1], seal(guest))
     expect([one.hero.level, one.hero.name]).toEqual([9, 'Nell'])
     expect(Object.values(one.hero.worn).every(piece => piece!.b === 1)).toBe(true)
   })
@@ -415,6 +466,128 @@ describe.skipIf(!url)('with a database', () => {
     await one.say({ do: 'clan', deed: 'leave' })
     await two.say({ do: 'clans' })
     expect(two.last('clans')!.mine!.people.map(person => person.role)).toEqual(['head'])
+  })
+  test('a question that makes no sense is nobody else’s problem', async () => {
+    for (const wrong of [undefined, () => 1, 'x'.repeat(50), 1e99]) expect(await database.ask(sql => sql`select * from auralis_heroes where account = ${wrong as never}`)).toBeUndefined()
+    expect(await database.ask(() => {
+      throw new TypeError('oops')
+    })).toBeUndefined()
+    expect(database.open).toBe(true)
+  })
+  test('a guest’s hero moves into an account once, and never again', async () => {
+    const { come, realm } = world(database), sealed = seal({ ...readyMade('mage', 'f', 'Somebody', 20, diceOf(1)), gold: 9000, tag: crypto.randomUUID() }), one = await come('mage', '', people[2], sealed)
+    expect([one.hero.level, one.hero.gold, one.hero.tag]).toEqual([20, 9000, undefined])
+    await realm.forget(people[2]!.id, 'mage')
+    const again = await come('mage', '', people[2], sealed)
+    expect([again.hero.level, again.hero.gold < 1000, again.last('sealed')!.data]).toEqual([1, true, ''])
+    await realm.forget(people[2]!.id, 'mage')
+    // Without asking for a new one there is none.
+    const guest = new Guest(realm)
+    expect(await realm.enter(guest, people[2], { do: 'enter', who: 'mage', sealed })).toBeUndefined()
+    expect(guest.last('heroes')!.list).toEqual([])
+    expect(unseal(seal(readyMade('mage', 'f', 'Somebody', 20, diceOf(1))))).toBeUndefined()
+  })
+  test('two tabs at the same moment are one hero, and it stays', async () => {
+    const { come, pass, realm } = world(database), [one, two] = await Promise.all([come('mage', '', people[2]), come('mage', '', people[2])])
+    expect([two.id, realm.players.size]).toEqual([one.id, 1])
+    pass(61)
+    await settle()
+    expect(realm.players.size).toBe(1)
+    expect([one, two].filter(guest => guest.closed).length).toBe(1)
+    await realm.close()
+  })
+  /** A database that is away when we say so, and that tells how many questions it had at once */
+  const shaky = () => {
+    let now = 0
+    const line = {
+      away: false, most: 0,
+      get open() {
+        return !line.away
+      },
+      ask: async (work: never) => {
+        if (line.away) return
+        line.most = Math.max(line.most, ++now)
+        return database.ask(work).finally(() => now--)
+      }
+    }
+    return line as typeof line & Pick<Database, 'ask' | 'open'>
+  }
+  test('nobody loses anything while the database is away', async () => {
+    const base = shaky(), { come, pass, realm } = world(base), one = await come('mage', '', people[2]), two = await come('warden', '', people[1])
+    base.away = true
+    one.hero.gold = 4321
+    two.hero.gold = 1234
+    realm.lost(one.id, one)
+    pass(50)
+    await settle()
+    expect([realm.players.size, realm.awake]).toEqual([1, true])
+    // A newer version is live, but nobody goes there with half a hero.
+    expect(await realm.close()).toBe(false)
+    expect([realm.players.size, two.closed]).toEqual([1, false])
+    const early = new Guest(realm)
+    expect(await realm.enter(early, people[2], { do: 'enter', who: 'mage' })).toBeUndefined()
+    expect(early.last('gone')!.why).toBe('shut')
+    base.away = false
+    expect((await come('mage', '', people[2])).hero.gold).toBe(4321)
+    expect(await realm.close()).toBe(true)
+    expect([two.last('gone')!.why, realm.awake]).toEqual(['moved', false])
+    expect((await new Store(database).list(people[1]!.id))!.find(hero => hero.who === 'warden')!.gold).toBe(1234)
+  })
+  test('what we gave up on doesn’t happen after all', async () => {
+    const hasty = new Database(url, { schema, patience: 250, pause: 100 }), info = console.info
+    console.info = () => {}
+    await hasty.start()
+    const { come, realm } = world(hasty), one = await come('gladiator', '', people[0]), two = await come('gladiator', '', people[1])
+    for (const guest of [one, two]) Object.assign(guest.hero, { level: 10, gold: 1000, bag: [] })
+    const ring = { id: 'beach-ring', r: 2 as const, p: 3 }, count = async () => (await sql`select count(*)::int as n from auralis_market where data->'piece'->>'id' = 'beach-ring'`)[0]!.n
+    one.hero.bag.push({ u: 90, ...ring })
+    /** Holds on to a table until well after everybody gave up */
+    const stuck = (work: () => Promise<unknown>) => sql.begin(async (sql) => {
+      await sql`lock table auralis_heroes`
+      await work()
+    })
+    await stuck(() => one.say({ do: 'offer', u: 90, price: 400 }) as Promise<unknown>)
+    await Bun.sleep(400)
+    expect([one.hero.bag.length, await count()]).toEqual([1, 0])
+    await one.say({ do: 'offer', u: one.hero.bag[0]!.u, price: 400 })
+    expect([one.hero.bag.length, await count()]).toEqual([0, 1])
+    await two.say({ do: 'market' })
+    const { id } = two.last('market')!.offers.find(offer => offer.piece?.id === 'beach-ring')!
+    await stuck(() => two.say({ do: 'take', id }) as Promise<unknown>)
+    await Bun.sleep(400)
+    expect([two.hero.bag.length, two.hero.gold, await count()]).toEqual([0, 1000, 1])
+    await two.say({ do: 'take', id })
+    expect([two.hero.bag.length, two.hero.gold, await count()]).toEqual([1, 600, 0])
+    await realm.close()
+    await hasty.stop()
+    console.info = info
+  })
+  test('somebody who keeps pressing waits for themselves, and not everybody for them', async () => {
+    const base = shaky(), { come } = world(base), one = await come('gladiator', '', people[0])
+    await settle()
+    base.most = 0
+    await Promise.all(Array.from({ length: 25 }, () => one.say({ do: 'market' })))
+    expect(base.most).toBe(1)
+    expect(one.news.filter(news => news.t === 'market').length).toBe(4)
+    await one.say({ do: 'market' })
+    expect(one.news.filter(news => news.t === 'market').length).toBe(5)
+  })
+  test('hiring somebody real: they get their share, or nobody paid', async () => {
+    const other = world(database), them = await other.come('tidecaller', '', people[1])
+    them.hero.level = 10
+    await other.realm.close()
+    const base = shaky(), { come, realm } = world(base), one = await come('gladiator', '', people[0])
+    Object.assign(one.hero, { level: 10, gold: 5000 })
+    await one.say({ do: 'inn' })
+    const real = one.last('inn')!.list.find(one => one.real && one.name === 'Nell')!
+    base.away = true
+    await one.say({ do: 'hire', id: real.id })
+    expect([one.hero.gold, one.hero.ally]).toEqual([5000, undefined])
+    base.away = false
+    await one.say({ do: 'hire', id: real.id })
+    expect([one.hero.gold, one.hero.ally!.name]).toEqual([5000 - real.price, 'Nell'])
+    expect((await sql`select data from auralis_letters where account = ${people[1]!.id}`).some(({ data }) => data.text === 'hired' && data.gold > 0)).toBe(true)
+    await realm.close()
   })
   test('deleting an account deletes its heroes too', async () => {
     const { come, realm } = world(database)

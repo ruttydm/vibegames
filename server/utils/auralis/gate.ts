@@ -10,9 +10,17 @@ import { Store } from './store'
 
 /** The one world of this server, and the sockets that lead into it */
 export const auralis = new Realm(new Store(database))
-const lines = new Map<string, Line & { hero?: string; busy?: boolean; said: number; since: number }>()
+interface Gate extends Line { from: string; hero?: string; /** Who is logged in, by what, and when we last asked */ account?: number; token?: string; asked: number; busy?: boolean; said: number; since: number }
+const lines = new Map<string, Gate>()
 /** New heroes from one address, so nobody fills the world with empty ones */
 const births = new Limit(40, 4000, 10 * 60000)
+/** Knocking at the door, which always asks the database something: so many a minute, and one at a time for an address */
+const knocks = new Limit(150, 6000, 60000)
+const doors = new Map<string, { last: Promise<unknown>; waits: number }>()
+/** A whole house plays behind one address, but not a whole town. */
+const LINES = 60
+/** Somebody may be logged out through another copy of the site, so ask now and then. */
+const SURE = 5 * 60000
 let clock: ReturnType<typeof setInterval> | undefined, gate: ReturnType<typeof setInterval> | undefined
 
 function wake() {
@@ -24,15 +32,15 @@ function wake() {
       console.error('Auralis:', error instanceof Error ? error.stack : '')
     }
     // Nobody here: sleep until somebody comes.
-    if (!auralis.players.size && !lines.size) {
+    if (!auralis.awake && !lines.size) {
       clearInterval(clock)
       clock = undefined
     }
   }, 250)
-  gate ??= setInterval(() => void lookAhead(), 15000)
+  gate ??= setInterval(() => void lookAhead().then(() => recheck()), 15000)
   gate.unref?.()
 }
-/** When a newer version of the site is live, everybody goes there. Their heroes are written down first, so it takes seconds. */
+/** When a newer version of the site is live, everybody goes there. Their heroes are written down first, so it takes seconds; while that doesn’t work, nobody goes. */
 async function lookAhead() {
   const router = process.env.ROUTER, { copy } = useRuntimeConfig().public
   if (!router || !copy || !auralis.players.size) return
@@ -49,12 +57,24 @@ async function lookAhead() {
     }).on('error', () => resolve(undefined)).on('timeout', () => ask.destroy())
     ask.end()
   })
-  if (now && now !== copy) await auralis.close('moved')
+  if (now && now !== copy) await auralis.close()
 }
-export const shutWorld = () => auralis.close('moved')
+export const shutWorld = () => auralis.close({ now: true })
+/** Sends out who isn't logged in any more: after a new password, on another screen, or because the account is gone. */
+export async function recheck(account?: number) {
+  const now = Date.now()
+  for (const line of [...lines.values()]) {
+    if (!line.hero || line.account === undefined || !(account === line.account || now - line.asked > SURE || !accounts.peek(line.token))) continue
+    line.asked = now
+    // Without the database we can't know, and nobody goes for that.
+    if (!await accounts.find(line.token, { sure: true }) && accounts.open) auralis.dismiss(line.hero, 'out')
+  }
+}
 
 export function enterWorld(peer: Peer) {
-  lines.set(peer.id, { send: (news: News) => void peer.send(JSON.stringify(news)), close: () => void peer.close(), said: 0, since: Date.now() })
+  const from = addressKey(caller(peer.request?.headers) || peer.remoteAddress)
+  if ([...lines.values()].filter(line => line.from === from).length >= LINES) return void peer.close()
+  lines.set(peer.id, { from, send: (news: News) => void peer.send(JSON.stringify(news)), close: () => void peer.close(), asked: 0, said: 0, since: Date.now() })
   wake()
 }
 export function leaveWorld(peer: Peer) {
@@ -74,23 +94,30 @@ export async function hearWorld(peer: Peer, text: string) {
     return
   }
   if (!ask || typeof ask !== 'object' || typeof ask.do !== 'string') return
-  if (line.hero) return auralis.hear(line.hero, ask)
+  if (line.hero) return auralis.hear(line.hero, ask, line)
   // At the door, one thing at a time.
-  if (line.busy) return
+  if (line.busy || !knocks.allow(line.from)) return
   line.busy = true
-  try {
-    const me = await accounts.find(tokenIn(peer.request?.headers.get('cookie')))
-    if (ask.do === 'hello') await auralis.hello(line, me, ask.sealed)
-    else if (ask.do === 'forget' && me) {
-      await auralis.forget(me.id, ask.who)
-      await auralis.hello(line, me)
-    } else if (ask.do === 'enter') {
-      if (ask.look && !births.allow(addressKey(caller(peer.request?.headers) || peer.remoteAddress))) return
-      line.hero = await auralis.enter(line, me, ask)
-      // They went while we looked for their hero.
-      if (line.hero && !lines.has(peer.id)) auralis.lost(line.hero, line)
-    }
-  } finally {
-    line.busy = false
+  const door = doors.get(line.from) ?? { last: Promise.resolve(), waits: 0 }
+  doors.set(line.from, door)
+  door.waits++
+  const turn = door.last.then(() => lines.has(peer.id) ? atTheDoor(peer, line, ask) : undefined).catch(error => console.error('Auralis: ' + ask.do, error instanceof Error ? error.message : ''))
+  door.last = turn
+  await turn
+  line.busy = false
+  if (!--door.waits) doors.delete(line.from)
+}
+async function atTheDoor(peer: Peer, line: Gate, ask: Ask) {
+  const token = tokenIn(peer.request?.headers.get('cookie')), me = await accounts.find(token)
+  if (ask.do === 'hello') await auralis.hello(line, me, ask.sealed)
+  else if (ask.do === 'forget' && me) {
+    await auralis.forget(me.id, ask.who)
+    await auralis.hello(line, me)
+  } else if (ask.do === 'enter') {
+    if (ask.look && !births.allow(line.from)) return
+    Object.assign(line, { account: me?.id, token, asked: Date.now() })
+    line.hero = await auralis.enter(line, me, ask)
+    // They went while we looked for their hero.
+    if (line.hero && !lines.has(peer.id)) auralis.lost(line.hero, line)
   }
 }

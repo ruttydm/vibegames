@@ -32,7 +32,7 @@ export interface Swapped { achievements: string[] }
 export const PICTURE_OF: Record<string, [id: string, title: string] | undefined> = {
   overthetop: ['trench', 'All quiet, mostly'],
   auldlangsea: ['ship', 'The Damp Biscuit'],
-  snake: ['garden', 'Dawn patrol'], escargo: ['garden', 'Dawn patrol'], digin: ['garden', 'Dawn patrol'],
+  snake: ['garden', 'Dawn patrol'], escargo: ['garden', 'Dawn patrol'], bumpercrop: ['garden', 'Dawn patrol'],
   antcolony: ['anthill', 'The long way home'],
   whatgoesaround: ['orbit', 'Parking orbit'], lunar: ['orbit', 'Parking orbit'], asteroids: ['orbit', 'Parking orbit'],
   poker: ['room', 'The back room'], onemorerule: ['room', 'The back room'],
@@ -46,7 +46,9 @@ export const PICTURE_OF: Record<string, [id: string, title: string] | undefined>
   pivot: ['garage', 'Worth a billion'],
   brightspark: ['exam', 'The control group'], gutfeeling: ['exam', 'The control group'],
   auralis: ['cupboard', 'Nine lands, three shelves'],
-  party: ['saturday', '1:47 a.m.']
+  whereonearth: ['luggage', 'Lost property'],
+  party: ['saturday', '1:47 a.m.'],
+  digin: ['plot', 'Somebody’s coming up']
 }
 
 /** A browser keeps a drawing for a week, so raise the number when drawings that people have change. */

@@ -1,4 +1,5 @@
 import type { Refusal } from '../../../app/utils/accounts'
+import { recheck } from '../../utils/auralis/gate'
 
 const STATUS: Record<Refusal, number> = { name: 400, taken: 409, password: 400, common: 400, wrong: 403, often: 429, busy: 503, closed: 503, out: 401 }
 
@@ -22,12 +23,14 @@ export default defineEventHandler(async (event) => {
       // Whoever was logged in here before is not any more.
       if (token) void accounts.logout(token)
       stay(event, done.token)
+      void recheck()
       if (fresh) await plays.bring(done.account, pocket)
       return { me: accounts.me(done.account), ...done.code && { code: done.code } }
     }
     case 'logout':
       // Without the database the browser forgets, and the server will once nobody uses it for a year.
       if (token) await accounts.logout(token)
+      void recheck()
       go(event)
       return {}
     case 'password':
@@ -37,8 +40,10 @@ export default defineEventHandler(async (event) => {
       if (!account) return refuse(accounts.open ? 'out' : 'closed')
       if (!tries.allow('#' + account.id)) return refuse('often')
       if (getRouterParam(event, 'deed') === 'password') {
-        const wrong = await accounts.change(token!, account, password)
-        return wrong ? refuse(wrong) : {}
+        const done = await accounts.change(token!, account, password)
+        if (typeof done === 'string') return refuse(done)
+        void recheck(account.id)
+        return done
       }
       if (getRouterParam(event, 'deed') === 'code') {
         const code = await accounts.spare(account)
@@ -46,6 +51,7 @@ export default defineEventHandler(async (event) => {
       }
       const wrong = await accounts.remove(account, password)
       if (wrong) return refuse(wrong)
+      void recheck(account.id)
       go(event)
       return {}
     }

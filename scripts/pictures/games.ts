@@ -4,12 +4,19 @@ import { seasoned, settle } from '../auralis/hero'
 import { CHARTS } from '../../app/games/auralis/content/places'
 import { Dig } from '../../app/games/digin/engine'
 import { VERSION } from '../../app/games/digin/rules'
+import { think as shot } from '../../app/games/bumpercrop/bot'
+import type { CropView } from '../../app/games/bumpercrop/engine'
+import { calm, copy, step } from '../../app/games/bumpercrop/field'
 import { think as snails } from '../../app/games/escargo/bot'
 import type { SnailView } from '../../app/games/escargo/engine'
 import { current } from '../../app/games/escargo/race'
 import { think as chess } from '../../app/games/onemorerule/bot'
 import { seenPosition, type RuleView } from '../../app/games/onemorerule/engine'
 import { lawsOf } from '../../app/games/onemorerule/rules'
+import { COUNTRIES } from '../../app/games/whereonearth/countries'
+import type { EarthMine, EarthView } from '../../app/games/whereonearth/kinds'
+import { byNumber, capitalAt, middle, number, way } from '../../app/games/whereonearth/places'
+import { the } from '../../app/games/whereonearth/questions'
 import { wait, type Browser, type Page } from './browser'
 
 export interface Desk {
@@ -127,6 +134,25 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
   },
   waterloo: battle({ bots: 7, count: 10, seconds: 7 }),
   mudcrowns: battle({ bots: 3, count: 14, seconds: 45, first: 30, mine: true, set: p => p.press('Hard') }),
+  // Half of the pictures with both arrows set, the other half just after they went.
+  bumpercrop: solo('Play the computer', { count: 18, seconds: 0, first: 3.5, act: async (page, turn) => {
+    const view = () => page.run<CropView>('window.heard.view')
+    for (;;) {
+      const now = await view()
+      if (now.phase !== 'play' || !now.field || now.aims[0]?.set) {
+        await wait(0.3)
+        continue
+      }
+      const field = copy(now.field)
+      for (let n = 0; n < 2400 && field.last === undefined && (n < 20 || !field.balls.every(calm)); n++) step(field)
+      await page.run(`window.line.send(${JSON.stringify(JSON.stringify({ shoot: shot(field, 0, undefined, 2, Math.random), serial: now.serial }))})`)
+      await wait(0.25)
+      const then = await view()
+      if (then.run === now.run && !then.aims[0]?.set) continue
+      while (turn % 2 && (await view()).run === now.run && (await view()).phase === 'play') await wait(0.05)
+      return wait(turn % 2 ? 0.25 + turn % 3 * 0.2 : 0.3)
+    }
+  } }),
   digin: async (desk) => {
     // A camp takes an hour to build. The computer does it here in a few seconds, and then the browser carries on from there.
     for (const [map, seed, night] of [[0, 8, 9], [2, 5, 7], [1, 5, 11]] as const) {
@@ -183,6 +209,22 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
       await any(p, '4')
       await any(p, 'That’s it', 'That\'s it')
     }
+  } }),
+  // Somebody who knows their countries. The first picture of a round has the question, the next one the answer.
+  whereonearth: solo('Set off', { count: 24, seconds: 2.5, act: async (p, i) => {
+    if (i % 2) {
+      const { view, mine } = await p.run<{ view: EarthView; mine: EarthMine }>('({ view: window.heard.view, mine: window.heard.mine })'), { ask = '', picture, serial } = view, { input } = mine
+      if (view.phase !== 'ask' || !input) return
+      const about = COUNTRIES.find(({ name }) => ask.endsWith(` ${name}?`) || ask.endsWith(` ${the(name)}?`)) ?? byNumber(picture?.t === 'map' ? picture.lit?.[0] ?? picture.missing ?? -1 : picture?.t === 'shape' ? picture.shape : -1)
+      const pick = input.t === 'choice' ? Math.max(0, input.options.findIndex(name => name === about?.name || name === about?.capital)) : undefined
+      const answer = input.t === 'choice' ? { pick } : picture?.t === 'route' ? { path: way(byNumber(picture.from)!.iso, byNumber(picture.to)!.iso)!.map(number) }
+        : about ? { at: middle(about.iso), shape: number(about.iso) } : { at: capitalAt(COUNTRIES.find(({ capital }) => capital && ask.includes(` ${capital} `))!.iso) }
+      return p.run(`window.line.send(${JSON.stringify(JSON.stringify({ ...answer, serial }))})`)
+    }
+    await any(p, 'Next', 'Continue')
+    await wait(0.6)
+    await any(p, 'Go')
+    await wait(2.5)
   } }),
   escargo: solo('Start the cup', { count: 15, seconds: 4, act: async (p) => {
     const view = await p.run<SnailView | undefined>('window.heard?.view')

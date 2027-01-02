@@ -402,6 +402,29 @@ const games: Game[] = [
     company: 'Solo, online or in one room'
   },
   {
+    slug: 'whereonearth',
+    title: 'Where on Earth',
+    label: 'Where on Earth',
+    tagline: 'The whole world, and everyone lost in it',
+    description: 'Find countries by their place, their shape or a flag that opens piece by piece. Recognise a city by its rivers and streets, drop capitals on the map and send a rival a postcard from a country they won’t find. The questions follow what you know, so a beginner can beat a teacher. Alone, you travel around the world on three tickets.',
+    thumbnail: '/games/whereonearth/thumbnail.svg',
+    categories: ['quiz', 'party'],
+    mode: 'coop',
+    controls: [
+      { key: 'Tap / 1–8', action: 'Choose a name, a flag or a country on the map' },
+      { key: 'Drag, pinch / Arrow Keys, + −', action: 'Move the map and come closer' },
+      { key: 'Enter', action: 'Pick what is in the middle, and press again to confirm' },
+      { key: 'Stamp / S', action: 'Sure of it? Double the points, or lose some' },
+      { key: 'P / Escape', action: 'Pause, for whoever leads the game' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 8,
+    ground: '#4aa8d8',
+    on: 'ink',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or in one room'
+  },
+  {
     slug: 'onemorerule',
     title: 'One More Rule',
     label: 'One More Rule',
@@ -422,6 +445,28 @@ const games: Game[] = [
     on: 'ink',
     plays: ['tv', 'keyboard', 'touch', 'mouse'],
     company: 'Solo, one against one, or in two teams'
+  },
+  {
+    slug: 'bumpercrop',
+    title: 'Bumper Crop',
+    label: 'Bumper Crop',
+    tagline: 'Two animals, one field of fruit',
+    description: 'You and a friend share one field. Drag an arrow from your animal, let go, and you both shoot off at the same moment: bounce off the hay bales, eat the fruit, knock down the rosettes. Hit each other and the top of your pile flies off. First to three rounds wins, and the next one is a tap away.',
+    thumbnail: '/games/bumpercrop/thumbnail.svg',
+    categories: ['arcade', 'classic'],
+    mode: 'coop',
+    controls: [
+      { key: 'Drag', action: 'Point the arrow from your animal to where it should go, and let go' },
+      { key: 'Arrow Keys / Enter', action: 'Turn the arrow, make it longer or shorter, and shoot' },
+      { key: 'A D W S / Space', action: 'The same for the second player on one computer' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#2b62c9',
+    on: 'paper',
+    plays: ['tv', 'keyboard', 'touch', 'mouse'],
+    company: 'Solo, online or side by side'
   },
   {
     slug: 'escargo',

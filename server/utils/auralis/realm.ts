@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { timeAway } from '../../../app/games/auralis/away'
 import { WORLD_BOSSES, beastOf, type Beast } from '../../../app/games/auralis/content/beasts'
 import { CLASS_NAMES } from '../../../app/games/auralis/content/skills'
-import { SHELVES, fits, gearOf, itemOf, piecesOf, type ClassId, type Gear } from '../../../app/games/auralis/content/items'
+import { SHELVES, SLOTS, fits, gearOf, itemOf, piecesOf, type ClassId, type Gear } from '../../../app/games/auralis/content/items'
 import { CHARTS, placesToFind, type Chart } from '../../../app/games/auralis/content/places'
 import { zoneOf, isZone, type ZoneId } from '../../../app/games/auralis/content/zones'
 import { accept, finish, happened } from '../../../app/games/auralis/errands'
@@ -14,7 +14,7 @@ import {
 import { REGULARS, diceOf, homeOf, regular } from '../../../app/games/auralis/regulars'
 import { alongPath, cellsAlong, far, lengthOf, netOf, placeAt, route, type At, type Net } from '../../../app/games/auralis/roads'
 import {
-  BOSS, CLAN, DUELS, HIRE, HIRED_COUNTS, LAUREL_SHOP, MARKET, NODE_REST, PAIR, PARTY, REST, TOP, WALK, clanGain, clanLevel, clanNext, crowd, forgetPrice, goldFor, grow, opens, priceOf, rarity, xpFor, type Stats
+  BOSS, CLAN, DUELS, HIRE, HIRED_COUNTS, LAUREL_SHOP, MARKET, NODE_REST, PAIR, PARTY, REST, TOP, WALK, clanGain, clanLevel, clanNext, crowd, forgetPrice, goldFor, grow, opens, priceOf, rarity, xpFor, type Piece, type Stats
 } from '../../../app/games/auralis/rules'
 import { MOODS, PHRASES, type Ask, type ClanView, type FightKind, type ForHire, type Mate, type News, type Other, type Rival, type Walk } from '../../../app/games/auralis/talk'
 import { publicName } from '../names'
@@ -56,11 +56,14 @@ interface Player {
   clan?: { id: number; name: string; level: number; crest: number }
   /** Points for the clan that aren't written down yet */
   work: number
+  /** Whatever needs the database goes one by one for each player: how many wait, and the last of them */
+  waits: number
+  last: Promise<unknown>
   bell?: boolean
   rivals?: Rival[]
 }
 interface Party { id: string; people: Player[] }
-interface Seat { player: Player; side: 0 | 1 }
+interface Seat { player: Player; side: 0 | 1; /** What hung on their belt when it began */ belt?: { health: number; mana: number } }
 interface Battle { id: string; kind: FightKind; zone: ZoneId; beast?: Beast; level: number; pair: boolean; lair: boolean; fight: Fight; clock: number; seats: Map<string, Seat>; heroes: number; rival?: Rival; hired: boolean; over?: number }
 
 const SECOND = 1000, MINUTE = 60 * SECOND
@@ -79,6 +82,7 @@ const mapOf = (zone: ZoneId) => {
   if (!map) nets.set(zone, map = { chart: CHARTS[zone]!, net: netOf(CHARTS[zone]!) })
   return map
 }
+const isClass = (who: unknown): who is ClassId => typeof who === 'string' && Object.hasOwn(CLASS_NAMES, who)
 export const START: At = [0.47, 0.7]
 const campOf = (zone: ZoneId): At => zone === 'town' ? START : placeAt(mapOf(zone).chart, zone + ':camp')!.at
 const scaled = (plan: Plan, as: number): Plan => {
@@ -92,12 +96,27 @@ export const weekOf = (now: number) => {
 const today = (now: number) => new Date(now).toISOString().slice(0, 10)
 /** What a clan does together in a week: so many points, by how many they are */
 export const TASK = 1500
+/** More than this waiting for the database is only somebody who keeps pressing. */
+const WAITS = 4
+/** Takes back what somebody was just given. Says false when it isn't all there any more. */
+function undone(hero: Hero, gold: number, pieces: Piece[], items: [id: string, n: number][]) {
+  const all: Record<string, number> = {}
+  for (const [id, n] of items) all[id] = (all[id] ?? 0) + n
+  if (hero.gold < gold || pieces.some(piece => !hero.bag.includes(piece)) || Object.entries(all).some(([id, n]) => (hero.stock[id] ?? 0) < n)) return false
+  hero.gold -= gold
+  hero.bag = hero.bag.filter(piece => !pieces.includes(piece))
+  for (const [id, n] of Object.entries(all)) give(hero, id, -n)
+  return true
+}
 
 export class Realm {
   players = new Map<string, Player>()
   battles = new Map<string, Battle>()
   /** By account and class, or by the tag of a guest's hero */
   private byAccount = new Map<string, Player>()
+  /** Who went, and isn't written down yet. While the database is away they wait here. */
+  private leaving = new Map<string, Player>()
+  private closing = false
   private changed = new Map<ZoneId, { now: Set<Player>; gone: Set<string> }>()
   private turn = 0
   private copies: Copy[] = []
@@ -122,7 +141,7 @@ export class Realm {
     const list = await this.store.list(account.id)
     if (!list) return line.send({ t: 'heroes', list: [], account: account.name, shut: 1 })
     // Who plays right now is further than what was last written down.
-    const heroes = list.map(hero => this.byAccount.get(`${account.id}:${hero.who}`)?.hero ?? hero)
+    const heroes = list.map(hero => (this.byAccount.get(`${account.id}:${hero.who}`) ?? this.leaving.get(`${account.id}:${hero.who}`))?.hero ?? hero)
     line.send({ t: 'heroes', account: account.name, list: [...heroes.map(hero => this.summary(hero)), ...mine && !list.some(hero => hero.who === own.who) ? [mine] : []] })
   }
   private summary = (hero: Hero) => ({ who: hero.who, look: hero.look, name: hero.name, level: hero.level, zone: hero.zone, power: powerOf(statsFor(hero)), seconds: hero.tally.seconds })
@@ -130,15 +149,24 @@ export class Realm {
   /** Opens a hero, or makes a new one. Gives the id of the player, or nothing when the line was told why not. */
   async enter(line: Line, account: { id: number; name: string } | undefined, ask: Extract<Ask, { do: 'enter' }>): Promise<string | undefined> {
     const { who } = ask, now = this.now()
-    if (!CLASS_NAMES[who]) return
+    if (!isClass(who)) return
+    if (this.closing) return void line.send({ t: 'gone', why: 'moved' })
+    const missing = () => {
+      line.send({ t: 'note', text: 'That hero isn’t here.', bad: 1 })
+      return this.hello(line, account, ask.sealed).then(() => undefined)
+    }
     const own = unseal(ask.sealed), guest = own?.who === who ? own : undefined
     const known = (hero?: Hero) => account ? `${account.id}:${who}` : hero?.tag, here = this.byAccount.get(known(guest) ?? '')
     if (here) return this.back(here, line)
     const look = ask.look === 'f' ? 'f' : 'm'
     let hero: Hero, lease = ''
     if (account) {
+      // Their last visit isn't written down yet, and it can't be read as long as it isn't.
+      const last = this.leaving.get(`${account.id}:${who}`)
+      if (last) await this.write([last])
+      if (this.leaving.has(`${account.id}:${who}`)) return void line.send({ t: 'gone', why: 'shut' })
       lease = randomUUID()
-      const fresh = () => {
+      const tag = guest?.tag, fresh = (guest?: Hero) => () => {
         // A guest who made an account takes their hero along. What they found stays theirs, so it can't be sold.
         const hero = guest ?? born(who, look, account.name, now)
         hero.name = account.name
@@ -146,18 +174,29 @@ export class Realm {
         for (const piece of [...hero.bag, ...Object.values(hero.worn)]) if (piece) piece.b = 1
         return hero
       }
-      const got = await this.store.lease(account.id, who, lease, guest || ask.look ? fresh : undefined)
-      if (!got || got === 'none') return void line.send(got ? { t: 'note', text: 'That hero isn’t here.', bad: 1 } : { t: 'gone', why: 'shut' })
+      let got = await this.store.lease(account.id, who, lease, guest || ask.look ? fresh(guest) : undefined, tag)
+      if (got === 'used') {
+        // It moved into an account before, this one or another. The browser can let go of it.
+        line.send({ t: 'sealed', data: '' })
+        ask = { ...ask, sealed: undefined }
+        got = ask.look ? await this.store.lease(account.id, who, lease, fresh()) : 'none'
+      }
+      if (!got) return void line.send({ t: 'gone', why: 'shut' })
+      if (got === 'none' || got === 'used') return missing()
       hero = got
     } else if (guest) hero = guest
     else if (ask.look) hero = born(who, look, publicName(ask.name), now)
-    else return void line.send({ t: 'note', text: 'That hero isn’t here.', bad: 1 })
+    else return missing()
     if (!account) hero.tag ??= randomUUID()
     const key = known(hero)
     if (this.players.size >= 400) return void line.send({ t: 'gone', why: 'full' })
-    const player: Player = { id: 'h' + randomUUID().slice(0, 8), line, account: account?.id, hero, lease, sent: new Map(), dirty: true, urgent: !account && !guest, heard: now, lit: 0, next: 0, follow: true, asked: new Map(), said: 0, work: 0 }
-    // Two tabs at the same moment: the first one in has it.
-    if (key && this.byAccount.has(key)) return this.back(this.byAccount.get(key)!, line)
+    const player: Player = { id: 'h' + randomUUID().slice(0, 8), line, account: account?.id, hero, lease, sent: new Map(), dirty: true, urgent: !account && !guest, heard: now, lit: 0, next: 0, follow: true, asked: new Map(), said: 0, work: 0, waits: 0, last: Promise.resolve() }
+    // Two tabs at the same moment: the first one in has it, and the second one's lease is the one that counts.
+    const other = this.byAccount.get(key ?? '')
+    if (other) {
+      other.lease = lease
+      return this.back(other, line)
+    }
     this.players.set(player.id, player)
     if (key) this.byAccount.set(key, player)
     if (!CHARTS[hero.zone]) [hero.zone, hero.at] = ['town', START]
@@ -214,24 +253,59 @@ export class Realm {
     this.changes(hero.zone).now.delete(player)
     this.changes(hero.zone).gone.add(player.id)
   }
-  /** Everybody goes, because this server stops or a newer one took over. */
-  async close(why: 'moved' | 'shut' = 'moved') {
-    const all = [...this.players.values()]
-    for (const player of all) this.out(player)
-    await this.write(all)
-    for (const { line } of all) {
-      line?.send({ t: 'gone', why })
-      line?.close()
+  /**
+   * Everybody goes, because this server stops or a newer one took over. Says false when they couldn't be written down: then
+   * everybody stays, and nobody lost anything. A server that stops anyway (`now`) doesn't wait for that.
+   */
+  async close({ now = false } = {}) {
+    this.closing = true
+    try {
+      await Promise.all([...this.players.values()].map(player => player.last))
+      if (!await this.write([...this.leaving.values(), ...this.players.values()]) && !now) return false
+      const all = [...this.players.values()]
+      for (const player of all) this.out(player)
+      await this.write(all)
+      for (const { line } of all) {
+        line?.send({ t: 'gone', why: 'moved' })
+        line?.close()
+      }
+      return true
+    } finally {
+      this.closing = false
     }
   }
+  /** Is there anything to do? Otherwise the clock can stop. */
+  get awake() {
+    return this.players.size + this.leaving.size > 0
+  }
+  /** Sends somebody out of the world. Their hero goes home at the next beat. */
+  dismiss(id: string, why: 'asleep' | 'out') {
+    const player = this.players.get(id)
+    if (!player) return
+    player.line?.send({ t: 'gone', why })
+    player.line?.close()
+    player.line = undefined
+    player.left = this.now() - GRACE - 1
+  }
+  /** What is written down is right, and what we have here isn't. */
+  private reset(player: Player) {
+    if (this.players.has(player.id)) this.out(player)
+    this.leaving.delete(`${player.account}:${player.hero.who}`)
+    player.line?.send({ t: 'gone', why: 'shut' })
+    player.line?.close()
+  }
   async forget(account: number, who: ClassId) {
-    const here = this.byAccount.get(`${account}:${who}`)
+    if (!isClass(who)) return false
+    const key = `${account}:${who}`, here = this.byAccount.get(key)
     if (here) {
       here.line?.send({ t: 'gone', why: 'elsewhere' })
       here.line?.close()
       this.out(here)
+      this.leaving.set(key, here)
     }
-    return this.store.drop(account, who)
+    const gone = await this.store.drop(account, who)
+    if (gone) this.leaving.delete(key)
+    return gone
   }
 
   // What the browser knows
@@ -421,7 +495,7 @@ export class Realm {
     return hero.ally ? hiredPlans(hero.ally.plan, id + '.ally', { as: hero.level }) : []
   }
   private open(one: Omit<Battle, 'id' | 'clock' | 'seats'>, seats: Seat[]) {
-    const battle: Battle = { ...one, id: 'f' + randomUUID().slice(0, 8), clock: this.now(), seats: new Map(seats.map(seat => [seat.player.id, seat])) }
+    const battle: Battle = { ...one, id: 'f' + randomUUID().slice(0, 8), clock: this.now(), seats: new Map(seats.map(seat => [seat.player.id, { ...seat, belt: this.beltOf(one.fight, seat.player) }])) }
     this.battles.set(battle.id, battle)
     for (const { player } of seats) {
       player.battle = battle
@@ -450,7 +524,7 @@ export class Realm {
     const before = crowd(battle.heroes), after = crowd(battle.heroes + counts)
     battle.heroes += counts
     join(battle.fight, plans, after.health / before.health, after.attack / before.attack)
-    battle.seats.set(player.id, { player, side: 0 })
+    battle.seats.set(player.id, { player, side: 0, belt: this.beltOf(battle.fight, player) })
     player.battle = battle
     this.tellBeats(battle, player)
     this.tellFight(battle, player)
@@ -464,12 +538,28 @@ export class Realm {
     for (const { player } of seats.values()) if (player !== but) player.line?.send(news)
     fight.beats = []
   }
+  private beltOf({ actors }: Fight, { id }: Player) {
+    const belt = actors.find(one => one.id === id)?.belt
+    return belt && { health: belt.health, mana: belt.mana }
+  }
+  /** What somebody drank comes off what they have. What they bought meanwhile stays. */
+  private drank({ player: { id, hero }, belt }: Seat, { actors }: Fight) {
+    const left = actors.find(one => one.id === id)?.belt
+    if (!belt || !left) return
+    for (const [item, what] of [['healthpotion', 'health'], ['manapotion', 'mana']] as const) {
+      const n = Math.min(belt[what] - left[what], hero.stock[item] ?? 0)
+      if (n > 0) give(hero, item, -n)
+    }
+  }
+  /** Out of a fight before it's over, with the bruises and without the potions */
   private leaveFight(player: Player) {
-    const { battle } = player
+    const { battle, hero } = player, seat = battle?.seats.get(player.id)
     if (!battle) return
+    const { fight } = battle, me = fight.actors.find(one => one.id === player.id)
+    if (seat) this.drank(seat, fight)
+    if (me && battle.kind === 'wild') [hero.hp, hero.mp] = [Math.max(0.1, me.hp / me.stats.health), me.mp / me.stats.mana]
     battle.seats.delete(player.id)
     player.battle = undefined
-    const { fight } = battle
     fight.actors = fight.actors.filter(one => one.id !== player.id && one.owner !== player.id && !one.id.startsWith(player.id + '.'))
     if (![...battle.seats.values()].length) this.battles.delete(battle.id)
   }
@@ -478,17 +568,12 @@ export class Realm {
   private end(battle: Battle) {
     const { fight, kind, beast, level, pair } = battle, now = this.now()
     this.battles.delete(battle.id)
-    for (const { player, side } of battle.seats.values()) {
-      const { hero } = player, me = fight.actors.find(one => one.id === player.id), won = (fight.over === 'won') === (side === 0)
+    for (const seat of battle.seats.values()) {
+      const { player, side } = seat, { hero } = player, me = fight.actors.find(one => one.id === player.id), won = (fight.over === 'won') === (side === 0)
       player.battle = undefined
       hero.tally.seconds += Math.round(fight.t / 1000)
-      if (me) {
-        if (kind === 'wild' || kind === 'boss') {
-          const { health = 0, mana = 0 } = me.belt ?? {}
-          for (const [id, left] of [['healthpotion', health], ['manapotion', mana]] as const) if ((hero.stock[id] ?? 0) > left) give(hero, id, left - hero.stock[id]!)
-        }
-        if (kind === 'wild') [hero.hp, hero.mp] = [me.hp > 0 ? me.hp / me.stats.health : 0.4, me.mp / me.stats.mana]
-      }
+      this.drank(seat, fight)
+      if (me && kind === 'wild') [hero.hp, hero.mp] = [me.hp > 0 ? me.hp / me.stats.health : 0.4, me.mp / me.stats.mana]
       player.next = now + 2200
       let loot: Loot | undefined, laurels: number | undefined, favour: [number, number] | undefined
       if (kind === 'wild' && beast) {
@@ -522,15 +607,31 @@ export class Realm {
   }
 
   // What people ask for
-  async hear(id: string, ask: Ask) {
+  async hear(id: string, ask: Ask, line?: Line) {
     const player = this.players.get(id)
-    if (!player || !player.line) return
+    // A line that another tab took over has nothing to say any more.
+    if (!player?.line || line && player.line !== line) return
     player.heard = this.now()
     try {
       await this.obey(player, ask)
     } catch (error) {
       console.error('Auralis: ' + (ask as { do: string }).do, error instanceof Error ? error.message : '')
     }
+  }
+  /** What needs the database, one at a time for each player. */
+  private async slow(player: Player, work: () => unknown): Promise<unknown> {
+    if (this.closing) return
+    if (player.waits >= WAITS) return this.note(player, 'One thing at a time.', true)
+    player.waits++
+    const one = player.last.then(() => this.players.has(player.id) ? work() : undefined)
+    player.last = one.then(() => {}, () => {}).then(() => void player.waits--)
+    return one
+  }
+  /** Something for two people at once, written down together. When it didn't happen, `undo` puts back what was paid. */
+  private async deal<T>(player: Player, work: (kept: Kept) => Promise<T | undefined>, undo: () => unknown): Promise<T | undefined> {
+    const kept = this.kept(player), got = await work(kept)
+    if (got !== undefined) return got
+    if (kept.unsure || undo() === false) this.reset(player)
   }
   private async obey(player: Player, ask: Ask): Promise<unknown> {
     const { hero } = player, { roll } = this, done = (no?: string) => {
@@ -591,7 +692,7 @@ export class Realm {
       case 'flee': return this.flee(player)
 
       case 'wear': return done(wear(hero, ask.u))
-      case 'doff': return done(doff(hero, ask.slot))
+      case 'doff': return SLOTS.includes(ask.slot) ? done(doff(hero, ask.slot)) : undefined
       case 'best':
         for (const u of best(hero)) wear(hero, u)
         return done()
@@ -667,7 +768,7 @@ export class Realm {
         return done()
       case 'rules': {
         if (!Array.isArray(ask.list)) return
-        const rules = ask.list.slice(0, 8).filter(rule => Array.isArray(rule) && hero.bar.includes(rule[0]) && WHENS[rule[1]]).map(([id, when, at]): Hero['rules'][number] => typeof at === 'number' && at > 0 && at < 1 ? [id, when, at] : [id, when])
+        const rules = ask.list.slice(0, 8).filter(rule => Array.isArray(rule) && hero.bar.includes(rule[0]) && typeof rule[1] === 'string' && Object.hasOwn(WHENS, rule[1])).map(([id, when, at]): Hero['rules'][number] => typeof at === 'number' && at > 0 && at < 1 ? [id, when, at] : [id, when])
         if (new Set(rules.map(rule => rule[0])).size === hero.bar.length) hero.rules = rules
         return done()
       }
@@ -711,7 +812,7 @@ export class Realm {
 
       case 'say': case 'mood': {
         const now = this.now()
-        if (now - player.said < 1200 || !(ask.do === 'say' ? PHRASES : MOODS)[ask.n]) return
+        if (now - player.said < 1200 || !Number.isInteger(ask.n) || !(ask.do === 'say' ? PHRASES : MOODS)[ask.n]) return
         player.said = now
         for (const other of this.inZone(hero.zone)) other.line?.send({ t: 'say', id: player.id, ...ask.do === 'say' ? { n: ask.n } : { mood: ask.n } })
         for (const mate of player.party?.people ?? []) if (mate.hero.zone !== hero.zone) mate.line?.send({ t: 'say', id: player.id, ...ask.do === 'say' ? { n: ask.n } : { mood: ask.n } })
@@ -726,21 +827,21 @@ export class Realm {
         player.follow = !!ask.on
         return this.tellParty(player.party)
 
-      case 'inn': return this.inn(player)
-      case 'hire': return this.hire(player, String(ask.id))
+      case 'inn': return this.slow(player, () => this.inn(player))
+      case 'hire': return this.slow(player, () => this.hire(player, String(ask.id)))
       case 'goodbye':
         delete hero.ally
         return done()
       case 'bell': return this.answer(player)
-      case 'games': return this.games(player)
+      case 'games': return this.slow(player, () => this.games(player))
       case 'duel': return this.duel(player, String(ask.id))
       case 'laurels': return done(this.quartermaster(player, String(ask.id)))
 
-      case 'market': return this.market(player, ask)
-      case 'offer': return this.offer(player, ask)
-      case 'take': case 'back': return this.take(player, Number(ask.id))
-      case 'clans': return this.clans(player)
-      case 'clan': return this.clanDeed(player, ask)
+      case 'market': return this.slow(player, () => this.market(player, ask))
+      case 'offer': return this.slow(player, () => this.offer(player, ask))
+      case 'take': case 'back': return this.slow(player, () => this.take(player, Number(ask.id)))
+      case 'clans': return this.slow(player, () => this.clans(player))
+      case 'clan': return this.slow(player, () => this.clanDeed(player, ask))
     }
   }
   /** Who follows walks along. */
@@ -753,9 +854,7 @@ export class Realm {
   private flee(player: Player) {
     const { battle, hero } = player
     if (!battle || battle.fight.over) return
-    const me = battle.fight.actors.find(one => one.id === player.id)
     if (battle.kind === 'duel' && battle.rival) this.judge(hero, battle.rival, false, this.now())
-    if (me && battle.kind === 'wild') hero.hp = Math.max(0.1, me.hp / me.stats.health)
     this.stop(player)
     // In a dare the other one has won.
     if (battle.kind === 'dare') {
@@ -841,14 +940,16 @@ export class Realm {
     await this.fetchCopies()
     player.line?.send({ t: 'inn', list: this.guests(player).map(({ copy: _, account: __, ...one }) => one) })
   }
-  private hire(player: Player, id: string) {
+  private async hire(player: Player, id: string) {
     const { hero } = player, one = this.guests(player).find(one => one.id === id)
     if (!one) return this.note(player, 'They just left with somebody else.', true)
     if (hero.gold < one.price) return this.note(player, `That’s ${one.price} gold. You have ${hero.gold}.`, true)
     hero.gold -= one.price
+    // Somebody real gets their share, in the same breath as it's paid.
+    const { account } = one, left = () => this.note(player, 'They just left with somebody else.', true)
+    if (account && player.account && !await this.deal(player, kept => this.store.pay(kept, account, { text: 'hired', gold: Math.round(one.price * HIRE.share) }), () => void (hero.gold += one.price))) return left()
     hero.ally = { name: one.name, plan: one.copy, until: this.now() + HIRE.minutes * MINUTE }
     player.urgent = true
-    if (one.account && player.account) void this.store.send([one.account], { text: 'hired', gold: Math.round(one.price * HIRE.share) })
     this.note(player, `${one.name} walks along for ${HIRE.minutes} minutes.`)
     this.sync(player)
   }
@@ -1025,14 +1126,12 @@ export class Realm {
       if (piece.b) return this.note(player, 'This one is yours for good.', true)
       hero.bag.splice(i, 1)
       const gear = gearOf(piece.id)!
-      done = await this.store.offer(this.kept(player), { piece }, { slot: gear.slot, zone: gear.zone, price: gold })
-      if (!done) hero.bag.push(piece)
+      done = await this.deal(player, kept => this.store.offer(kept, { piece }, { slot: gear.slot, zone: gear.zone, price: gold }), () => hero.bag.push(piece))
     } else {
       const item = itemOf(String(id)), count = Math.floor(Number(n))
       if (item?.kind !== 'material' || !(count > 0) || (hero.stock[item.id] ?? 0) < count) return
       give(hero, item.id, -count)
-      done = await this.store.offer(this.kept(player), { item: item.id, n: count }, { slot: 'material', zone: item.zone, price: gold })
-      if (!done) give(hero, item.id, count)
+      done = await this.deal(player, kept => this.store.offer(kept, { item: item.id, n: count }, { slot: 'material', zone: item.zone, price: gold }), () => give(hero, item.id, count))
     }
     if (!done) this.note(player, `That didn’t work. You can offer ${MARKET.most} things at a time.`, true)
     this.sync(player)
@@ -1041,33 +1140,24 @@ export class Realm {
   private async take(player: Player, id: number) {
     if (!player.account || !Number.isSafeInteger(id)) return
     const { hero } = player
-    let undo = () => {}, why = 'Somebody was faster.'
-    const goods = await this.store.take(this.kept(player), id, (goods, price, own) => {
+    let undo = () => true, why = 'Somebody was faster.'
+    const goods = await this.deal(player, kept => this.store.take(kept, id, (goods, price, own) => {
+      // They went while we were looking for it.
+      if (!this.players.has(player.id)) return false
       if (!own && hero.gold < price) {
         why = `That’s ${price} gold. You have ${hero.gold}.`
         return false
       }
-      if (!own) hero.gold -= price
-      if ('piece' in goods) {
-        const piece = { ...goods.piece, u: hero.next++ }
+      const paid = own ? 0 : price, piece = 'piece' in goods ? { ...goods.piece, u: hero.next++ } : undefined
+      hero.gold -= paid
+      if (piece) {
         hero.bag.push(piece)
         find(hero, piece.id)
-        undo = () => void hero.bag.splice(hero.bag.indexOf(piece), 1)
-      } else {
-        give(hero, goods.item, goods.n)
-        undo = () => give(hero, goods.item, -goods.n)
-      }
-      const before = undo
-      undo = () => {
-        before()
-        if (!own) hero.gold += price
-      }
+      } else if ('item' in goods) give(hero, goods.item, goods.n)
+      undo = () => undone(hero, -paid, piece ? [piece] : [], 'item' in goods ? [[goods.item, goods.n]] : [])
       return true
-    })
-    if (!goods) {
-      undo()
-      this.note(player, why, true)
-    } else this.note(player, 'It’s in your bag.')
+    }), () => undo())
+    this.note(player, goods ? 'It’s in your bag.' : why, !goods)
     this.sync(player)
     return this.market(player, { do: 'market' })
   }
@@ -1076,27 +1166,34 @@ export class Realm {
     const here = players.filter(player => player.account)
     if (!here.length || !this.store.open) return
     for (const account of await this.store.waiting(here.map(player => player.account!))) {
-      const player = here.find(one => one.account === account)!, { hero } = player
-      const read: Letter[] = []
-      let undo = () => {}
-      const got = await this.store.collect(this.kept(player), (letters) => {
-        const before = structuredClone({ gold: hero.gold, bag: hero.bag, stock: hero.stock })
-        undo = () => void Object.assign(hero, before)
-        for (const letter of letters) {
-          const { text, gold = 0, piece, items = [], item, n } = letter as Letter & { item?: string; n?: number }
-          hero.gold += gold
-          if (text !== 'sold') {
-            if (piece && gearOf(piece.id)) hero.bag.push({ ...piece, u: hero.next++ })
-            if (item && n) give(hero, item, n)
-          }
-          for (const [id, count] of items) give(hero, id, count)
-          read.push(letter)
+      const player = here.find(one => one.account === account)!
+      await this.slow(player, () => this.read(player))
+    }
+  }
+  private async read(player: Player) {
+    const { hero } = player, read: Letter[] = []
+    let undo = () => true
+    const got = await this.deal(player, kept => this.store.collect(kept, (letters) => {
+      if (!this.players.has(player.id)) return false
+      const pieces: Piece[] = [], things: [id: string, n: number][] = []
+      let sum = 0
+      for (const letter of letters) {
+        const { text, gold = 0, piece, items = [], item, n } = letter as Letter & { item?: string; n?: number }
+        sum += gold
+        if (text !== 'sold') {
+          if (piece && gearOf(piece.id)) pieces.push({ ...piece, u: hero.next++ })
+          if (item && n) things.push([item, n])
         }
-      })
-      if (!got) {
-        undo()
-        continue
+        things.push(...items)
+        read.push(letter)
       }
+      hero.gold += sum
+      hero.bag.push(...pieces)
+      for (const [id, n] of things) give(hero, id, n)
+      undo = () => undone(hero, sum, pieces, things)
+      return true
+    }), () => undo())
+    if (got) {
       const sold = read.filter(letter => letter.text === 'sold'), hired = read.filter(letter => letter.text === 'hired'), sum = (list: Letter[]) => list.reduce((all, one) => all + (one.gold ?? 0), 0)
       if (sold.length) this.note(player, `Sold at the market: ${sum(sold)} gold.`)
       if (hired.length) this.note(player, `Somebody hired you: ${sum(hired)} gold.`)
@@ -1137,13 +1234,10 @@ export class Realm {
       if (player.clan) return
       if (hero.gold < CLAN.price) return this.note(player, `A hall costs ${CLAN.price} gold. You have ${hero.gold}.`, true)
       hero.gold -= CLAN.price
-      if (!await this.store.found(this.kept(player), name, crest)) {
-        hero.gold += CLAN.price
-        this.note(player, 'There’s already a clan with that name.', true)
-      }
+      if (!await this.deal(player, kept => this.store.found(kept, name, crest), () => void (hero.gold += CLAN.price))) this.note(player, 'There’s already a clan with that name.', true)
     } else if (ask.deed === 'join') {
       if (player.clan) return
-      if (!await this.store.join(account, Number(ask.id))) this.note(player, 'They’re full, or they closed the door.', true)
+      if (!Number.isSafeInteger(ask.id) || !await this.store.join(account, ask.id!)) this.note(player, 'They’re full, or they closed the door.', true)
     } else if (player.clan) {
       const book = await this.clanOf(player), head = book?.people.some(one => one.account === account && one.role === 'head')
       if (ask.deed === 'leave') await this.store.leave(account, player.clan.id)
@@ -1166,11 +1260,34 @@ export class Realm {
   }
 
   // Time
+  /** One thing that goes wrong is never everybody's problem. */
+  private safely(what: string, work: () => void, otherwise: () => void) {
+    try {
+      work()
+    } catch (error) {
+      console.error('Auralis: ' + what, error instanceof Error ? error.stack : '')
+      otherwise()
+    }
+  }
+  private calm(player: Player) {
+    this.stop(player)
+    player.walk = player.then = player.gather = undefined
+  }
+  private scatter(battle: Battle) {
+    this.battles.delete(battle.id)
+    for (const { player } of battle.seats.values()) if (player.battle === battle) {
+      player.battle = undefined
+      this.stop(player)
+      player.line?.send({ t: 'over', won: false, kind: battle.kind, ...battle.beast && { beast: battle.beast.id } })
+      this.state(player)
+      this.show(player)
+    }
+  }
   /** Call this four times a second. */
   tick() {
     const now = this.now()
     this.turn++
-    for (const battle of [...this.battles.values()]) {
+    for (const battle of [...this.battles.values()]) this.safely('fight', () => {
       for (let i = 0; i < 4 && !battle.fight.over && battle.clock + STEP <= now; i++) {
         battle.clock += STEP
         step(battle.fight)
@@ -1180,15 +1297,15 @@ export class Realm {
       this.tellBeats(battle)
       if (battle.fight.over) this.end(battle)
       else if (battle.kind === 'boss' && !battle.seats.size && this.bell === undefined) this.battles.delete(battle.id)
-    }
-    for (const player of this.players.values()) {
+    }, () => this.scatter(battle))
+    for (const player of [...this.players.values()]) this.safely('walk', () => {
       const { walk, gather } = player
       if (walk && now >= walk.since + walk.long) this.arrive(player)
       if (gather && now >= gather.until) this.pick(player, gather.place)
-    }
+    }, () => this.calm(player))
     if (this.turn % 2 === 0) this.tellZones()
     if (this.turn % 4) return
-    for (const player of [...this.players.values()]) this.second(player, now)
+    for (const player of [...this.players.values()]) this.safely('second', () => this.second(player, now), () => this.calm(player))
     this.ring(now)
     if (now - this.saved > MINUTE) {
       this.saved = now
@@ -1200,17 +1317,11 @@ export class Realm {
   }
   private second(player: Player, now: number) {
     const { hero } = player
-    if (player.left && now - player.left > GRACE && !player.battle) {
+    if (player.left && now - player.left > GRACE && !player.battle && !player.waits) {
       this.out(player)
       return this.save([player])
     }
-    if (player.line && now - player.heard > ASLEEP && !player.battle) {
-      player.line.send({ t: 'gone', why: 'asleep' })
-      player.line.close()
-      player.line = undefined
-      player.left = now - GRACE
-      return
-    }
+    if (player.line && now - player.heard > ASLEEP && !player.battle) return this.dismiss(player.id, 'asleep')
     if (player.battle) return
     if (player.walk) this.settle(player, now)
     hero.hp = Math.min(1, hero.hp + REST)
@@ -1236,7 +1347,7 @@ export class Realm {
   private async minute() {
     // Now and then everybody, so somebody who only stands there also hears when another server has their hero.
     const all = ++this.minutes % 5 === 0
-    await this.write([...this.players.values()].filter(player => all || player.dirty || player.battle || player.hunt))
+    await this.write([...this.leaving.values(), ...[...this.players.values()].filter(player => all || player.dirty || player.battle || player.hunt)])
     await this.flushWork()
     await this.letters([...this.players.values()].filter(player => player.line))
     if (this.now() - this.swept > 60 * MINUTE) {
@@ -1245,31 +1356,43 @@ export class Realm {
     }
   }
   private save(players: Player[]) {
-    for (const player of players) player.urgent = false
     void this.write(players)
   }
-  /** Writes them down. A guest gets their hero to keep. */
+  /** Writes them down. A guest gets their hero to keep. Says false when it didn't work; then it happens again within a minute. */
   private async write(players: Player[]) {
     const ours: Player[] = []
     for (const player of players) {
-      const { hero } = player
-      player.dirty = false
-      hero.saved = this.now()
+      const { hero } = player, key = `${player.account}:${hero.who}`, here = this.players.has(player.id)
+      // Something of theirs is being written down right now, and their hero with it. This one could be half of it.
+      if (here && player.waits) {
+        player.dirty = true
+        continue
+      }
+      player.dirty = player.urgent = false
+      if (here || !this.leaving.has(key)) hero.saved = this.now()
       // If this is the last we hear of them, they were hunting.
-      if (player.hunt && this.players.has(player.id)) hero.hunt = { beast: player.hunt, since: this.now() }
-      if (player.account) ours.push(player)
-      else player.line?.send({ t: 'sealed', data: seal(hero) })
+      if (player.hunt && here) hero.hunt = { beast: player.hunt, since: this.now() }
+      if (player.account) {
+        ours.push(player)
+        if (!here) this.leaving.set(key, player)
+      } else player.line?.send({ t: 'sealed', data: seal(hero) })
     }
-    if (!ours.length) return
+    if (!ours.length) return true
     const lost = await this.store.save(ours.map(this.kept))
     for (const player of ours) if (this.players.has(player.id) && !player.hunt) delete player.hero.hunt
-    if (!lost) return void ours.forEach(player => player.dirty = true)
-    for (const { account, who } of lost) {
+    if (!lost) {
+      for (const player of ours) player.dirty = true
+      return false
+    }
+    for (const player of ours) if (this.leaving.get(`${player.account}:${player.hero.who}`) === player) this.leaving.delete(`${player.account}:${player.hero.who}`)
+    for (const { account, who, lease } of lost) {
       const player = ours.find(one => one.account === account && one.hero.who === who)!
-      if (!this.players.has(player.id)) continue
+      // A second tab gave them a new lease while this was on its way.
+      if (!this.players.has(player.id) || player.lease !== lease) continue
       this.out(player)
       player.line?.send({ t: 'gone', why: 'elsewhere' })
       player.line?.close()
     }
+    return true
   }
 }

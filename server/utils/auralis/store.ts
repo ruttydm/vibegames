@@ -11,7 +11,7 @@ import type { Database } from '../database'
  * minute. Who opens a hero gets a new lease on it; whoever had the old one finds out at the next save, and stops.
  * Whatever goes from one person to another (a sale, a letter) is written in the same transaction as the hero.
  */
-export interface Kept { account: number; who: ClassId; lease: string; hero: Hero }
+export interface Kept { account: number; who: ClassId; lease: string; hero: Hero; /** We stopped waiting while it was being written down: it may have happened, or not */ unsure?: boolean }
 /** Something for somebody who may not be here: what was sold, what a hired hero earned */
 export interface Letter { text: string; gold?: number; piece?: Piece; items?: [id: string, n: number][] }
 /** Somebody else's hero, as it was when it was last saved */
@@ -20,6 +20,10 @@ interface Clan { id: number; name: string; crest: number; open: boolean; points:
 export interface ClanBook extends Clan { people: { account: number; name: string; role: 'head' | 'member'; points: number }[] }
 export type Goods = { piece: Piece } | { item: string; n: number }
 
+/** Says no to a transaction: nothing of it happens, and nobody else notices. */
+const no = (why: string): never => {
+  throw Object.assign(new Error(why), { code: '22000' })
+}
 const row = ({ account, who, lease, hero }: Kept) => ({ account, class: who, level: hero.level, power: powerOf(statsFor(hero)), favour: hero.arena ? Math.round(hero.arena.favour) : null, data: JSON.stringify(hero), lease })
 
 export class Store {
@@ -33,15 +37,24 @@ export class Store {
     const rows = await this.database.ask(sql => sql`select data from auralis_heroes where account = ${account}`)
     return rows?.flatMap(({ data }) => revive(data) ?? [])
   }
-  /** Opens a hero: from now on only this lease can save it. Without one, `fresh` is a new hero. */
-  async lease(account: number, who: ClassId, lease: string, fresh?: () => Hero): Promise<Hero | 'none' | undefined> {
-    const rows = await this.database.ask(sql => sql`update auralis_heroes set lease = ${lease} where account = ${account} and class = ${who} returning data`)
-    if (!rows) return
-    if (rows[0]) return revive(rows[0].data) ?? 'none'
-    if (!fresh) return 'none'
-    const hero = fresh(), made = await this.database.ask(sql => sql`
-      insert into auralis_heroes ${sql({ ...row({ account, who, lease, hero }), data: sql.json(hero as never) })} on conflict (account, class) do nothing returning 1`)
-    return made?.length ? hero : undefined
+  /**
+   * Opens a hero: from now on only this lease can save it. Without one, `fresh` is a new hero. A guest's hero brings its `tag`,
+   * which works once, also when that hero was deleted afterwards: otherwise one sealed hero would be as many as you like.
+   */
+  async lease(account: number, who: ClassId, lease: string, fresh?: () => Hero, tag?: string): Promise<Hero | 'none' | 'used' | undefined> {
+    const open = async () => {
+      const rows = await this.database.ask(sql => sql`update auralis_heroes set lease = ${lease} where account = ${account} and class = ${who} returning data`)
+      return rows && (rows[0] ? revive(rows[0].data) ?? 'none' : 'none')
+    }
+    const old = await open()
+    if (old !== 'none' || !fresh) return old
+    const hero = fresh(), made = await this.database.ask(sql => sql.begin(async (sql) => {
+      if (tag && !(await sql`insert into auralis_moved (tag) values (${tag}) on conflict do nothing returning 1`).length) return 'used' as const
+      const rows = await sql`insert into auralis_heroes ${sql({ ...row({ account, who, lease, hero }), data: sql.json(hero as never) })} on conflict (account, class) do nothing returning 1`
+      return rows.length ? 'made' as const : no('there is one')
+    }))
+    // Another tab made one at the same moment.
+    return made === 'made' ? hero : made ?? await open()
   }
   /** Saves many at once. Tells which of them somebody else plays now, or nothing when it didn't work. */
   async save(list: Kept[]): Promise<Kept[] | undefined> {
@@ -57,32 +70,51 @@ export class Store {
   async drop(account: number, who: ClassId) {
     return !!await this.database.ask(sql => sql`delete from auralis_heroes where account = ${account} and class = ${who}`)
   }
-  /** Work on a hero and on something else, both or neither. `work` says no by giving nothing back. */
-  private both<T>(kept: Kept, work: (sql: TransactionSql) => Promise<T | undefined>): Promise<T | undefined> {
-    return this.database.ask(sql => sql.begin(async (sql) => {
-      const result = await work(sql)
+  /**
+   * Work on a hero and on something else, both or neither. `work` says no by giving nothing back. When the database takes too
+   * long we stop waiting, but it goes on: `still` ends it, so nothing happens that we said didn't. Ask it before you touch the hero.
+   */
+  private async both<T>(kept: Kept, work: (sql: TransactionSql, still: () => void) => Promise<T | undefined>): Promise<T | undefined> {
+    let late = false, sent = false
+    const still = () => late && no('too late'), done = await this.database.ask(sql => sql.begin(async (sql) => {
+      still()
+      const result = await work(sql, still)
       if (result === undefined) return
+      still()
       const { level, power, favour, data } = row(kept)
       const saved = await sql`update auralis_heroes set level = ${level}, power = ${power}, favour = ${favour}, data = ${data}::text::jsonb, saved_at = now() where account = ${kept.account} and class = ${kept.who} and lease = ${kept.lease} returning 1`
       // Somebody else plays this hero by now: nothing of this happened.
-      if (!saved.length) throw Object.assign(new Error('lease'), { code: '22000' })
+      if (!saved.length) no('lease')
+      still()
+      sent = true
       return result
     }) as Promise<T | undefined>)
+    late = true
+    if (done === undefined && sent) kept.unsure = true
+    return done
   }
 
   // Letters
-  /** Gives the letters of this account to this hero. */
-  collect(kept: Kept, read: (letters: Letter[]) => void) {
-    return this.both(kept, async (sql) => {
+  /** Gives the letters of this account to this hero. `read` may say no. */
+  collect(kept: Kept, read: (letters: Letter[]) => boolean) {
+    return this.both(kept, async (sql, still) => {
       const letters = await sql`delete from auralis_letters where account = ${kept.account} returning data`
       if (!letters.length) return
-      read(letters.map(one => one.data as Letter))
+      still()
+      if (!read(letters.map(one => one.data as Letter))) no('gone')
       return letters.length
     })
   }
   /** Which of these accounts have a letter waiting */
   async waiting(accounts: number[]) {
     return accounts.length ? (await this.database.ask(sql => sql`select distinct account from auralis_letters where account in ${sql(accounts)}`))?.map(one => one.account as number) ?? [] : []
+  }
+  /** The gold is paid already; the letter is for who it was paid to. */
+  pay(kept: Kept, to: number, letter: Letter) {
+    return this.both(kept, async (sql) => {
+      await sql`insert into auralis_letters (account, data) values (${to}, ${JSON.stringify(letter)}::text::jsonb)`
+      return true
+    })
   }
   send(to: number[], letter: Letter) {
     return to.length ? this.database.ask(sql => sql`insert into auralis_letters ${sql(to.map(account => ({ account, data: sql.json(letter as never) })))}`) : undefined
@@ -123,11 +155,12 @@ export class Store {
   }
   /** Buys it, or takes back your own. `take` puts it in the bag, or says no. */
   take(kept: Kept, id: number, take: (goods: Goods, price: number, own: boolean) => boolean) {
-    return this.both(kept, async (sql) => {
+    return this.both(kept, async (sql, still) => {
       const [one] = await sql`delete from auralis_market where id = ${id} returning seller, data, price`
       if (!one) return
       const goods = one.data as Goods, own = one.seller === kept.account
-      if (!take(goods, one.price, own)) throw Object.assign(new Error('no'), { code: '22000' })
+      still()
+      if (!take(goods, one.price, own)) no('no')
       if (!own) await sql`insert into auralis_letters (account, data) values (${one.seller}, ${JSON.stringify({ text: 'sold', gold: Math.floor(one.price * (1 - MARKET.cut)), ...goods } satisfies Record<string, unknown>)}::text::jsonb)`
       return goods
     })

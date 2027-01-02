@@ -21,6 +21,8 @@ const FILES: Record<string, () => Promise<Picture>> = {
   garage: () => baked(import('./garage').then(file => file.garage), import('./baked/garage.json')),
   cupboard: () => baked(import('./cupboard').then(file => file.cupboard), import('./baked/cupboard.json')),
   exam: () => import('./exam').then(file => file.exam),
-  saturday: () => import('./saturday').then(file => file.saturday)
+  luggage: () => import('./luggage').then(file => file.luggage),
+  saturday: () => import('./saturday').then(file => file.saturday),
+  plot: () => baked(import('./plot').then(file => file.plot), import('./baked/plot.json'))
 }
 export const loadPicture = async (id: string) => FILES[id]?.()
