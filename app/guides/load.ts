@@ -6,6 +6,15 @@ import type { GameGuide } from './types'
  */
 const LOADERS: Record<string, () => Promise<{ default: GameGuide }>> = {
   snake: () => import('./snake'),
+  asteroids: () => import('./asteroids'),
+  evosim: () => import('./evosim'),
+  antcolony: () => import('./antcolony'),
+  liquidwar: () => import('./liquidwar'),
+  lunar: () => import('./lunar'),
+  bumpercrop: () => import('./bumpercrop'),
+  treadlightly: () => import('./treadlightly'),
+  wingit: () => import('./wingit'),
+  whatgoesaround: () => import('./whatgoesaround'),
   notmymess: () => import('./notmymess'),
   promptwars: () => import('./promptwars')
 }
