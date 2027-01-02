@@ -3,7 +3,7 @@ const { onStage } = useStage()
 </script>
 
 <template>
-  <div class="page">
+  <div class="page" :class="{ site: !onStage }">
     <AppHeader v-if="!onStage" />
     <main id="main" tabindex="-1">
       <slot />

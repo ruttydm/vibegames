@@ -166,6 +166,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
   <div v-else>
     <section class="hero">
       <picture>
+        <source media="(prefers-color-scheme: dark)" :srcset="game.thumbnail">
         <source media="(min-width: 861px)" :srcset="`/games/${slug}/hero.svg`">
         <img class="art" :src="game.thumbnail" alt="" width="320" height="180">
       </picture>
@@ -187,7 +188,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
       </div>
     </section>
 
-    <section class="inside" data-on="ink">
+    <section class="inside" data-on="sheet">
       <div class="wrap cols">
         <div>
           <h2>How to play</h2>
@@ -266,8 +267,8 @@ h1 {
   max-width: 44ch;
 }
 .inside {
-  background: var(--color-drawer);
-  color: var(--color-ink);
+  background: var(--shelf);
+  color: var(--on);
   padding-block: 60px 72px;
 }
 .inside h2 {
@@ -317,6 +318,22 @@ dl > div:last-child {
 }
 .join {
   margin-top: 30px;
+}
+/* In the dark the printed label lies on the table, in its full inks. */
+@media (prefers-color-scheme: dark) {
+  .art {
+    border: clamp(7px, 0.8vw, 12px) solid var(--color-paper);
+    object-fit: cover;
+  }
+}
+@media (prefers-color-scheme: dark) and (min-width: 861px) {
+  .art {
+    inset: 50% max(var(--gutter), calc(50vw - 720px + var(--gutter))) auto auto;
+    width: min(51vw, 740px);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    translate: 0 calc(-50% - 2vw);
+  }
 }
 @media (max-width: 860px) {
   .hero {

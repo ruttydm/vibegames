@@ -188,6 +188,12 @@ li .link {
 [data-on='paper'] .missing img {
   filter: brightness(0) invert(1);
 }
+@media (prefers-color-scheme: dark) {
+  .missing img,
+  .swap img {
+    filter: brightness(0) invert(1);
+  }
+}
 .swap .row {
   margin-top: 20px;
 }
@@ -205,7 +211,7 @@ li .link {
   border-radius: 4px;
 }
 .stamps button:hover {
-  border-color: var(--color-ink);
+  border-color: var(--on);
 }
 .stamps [aria-pressed='true'] {
   background: var(--color-sulphur);

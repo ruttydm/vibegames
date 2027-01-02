@@ -185,6 +185,10 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - Each page sets one ground with `usePageTheme()`. Components on it read `--ground`, `--on` (text) and `--off`
   (text on a filled `--on` shape), so they work on any label. Set `data-on="ink"` or `data-on="paper"` on a
   section that has its own background.
+- Dark mode follows the system, without a switch ("Lights off" in `main.css`). `usePageTheme()` gives each ground its dark version (`atNight()`).
+  Anything with a background of its own that isn't printed takes a surface that goes dark by itself: `--sheet`, `--shelf`, `--banner`, `--board`,
+  `--chip`, `--tag` or `--field`, with `data-on="sheet"` on it, and `--faint`, `--accent` or `--warn` for words. Labels, boxes and matches keep their
+  printed inks, and the stage and the games keep their own colours. Look at a new page in both (`colorScheme` in Playwright)
 - Fonts: `--font-display` (Dela Gothic One) for headings, `--font-body` (Sofia Sans) for text, `--font-label`
   (Sofia Sans Condensed) for small label copy. Sentence case everywhere, body text 16px or larger.
 - Every button is `Button`: `solid` for the one main action, `line` for the rest. The dark striker strip on a

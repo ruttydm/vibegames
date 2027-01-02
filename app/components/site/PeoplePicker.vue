@@ -38,18 +38,18 @@ label {
   gap: 6px;
   min-width: 62px;
   padding: 12px 10px 7px;
-  background: var(--color-tray);
-  color: var(--color-ink);
+  background: var(--chip);
+  color: var(--on);
   border-radius: 4px;
   cursor: pointer;
   transition: background-color 0.15s;
 }
 label:hover {
-  background: #86b6dc;
+  background: var(--chip-hover);
 }
 label.on {
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: var(--on);
+  color: var(--off);
 }
 label:has(:focus-visible) {
   outline: 3px solid var(--on);
