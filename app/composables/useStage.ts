@@ -10,7 +10,7 @@ export function playsFromUrl({ params, query }: Pick<RouteLocationNormalizedLoad
 /** While the stage is up, the site chrome steps aside. */
 export function useStage() {
   const route = useRoute()
-  const onStage = computed(() => route.path === '/tv' || (route.path.startsWith('/games/') && playsFromUrl(route)))
+  const onStage = computed(() => route.path === '/tv' || route.path.startsWith('/lab/') || (route.path.startsWith('/games/') && playsFromUrl(route)))
   return { onStage }
 }
 
