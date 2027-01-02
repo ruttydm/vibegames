@@ -1,6 +1,6 @@
 # Starter Templates for a New Game
 
-## 1. Catalog Metadata (`app/catalog/games/your-game.ts`)
+## 1. Catalog Metadata (`app/catalog/games/yourgame.ts`)
 
 Add the export to `app/catalog/games/index.ts`:
 
@@ -31,7 +31,7 @@ export const yourgame: Game = {
 }
 ```
 
-## 2. Game Engine (`app/games/your-game/engine.ts`)
+## 2. Game Engine (`app/games/yourgame/engine.ts`)
 
 ```typescript
 export interface GameConfig {
@@ -96,14 +96,14 @@ export class YourGame {
 }
 ```
 
-## 3. Canvas Renderer (`app/games/your-game/renderer.ts`)
+## 3. Canvas View (`app/games/yourgame/view.ts`)
 
 Draw only the world; keep HUD, pause, countdown, and game over in DOM overlays:
 
 ```typescript
 import type { GameState, GameConfig } from './engine'
 
-export class YourRenderer {
+export class YourView {
   private ctx: CanvasRenderingContext2D
   private config: GameConfig
 
@@ -130,13 +130,13 @@ See `app/components/game/SnakeGame.vue` for `CountIn`, touch swipes, and `.key` 
 
 ```vue
 <script setup lang="ts">
-import { YourGame, type GameState } from '~/games/your-game/engine'
-import { YourRenderer } from '~/games/your-game/renderer'
+import { YourGame, type GameState } from '~/games/yourgame/engine'
+import { YourView } from '~/games/yourgame/view'
 
 const emit = defineEmits<{ score: [points: number | undefined]; exit: [] }>()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const game = ref<YourGame | null>(null)
-const renderer = ref<YourRenderer | null>(null)
+const view = ref<YourView | null>(null)
 const gameState = ref<GameState | null>(null)
 const isPaused = ref(false)
 const isStarted = ref(false)
@@ -146,15 +146,16 @@ const config = { width: 600, height: 400 }
 
 function initializeGame() {
   game.value?.reset()
+  lastScore.value = 0
   gameState.value = game.value?.getState() ?? null
-  if (gameState.value) renderer.value?.render(gameState.value)
+  if (gameState.value) view.value?.render(gameState.value)
   isStarted.value = false
 }
 
 function startGame() {
   if (!game.value || isStarted.value) return
   isStarted.value = true
-  plays.begin('your-game')
+  plays.begin('yourgame')
   game.value.start()
 }
 
@@ -186,14 +187,14 @@ function handleKeydown(e: KeyboardEvent) {
 onMounted(() => {
   if (!canvasRef.value) return
   game.value = new YourGame(config)
-  renderer.value = new YourRenderer(canvasRef.value, config)
+  view.value = new YourView(canvasRef.value, config)
   game.value.setOnUpdate((state) => {
     gameState.value = state
     if (state.score !== lastScore.value) {
       lastScore.value = state.score
       emit('score', state.score)
     }
-    renderer.value?.render(state)
+    view.value?.render(state)
   })
   game.value.setOnGameOver(() => plays.end({ score: lastScore.value }))
   initializeGame()
@@ -208,7 +209,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="your-game">
+  <div class="yourgame">
     <div class="board">
       <canvas ref="canvasRef" :width="config.width" :height="config.height" role="img" aria-label="Your Game board" />
       <PlayCard v-if="gameState?.gameOver" over title="Game over">
@@ -230,7 +231,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.your-game { container-type: size; height: 100%; display: grid; place-items: center; }
+.yourgame { container-type: size; height: 100%; display: grid; place-items: center; }
 .board { position: relative; container-type: inline-size; width: min(100cqw - 24px, (100cqh - 32px) * 1.5); }
 canvas { display: block; width: 100%; }
 </style>
@@ -239,5 +240,5 @@ canvas { display: block; width: 100%; }
 ## 5. Wire into `app/pages/games/[slug].vue`
 
 ```vue
-<LazyYourGame v-else-if="slug === 'your-game'" @score="score = $event" @exit="leave" />
+<LazyYourGame v-else-if="slug === 'yourgame'" @score="score = $event" @exit="leave" />
 ```

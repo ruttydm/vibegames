@@ -9,7 +9,7 @@ Build a new game in VibeGames and wire it into every site surface so `bun run li
 
 ## Reference Templates
 
-- [references/starter-templates.md](references/starter-templates.md) — catalog entry, engine, renderer, Vue component, and game page wiring templates.
+- [references/starter-templates.md](references/starter-templates.md) — catalog entry, engine, view, Vue component, and game page wiring templates.
 - [references/audio.md](references/audio.md) — `useAudio()` integration, Tone.js song/SFX registration, and built-in SFX names.
 
 ## Architecture & Placement
@@ -41,7 +41,7 @@ For every room game:
 - **Guide:** add `app/guides/<slug>.ts` and register it in `app/guides/load.ts` (`tests/guides.test.ts` enforces full coverage across all catalog games).
 - **Finds:** every game needs finds (`tests/finds.test.ts`). Join an existing picture's `games` (max 3 games per picture) or add a new 12-find picture in `app/finds/` (see `app/finds/AGENTS.md`), register in `PICTURE_OF` (`app/utils/finds.ts`), and bake non-flat looks with `bun scripts/finds-bake.ts <picture>`.
 - **Achievement:** add exactly one achievement in `app/utils/achievements.ts` (`tests/achievements.test.ts` enforces 1 per game).
-- **Plays & stars:** track plays (`useBattle().done`, `useTable()` third arg, or `usePlays().begin/end/leave`), show `<PlayHaul />` on custom end screens, and show stars (`PlayCard` with `over`, or `<RateGame />`).
+- **Plays & stars:** track plays (`useBattle()` solo via `alone(...)` + `done(...)`, `useTable()` third arg with `ranked()`, or `usePlays().begin/end/leave`; omit `won` when nobody can win), show `<PlayHaul />` on custom end screens, and show stars (`PlayCard` with `over`, or `<RateGame />`).
 
 ## Done Checklist
 
