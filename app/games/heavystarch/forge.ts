@@ -1,8 +1,8 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, ConeGeometry, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type ColorRepresentation, type Material, type Node } from 'three/webgpu'
+import { BoxGeometry, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, ConeGeometry, Euler, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3, type BufferAttribute, type ColorRepresentation, type Material, type Node } from 'three/webgpu'
 import { float, mix, positionGeometry, smoothstep, time, uniform, vec3 } from 'three/tsl'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { cloth, fbm, detail, glaze, glow, ink, metal, paint, skin, wood } from '../spud/materials'
+import { cloth, fbm, detail, glaze, glow, ink, metal, paint, wood } from '../spud/materials'
 import { lump } from '../spud/potato'
 import { COAL, FRY, MASH, STARCH, TOTS, type Thing } from './plan'
 
@@ -273,4 +273,4 @@ export function hang(bone: Group, from: Vector3, to: Vector3) {
   bone.position.copy(from)
   bone.quaternion.setFromUnitVectors(down, dir.copy(to).sub(from).normalize())
 }
-export { skin, BufferAttribute, BufferGeometry }
+export { BufferGeometry }

@@ -11,9 +11,9 @@ export const NUDGE = 90000
 const PATIENCE = 20000
 
 export type Side = 0 | 1
-export interface Person { id: number; name: string; online: boolean }
+interface Person { id: number; name: string; online: boolean }
 /** How a raid went for whoever sent the burglars */
-export type Tally = Omit<Result, 'cues'>
+type Tally = Omit<Result, 'cues'>
 export interface StepView {
   code: string
   /** Both rig their own house, both plan a raid on the other one, and then everybody watches both raids */

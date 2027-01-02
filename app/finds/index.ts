@@ -32,7 +32,7 @@ import { tent } from './tent'
 import { tide } from './tide'
 import { trench } from './trench'
 
-export type { Find, Picture } from './ink'
+export type { Picture } from './ink'
 export * from './paint'
 /** As they are drawn, before a look */
 export const DRAWN: Picture[] = [drawer, trench, ship, garden, orbit, room, block, market, spud, tent, orders, tide, anthill, shallow, garage, exam, saturday, plot, luggage, cupboard, chimney]

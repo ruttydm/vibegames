@@ -1,7 +1,8 @@
 /** Every drawing of the fair as flat shapes around 0,0: an ink and a path. The field, the page and the label all print these. */
 export type Shape = readonly [ink: string, path: string]
 
-export const INK = '#151a2e', PAPER = '#fdfaf0', SUN = '#ffcf21', PLUM = '#8a3fb0', SKY = '#6cc4f5', RED = '#d92b1e'
+export const INK = '#151a2e', PAPER = '#fdfaf0', SUN = '#ffcf21'
+const PLUM = '#8a3fb0', RED = '#d92b1e'
 const f = (n: number) => +n.toFixed(2)
 const oval = (x: number, y: number, rx: number, ry = rx) => `M${f(x - rx)} ${f(y)}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`
 const both = (draw: (side: number) => string) => draw(-1) + draw(1)
@@ -61,7 +62,6 @@ const star = (r: number, inner = 0.45) => 'M' + Array.from({ length: 10 }, (_, i
   const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * inner : r
   return `${f(Math.cos(a) * q)} ${f(Math.sin(a) * q)}`
 }).join('L') + 'Z'
-export const STAR = star(10)
 const ring = (r: number, width: number) => oval(0, 0, r) + `M${f(r - width)} 0a${f(r - width)} ${f(r - width)} 0 1 1 ${f(2 * width - 2 * r)} 0a${f(r - width)} ${f(r - width)} 0 1 1 ${f(2 * r - 2 * width)} 0Z`
 
 /** A round hay bale from above, as wide as `r` */

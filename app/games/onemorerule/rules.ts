@@ -56,8 +56,6 @@ export const CARDS: Record<CardId, Card> = {
 export const ARRIVES: Partial<Record<CardId, Type>> = { knight: 'knight', bishop: 'bishop', queen: 'queen', cannon: 'cannon', archer: 'archer', bomb: 'bomb', grow: 'rook' }
 /** Rules somebody can forget. Forget one and you try something that isn't allowed. */
 export const FORGETTABLE: CardId[] = ['sidestep', 'crooked', 'water', 'around', 'encore', 'hunger', 'trade', 'trade2', 'merry', 'sprint']
-/** Rules about how to play; the others only take away help. */
-export const isHelp = (id: CardId) => ['dark', 'hush', 'hurry', 'spin', 'shut', 'mask', 'last', 'soot'].includes(id)
 
 function shuffled<T>(list: T[], random: () => number) {
   const deck = [...list]

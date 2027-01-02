@@ -95,7 +95,7 @@ export const KINDS = [
   { key: 'siege train', name: 'Siege train', arm: 'guns', men: 200, nerve: 85, speed: 2.8, charge: 2.8, range: 1000, load: 15, aim: 1.1, blade: 0.4, sight: 600, cost: cost(480, 200, 200, 140), time: 110, from: ['arsenal', 3], tech: 'siegecraft', about: 'Knocks walls down six times as fast.' },
   { key: 'engineers', name: 'Engineers', arm: 'work', men: 180, nerve: 90, speed: 7, charge: 9, range: 90, load: 12, aim: 0.03, blade: 0.8, sight: 500, cost: cost(150, 180, 30, 10), time: 45, from: ['arsenal', 1], about: 'Build redoubts, bridges, depots and balloons, and breach walls.' }
 ] as const satisfies readonly Kind[] as readonly Kind[]
-export const LINE = 0, LIGHT = 1, GUARD = 2, HUSSARS = 3, LANCERS = 4, CUIRASSIERS = 5, FOOT_GUNS = 6, HEAVY_GUNS = 7, HOWITZERS = 8, ROCKETS = 9, SIEGE = 10, ENGINEERS = 11
+export const LIGHT = 1, GUARD = 2, LANCERS = 4, HEAVY_GUNS = 7, HOWITZERS = 8, ROCKETS = 9, SIEGE = 10, ENGINEERS = 11
 
 export const BUILDINGS: Record<BuildingKey, { name: string; most: number; gold: number; time: number; about: string }> = {
   barracks: { name: 'Barracks', most: 3, gold: 150, time: 40, about: '1 line and light infantry, 3 Guard. Each level trains faster.' },

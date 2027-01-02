@@ -286,7 +286,7 @@ function aim(bone: Group, from: Vector3, to: Vector3) {
 }
 
 /** Garnet: an old sweet potato with a bun, work goggles and a spanner that has been everywhere. */
-export function dressGarnet(p: Potato) {
+function dressGarnet(p: Potato) {
   const s = inks(), f = new Forge()
   f.add(p.head, s.paper, ball(.3, 20), { at: [0, 1.16, -.12] }).add(p.head, s.paper, ball(.5, 24), { at: [0, .82, -.2], size: [1.05, .62, .9] }).add(p.head, s.copper, rod(.03, .9, .03, 8), { at: [.05, 1.2, -.12], turn: [0, 0, 1.2] })
   for (const x of [-.24, .24]) f.add(p.head, s.brass, ring(.2, .035), { at: [x, .24, .74] })

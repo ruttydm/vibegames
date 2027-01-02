@@ -179,4 +179,4 @@ function order(random: Random, level: Level): Draft {
 export function words(random: Random, level: Level): Draft {
   return pick(random, level === 1 ? [pairs, pairs, odd, odd, jumble, letters, order] : level === 2 ? [pairs, odd, jumble, secret, letters, logic, order] : [pairs, odd, jumble, secret, logic, logic, order])(random, level)
 }
-export { jumble, letters, LOGIC, order, secret }
+export { LOGIC, order }

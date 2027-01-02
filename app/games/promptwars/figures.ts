@@ -6,9 +6,10 @@ import * as THREE from 'three'
  */
 export type Vec = [x: number, y: number, z: number]
 /** Which ink a part takes: its own, or one of the unit: coat, facings, trousers, the hide of a horse */
-export const COAT = 1, FACING = 2, LEGS = 3, HIDE = 4
+const COAT = 1, FACING = 2, LEGS = 3, HIDE = 4
 /** When a part shows: always, musket on the shoulder, aiming, loading, fighting on horseback, or with the horses in front of the gun */
-export const UP = 1, AIM = 2, LOAD = 3, DRAWN = 4, TOWED = 5
+export const UP = 1
+const AIM = 2, LOAD = 3, DRAWN = 4, TOWED = 5
 export interface Part {
   g: THREE.BufferGeometry
   ink: string

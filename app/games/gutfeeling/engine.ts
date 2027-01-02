@@ -13,7 +13,7 @@ export const CLOSEST = 30
 /** Ten rounds: a bit of everything. The second ten starts again. */
 const MIX: Format[] = ['glimpse', 'glimpse', 'parade', 'wrong', 'gone', 'eye', 'clock', 'guess', 'hunch', 'room']
 const HALF: Format[] = ['glimpse', 'eye', 'guess', 'wrong', 'room']
-export const PAUSES = { first: 7, again: 3.5, confess: 18, reveal: 11 }
+const PAUSES = { first: 7, again: 3.5, confess: 18, reveal: 11 }
 
 const WRITERS: Record<Exclude<Format, 'room'>, (random: Random) => Draft> = { glimpse, parade, wrong: random => wrong(random), gone, eye, clock, guess, hunch }
 export function write(random: Random, format: Format, used: Set<string>, names: string[] = []): Question {

@@ -62,7 +62,7 @@ export function netOf({ ways, places }: Chart): Net {
   return { points, next, of }
 }
 /** The nearest point of the net to where somebody tapped or stands */
-export function nearest(net: Net, at: At): { at: At; a: number; b: number } {
+function nearest(net: Net, at: At): { at: At; a: number; b: number } {
   let best = { at: net.points[0]!, a: 0, b: 0 }, least = Infinity
   for (let a = 0; a < net.points.length; a++) for (const [b] of net.next[a]!) if (b > a) {
     const spot = between(net.points[a]!, net.points[b]!, along(at, net.points[a]!, net.points[b]!)), d = far(at, spot)
@@ -112,7 +112,7 @@ export function alongPath(path: At[], gone: number): At {
   return path.at(-1)!
 }
 /** What you have seen, as squares of a tenth of the map's width */
-export const cellOf = ([x, y]: At) => Math.min(9, Math.max(0, Math.floor(x * 10))) + 10 * Math.min(14, Math.max(0, Math.floor(y * 10)))
+const cellOf = ([x, y]: At) => Math.min(9, Math.max(0, Math.floor(x * 10))) + 10 * Math.min(14, Math.max(0, Math.floor(y * 10)))
 /** The squares along a path */
 export function cellsAlong(path: At[], from = 0, to = lengthOf(path)) {
   const cells = new Set<number>()

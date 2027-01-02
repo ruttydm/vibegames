@@ -3,7 +3,8 @@ import type { Kind } from './traps'
 
 /** One flat shape: its path, what fills it, and how thick its outline is (4 when nothing is said, 0 for none) */
 export type Shape = readonly [d: string, fill: string, line?: number]
-export const INK = '#151a2e', PAPER = '#fdfaf0', SUN = '#ffcf21', RED = '#d92b1e', BLUE = '#2f7be0', ORANGE = '#f58220', GREY = '#9aa3bf', STEEL = '#c9d1e3', WOOD = '#c97f4a', HONEY = '#f2a516', PAINT = '#21a366', PINK = '#ff8fc0'
+export const INK = '#151a2e', PAPER = '#fdfaf0', SUN = '#ffcf21', RED = '#d92b1e', STEEL = '#c9d1e3', WOOD = '#c97f4a', HONEY = '#f2a516', PAINT = '#21a366', PINK = '#ff8fc0'
+const BLUE = '#2f7be0', ORANGE = '#f58220', GREY = '#9aa3bf'
 export const dot = (x: number, y: number, r: number, q = r) => `M${x - r} ${y}a${r} ${q} 0 1 0 ${2 * r} 0a${r} ${q} 0 1 0 ${-2 * r} 0Z`
 
 /** A burglar in parts, because they all move by themselves. A tile is 100 wide, the feet are at (0, 0), and he looks to the right. */
@@ -24,7 +25,7 @@ export interface Puppet {
   eyes: [number, number, number][]
   tall: number
 }
-export const RACCOON: Puppet = {
+const RACCOON: Puppet = {
   name: 'Raccoon', ink: '#e8402f', tall: 112, feet: [-13, 13], shoulder: [20, -42], neck: [0, -50],
   tail: [['M-18 -18Q-50 -10 -60 -34Q-66 -60 -50 -68Q-38 -66 -38 -50Q-36 -36 -18 -36Z', GREY], ['M-62 -46L-38 -46L-37 -37L-60 -34ZM-58 -62Q-52 -69 -44 -66L-39 -56L-62 -56Z', INK, 0]],
   foot: [['M-9 -12H6V-6Q17 -7 17 1H-9Z', '#39415f']],
@@ -79,7 +80,7 @@ export const TRAPS: Record<Kind, Shape[]> = {
   duck: [['M-28 4Q-32 24 0 24Q30 24 28 2Q20 6 10 0Q24 -8 18 -22Q8 -36 -6 -26Q-14 -16 -6 -2Q-20 4 -28 4Z', SUN], ['M17 -18L32 -14L18 -8Z', ORANGE], [dot(6, -17, 3.500), INK, 0], ['M-12 10Q0 18 10 8', 'none', 3]]
 }
 type Piece = typeof LOOT[number]['id']
-export const PIECES: Record<Piece, Shape[]> = {
+const PIECES: Record<Piece, Shape[]> = {
   piggy: [['M-18 12V24H-8V16H8V24H18V10Z', PINK], ['M-28 -2Q-26 -22 0 -22Q28 -22 29 0Q28 16 0 18Q-26 16 -28 -2Z', PINK], ['M12 -20L24 -28L24 -12Z', PINK], [dot(28, 0, 7, 8), '#ffb9d8', 3], [dot(15, -6, 3), INK, 0], ['M-8 -19H6', 'none', 5]],
   crown: [['M-26 18L-30 -16L-14 -2L0 -24L14 -2L30 -16L26 18Z', SUN], [dot(-30, -18, 5), RED, 3], [dot(0, -26, 5), BLUE, 3], [dot(30, -18, 5), RED, 3], ['M-26 10H26V19H-26Z', HONEY, 3]],
   horn: [['M-24 8H24V26H-24Z', WOOD], ['M0 8V-2L-8 -8Q-34 -12 -30 -36Q-8 -46 10 -26Q16 -12 8 4Z', SUN], ['M-30 -36Q-18 -24 10 -26', 'none', 3]],

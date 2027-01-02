@@ -3,7 +3,7 @@ import { icon } from './icons'
 import { monthName } from './rules'
 
 /** Everything there is to invent: what is possible now comes first. */
-export interface Notion { id: number; name: string; about: string; from: number; cost: number; known: boolean; now: boolean; blocked: string; theirs: boolean }
+interface Notion { id: number; name: string; about: string; from: number; cost: number; known: boolean; now: boolean; blocked: string; theirs: boolean }
 const props = defineProps<{ ideas: Notion[]; busy: number; done: number; money: number; waits: boolean }>()
 const emit = defineEmits<{ close: []; invent: [id: number] }>()
 const order = (i: Notion) => props.busy === i.id ? 0 : i.known ? 3 : i.now && !i.blocked ? 1 : 2

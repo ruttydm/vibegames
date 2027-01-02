@@ -7,7 +7,7 @@ import type { ZoneId } from './zones'
  * roads that touch are joined by `roads.ts`, and every place gets a short path to the nearest road.
  * `bun scripts/auralis/map.ts beach` draws them over the painting.
  */
-export type Kind = 'road' | 'folk' | 'lair' | 'rare' | 'champion' | 'herb' | 'ore' | 'sight' | 'hall' | 'board' | 'tower'
+type Kind = 'road' | 'folk' | 'lair' | 'rare' | 'champion' | 'herb' | 'ore' | 'sight' | 'hall' | 'board' | 'tower'
 export interface Spot { id: string; kind: Kind; at: [x: number, y: number]; /** The creature, or who stands there */ who?: string }
 export interface Chart { ways: [x: number, y: number][][]; places: Spot[] }
 type XY = [x: number, y: number]

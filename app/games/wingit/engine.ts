@@ -16,7 +16,7 @@ export const SEATS = 12
 const PULL = 9.8
 export const fallen = (from: Spot, v: Spot, s: number): Spot => [from[0] + v[0] * s, from[1] + v[1] * s - PULL / 2 * s * s, from[2] + v[2] * s]
 /** The statue on the square, from its boots to its hat */
-export const STATUE = { x: -35, z: -12, r: 1.15, y0: 2.8, y1: 8 }
+const STATUE = { x: -35, z: -12, r: 1.15, y0: 2.8, y1: 8 }
 const HATS: Kind[] = ['tophat', 'cap', 'sunhat', 'helmet', 'wig'], WASH: Kind[] = ['pants', 'sock', 'shirt']
 
 /** Where things lie when nobody has touched them */

@@ -61,7 +61,7 @@ export const walking = ({ things, gap, cross }: Extract<Picture, { t: 'parade' }
   return part < 0 || part > 1 ? [] : [{ ...thing, x: -half + part * (320 + 2 * half), y: 206 - Math.abs(Math.sin((time - i * gap) * 7)) * 7 }]
 })
 /** The whole parade once more, in rows, to count them. */
-export const lined = (things: Thing[]): Thing[] => things.map((thing, i) => ({ ...thing, x: 34 + i % 5 * 63, y: 76 + Math.floor(i / 5) * 74, s: Math.min(1.5, 40 / CAST[thing.k].h, 50 / CAST[thing.k].w) }))
+const lined = (things: Thing[]): Thing[] => things.map((thing, i) => ({ ...thing, x: 34 + i % 5 * 63, y: 76 + Math.floor(i / 5) * 74, s: Math.min(1.5, 40 / CAST[thing.k].h, 50 / CAST[thing.k].w) }))
 
 /** Rings round what the question was about, with numbers when it was about counting */
 function rings(things: Thing[], marks: number[], count?: boolean) {

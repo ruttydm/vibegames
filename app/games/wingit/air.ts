@@ -3,8 +3,8 @@ import { clamp, smooth } from './maths'
 import { coast, ground, HILL, MILL, solidsAt, topOf } from './land'
 
 /** A column of warm air. It leans with the wind and comes and goes a little. */
-export interface Warm { x: number; z: number; r: number; /** Metres a second in the middle */ up: number; top: number; from: number; /** Why it is warm */ why: string }
-export const WARM: Warm[] = [
+interface Warm { x: number; z: number; r: number; /** Metres a second in the middle */ up: number; top: number; from: number; /** Why it is warm */ why: string }
+const WARM: Warm[] = [
   { x: -50, z: -2, r: 11, up: 6.2, top: 120, from: 1, why: 'the market grills' },
   { x: 208, z: 30, r: 10, up: 8.5, top: 170, from: 36, why: 'the brickworks' },
   { x: 105, z: -10, r: 15, up: 5.4, top: 110, from: 1, why: 'the school yard' },

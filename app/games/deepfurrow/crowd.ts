@@ -1,4 +1,4 @@
-import { BufferAttribute, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshPhysicalNodeMaterial, SphereGeometry, TorusGeometry, type BufferGeometry, type Node } from 'three/webgpu'
+import { BufferAttribute, CapsuleGeometry, ConeGeometry, CylinderGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshPhysicalNodeMaterial, SphereGeometry, TorusGeometry, type BufferGeometry, type Node } from 'three/webgpu'
 import { attribute, cos, float, mix, normalGeometry, positionGeometry, sin, smoothstep, time, transformNormalToView, varying, vec2, vec3 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -195,4 +195,3 @@ function dress(bugs: boolean) {
   m.normalNode = transformNormalToView(turn(normalGeometry as never) as never).normalize().add(dent).normalize() as never
   return m
 }
-export const clanTone = (team: number) => new Color(TONES[team]?.[1] ?? '#fff')

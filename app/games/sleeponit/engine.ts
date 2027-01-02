@@ -14,7 +14,7 @@ export const MOVE = 1
 export const SLEEP = 5
 export const HOLD = 6
 /** From here on: set the clock, by direction and number of rounds */
-export const CLOCK = 7
+const CLOCK = 7
 export const LONGEST = 5
 export const ACTIONS = CLOCK + 4 * LONGEST
 export const clockAction = (dir: number, rounds: number) => CLOCK + dir * LONGEST + rounds - 1

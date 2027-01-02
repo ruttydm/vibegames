@@ -10,7 +10,7 @@ const BIG = [TANKS, RADIO, ALL_ARMS]
 const TOWN: [number, number][] = [[FACTORY, 5], [BARRACKS, 3], [LABORATORY, 1], [STATION, 1], [HOSPITAL, 1.3], [GUN_PARK, 1.6], [WORKS, 1.8]]
 
 /** How strong those are who can go now, and how strong the trench they go for. With everything in one plan that trench counts for less. */
-export function odds(war: War, side: number) {
+function odds(war: War, side: number) {
   const front = war.front(side), goal = war.front(1 - side)
   let ours = 0, theirs = 2
   for (const s of war.squads) {

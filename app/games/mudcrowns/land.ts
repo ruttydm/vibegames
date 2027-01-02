@@ -1,7 +1,8 @@
 import { FOOD, GOLD, STONE, WOOD } from './rules'
 
 /** The ground a battle is fought on, grown from a seed. Every town starts with the same berries, trees and mines at the same distance. */
-export const GRASS = 0, WATER = 1, ROCK = 2
+export const GRASS = 0, WATER = 1
+const ROCK = 2
 export interface Land {
   size: number
   ground: Uint8Array
@@ -18,7 +19,7 @@ export const MAPS = [
   { id: 'crag', name: 'Gold Crag', about: 'rocks around a heap of gold' }
 ]
 /** Trees and bushes are used up. Mines give little once they are empty, but they never stop. */
-export const PILE = [180, 120, 900, 700]
+const PILE = [180, 120, 900, 700]
 
 export function random(seed: number) {
   let s = seed | 0
@@ -40,7 +41,7 @@ const around = (i: number): [number, number] => {
   return [at(i), at(i - 6)]
 }
 
-export const sizeFor = (towns: number) => towns <= 2 ? 44 : towns <= 4 ? 56 : towns <= 6 ? 68 : 76
+const sizeFor = (towns: number) => towns <= 2 ? 44 : towns <= 4 ? 56 : towns <= 6 ? 68 : 76
 
 export function growLand(map: string, towns: number, seed: number): Land {
   const size = sizeFor(towns), count = size * size, rnd = random(seed), mid = size / 2

@@ -1,5 +1,5 @@
 import { AdditiveBlending, Color, DataTexture, DoubleSide, FrontSide, LinearFilter, LinearMipmapLinearFilter, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector4, type ColorRepresentation, type Material, type Node } from 'three/webgpu'
-import { cameraPosition, float, floor, fract, mix, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, smoothstep, texture, time, transformNormalToView, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { float, floor, fract, mix, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, smoothstep, texture, time, transformNormalToView, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { relief } from '../../spud/materials'
 
 type F = Node<'float'>
@@ -297,6 +297,4 @@ export class Mats {
     if (!this.from) this.grit.dispose()
   }
 }
-export const eyeFar = () => f(positionWorld.sub(cameraPosition).length())
-export const white = vec4(1)
-export type { F, V2, V3, V4 }
+export type { F, V2, V3 }

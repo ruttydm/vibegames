@@ -8,7 +8,7 @@ import { AWAY, PAIR, REST } from './rules'
 export interface Report { beast: string; seconds: number; wins: number; falls: number; xp: number; gold: number; items: [id: string, n: number][]; pieces: number; levels: number; tamed: string[] }
 const SAMPLES = 5
 /** Between two fights: the walk, and getting your breath back */
-export const pause = (left: number) => 3 + Math.max(0, 0.8 - left) / REST
+const pause = (left: number) => 3 + Math.max(0, 0.8 - left) / REST
 /**
  * Somebody left while hunting, so their hero hunted on, at half the speed. A few fights are played for real; the rest went like
  * those. It stops when the hunt goes badly, so nobody comes home to a hundred defeats.

@@ -13,7 +13,6 @@ const wheel = (x: number, size: number, square?: boolean) => square
 const ink = (thing: Thing) => INKS[(thing.c ?? 0) % INKS.length]![1]
 const hat = (x: number, y: number, size: number) => `<g transform="translate(${x} ${y}) scale(${size})">${r(-7, -2, 14, 3, INK, 1)}${r(-4.5, -12, 9, 11, INK, 1)}${r(-4.5, -4.6, 9, 2.4, RED)}</g>`
 const SPOTS = [[-15, -22, 4], [-5, -14, 3.4], [-7, -25, 2.6], [3, -22, 4], [11, -14, 2.9], [-17, -13, 2.4], [3, -12, 2.2], [11, -25, 2.3], [-1, -17.500, 1.900]] as const
-export const MOST_SPOTS = SPOTS.length
 
 const face = (y: number, hair: string) => o(0, y, 4.8, 5.2, SKIN) + p(`M-5 ${y - 1}Q-5 ${y - 6.5} 0 ${y - 6.5}Q5 ${y - 6.5} 5 ${y - 1}Q1 ${y - 4} -5 ${y - 1}Z`, hair) + o(1, y, 0.7, 0.9, INK) + o(3.4, y, 0.7, 0.9, INK)
 const DRAW: Record<Thing['k'], (thing: Thing) => string> = {

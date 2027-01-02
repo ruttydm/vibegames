@@ -1,5 +1,5 @@
 /** Pointy-top hexes in rows of 4-5-4-5... mirrored left to right so neither seat has better ground. */
-export const ROWS = [4, 5, 4, 5] as const
+const ROWS = [4, 5, 4, 5] as const
 export const CELLS = ROWS.flatMap((n, row) =>
   Array.from({ length: n }, (_, col) => ({ row, col, x: (col - (n - 1) / 2) * Math.sqrt(3), y: (row - 1.5) * 1.5 })),
 )

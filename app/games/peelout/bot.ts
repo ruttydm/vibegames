@@ -6,7 +6,7 @@ import type { Place } from './rooms'
 import { push, touch, topAt } from './solids'
 
 /** Where a spot is now: some of them move. */
-export function placeOf(p: Peel, at: Place | string): Place {
+function placeOf(p: Peel, at: Place | string): Place {
   if (typeof at !== 'string') return at
   const spot = p.room.spots[at] ?? at
   if (typeof spot !== 'string') return spot
