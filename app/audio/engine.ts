@@ -16,6 +16,24 @@ interface Song {
 
 type SongFactory = () => Song
 
+/**
+ * After a stall of the page Tone.js plays what it missed all at once. Two notes of one instrument then start in the same moment,
+ * which it refuses with an error that stops the song for good. Such a note is too late to hear anyway, so leave it out.
+ */
+function skipLateNotes() {
+  const source = Object.getPrototypeOf(Tone.Noise.prototype) as { start: (...when: unknown[]) => unknown; patient?: boolean }, { start } = source
+  if (source.patient) return
+  source.patient = true
+  source.start = function (...when) {
+    try {
+      return start.apply(this, when)
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('Start time must be strictly greater')) return this
+      throw error
+    }
+  }
+}
+
 class AudioEngine {
   private static instance: AudioEngine | null = null
   private initialized = false
@@ -87,6 +105,8 @@ class AudioEngine {
     try {
       // Start Tone.js context (requires user gesture)
       await Tone.start()
+
+      skipLateNotes()
 
       // Create master gain node
       this.masterGain = new Tone.Gain(this.level()).toDestination()
