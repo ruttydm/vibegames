@@ -65,9 +65,10 @@ watch(() => tv.value && !!night.value, (on) => {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 14px;
 }
+/* All of them on one screen: whoever holds the remote sees what there is. */
 .games.tv {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: min(1.4vw, 2.2vh);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: min(0.9vw, 1.6vh);
 }
 button {
   position: relative;
@@ -109,8 +110,8 @@ img {
   line-height: 1.15;
 }
 .tv .name {
-  font-size: clamp(13px, 1.15vw, 2.1vh);
-  padding-block: 0.3em 0.35em;
+  font-size: clamp(13px, 1.02vw, 2vh);
+  padding: 0.3em 0.5em 0.35em;
 }
 .seats {
   display: inline-flex;

@@ -19,9 +19,8 @@ async function get(path) {
 
 const catalog = await get('/games')
 for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'suepeople', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
-  const thumbnail = '/games/' + slug + '/thumbnail.svg'
-  assert.ok(catalog.includes(thumbnail), slug)
-  assert.match(await get(thumbnail), /<svg/)
+  assert.ok(catalog.includes('/games/' + slug + '/card.svg'), slug)
+  for (const art of ['card', 'thumbnail']) assert.match(await get(`/games/${slug}/${art}.svg`), /<svg/)
   assert.match(await get('/games/' + slug), /<title>.*VibeGames/)
 }
 await get('/multiplayer')

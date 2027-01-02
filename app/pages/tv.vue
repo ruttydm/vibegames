@@ -97,7 +97,7 @@ function change() {
   grid-template-columns: minmax(0, 1fr) minmax(0, 3.4fr);
   align-items: center;
   gap: 3vw;
-  padding-block: 3vh;
+  padding-block: 1.6vh;
 }
 .ticket {
   text-align: center;
