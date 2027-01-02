@@ -23,7 +23,10 @@ export async function lock(password: string) {
   return key && ['scrypt', COST.N, COST.r, COST.p, salt.toString('base64url'), key.toString('base64url')].join('$')
 }
 // Somebody who doesn't exist takes as long as somebody who does.
-const NOBODY = `scrypt$${COST.N}$${COST.r}$${COST.p}$${randomBytes(16).toString('base64url')}$${randomBytes(32).toString('base64url')}`
+const dummy = () => `scrypt$${COST.N}$${COST.r}$${COST.p}$${randomBytes(16).toString('base64url')}$${randomBytes(32).toString('base64url')}`
+const NOBODY = dummy()
+/** An unmatchable placeholder hash for passkey-only accounts, in a format older copies still read cleanly. */
+export const unusable = () => dummy()
 /** Does this password open it? Nothing when too many people are in line. */
 export async function fits(password: string, kept = NOBODY) {
   const [, N, r, p, salt, key] = kept.split('$'), want = Buffer.from(key!, 'base64url')

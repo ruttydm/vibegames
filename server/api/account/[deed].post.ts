@@ -1,14 +1,12 @@
 import type { Refusal } from '../../../app/utils/accounts'
 import { recheck } from '../../utils/auralis/gate'
 
-const STATUS: Record<Refusal, number> = { name: 400, taken: 409, password: 400, common: 400, wrong: 403, often: 429, busy: 503, closed: 503, out: 401 }
-
 /** Make an account, log in or out, get back in with the recovery code, choose a new password, or delete it all. */
 export default defineEventHandler(async (event) => {
   const data = await posted(event, 8192), { name, password, pocket, code } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
   const from = sender(event), token = tokenIn(getHeader(event, 'cookie'))
   const refuse = (error: Refusal) => {
-    setResponseStatus(event, STATUS[error])
+    setResponseStatus(event, REFUSAL_STATUS[error])
     return { error }
   }
   switch (getRouterParam(event, 'deed')) {
@@ -17,11 +15,11 @@ export default defineEventHandler(async (event) => {
     case 'login': {
       const deed = getRouterParam(event, 'deed'), fresh = deed === 'new'
       if (!accounts.open) return refuse('closed')
-      if (fresh ? !births.allow(from) : !doors.allow(from) || !tries.allow(`${from} ${String(name).slice(0, 40).toLowerCase()}`)) return refuse('often')
+      if (fresh ? !births.allow(from) : !doors.allow(from) || !tries.allow(`${from} ${String(name).trim().slice(0, 40).toLowerCase()}`)) return refuse('often')
       const done = await (fresh ? accounts.create(name, password) : deed === 'recover' ? accounts.recover(name, code, password) : accounts.login(name, password))
       if (typeof done === 'string') return refuse(done)
       // Whoever was logged in here before is not any more.
-      if (token) void accounts.logout(token)
+      if (token) await accounts.logout(token)
       stay(event, done.token)
       void recheck()
       if (fresh) await plays.bring(done.account, pocket)
