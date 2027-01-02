@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun \"$CLAUDE_PROJECT_DIR/scripts/check-hook.ts\" --claude-hook",
+            "command": "bun \"${CLAUDE_PROJECT_DIR:-.}/scripts/check-hook.ts\" --claude-hook",
             "timeout": 10
           }
         ]

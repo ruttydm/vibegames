@@ -1,25 +1,57 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
+import { findComplexFunctions } from './guards/ast-complexity'
 import { checkFileBoundaries } from './guards/boundaries'
-import { findHistoryCommentsInFile, findSectionCommentsInFile } from './guards/comments'
-import { MAX_FILE_LINES, type Ratchet } from './guards/ratchet'
-import { countLines, isProduction, listRepoPaths, listStagedPaths, readStagedText, REPO_ROOT } from './guards/repo-files'
+import { findHistoryCommentsInFile, findSectionCommentsInFile, findSuppressionsInFile, isScannedCode } from './guards/comments'
+import { FORBIDDEN_TRACKED_RE, MAX_COMPLEXITY, MAX_FILE_LINES, RATCHET_PATH, type Ratchet } from './guards/ratchet'
+import { countLines, isProduction, listRepoPaths, readStagedText, REPO_ROOT } from './guards/repo-files'
 import { findSecretsInText } from './guards/secrets'
 import { findLongSkills, findSkillViolations } from './guards/skills'
-import { findTestHygieneViolations, MAX_TEST_LINES } from './guards/test-hygiene'
+import { findTestHygieneViolations, MAX_TEST_LINES, TEST_CODE_RE } from './guards/test-hygiene'
 
-const RATCHET_PATH = resolve(REPO_ROOT, 'scripts/guards-ratchet.json')
-const FORBIDDEN_TRACKED_RE = /^(?:\.nuxt\/|\.output\/|dist\/|logs\/|tmp\/|.*\.log$|.*\.sql\.gz$)/
+const MAX_HOOK_BYTES = 4 * 1024 * 1024
+const SKILL_MD_RE = /^\.(?:agents|claude)\/skills\/[^/]+\/SKILL\.md$/
 
 export interface HookCheckContext {
   knownPaths: ReadonlySet<string>
   ratchet: Ratchet | null
 }
 
+interface StagedEntry {
+  path: string
+  oldPath: string
+  text: string
+}
+
 function loadRatchet(): Ratchet | null {
   if (!existsSync(RATCHET_PATH)) return null
   return JSON.parse(readFileSync(RATCHET_PATH, 'utf8')) as Ratchet
+}
+
+function readLocalText(abs: string): string | null {
+  try {
+    const st = statSync(abs)
+    if (!st.isFile() || st.size > MAX_HOOK_BYTES) return null
+    const buf = readFileSync(abs)
+    if (buf.includes(0)) return null
+    return buf.toString('utf8')
+  } catch {
+    return null
+  }
+}
+
+function readHeadText(path: string): string | null {
+  try {
+    return execFileSync('git', ['show', `HEAD:${path}`], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      maxBuffer: MAX_HOOK_BYTES + 1024,
+      stdio: ['ignore', 'pipe', 'ignore']
+    })
+  } catch {
+    return null
+  }
 }
 
 export function checkSingleFile(relPath: string, text: string, ctx: HookCheckContext): string[] {
@@ -45,6 +77,8 @@ export function checkSingleFile(relPath: string, text: string, ctx: HookCheckCon
       } else if (allowed === undefined && lines > MAX_FILE_LINES) {
         violations.push(`${relPath} is ${lines} lines (limit ${MAX_FILE_LINES}). Split it into focused modules.`)
       }
+    }
+    if (isScannedCode(relPath)) {
       for (const hit of findHistoryCommentsInFile(relPath, text)) {
         violations.push(`${hit} — remove TODO/FIXME/HACK/workaround/deprecated comments.`)
       }
@@ -54,48 +88,80 @@ export function checkSingleFile(relPath: string, text: string, ctx: HookCheckCon
   if (relPath.startsWith('tests/')) {
     const fileMap = new Map([[relPath, text]])
     violations.push(...findTestHygieneViolations([relPath], fileMap))
-    const lines = countLines(text)
-    const allowed = ctx.ratchet?.testsOverLimit[relPath]
-    if (allowed !== undefined && lines > allowed) {
-      violations.push(`${relPath} grew to ${lines} lines (ratchet limit ${allowed}).`)
-    } else if (allowed === undefined && lines > MAX_TEST_LINES) {
-      violations.push(`${relPath} is ${lines} lines (limit ${MAX_TEST_LINES}). Split scenarios into focused test files.`)
+    if (TEST_CODE_RE.test(relPath)) {
+      const lines = countLines(text)
+      const allowed = ctx.ratchet?.testsOverLimit[relPath]
+      if (allowed !== undefined && lines > allowed) {
+        violations.push(`${relPath} grew to ${lines} lines (ratchet limit ${allowed}).`)
+      } else if (allowed === undefined && lines > MAX_TEST_LINES) {
+        violations.push(`${relPath} is ${lines} lines (limit ${MAX_TEST_LINES}). Split scenarios into focused test files.`)
+      }
     }
   }
 
-  if (/^\.(?:agents|claude)\/skills\/[^/]+\/SKILL\.md$/.test(relPath)) {
+  if (SKILL_MD_RE.test(relPath)) {
     const fileMap = new Map([[relPath, text]])
     violations.push(...findSkillViolations([relPath], fileMap))
     const longHits = findLongSkills(fileMap)
-    if (longHits.length > 0 && (ctx.ratchet?.counts.longSkills ?? 0) === 0) {
-      violations.push(...longHits)
+    if (longHits.length > 0) {
+      const prev = readHeadText(relPath)
+      const wasLong = prev !== null && findLongSkills(new Map([[relPath, prev]])).length > 0
+      if (!wasLong) violations.push(...longHits)
     }
   }
 
   return violations
 }
 
-function readStagedFiles(): Array<{ path: string, text: string }> {
-  const items: Array<{ path: string, text: string }> = []
-  for (const path of listStagedPaths()) {
-    const text = readStagedText(path, 4 * 1024 * 1024)
-    if (text !== null) items.push({ path, text })
+export function checkDiffRegressions(path: string, text: string, prevText: string | null): string[] {
+  const violations: string[] = []
+  if (isScannedCode(path)) {
+    const nowBanners = findSectionCommentsInFile(path, text)
+    const beforeBanners = prevText !== null ? findSectionCommentsInFile(path, prevText).length : 0
+    if (nowBanners.length > beforeBanners) {
+      violations.push(`${path} adds section banner comment(s) (// ===, // ---, MARK:): ${nowBanners[0]}`)
+    }
   }
-  return items
+  if (isProduction(path)) {
+    const nowSupp = findSuppressionsInFile(path, text)
+    const beforeSupp = prevText !== null ? findSuppressionsInFile(path, prevText).length : 0
+    if (nowSupp.length > beforeSupp) {
+      violations.push(`${path} adds lint/type suppression(s): ${nowSupp[0]}`)
+    }
+    const nowComplex = findComplexFunctions(path, text, MAX_COMPLEXITY)
+    const beforeComplex = prevText !== null ? findComplexFunctions(path, prevText, MAX_COMPLEXITY).length : 0
+    if (nowComplex.length > beforeComplex) {
+      const worst = nowComplex.sort((a, b) => b.cc - a.cc)[0]!
+      violations.push(`${path}:${worst.line} adds complex function ${worst.name} (CC ${worst.cc} > ${MAX_COMPLEXITY}).`)
+    }
+  }
+  return violations
 }
 
-function checkNewSectionBannersOnStaged(path: string, text: string): string[] {
-  if (!isProduction(path)) return []
-  const now = findSectionCommentsInFile(path, text)
-  if (now.length === 0) return []
-  try {
-    const prev = execFileSync('git', ['show', `HEAD:${path}`], { cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-    const before = findSectionCommentsInFile(path, prev).length
-    if (now.length <= before) return []
-  } catch {
-    // New file: any section banner is a regression.
+function readStagedEntries(): StagedEntry[] {
+  const raw = execFileSync('git', ['diff', '--cached', '--name-status', '-z', '-M'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8'
+  })
+  const tokens = raw.split('\0')
+  const entries: StagedEntry[] = []
+  for (let i = 0; i < tokens.length; i++) {
+    const status = tokens[i]
+    if (!status) continue
+    if (status.startsWith('R') || status.startsWith('C')) {
+      const oldPath = tokens[++i]
+      const newPath = tokens[++i]
+      if (!oldPath || !newPath) continue
+      const text = readStagedText(newPath, MAX_HOOK_BYTES)
+      if (text !== null) entries.push({ path: newPath, oldPath, text })
+    } else {
+      const path = tokens[++i]
+      if (!path || status === 'D') continue
+      const text = readStagedText(path, MAX_HOOK_BYTES)
+      if (text !== null) entries.push({ path, oldPath: path, text })
+    }
   }
-  return [`${path} adds section banner comment(s) (// ===, // ---, MARK:): ${now[0]}`]
+  return entries
 }
 
 async function runClaudeHook(): Promise<void> {
@@ -111,12 +177,16 @@ async function runClaudeHook(): Promise<void> {
   if (!filePath) return
   const abs = resolve(REPO_ROOT, filePath)
   const rel = relative(REPO_ROOT, abs).split('\\').join('/')
-  if (rel.startsWith('..') || !existsSync(abs) || !statSync(abs).isFile()) return
-  const buf = readFileSync(abs)
-  if (buf.includes(0)) return
+  if (rel === '..' || rel.startsWith('../')) return
+  const text = readLocalText(abs)
+  if (text === null) return
 
-  const ctx: HookCheckContext = { knownPaths: new Set(listRepoPaths()), ratchet: loadRatchet() }
-  const violations = checkSingleFile(rel, buf.toString('utf8'), ctx)
+  const needsKnown = rel.startsWith('app/') || rel.startsWith('server/')
+  const ctx: HookCheckContext = {
+    knownPaths: needsKnown ? new Set(listRepoPaths()) : new Set(),
+    ratchet: loadRatchet()
+  }
+  const violations = checkSingleFile(rel, text, ctx)
   if (violations.length > 0) {
     process.stderr.write(`Guard hook warning for ${rel}:\n${violations.map(v => `- ${v}`).join('\n')}\n`)
     process.exit(2)
@@ -124,12 +194,21 @@ async function runClaudeHook(): Promise<void> {
 }
 
 function runStaged(): void {
-  const items = readStagedFiles()
-  if (items.length === 0) return
-  const ctx: HookCheckContext = { knownPaths: new Set(listRepoPaths()), ratchet: loadRatchet() }
-  const violations = items.flatMap(({ path, text }) => [
+  const ratchet = loadRatchet()
+  if (!ratchet) {
+    process.stderr.write('Pre-commit guard failed:\n- scripts/guards-ratchet.json is missing. Restore it from git or run `bun run guards -- --init`.\n')
+    process.exit(1)
+  }
+  const entries = readStagedEntries()
+  if (entries.length === 0) return
+  const needsKnown = entries.some(({ path }) => path.startsWith('app/') || path.startsWith('server/'))
+  const ctx: HookCheckContext = {
+    knownPaths: needsKnown ? new Set(listRepoPaths()) : new Set(),
+    ratchet
+  }
+  const violations = entries.flatMap(({ path, oldPath, text }) => [
     ...checkSingleFile(path, text, ctx),
-    ...checkNewSectionBannersOnStaged(path, text)
+    ...checkDiffRegressions(path, text, readHeadText(oldPath))
   ])
   if (violations.length > 0) {
     process.stderr.write(`Pre-commit guard failed:\n${violations.map(v => `- ${v}`).join('\n')}\n`)
@@ -149,8 +228,9 @@ if (import.meta.main) {
     for (const target of targets) {
       const abs = resolve(REPO_ROOT, target)
       const rel = relative(REPO_ROOT, abs).split('\\').join('/')
-      if (!existsSync(abs) || !statSync(abs).isFile()) continue
-      violations.push(...checkSingleFile(rel, readFileSync(abs, 'utf8'), ctx))
+      const text = readLocalText(abs)
+      if (text === null) continue
+      violations.push(...checkSingleFile(rel, text, ctx))
     }
     if (violations.length > 0) {
       process.stderr.write(`Hook check failed:\n${violations.map(v => `- ${v}`).join('\n')}\n`)

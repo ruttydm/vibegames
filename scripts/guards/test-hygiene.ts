@@ -2,8 +2,7 @@ import { stripCodeComments } from './comments'
 import { countLines, lineAt, type RepoFiles } from './repo-files'
 
 export const MAX_TEST_LINES = 1000
-
-const TEST_CODE_RE = /\.(?:ts|tsx|js|jsx|mjs)$/
+export const TEST_CODE_RE = /\.(?:ts|tsx|js|jsx|mjs)$/
 const SNAPSHOT_MATCHER_RE = /\btoMatch(?:Inline)?Snapshot\s*\(/g
 const WAIT_TIMEOUT_RE = /\.waitForTimeout\s*\(/g
 

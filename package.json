@@ -8,7 +8,7 @@
     "engine": "cd app/games/liquidwar/rust && cargo build --release --locked --target-dir ../../../../node_modules/.cache/liquidwar && install -m 644 ../../../../node_modules/.cache/liquidwar/wasm32-unknown-unknown/release/liquidwar.wasm ../engine.wasm",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare && (git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true)",
+    "postinstall": "nuxt prepare && (test -d .git && ! git config --local --get core.hooksPath >/dev/null 2>&1 && git config core.hooksPath .githooks 2>/dev/null || true)",
     "ratings": "node --env-file-if-exists=.env scripts/ratings.mjs",
     "clones": "jscpd",
     "guards": "bun scripts/check-guards.ts",

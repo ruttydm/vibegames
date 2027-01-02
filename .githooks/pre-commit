@@ -1,22 +1,40 @@
 #!/usr/bin/env bash
-# Fast pre-commit guard: scans only staged files so normal commits finish in ~1-2 seconds.
+# Fast pre-commit guard: scans only staged changes so normal commits finish in ~1-2 seconds.
 set -Eeuo pipefail
 
-staged_all=()
+staged_any=()
 while IFS= read -r -d '' file; do
-  staged_all+=("$file")
+  staged_any+=("$file")
+done < <(git diff --cached --name-only -z)
+
+[[ ${#staged_any[@]} -gt 0 ]] || exit 0
+
+staged_deleted=()
+while IFS= read -r -d '' file; do
+  staged_deleted+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=D)
+
+staged_live=()
+while IFS= read -r -d '' file; do
+  staged_live+=("$file")
 done < <(git diff --cached --name-only -z --diff-filter=ACMR)
 
-[[ ${#staged_all[@]} -gt 0 ]] || exit 0
-
-bun scripts/check-secrets.ts --staged
-bun scripts/check-hook.ts --staged
+if [[ ${#staged_live[@]} -gt 0 ]]; then
+  bun scripts/check-secrets.ts --staged
+  bun scripts/check-hook.ts --staged
+fi
 
 needs_full_guards=false
 needs_guard_tests=false
-lint_files=()
+lint_clean=()
+lint_partial=()
 
-for file in "${staged_all[@]}"; do
+# Deletions can break doc links, skills, or remove the ratchet itself.
+if [[ ${#staged_deleted[@]} -gt 0 ]]; then
+  needs_full_guards=true
+fi
+
+for file in "${staged_any[@]}"; do
   case "$file" in
     *.md|package.json|.agents/skills/*|.claude/skills/*|scripts/check-guards.ts|scripts/guards/*|scripts/guards-ratchet.json)
       needs_full_guards=true
@@ -27,12 +45,21 @@ for file in "${staged_all[@]}"; do
       needs_guard_tests=true
       ;;
   esac
-  case "$file" in
-    *.ts|*.tsx|*.js|*.jsx|*.mjs|*.vue)
-      lint_files+=("$file")
-      ;;
-  esac
 done
+
+if [[ ${#staged_live[@]} -gt 0 ]]; then
+  for file in "${staged_live[@]}"; do
+    case "$file" in
+      *.ts|*.tsx|*.js|*.jsx|*.mjs|*.vue)
+        if git diff --quiet -- "$file"; then
+          lint_clean+=("$file")
+        else
+          lint_partial+=("$file")
+        fi
+        ;;
+    esac
+  done
+fi
 
 if [[ "$needs_full_guards" == true ]]; then
   bun run guards
@@ -42,9 +69,16 @@ if [[ "$needs_guard_tests" == true ]]; then
   bun test tests/guards.test.ts tests/secrets-and-hooks.test.ts
 fi
 
-if [[ ${#lint_files[@]} -gt 0 ]]; then
+if [[ ${#lint_clean[@]} -gt 0 || ${#lint_partial[@]} -gt 0 ]]; then
   if [[ ! -f .nuxt/eslint.config.mjs ]]; then
     bunx nuxt prepare --logLevel silent
   fi
-  bunx eslint --max-warnings 0 --no-warn-ignored -- "${lint_files[@]}"
+  if [[ ${#lint_clean[@]} -gt 0 ]]; then
+    bunx eslint --max-warnings 0 --no-warn-ignored -- "${lint_clean[@]}"
+  fi
+  if [[ ${#lint_partial[@]} -gt 0 ]]; then
+    for file in "${lint_partial[@]}"; do
+      git show ":$file" | bunx eslint --stdin --stdin-filename "$file" --max-warnings 0
+    done
+  fi
 fi
