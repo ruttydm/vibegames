@@ -328,7 +328,7 @@ async function gameNight() {
     ann.send({ vote: 'random', serial: again.serial })
     back.send({ vote: 'random', serial: again.serial })
     const draws = (await Promise.all([wall, ann, back].map(peer => when(peer, ({ phase }) => phase === 'next')))).map(({ night: { game, drawn } }) => [game, drawn])
-    assert.ok(draws[0][0] !== 'snake' && catalog.includes('/games/' + draws[0][0] + '/thumbnail.svg'), draws[0][0])
+    assert.ok(draws[0][0] !== 'snake' && catalog.includes('/games/' + draws[0][0] + '/card.svg'), draws[0][0])
     assert.deepEqual(draws, Array(3).fill([draws[0][0], true]))
     assert.equal((await when(back, ({ phase }) => phase === 'play')).night.game, draws[0][0])
     back.close()
