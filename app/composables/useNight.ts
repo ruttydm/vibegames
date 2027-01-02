@@ -89,13 +89,13 @@ function heard(news: NightNews | { error: string }) {
   if ('error' in news) {
     if (news.error === 'missing' && seat.value) {
       goneSince ||= Date.now()
-      // The TV opens the night again under its old code, and the others find it there.
+      // The TV opens the night again under its old code, with the game that is on, and the others find it there.
       if (Date.now() - goneSince < PATIENCE) {
         const { code, tv } = seat.value, again = tv || (!night.value?.tv && night.value?.maker === you.value)
         const ws = socket
         socket = undefined
         ws?.close()
-        retry = setTimeout(() => connect(again ? { create: true, code, tv, name: usePlayerName() } : { join: code, name: usePlayerName() }), again ? 300 : 2000)
+        retry = setTimeout(() => connect(again ? { create: true, code, tv, name: usePlayerName(), ...mine && { game: mine.slug, room: mine.code } } : { join: code, name: usePlayerName() }), again ? 300 : 2000)
         return
       }
     }
