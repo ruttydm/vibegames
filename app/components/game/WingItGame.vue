@@ -1124,6 +1124,10 @@ kbd {
     top: max(10px, env(safe-area-inset-top));
     inset-inline: 200px;
   }
+  /* A tip needs the room of the code for a moment */
+  .touch:has(.low .tip) .code {
+    display: none;
+  }
   .touch .toast {
     top: 64px;
   }

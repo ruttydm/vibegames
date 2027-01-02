@@ -464,7 +464,9 @@ async function publicMatch() {
   assert.ok(matches.length >= 3 && matches.every(({ game, people, size }) => games.includes(game) && people >= 0 && size > 1))
   assert.ok(!JSON.stringify(matches).includes('code'))
   // The crowd below counts heads in the Waterloo match, so stay out of that one. A town of birds never starts and never ends.
-  const { game, name } = matches.find(({ game, starts }) => starts !== null && !['waterloo', 'wingit'].includes(game)), path = ROUTES[game] ?? '/battle'
+  const fits = matches.filter(({ game, starts }) => starts !== null && !['waterloo', 'wingit'].includes(game))
+  // One that starts this very second is gone before we are in.
+  const { game, name } = fits.find(({ starts }) => starts > 3000) ?? fits[0], path = ROUTES[game] ?? '/battle'
   const [ann, bo] = await Promise.all([simulationPeer(path), simulationPeer(path)])
   const until = async (peer, good) => {
     for (;;) {
