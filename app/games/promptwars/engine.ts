@@ -1222,6 +1222,13 @@ export class War {
     const most = (armOf(u) === 'guns' ? 0.5 : clamp(26 / sizeOf(u)[0], 0.12, 1)) * 1.6 / RATE;
     // A square has a front on every side.
     if (!u.square) this.wheel(u, look, most)
+    // Back where they came from: nobody wheels a whole line around for that, everybody turns where he stands.
+    if (armOf(u) === 'foot' && !u.square && !u.melee && u.want && u.fx * look[0] + u.fy * look[1] < -0.8 && u.want[0] * look[0] + u.want[1] * look[1] > 0.35) {
+      u.fx = -u.fx
+      u.fy = -u.fy
+      u.wheels = false
+      u.still = this.tick + 3 * RATE
+    }
     const ahead = u.square ? 1 : u.fx * dx / far + u.fy * dy / far, slow = backwards ? 0.6 : far < 50 ? Math.max(0.5, ahead) : clamp(ahead * 1.3, 0.12, 1)
     const nx = u.x + dx / far * step * slow, ny = u.y + dy / far * step * slow
     if (this.land.ground(nx, ny) === WATER && !this.bridged(nx, ny)) {

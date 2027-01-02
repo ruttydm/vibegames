@@ -299,9 +299,9 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
     await wait(3)
     // The fastest way to a battle: everybody to the middle of the map, where the computer is going too
     await ask('orders', [
-      { to: 'Cav', do: 'attack', at: 'L8', pace: 'quick' },
-      { to: ['Guard', 'III'], do: 'attack', at: 'L9', group: 'two lines', pace: 'quick' },
-      { to: ['corps I', 'corps II'], do: 'attack', at: 'L6', group: 'two lines', pace: 'quick' }
+      { to: 'Cav', do: 'attack', at: 'F4', pace: 'quick' },
+      { to: ['Guard', 'III'], do: 'attack', at: 'F5', group: 'two lines', pace: 'quick' },
+      { to: ['corps I', 'corps II'], do: 'attack', at: 'F3', group: 'two lines', pace: 'quick' }
     ])
     const show = await table.screen(`tv=1&join=${code}`)
     // Drawn this slowly, a headline would stay for minutes
