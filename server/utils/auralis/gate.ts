@@ -67,7 +67,7 @@ export async function recheck(account?: number) {
     if (!line.hero || line.account === undefined || !(account === line.account || now - line.asked > SURE || !accounts.peek(line.token))) continue
     line.asked = now
     // Without the database we can't know, and nobody goes for that.
-    if (!await accounts.find(line.token, { sure: true }) && accounts.open) auralis.dismiss(line.hero, 'out')
+    if (!await accounts.find(line.token, { sure: true }) && accounts.open) auralis.dismiss(line.hero, 'out', line)
   }
 }
 
@@ -96,7 +96,8 @@ export async function hearWorld(peer: Peer, text: string) {
   if (!ask || typeof ask !== 'object' || typeof ask.do !== 'string') return
   if (line.hero) return auralis.hear(line.hero, ask, line)
   // At the door, one thing at a time.
-  if (line.busy || !knocks.allow(line.from)) return
+  if (line.busy) return
+  if (!knocks.allow(line.from)) return line.send({ t: 'gone', why: 'full' })
   line.busy = true
   const door = doors.get(line.from) ?? { last: Promise.resolve(), waits: 0 }
   doors.set(line.from, door)
@@ -109,6 +110,8 @@ export async function hearWorld(peer: Peer, text: string) {
 }
 async function atTheDoor(peer: Peer, line: Gate, ask: Ask) {
   const token = tokenIn(peer.request?.headers.get('cookie')), me = await accounts.find(token)
+  // They are logged in, but we can't see as who. They shouldn't think that their heroes are gone.
+  if (token && !me && !accounts.open) return line.send({ t: 'gone', why: 'shut' })
   if (ask.do === 'hello') await auralis.hello(line, me, ask.sealed)
   else if (ask.do === 'forget' && me) {
     await auralis.forget(me.id, ask.who)

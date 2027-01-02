@@ -216,12 +216,12 @@ export class Store {
   setOpen(clan: number, open: boolean) {
     return this.database.ask(sql => sql`update auralis_clans set open = ${open} where id = ${clan}`)
   }
-  /** What people did for their clan. Gives back the clans that finished the week's task just now. */
-  async add(points: { account: number; clan: number; n: number }[], week: string, goal: number): Promise<number[]> {
+  /** What people did for their clan. Gives back the clans that finished the week's task just now, or nothing when it didn't work. */
+  async add(points: { account: number; clan: number; n: number }[], week: string, goal: number): Promise<number[] | undefined> {
     if (!points.length) return []
     const all = new Map<number, number>()
     for (const { clan, n } of points) all.set(clan, (all.get(clan) ?? 0) + n)
-    return await this.database.ask(sql => sql.begin(async (sql) => {
+    return this.database.ask(sql => sql.begin(async (sql) => {
       const done: number[] = []
       for (const { account, n } of points) await sql`update auralis_members set points = points + ${n} where account = ${account}`
       for (const [clan, n] of [...all].sort((a, b) => a[0] - b[0])) {
@@ -232,6 +232,6 @@ export class Store {
         }
       }
       return done
-    })) ?? []
+    }))
   }
 }

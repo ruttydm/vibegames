@@ -178,6 +178,17 @@ describe.skipIf(!url)('with a database', () => {
     })
     await Bun.sleep(900)
     expect(hasty.open).toBe(true)
+    // Each step is quick enough, all of them together aren't: then none of it happens, also not later.
+    const slow = (seconds: number) => hasty.whole(async (sql) => {
+      await sql`update ratings set stars = 4 where game = 'snake' and player = ${one}`
+      for (let i = 0; i < 2; i++) await sql`select pg_sleep(${seconds})`
+      return true
+    })
+    expect(await slow(0.28)).toBeUndefined()
+    await Bun.sleep(900)
+    expect([hasty.open, (await sql`select stars from ratings where game = 'snake' and player = ${one}`)[0]!.stars]).toEqual([true, 2])
+    expect(await slow(0.01)).toBe(true)
+    await sql`update ratings set stars = 2 where game = 'snake' and player = ${one}`
     await hasty.stop()
     expect((await sql`select stars from ratings where game = 'snake' and player = ${one}`)[0]!.stars).toBe(2)
   })

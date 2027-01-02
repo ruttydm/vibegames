@@ -116,6 +116,8 @@ export class Realm {
   private byAccount = new Map<string, Player>()
   /** Who went, and isn't written down yet. While the database is away they wait here. */
   private leaving = new Map<string, Player>()
+  /** Work for a clan that isn't written down, from who went or from when the database was away */
+  private owed: { account: number; clan: number; n: number }[] = []
   private closing = false
   private changed = new Map<ZoneId, { now: Set<Player>; gone: Set<string> }>()
   private turn = 0
@@ -184,6 +186,8 @@ export class Realm {
       if (!got) return void line.send({ t: 'gone', why: 'shut' })
       if (got === 'none' || got === 'used') return missing()
       hero = got
+      // It's in the account now, so the browser lets go of it. Otherwise somebody plays a copy that can never move in.
+      if (got === guest) line.send({ t: 'sealed', data: '' })
     } else if (guest) hero = guest
     else if (ask.look) hero = born(who, look, publicName(ask.name), now)
     else return missing()
@@ -247,6 +251,7 @@ export class Realm {
     if (player.hunt && !hero.hunt) hero.hunt = { beast: player.hunt, since: player.left ?? this.now() }
     this.settle(player)
     if (player.battle) this.leaveFight(player)
+    if (player.work && player.clan && player.account) this.owed.push({ account: player.account, clan: player.clan.id, n: player.work })
     this.part(player)
     this.players.delete(player.id)
     this.byAccount.delete(player.account ? `${player.account}:${hero.who}` : hero.tag ?? '')
@@ -279,9 +284,10 @@ export class Realm {
     return this.players.size + this.leaving.size > 0
   }
   /** Sends somebody out of the world. Their hero goes home at the next beat. */
-  dismiss(id: string, why: 'asleep' | 'out') {
+  dismiss(id: string, why: 'asleep' | 'out', line?: Line) {
     const player = this.players.get(id)
-    if (!player) return
+    // Another screen has this hero by now, and nothing is wrong with that one.
+    if (!player || line && player.line !== line) return
     player.line?.send({ t: 'gone', why })
     player.line?.close()
     player.line = undefined
@@ -1251,10 +1257,16 @@ export class Realm {
     return this.clans(player)
   }
   private async flushWork() {
-    const workers = [...this.players.values()].filter(player => player.work && player.clan && player.account), points = workers.map(player => ({ account: player.account!, clan: player.clan!.id, n: player.work }))
-    for (const player of this.players.values()) player.work = 0
-    for (const clan of await this.store.add(points, weekOf(this.now()), TASK)) {
-      const one = workers.find(player => player.clan!.id === clan)!, book = await this.store.clanOf(one.account!)
+    const points = this.owed
+    this.owed = []
+    for (const player of this.players.values()) {
+      if (player.work && player.clan && player.account) points.push({ account: player.account, clan: player.clan.id, n: player.work })
+      player.work = 0
+    }
+    const done = await this.store.add(points, weekOf(this.now()), TASK)
+    if (!done) return void this.owed.push(...points.slice(-2000))
+    for (const clan of done) {
+      const one = points.find(row => row.clan === clan)!, book = await this.store.clanOf(one.account)
       if (book && book !== 'none') await this.store.send(book.people.map(person => person.account), { text: 'task', gold: 1500, items: [['honeycake', 2], ['whetstone', 1]] })
     }
   }

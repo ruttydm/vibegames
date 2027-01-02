@@ -188,6 +188,20 @@ export class Database {
       this.busy--
     }
   }
+  /**
+   * Several things, all of them or none. When it takes too long we stop waiting, but the database goes on: this way it doesn't
+   * finish something that we already said didn't happen.
+   */
+  async whole<T>(work: (sql: postgres.TransactionSql) => Promise<T>): Promise<T | undefined> {
+    let late = false
+    const done = await this.ask(sql => sql.begin(async (sql) => {
+      const result = await work(sql)
+      if (late) throw Object.assign(new Error('too late'), { code: '22000' })
+      return result
+    }) as Promise<T>)
+    late = true
+    return done
+  }
   async stop() {
     this.ended = true
     this.open = false

@@ -386,6 +386,22 @@ describe.skipIf(!url)('with a database', () => {
     await sql`drop schema ${sql(schema)} cascade`
     await sql.end()
   })
+  /** A database that is away when we say so, and that tells how many questions it had at once */
+  const shaky = () => {
+    let now = 0
+    const line = {
+      away: false, most: 0,
+      get open() {
+        return !line.away
+      },
+      ask: async (work: never) => {
+        if (line.away) return
+        line.most = Math.max(line.most, ++now)
+        return database.ask(work).finally(() => now--)
+      }
+    }
+    return line as typeof line & Pick<Database, 'ask' | 'open'>
+  }
   const settle = () => new Promise(resolve => setTimeout(resolve, 60))
 
   test('a hero is there again after the server stopped, and only one server has it', async () => {
@@ -447,7 +463,8 @@ describe.skipIf(!url)('with a database', () => {
     expect([one.hero.stock.coral, one.hero.gold]).toEqual([8, 1380])
   })
   test('a clan: start one, join, work for it, and leave the light to somebody', async () => {
-    const { come, pass } = world(database), one = await come('tidecaller', '', people[0]), two = await come('tidecaller', '', people[1])
+    const base = shaky(), { come, pass, realm } = world(base), one = await come('tidecaller', '', people[0])
+    let two = await come('tidecaller', '', people[1])
     for (const guest of [one, two]) Object.assign(guest.hero, { level: 10, gold: 1000 })
     await one.say({ do: 'clan', deed: 'found', name: 'The Late Lions', crest: 3 })
     expect(one.hero.gold).toBe(500)
@@ -462,7 +479,22 @@ describe.skipIf(!url)('with a database', () => {
     pass(61)
     await settle()
     await two.say({ do: 'clans' })
-    expect(two.last('clans')!.mine!.points).toBeGreaterThan(0)
+    const { points } = two.last('clans')!.mine!
+    expect(points).toBeGreaterThan(0)
+    // What they did while the database was away, or just before they went, counts as well.
+    for (const guest of [one, two]) realm.players.get(guest.id)!.work = 7
+    base.away = true
+    pass(61)
+    await settle()
+    base.away = false
+    realm.players.get(two.id)!.work = 5
+    realm.lost(two.id, two)
+    pass(50)
+    await settle()
+    await one.say({ do: 'clans' })
+    expect(one.last('clans')!.mine!.points).toBeGreaterThanOrEqual(points + 19)
+    two = await come('tidecaller', '', people[1])
+    await settle()
     await one.say({ do: 'clan', deed: 'leave' })
     await two.say({ do: 'clans' })
     expect(two.last('clans')!.mine!.people.map(person => person.role)).toEqual(['head'])
@@ -476,7 +508,8 @@ describe.skipIf(!url)('with a database', () => {
   })
   test('a guest’s hero moves into an account once, and never again', async () => {
     const { come, realm } = world(database), sealed = seal({ ...readyMade('mage', 'f', 'Somebody', 20, diceOf(1)), gold: 9000, tag: crypto.randomUUID() }), one = await come('mage', '', people[2], sealed)
-    expect([one.hero.level, one.hero.gold, one.hero.tag]).toEqual([20, 9000, undefined])
+    // The browser lets go of it, or somebody would play on with a copy that can never move in.
+    expect([one.hero.level, one.hero.gold, one.hero.tag, one.last('sealed')!.data]).toEqual([20, 9000, undefined, ''])
     await realm.forget(people[2]!.id, 'mage')
     const again = await come('mage', '', people[2], sealed)
     expect([again.hero.level, again.hero.gold < 1000, again.last('sealed')!.data]).toEqual([1, true, ''])
@@ -493,25 +526,16 @@ describe.skipIf(!url)('with a database', () => {
     pass(61)
     await settle()
     expect(realm.players.size).toBe(1)
-    expect([one, two].filter(guest => guest.closed).length).toBe(1)
-    await realm.close()
+    const [gone, here] = one.closed ? [one, two] : [two, one]
+    expect([gone.closed, here.closed]).toEqual([true, false])
+    // The first one was logged out afterwards. That says nothing about the other.
+    realm.dismiss(one.id, 'out', gone)
+    expect(here.closed).toBe(false)
+    realm.dismiss(one.id, 'out', here)
+    expect(here.last('gone')!.why).toBe('out')
+    pass(2)
+    expect(realm.players.size).toBe(0)
   })
-  /** A database that is away when we say so, and that tells how many questions it had at once */
-  const shaky = () => {
-    let now = 0
-    const line = {
-      away: false, most: 0,
-      get open() {
-        return !line.away
-      },
-      ask: async (work: never) => {
-        if (line.away) return
-        line.most = Math.max(line.most, ++now)
-        return database.ask(work).finally(() => now--)
-      }
-    }
-    return line as typeof line & Pick<Database, 'ask' | 'open'>
-  }
   test('nobody loses anything while the database is away', async () => {
     const base = shaky(), { come, pass, realm } = world(base), one = await come('mage', '', people[2]), two = await come('warden', '', people[1])
     base.away = true

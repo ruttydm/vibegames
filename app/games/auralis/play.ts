@@ -115,8 +115,6 @@ export function playAuralis() {
         walk.value = undefined
         phase.value = 'world'
         entered = { do: 'enter', who: news.hero.who }
-        // The browser's copy has moved to the account.
-        if (!news.guest && sealed() && heroes.value.some(one => one.guest && one.who === news.hero.who)) keep()
         plays.begin('auralis', news.you)
         ping ??= setInterval(() => !document.hidden && Date.now() - touched < 120000 && say({ do: 'here' }), 60000)
         return

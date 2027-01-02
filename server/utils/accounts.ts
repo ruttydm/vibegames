@@ -72,13 +72,13 @@ export class Accounts {
     if (!locked) return 'busy'
     const fresh = newCode(), token = newToken()
     // All of it or nothing: the code only stops working when they really are in.
-    const done = await this.database.ask(sql => sql.begin(async (sql) => {
+    const done = await this.database.whole(async (sql) => {
       const [own] = await sql`update accounts set password = ${locked}, spare = ${key(readCode(fresh))} where id = ${row.id} and spare = ${spare} returning id`
       if (!own) return 'no'
       await sql`delete from sessions where account = ${row.id}`
       await sql`insert into sessions (token, account) values (${key(token)}, ${row.id})`
       return 'yes'
-    }))
+    })
     if (!done) return 'closed'
     if (done === 'no') return 'wrong'
     const known = this.people.get(row.id)
@@ -126,11 +126,11 @@ export class Accounts {
     const locked = await lock(password as string)
     if (!locked) return 'busy'
     const code = newCode()
-    const done = await this.database.ask(sql => sql.begin(async (sql) => {
+    const done = await this.database.whole(async (sql) => {
       await sql`update accounts set password = ${locked}, spare = ${key(readCode(code))} where id = ${account.id}`
       await sql`delete from sessions where account = ${account.id} and token <> ${key(token)}`
       return true
-    }))
+    })
     if (!done) return 'closed'
     this.leave(account, key(token).toString('hex'))
     return { code }
