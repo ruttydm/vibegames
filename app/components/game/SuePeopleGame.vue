@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
       <p>{{ leading || own ? 'The whole city holds its breath.' : 'One of the players paused the game.' }}</p>
       <template v-if="leading || own" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <TableLost v-if="lost" />
+    <TableLost :lost />
   </div>
 </template>
 
