@@ -305,12 +305,12 @@ Game components in `app/components/game/` must:
 - Nothing may wait for the database. Without one the server starts, every game works, the stars stay away and everybody is a guest. Ask it
   through `database.ask()`, which gives `undefined` when it didn't happen; several things at once go through `database.whole()`, which also doesn't do them later. A new column is a new entry in `MIGRATIONS`; never change an old one.
 - The site has one connection, shared by everything. Keep questions short, and never hold it while you hash or wait.
-- An account is a username and a password. Nobody needs one: no wall before a game, a room or a public match, and the offer only shows in
-  the name dialog and on a result. No email: a lost password is replaced with the recovery code that every
+- An account is a username with a passkey (WebAuthn) or a password — passkey-first, with passwords kept as a fallback. Nobody needs one: no wall before a game, a room or a public match, and the offer only shows in
+  the name dialog and on a result. No email: lost access is replaced with the recovery code that every
   new account gets once (`/me` makes a new one, and so does a new password), or in a browser that is still logged in.
-- We keep the name, a scrypt hash, a hash of the recovery code, the day, the browsers that are logged in (only a hash of their token), the achievements and the plays:
+- We keep the name, any passkeys (`passkeys` table: credential ID, COSE public key, sign counter, synced flag, short device label and coarse dates), a scrypt hash (or unmatchable placeholder for passkey-only accounts so older copies never crash), a hash of the recovery code, the day, the browsers that are logged in (only a hash of their token), the achievements and the plays:
   which game, when, how long, with how many people, how it went and the few `marks` a game gives it. Never with whom, and never a room code. No address, ever. Limits on
-  guessing count in memory. Deleting an account deletes everything about it, so a new table points at `accounts` with `on delete cascade`.
+  guessing count in memory. Passkey challenges stay in memory on one copy (`ownUrl('/api/account/passkey/...')`) and are single-use. Deleting an account deletes everything about it, so a new table points at `accounts` with `on delete cascade`.
 - Star ratings stay apart: never link one to an account.
 - Hashing goes through `passwords.ts`, one at a time on its own thread, so a running battle doesn't feel it.
 

@@ -12,7 +12,7 @@ watch(open, (on) => {
 </script>
 
 <template>
-  <dialog ref="el" :aria-labelledby="id" class="dialog" data-on="sheet" :class="{ wide }" @close="open = false" @click.self="open = false">
+  <dialog ref="el" :aria-labelledby="id" class="dialog" data-on="sheet" :class="{ wide }" @close="open = !!el?.open" @click.self="open = false">
     <div class="body">
       <h2 :id="id">{{ title }}</h2>
       <button class="close" aria-label="Close" @click="open = false"><Icon name="mdi:close" /></button>

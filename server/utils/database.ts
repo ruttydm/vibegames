@@ -136,7 +136,22 @@ const MIGRATIONS: [string, string][] = [
     select game, day, sum(plays), count(*) filter (where nth = 1), count(*) filter (where nth > 1) from (
       select game, ended_at::date as day, count(*) as plays, row_number() over (partition by account, game order by ended_at::date) as nth
       from plays group by account, game, ended_at::date
-    ) as days group by game, day`]
+    ) as days group by game, day`],
+  // Passkeys (WebAuthn): public keys only, no email or personal details. `password` stays non-null for older copies.
+  ['010_passkeys', `alter table accounts add column has_password boolean not null default true;
+  alter table accounts add column handle bytea;
+  create table passkeys (
+    id text primary key,
+    account integer not null references accounts on delete cascade,
+    public_key bytea not null,
+    counter bigint not null default 0 check (counter >= 0),
+    transports text[],
+    backed_up boolean not null default false,
+    label text not null default '' check (length(label) <= 40),
+    created_at date not null default current_date,
+    used_at date not null default current_date
+  );
+  create index passkeys_account on passkeys (account)`]
 ]
 /** What goes wrong in one question and says nothing about the database: bad data, a broken rule, two that waited for each other */
 const ITS_OWN = /^(2[23]|40)|^(UNDEFINED_VALUE|NOT_TAGGED_CALL|MAX_PARAMETERS_EXCEEDED)$/

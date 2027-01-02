@@ -1,7 +1,10 @@
 import type { Refusal } from '../../../app/utils/accounts'
 import { recheck } from '../../utils/auralis/gate'
 
-const STATUS: Record<Refusal, number> = { name: 400, taken: 409, password: 400, common: 400, wrong: 403, often: 429, busy: 503, closed: 503, out: 401 }
+const STATUS: Record<Refusal, number> = {
+  name: 400, taken: 409, password: 400, common: 400, wrong: 403, often: 429, busy: 503, closed: 503, out: 401,
+  passkey: 400, expired: 400, last: 409, full: 409
+}
 
 /** Make an account, log in or out, get back in with the recovery code, choose a new password, or delete it all. */
 export default defineEventHandler(async (event) => {

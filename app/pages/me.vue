@@ -81,7 +81,7 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
       </section>
 
       <div class="wrap">
-        <AccountKeys>We keep your username, your password and recovery code in a form nobody can read, the day you joined, where you are logged in, your achievements, your packs, finds and stamp, and the games you played: which, when, how long, with how many people and how it went. Nothing else. Only you see this page.</AccountKeys>
+        <AccountKeys>We keep your username, the public half of each passkey (never your face, finger or screen lock) with a short name like “Mac” and the days you added and last used it, your password and recovery code in a form nobody can read, the day you joined, where you are logged in, your achievements, your packs, finds and stamp, and the games you played: which, when, how long, with how many people and how it went. Nothing else. Only you see this page.</AccountKeys>
       </div>
     </div>
     <section v-else class="wrap nobody">
