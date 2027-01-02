@@ -89,6 +89,13 @@ export class Land {
       if (this.sites.some(s => Math.hypot(s.x - x, s.y - y) < 330 + Math.max(rx, ry)) || Math.abs(this.river(y) - x) < rx + 90) continue
       this.woods.push([x, y, rx, ry], [w - x, h - y, rx, ry])
     }
+    // Small maps have little room between the towns: then smaller woods, wherever they fit.
+    const again = dice(seed + 77)
+    for (let i = 0; i < 300 && this.woods.length < spec.woods; i++) {
+      const rx = 70 + again() * 90, ry = 70 + again() * 90, x = 180 + again() * (w / 2 - 300), y = 120 + again() * (h - 240)
+      if (this.sites.some(s => Math.hypot(s.x - x, s.y - y) < 170 + Math.max(rx, ry)) || Math.abs(this.river(y) - x) < rx + 90 || this.woods.some(o => Math.hypot(o[0] - x, o[1] - y) < 380)) continue
+      this.woods.push([x, y, rx, ry], [w - x, h - y, rx, ry])
+    }
     this.pave(random, spec)
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
