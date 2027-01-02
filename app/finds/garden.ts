@@ -5,7 +5,7 @@ const rose = (x: number, y: number) => line(`M${x} ${y}V${y + 46}M${x} ${y + 26}
 export const garden: Picture = {
   id: 'garden',
   title: 'Dawn patrol',
-  games: ['snake', 'escargo'],
+  games: ['snake', 'escargo', 'bumpercrop'],
   ground: '#d3e97a',
   on: 'ink',
   hole: [INK, 0.34],
