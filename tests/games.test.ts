@@ -28,7 +28,7 @@ test('each listed game has a thumbnail and a playable category', async () => {
   for (const category of catalog.getAllCategories()) {
     expect(catalog.getGamesByCategory(category.slug).length).toBeGreaterThan(0)
   }
-  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'wingit', 'whatgoesaround', 'promptwars', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'peelout', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
+  expect(catalog.getMultiplayerGames().map(game => game.slug)).toEqual(['snake', 'asteroids', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'wingit', 'whatgoesaround', 'promptwars', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'escargo', 'pivot', 'suepeople', 'peelout', 'poker', 'notmymess', 'treadlightly', 'heavystarch', 'party'])
   expect(catalog.getNightGames().map(game => game.slug)).toEqual(catalog.getMultiplayerGames().filter(game => !game.world).map(game => game.slug))
 })
 
@@ -72,6 +72,7 @@ test('every kind of room code opens its own game', () => {
   expect(roomPath('peel-7q2b')).toBe('/games/peelout?join=PEEL-7Q2B')
   expect(roomPath('war-7q2b')).toBe('/games/promptwars?join=WAR-7Q2B')
   expect(roomPath('MOON-7Q2B')).toBe('/games/lunar?join=MOON-7Q2B')
+  expect(roomPath('sue-7q2b')).toBe('/games/suepeople?join=SUE-7Q2B')
   expect(roomPath('piv-7q2b')).toBe('/games/pivot?join=PIV-7Q2B')
   expect(roomPath('spud-7q2b')).toBe('/games/heavystarch?join=SPUD-7Q2B')
   expect(roomPath('7Q2B')).toBe('/party/7Q2B/play')

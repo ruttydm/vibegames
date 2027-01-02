@@ -111,6 +111,12 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   unless that is a rosette, and there is no clock. Change them only for a good reason, and `tests/bumpercrop.test.ts` checks the speeds. Its name, animals, art and sounds
   are ours; never copy any of the original's. Everybody sees themselves start bottom right (`flip`) with
   their own score on the left, as in the original. On a TV and on one shared screen nobody is "you": there each score stands on the side of its animal (`sided`)
+- `app/games/suepeople/` - Move Fast, Sue People (two startups in one city, two laptops): `rules.ts` holds every number, `floor.ts` the office floor,
+  where a feature is a room and a bug a hole, `heist.ts` the break-in and a computer burglar that plans its way, `engine.ts` the year, `bot.ts` the computer's
+  decisions, `words.ts` everything people say. `view/` draws the city, the office at night, the meeting, the courtroom and the rockets in blocks. The
+  server runs the city's clock and the clock stands still in a meeting and in court. What somebody can prove, copied or knows about your office goes in `mine`, never
+  in `view`. After a change of a number run `bun scripts/spud-lab/sue-sim.ts`: computers play whole years and it prints who wins, how often the lead changes and how
+  much money lies around. Look at any scene with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/suepeople.ts city night`
 - `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
 - `app/games/notmymess/` - Not My Mess: the TV is a street and each phone is a room under it. `air.ts` works out a whole flight when something is thrown, `engine.ts` holds the rules, `neighbours.ts` the computer neighbours; `street.ts` draws the TV, `den.ts` is the phone and its physics, `art.ts` all junk as path data (the label uses it too). The server only knows who has what; where junk lies in a room is the phone's own business. Shaft width on the TV equals screen width on the phone, so keep positions and sizes as parts of it
 - `app/games/treadlightly/` - Tread Lightly, for two: `engine.ts` holds the rules, what the Landlady hears and the computer tinker; `view.ts` draws it. It runs in step like the battles, but with two seats it has no public matches. Two people can also share one keyboard
@@ -160,7 +166,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   draw flat, with the outlines; `bun scripts/finds-bake.ts [picture]` turns that into what people see, and the flat shape stays as the
   hole. Run it after every change of such a picture and commit both, or `tests/finds.test.ts` fails. `data-print` keeps something flat in
   a baked background. When drawings that people have change, raise the number in `findArt()`
-- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess, What Goes Around, Where on Earth): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
+- `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Move Fast, Sue People, Not My Mess, What Goes Around, Where on Earth): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
 - `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts`, `wing.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
@@ -217,7 +223,7 @@ Game components in `app/components/game/` must:
   strangers. A battle also passes `standing` to `useBattle()`, so the server knows which computer teams are still in it, and shows
   `<NextUp />` on its result. A table game passes a `PublicTable` to `defineTable()` and shows `MatchLobby` and `NextUp` when `useTable()`
   has `open`. Nobody leads there, so every phase needs a clock; a result in another phase than `final` needs `over`. Left out: Bright Spark, Gut Feeling, Lunar, Asteroids, EvoSim and Ant
-  Colony (no computer players), Tread Lightly, Bumper Crop, Heavy Starch, Deep Furrow and Peel Out (two places), PIVOT! and Midnight Fever (one shared screen), and Prompt Wars (everybody brings an agent).
+  Colony (no computer players), Tread Lightly, Bumper Crop, Heavy Starch, Deep Furrow, Peel Out and Move Fast, Sue People (two places), PIVOT! and Midnight Fever (one shared screen), and Prompt Wars (everybody brings an agent).
 - Names in a public match go through `publicName()`, which filters the worst words.
 - Game night: one `PLAY-XXXX` code for the whole evening, while the games change. The TV (or the first guest, when there is none)
   opens each game's room and reports its code; `useNight()` lives outside the pages and takes every screen along. Every private

@@ -543,6 +543,29 @@ const games: Game[] = [
     company: 'Two on one screen or phones'
   },
   {
+    slug: 'suepeople',
+    title: 'Move Fast, Sue People',
+    label: 'Sue People',
+    tagline: 'Two startups, one city, no manners',
+    description: 'Build a startup right next to somebody else’s. Every feature is a room in your office, and customers walk to whoever suits them best. So lower your price, break into their office at night and copy the whiteboard, send robots, and take them to court with a folder that may be empty. After one year, the company that is worth the most wins.',
+    thumbnail: '/games/suepeople/thumbnail.svg',
+    categories: ['strategy', 'simulation'],
+    mode: 'coop',
+    controls: [
+      { key: 'Mouse', action: 'Pick a feature, put the room in your office, drag your guards' },
+      { key: 'R', action: 'Turn the room in your hand' },
+      { key: 'W A S D / Arrow Keys', action: 'Sneak through an office at night, or hold the mouse' },
+      { key: 'Shift', action: 'Run. It is louder, and it leaves footprints' },
+      { key: 'P / Escape', action: 'Pause' }
+    ],
+    minPlayers: 1,
+    maxPlayers: 2,
+    ground: '#6d4ee6',
+    on: 'paper',
+    plays: ['tv', 'keyboard', 'mouse', 'touch'],
+    company: 'Solo or one against one'
+  },
+  {
     slug: 'peelout',
     title: 'Peel Out',
     label: 'Peel Out',

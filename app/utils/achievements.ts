@@ -95,6 +95,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'deepfurrow.harvester', game: 'deepfurrow', name: 'Bad harvest', how: 'Deep Furrow: sink the harvester.', have: ({ games }) => one(!!games.deepfurrow?.finished) },
   { id: 'peelout.friend', game: 'peelout', name: 'Out of the pan', how: 'Peel Out: get out of the kitchen with a real friend.', have: ({ games }) => one((games.peelout?.people ?? 0) > 1) },
   { id: 'pivot.billion', game: 'pivot', name: 'Actual unicorn', how: 'PIVOT!: play until a startup is worth a billion.', have: ({ games }) => one(!!games.pivot?.finished) },
+  { id: 'suepeople.bluff', game: 'suepeople', name: 'Nothing but paper', how: 'Move Fast, Sue People: make them settle while your folder is empty.', marks: ['bluff'] },
   { id: 'evosim.hunter', game: 'evosim', name: 'It grew teeth', how: 'EvoSim: let a hunter evolve from something peaceful.', marks: ['hunter'] },
   { id: 'party.five', game: 'party', name: 'Life of the party', how: 'Midnight Fever: win a party of five people or more.', have: ({ games }) => one((games.party?.beaten ?? 0) >= 5) },
 

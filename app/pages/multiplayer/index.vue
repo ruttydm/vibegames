@@ -31,6 +31,7 @@ const how: Record<string, [string, string, string]> = {
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],
   treadlightly: ['Open a room', '/games/treadlightly?create=1', 'Two tinkers fetch pots off the sand while the Landlady listens underneath. One phone or computer each, or two on one keyboard.'],
   pivot: ['Open a room', '/games/pivot?create=1', 'Two rival startups on a TV with one mic, or on two phones. Shout PUSH, SHIP IT, PROVE IT and PIVOT from the couch, or tap commands on your phone.'],
+  suepeople: ['Open a room', '/games/suepeople?create=1', 'Two startups in one city, a laptop each. Build what people want, copy the rest at night, and bluff each other in court.'],
   party: ['Play on TV', '/party', 'Best in one room, with a TV or laptop as the screen and a phone each.']
 }
 

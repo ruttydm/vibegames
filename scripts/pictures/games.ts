@@ -191,6 +191,7 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
   treadlightly: battle({ bots: 1, count: 10, seconds: 6, set: p => p.press('Play the computer') }),
   heavystarch: lab('duel', 'kip', 'raid'),
   deepfurrow: lab('rain', 'under', 'trench'),
+  suepeople: lab('city', 'heist', 'court'),
   peelout: lab('tv1', 'own1', 'tv4'),
   // Spinning round and firing: not how you would play, but it gets to the levels with more rocks
   asteroids: solo(undefined, { count: 20, seconds: 4, size: [800, 640], ready: p => p.down('ArrowRight'), act: async (p) => {
