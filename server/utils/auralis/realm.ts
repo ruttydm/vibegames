@@ -337,6 +337,7 @@ export class Realm {
       gone.push(key as keyof Hero)
     }
     if (Object.keys(part).length || gone.length) line.send({ t: 'hero', part, ...gone.length && { gone } })
+    if (part.level) this.tellParty(player.party)
   }
   private note(player: Player, text: string, bad = false) {
     player.line?.send({ t: 'note', text, ...bad && { bad: 1 as const } })

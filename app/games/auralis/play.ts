@@ -43,6 +43,8 @@ export function playAuralis() {
   let socket: WebSocket | undefined, offset = 0, retry: ReturnType<typeof setTimeout> | undefined, closed = false, tries = 0, counter = 0, ping: ReturnType<typeof setInterval> | undefined, zoneWas: ZoneId | undefined
   /** Who we came in as, to come back as the same after the line broke */
   let entered: Extract<Ask, { do: 'enter' }> | undefined
+  /** The bell that we heard already */
+  let rung = 0
   const listeners = new Set<Listener>()
   /** What the sound has to do */
   const sounds = new Set<(what: string) => void>()
@@ -113,6 +115,9 @@ export function playAuralis() {
         others.clear()
         fight.value = undefined
         walk.value = undefined
+        // What is still true of these comes right after this.
+        party.value = []
+        bell.value = undefined
         phase.value = 'world'
         entered = { do: 'enter', who: news.hero.who }
         plays.begin('auralis', news.you)
@@ -180,7 +185,8 @@ export function playAuralis() {
       case 'party': return void (party.value = news.people)
       case 'inn': return void (inn.value = news.list)
       case 'bell':
-        if (!bell.value) hear('bell')
+        if (news.starts !== rung) hear('bell')
+        rung = news.starts
         return void (bell.value = news)
       case 'quiet': return void (bell.value = undefined)
       case 'games': return void (games.value = news)
