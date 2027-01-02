@@ -6,7 +6,7 @@ import { checkFileBoundaries } from './guards/boundaries'
 import { findHistoryCommentsInFile, findSectionCommentsInFile, findSuppressionsInFile, isScannedCode } from './guards/comments'
 import { FORBIDDEN_TRACKED_RE, MAX_COMPLEXITY, MAX_FILE_LINES, RATCHET_PATH, type Ratchet } from './guards/ratchet'
 import { countLines, isProduction, listRepoPaths, readStagedText, REPO_ROOT } from './guards/repo-files'
-import { findSecretsInText } from './guards/secrets'
+import { findSecretsInText, isForbiddenSecretFile } from './guards/secrets'
 import { findLongSkills, findSkillViolations } from './guards/skills'
 import { findTestHygieneViolations, MAX_TEST_LINES, TEST_CODE_RE } from './guards/test-hygiene'
 
@@ -21,7 +21,7 @@ export interface HookCheckContext {
 interface StagedEntry {
   path: string
   oldPath: string
-  text: string
+  text: string | null
 }
 
 function loadRatchet(): Ratchet | null {
@@ -54,14 +54,27 @@ function readHeadText(path: string): string | null {
   }
 }
 
-export function checkSingleFile(relPath: string, text: string, ctx: HookCheckContext): string[] {
+/** Path-only guards that must run even for binary or >4MB files (e.g. gzipped .sql.gz, .snap, .env). */
+export function checkPathOnly(relPath: string): string[] {
   const violations: string[] = []
-
   if (FORBIDDEN_TRACKED_RE.test(relPath)) {
     violations.push(`Build output or temp file should not be edited/committed: ${relPath}`)
   }
+  if (isForbiddenSecretFile(relPath)) {
+    violations.push(`${relPath}:1 potential secret (tracked-env-file) — this repo is public.`)
+  }
+  if (relPath.startsWith('tests/') && relPath.endsWith('.snap')) {
+    violations.push(`${relPath}:1 snapshot files are not allowed; assert stable fields instead.`)
+  }
+  return violations
+}
+
+export function checkSingleFile(relPath: string, text: string | null, ctx: HookCheckContext): string[] {
+  const violations = checkPathOnly(relPath)
+  if (text === null) return violations
 
   for (const finding of findSecretsInText(relPath, text)) {
+    if (finding.rule === 'tracked-env-file') continue
     violations.push(`${finding.file}:${finding.line} potential secret (${finding.rule}) — this repo is public.`)
   }
 
@@ -87,7 +100,9 @@ export function checkSingleFile(relPath: string, text: string, ctx: HookCheckCon
 
   if (relPath.startsWith('tests/')) {
     const fileMap = new Map([[relPath, text]])
-    violations.push(...findTestHygieneViolations([relPath], fileMap))
+    for (const v of findTestHygieneViolations([relPath], fileMap)) {
+      if (!v.includes('snapshot files are not allowed')) violations.push(v)
+    }
     if (TEST_CODE_RE.test(relPath)) {
       const lines = countLines(text)
       const allowed = ctx.ratchet?.testsOverLimit[relPath]
@@ -113,23 +128,24 @@ export function checkSingleFile(relPath: string, text: string, ctx: HookCheckCon
   return violations
 }
 
-export function checkDiffRegressions(path: string, text: string, prevText: string | null): string[] {
+export function checkDiffRegressions(path: string, text: string | null, prevText: string | null, oldPath = path): string[] {
+  if (text === null) return []
   const violations: string[] = []
   if (isScannedCode(path)) {
     const nowBanners = findSectionCommentsInFile(path, text)
-    const beforeBanners = prevText !== null ? findSectionCommentsInFile(path, prevText).length : 0
+    const beforeBanners = prevText !== null && isScannedCode(oldPath) ? findSectionCommentsInFile(oldPath, prevText).length : 0
     if (nowBanners.length > beforeBanners) {
       violations.push(`${path} adds section banner comment(s) (// ===, // ---, MARK:): ${nowBanners[0]}`)
     }
   }
   if (isProduction(path)) {
     const nowSupp = findSuppressionsInFile(path, text)
-    const beforeSupp = prevText !== null ? findSuppressionsInFile(path, prevText).length : 0
+    const beforeSupp = prevText !== null && isProduction(oldPath) ? findSuppressionsInFile(oldPath, prevText).length : 0
     if (nowSupp.length > beforeSupp) {
       violations.push(`${path} adds lint/type suppression(s): ${nowSupp[0]}`)
     }
     const nowComplex = findComplexFunctions(path, text, MAX_COMPLEXITY)
-    const beforeComplex = prevText !== null ? findComplexFunctions(path, prevText, MAX_COMPLEXITY).length : 0
+    const beforeComplex = prevText !== null && isProduction(oldPath) ? findComplexFunctions(oldPath, prevText, MAX_COMPLEXITY).length : 0
     if (nowComplex.length > beforeComplex) {
       const worst = nowComplex.sort((a, b) => b.cc - a.cc)[0]!
       violations.push(`${path}:${worst.line} adds complex function ${worst.name} (CC ${worst.cc} > ${MAX_COMPLEXITY}).`)
@@ -152,13 +168,11 @@ function readStagedEntries(): StagedEntry[] {
       const oldPath = tokens[++i]
       const newPath = tokens[++i]
       if (!oldPath || !newPath) continue
-      const text = readStagedText(newPath, MAX_HOOK_BYTES)
-      if (text !== null) entries.push({ path: newPath, oldPath, text })
+      entries.push({ path: newPath, oldPath, text: readStagedText(newPath, MAX_HOOK_BYTES) })
     } else {
       const path = tokens[++i]
       if (!path || status === 'D') continue
-      const text = readStagedText(path, MAX_HOOK_BYTES)
-      if (text !== null) entries.push({ path, oldPath: path, text })
+      entries.push({ path, oldPath: path, text: readStagedText(path, MAX_HOOK_BYTES) })
     }
   }
   return entries
@@ -177,11 +191,10 @@ async function runClaudeHook(): Promise<void> {
   if (!filePath) return
   const abs = resolve(REPO_ROOT, filePath)
   const rel = relative(REPO_ROOT, abs).split('\\').join('/')
-  if (rel === '..' || rel.startsWith('../')) return
+  if (rel === '..' || rel.startsWith('../') || !existsSync(abs)) return
   const text = readLocalText(abs)
-  if (text === null) return
 
-  const needsKnown = rel.startsWith('app/') || rel.startsWith('server/')
+  const needsKnown = text !== null && (rel.startsWith('app/') || rel.startsWith('server/'))
   const ctx: HookCheckContext = {
     knownPaths: needsKnown ? new Set(listRepoPaths()) : new Set(),
     ratchet: loadRatchet()
@@ -201,14 +214,14 @@ function runStaged(): void {
   }
   const entries = readStagedEntries()
   if (entries.length === 0) return
-  const needsKnown = entries.some(({ path }) => path.startsWith('app/') || path.startsWith('server/'))
+  const needsKnown = entries.some(({ path, text }) => text !== null && (path.startsWith('app/') || path.startsWith('server/')))
   const ctx: HookCheckContext = {
     knownPaths: needsKnown ? new Set(listRepoPaths()) : new Set(),
     ratchet
   }
   const violations = entries.flatMap(({ path, oldPath, text }) => [
     ...checkSingleFile(path, text, ctx),
-    ...checkDiffRegressions(path, text, readHeadText(oldPath))
+    ...checkDiffRegressions(path, text, readHeadText(oldPath), oldPath)
   ])
   if (violations.length > 0) {
     process.stderr.write(`Pre-commit guard failed:\n${violations.map(v => `- ${v}`).join('\n')}\n`)
@@ -227,10 +240,9 @@ if (import.meta.main) {
     const violations: string[] = []
     for (const target of targets) {
       const abs = resolve(REPO_ROOT, target)
+      if (!existsSync(abs)) continue
       const rel = relative(REPO_ROOT, abs).split('\\').join('/')
-      const text = readLocalText(abs)
-      if (text === null) continue
-      violations.push(...checkSingleFile(rel, text, ctx))
+      violations.push(...checkSingleFile(rel, readLocalText(abs), ctx))
     }
     if (violations.length > 0) {
       process.stderr.write(`Hook check failed:\n${violations.map(v => `- ${v}`).join('\n')}\n`)

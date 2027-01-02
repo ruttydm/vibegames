@@ -5,19 +5,19 @@ set -Eeuo pipefail
 staged_any=()
 while IFS= read -r -d '' file; do
   staged_any+=("$file")
-done < <(git diff --cached --name-only -z)
+done < <(git diff --cached --name-only -z --no-renames)
 
 [[ ${#staged_any[@]} -gt 0 ]] || exit 0
 
 staged_deleted=()
 while IFS= read -r -d '' file; do
   staged_deleted+=("$file")
-done < <(git diff --cached --name-only -z --diff-filter=D)
+done < <(git diff --cached --name-only -z --no-renames --diff-filter=D)
 
 staged_live=()
 while IFS= read -r -d '' file; do
   staged_live+=("$file")
-done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+done < <(git diff --cached --name-only -z --diff-filter=ACMRT)
 
 if [[ ${#staged_live[@]} -gt 0 ]]; then
   bun scripts/check-secrets.ts --staged
@@ -29,7 +29,7 @@ needs_guard_tests=false
 lint_clean=()
 lint_partial=()
 
-# Deletions can break doc links, skills, or remove the ratchet itself.
+# Deletions and renames (--no-renames) can break doc links, skills, or remove the ratchet itself.
 if [[ ${#staged_deleted[@]} -gt 0 ]]; then
   needs_full_guards=true
 fi
@@ -78,7 +78,7 @@ if [[ ${#lint_clean[@]} -gt 0 || ${#lint_partial[@]} -gt 0 ]]; then
   fi
   if [[ ${#lint_partial[@]} -gt 0 ]]; then
     for file in "${lint_partial[@]}"; do
-      git show ":$file" | bunx eslint --stdin --stdin-filename "$file" --max-warnings 0
+      git show ":$file" | bunx eslint --stdin --stdin-filename "$file" --max-warnings 0 --no-warn-ignored
     done
   fi
 fi

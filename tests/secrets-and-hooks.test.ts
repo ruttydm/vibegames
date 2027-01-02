@@ -86,6 +86,9 @@ describe('single-file hook and diff regressions', () => {
     expect(checkSingleFile('app/brand-new.ts', 'export const a = 1\n'.repeat(505), ctx)).toHaveLength(1)
     expect(checkSingleFile('app/clean.ts', 'export const ok = true\n', ctx)).toHaveLength(0)
     expect(checkSingleFile('tmp/debug.log', 'hello\n', ctx)).toHaveLength(1)
+    expect(checkSingleFile('backup.sql.gz', null, ctx)).toHaveLength(1)
+    expect(checkSingleFile('tests/foo.snap', null, ctx)).toHaveLength(1)
+    expect(checkSingleFile('.env.local', null, ctx)).toHaveLength(1)
 
     const waitCall = 'await page.waitFor' + 'Timeout(250)'
     expect(checkSingleFile('tests/bad.test.ts', `${waitCall}\n`, ctx)).toHaveLength(1)

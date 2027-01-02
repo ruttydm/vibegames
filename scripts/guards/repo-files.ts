@@ -185,7 +185,7 @@ export function listRepoPaths(root = REPO_ROOT): string[] {
 }
 
 export function listStagedPaths(root = REPO_ROOT): string[] {
-  const out = execFileSync('git', ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMR'], {
+  const out = execFileSync('git', ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT'], {
     cwd: root,
     encoding: 'utf8'
   })
