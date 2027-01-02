@@ -530,39 +530,36 @@ function decide() {
   <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="CLANS">
     <Button v-if="room?.people.length === 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
-  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
-    <div class="den">
-      <section aria-label="Game settings">
-        <h2 v-if="away">Getting you back to your clan…</h2>
-        <BattleLobby v-else-if="room" :room="room" slug="deepfurrow" title="Deep Furrow" :left="left" :inks="CLANS" rule="Two clans, one hill." />
-        <template v-else>
-          <h2>Dig in secret, burst out on top</h2>
-          <p class="tip">Your laptop shows your tunnels, and only you see them. The TV shows the hill that both clans fight for. Later you need each other: something bigger is coming.</p>
-        </template>
-        <template v-if="!away">
-          <fieldset :disabled="!hosting">
-            <legend>Start at</legend>
-            <select v-model.number="setup.act" class="text-field" aria-label="Start at"><option v-for="(name, i) in ACTS" :key="name" :value="i">{{ name }}</option></select>
-          </fieldset>
-          <fieldset v-if="people < 2" :disabled="!hosting">
-            <legend>The computer plays</legend>
-            <div class="chips">
-              <label v-for="(name, i) in ['Gentle', 'Fair', 'Sly']" :key="name"><input v-model.number="setup.skill" type="radio" name="skill" :value="i"><span>{{ name }}</span></label>
-            </div>
-          </fieldset>
-          <div class="go">
-            <Button v-if="!room" size="lg" icon="mdi:play" @click="start">Practise against the computer</Button>
-            <Button v-else-if="hosting && people === 2" size="lg" icon="mdi:play" :disabled="room.running" @click="start">Start</Button>
-            <Button v-else-if="hosting" variant="line" icon="mdi:robot" :disabled="room.running" @click="settle({ ...setup, bots: 1 }); startRoom()">Start against the computer</Button>
-            <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup, bots: 0 })">Two laptops and a TV</Button>
-            <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup, bots: 0 })">{{ opening ? 'Opening room…' : 'Two laptops' }}</Button>
-          </div>
-          <p v-if="room?.running" role="status">A game is on. You’re in the next one.</p>
-          <p v-else-if="room && !hosting" role="status">The host starts the game.</p>
-          <p v-else-if="room && total < 2" role="status">Now open this room on the other laptop.</p>
-        </template>
-        <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
-      </section>
+  <BattleSetup v-else-if="phase === 'setup'" label="Game settings" :problem="problem || trouble" wide="980px" side="minmax(min(100%, 320px), 1fr)">
+    <h2 v-if="away">Getting you back to your clan…</h2>
+    <BattleLobby v-else-if="room" :room="room" slug="deepfurrow" title="Deep Furrow" :left="left" :inks="CLANS" rule="Two clans, one hill." />
+    <template v-else>
+      <h2>Dig in secret, burst out on top</h2>
+      <p class="tip">Your laptop shows your tunnels, and only you see them. The TV shows the hill that both clans fight for. Later you need each other: something bigger is coming.</p>
+    </template>
+    <template v-if="!away">
+      <fieldset :disabled="!hosting">
+        <legend>Start at</legend>
+        <select v-model.number="setup.act" class="text-field" aria-label="Start at"><option v-for="(name, i) in ACTS" :key="name" :value="i">{{ name }}</option></select>
+      </fieldset>
+      <fieldset v-if="people < 2" :disabled="!hosting">
+        <legend>The computer plays</legend>
+        <div class="chips">
+          <label v-for="(name, i) in ['Gentle', 'Fair', 'Sly']" :key="name"><input v-model.number="setup.skill" type="radio" name="skill" :value="i"><span>{{ name }}</span></label>
+        </div>
+      </fieldset>
+      <div class="go">
+        <Button v-if="!room" size="lg" icon="mdi:play" @click="start">Practise against the computer</Button>
+        <Button v-else-if="hosting && people === 2" size="lg" icon="mdi:play" :disabled="room.running" @click="start">Start</Button>
+        <Button v-else-if="hosting" variant="line" icon="mdi:robot" :disabled="room.running" @click="settle({ ...setup, bots: 1 }); startRoom()">Start against the computer</Button>
+        <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup, bots: 0 })">Two laptops and a TV</Button>
+        <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup, bots: 0 })">{{ opening ? 'Opening room…' : 'Two laptops' }}</Button>
+      </div>
+      <p v-if="room?.running" role="status">A game is on. You’re in the next one.</p>
+      <p v-else-if="room && !hosting" role="status">The host starts the game.</p>
+      <p v-else-if="room && total < 2" role="status">Now open this room on the other laptop.</p>
+    </template>
+    <template #side>
       <section class="how" aria-label="How to play">
         <h3>Your keys</h3>
         <dl>
@@ -573,8 +570,8 @@ function decide() {
           <div><dt><kbd>E</kbd></dt><dd>Switch troop</dd></div>
         </dl>
       </section>
-    </div>
-  </div>
+    </template>
+  </BattleSetup>
 
   <div v-else class="match" :class="{ tv, alone, large }" :data-lag="Math.round(lag * 1000)" :style="{ '--clan': CLANS[team] }">
     <canvas v-if="!tv" ref="cut" class="cut" role="img" aria-label="Your tunnels under the hill" @pointerdown="hold" @pointermove="point" @contextmenu.prevent />
@@ -631,94 +628,17 @@ function decide() {
         <Button v-if="!room && !tv" variant="line" @click="toSetup">Change the game</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'over'" over :title="RESULTS.end">
-      <p>{{ names.join(' and ') }} sank Thresher #9 together.</p>
-      <template #actions>
-        <Button v-if="hosting || tv" icon="mdi:replay" @click="start">Play again</Button>
-        <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change the game' }}</Button>
-        <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-    </PlayCard>
+    <BattleOver v-if="phase === 'over'" :title="RESULTS.end" :text="`${names.join(' and ')} sank Thresher #9 together.`" :can-restart="hosting || tv" :in-room="!!room" setup-label="Change the game" @again="start" @setup="toSetup" @exit="emit('exit')" />
   </div>
 </template>
 
 <style scoped>
-.setup {
-  height: 100%;
-  overflow-y: auto;
-  color: var(--color-stage-text);
-}
-.den {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 32px clamp(28px, 6vw, 96px);
-  max-width: 980px;
-  margin-inline: auto;
-  padding: clamp(18px, 3vw, 48px) 16px 40px;
-}
-h2 {
-  font-size: clamp(28px, 3vw, 42px);
-}
 h3 {
   font-size: 22px;
   margin-bottom: 10px;
 }
-.tip {
-  margin-top: 10px;
-  color: var(--color-stage-dim);
-}
-fieldset {
-  margin-top: 20px;
-}
-legend {
-  font-weight: 700;
-  margin-bottom: 8px;
-}
 select {
   width: 100%;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chips label {
-  position: relative;
-}
-.chips input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.chips span {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding-inline: 16px;
-  border: 2px solid var(--color-stage-line);
-  border-radius: 4px;
-}
-.chips input:checked + span {
-  border-color: var(--color-sulphur);
-  color: var(--color-sulphur);
-}
-.chips input:focus-visible + span {
-  outline: 3px solid var(--color-sulphur);
-  outline-offset: 2px;
-}
-.go {
-  display: grid;
-  gap: 10px;
-  margin: 24px 0 12px;
-}
-.problem {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  border-left: 10px solid var(--color-match);
-  padding: 10px 14px;
 }
 .how dl,
 .keys {
