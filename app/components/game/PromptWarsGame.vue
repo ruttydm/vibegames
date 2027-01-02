@@ -38,7 +38,7 @@ const qr = ref('')
 const { met } = useRatings()
 const plays = usePlays()
 const worn = useWorn()
-const caption = ref<Caption>({ title: '', line: '', team: -1 }), chapter = ref('')
+const caption = ref<Caption>({ title: '', line: '', team: -1 }), chapter = ref(''), chapterSub = ref(''), balance = ref<{ towns: [number, number]; men: [number, number]; lost: [number, number] }>({ towns: [0, 0], men: [0, 0], lost: [0, 0] })
 const told = ref<(Told & { id: number })[]>([])
 const film = shallowRef<{ pictures: string[]; every: number; log: Told[] }>()
 const at = ref(0), playing = ref(true), quick = ref(1), guided = ref(true)
@@ -283,6 +283,9 @@ function loop(time: number) {
     story.step(film.value && !playing.value ? 0 : dt, tick.value)
     if (caption.value !== story.caption) caption.value = story.caption
     if (chapter.value !== story.chapter) chapter.value = story.chapter
+    if (chapterSub.value !== story.chapterSub) chapterSub.value = story.chapterSub
+    const next = story.balance
+    if (next.men[0] !== balance.value.men[0] || next.men[1] !== balance.value.men[1] || next.towns[0] !== balance.value.towns[0] || next.towns[1] !== balance.value.towns[1]) balance.value = next
   } else if (tv && !calm) v.go({ turn: time / 60000 })
   v.draw(dt)
 }
@@ -605,9 +608,13 @@ onBeforeUnmount(() => {
       <header class="board" :class="{ large: tv || film }">
         <div v-for="s in sides" :key="s.side" class="team" :class="'side' + s.side">
           <b class="held"><i :style="{ background: TEAMS[s.side]!.coat }" />{{ s.towns }}</b>
-          <span class="who"><b>{{ s.name }}</b><span v-for="p in s.seats" :key="p.team" class="model">{{ p.computer ? chief(p) : `${p.name} with ${chief(p)}${p.helpers.length ? ` + ${p.helpers.length}` : ''}` }}</span></span>
+          <span class="who"><b>{{ s.name }}<em v-if="(tv || film) && balance.men[s.side]" class="men">{{ (Math.round(balance.men[s.side]! / 100) * 100).toLocaleString('en') }}</em></b><span v-for="p in s.seats" :key="p.team" class="model">{{ p.computer ? chief(p) : `${p.name} with ${chief(p)}${p.helpers.length ? ` + ${p.helpers.length}` : ''}` }}</span></span>
         </div>
         <b class="clock">{{ clock }}</b>
+        <div v-if="(tv || film) && (balance.men[0] + balance.men[1] > 0)" class="balance" aria-hidden="true">
+          <i class="b0" :style="{ width: `${balance.men[0] / (balance.men[0] + balance.men[1]) * 100}%`, background: TEAMS[0]!.coat }" />
+          <i class="b1" :style="{ width: `${balance.men[1] / (balance.men[0] + balance.men[1]) * 100}%`, background: TEAMS[1]!.coat }" />
+        </div>
       </header>
 
       <template v-if="!tv && !film">
@@ -671,12 +678,31 @@ onBeforeUnmount(() => {
 
       <!-- The storyteller -->
       <template v-if="tv || film">
-        <Transition name="chapter"><h2 v-if="chapter" class="chapter">{{ chapter }}</h2></Transition>
-        <div v-if="tv || guided" class="caption" aria-live="polite">
-          <h3>{{ caption.title }}</h3>
-          <p>{{ caption.line }}</p>
-        </div>
-        <ol v-if="told.length" class="told"><li v-for="o in told" :key="o.id"><i :style="{ background: TEAMS[o.team]!.coat }" />{{ o.text }}</li></ol>
+        <Transition name="chapter">
+          <div v-if="chapter" class="chapter">
+            <h2>{{ chapter }}</h2>
+            <p v-if="chapterSub">{{ chapterSub }}</p>
+          </div>
+        </Transition>
+        <Transition name="caption" mode="out-in">
+          <div v-if="(tv || guided) && caption.title" :key="caption.title + '|' + caption.kicker" class="caption" :class="'tone-' + (caption.tone ?? 'calm')" :style="caption.team >= 0 && TEAMS[caption.team] ? { '--accent': TEAMS[caption.team]!.coat } : undefined" aria-live="polite">
+            <span v-if="caption.kicker" class="kicker"><i v-if="caption.tone === 'hot'" class="pulse" />{{ caption.kicker }}</span>
+            <h3>{{ caption.title }}</h3>
+            <p>{{ caption.line }}</p>
+            <div v-if="caption.stats && caption.stats.left + caption.stats.right > 0" class="odds">
+              <div class="odds-bar">
+                <i :style="{ width: `${caption.stats.left / (caption.stats.left + caption.stats.right) * 100}%`, background: TEAMS[0]!.coat }" />
+                <i :style="{ width: `${caption.stats.right / (caption.stats.left + caption.stats.right) * 100}%`, background: TEAMS[1]!.coat }" />
+              </div>
+              <small v-if="caption.meta">{{ caption.meta }}</small>
+            </div>
+            <small v-else-if="caption.meta" class="meta">{{ caption.meta }}</small>
+          </div>
+        </Transition>
+        <ol v-if="told.length" class="told" aria-label="Recent orders">
+          <li class="told-head">Dispatches</li>
+          <li v-for="(o, idx) in told" :key="o.id" :style="{ opacity: 0.48 + (idx + 1) / told.length * 0.52 }"><i :style="{ background: TEAMS[o.team]!.coat }" />{{ o.text }}</li>
+        </ol>
         <WarChart v-if="view" class="tiny" :view="view" @go="(x, y) => !tv && free().go({ x, y })" />
       </template>
       <div v-if="film" class="reel">
@@ -1319,10 +1345,19 @@ dd .low {
 }
 
 /* The big screen */
+.war.big::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 58%, #0a0d166e 100%);
+}
 .large {
   left: 50%;
   transform: translateX(-50%);
   max-width: 96%;
+  flex-wrap: wrap;
+  overflow: hidden;
 }
 .large .team {
   padding: clamp(6px, 0.8cqw, 16px) clamp(10px, 1.4cqw, 28px);
@@ -1335,7 +1370,16 @@ dd .low {
   height: 0.7em;
 }
 .large .who b {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   font-size: clamp(16px, 1.5cqw, 30px);
+}
+.large .men {
+  font: 700 clamp(12px, 1cqw, 20px)/1 var(--font-label);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-stage-dim);
 }
 .large .model {
   font-size: clamp(14px, 1.15cqw, 24px);
@@ -1343,14 +1387,39 @@ dd .low {
 .large .clock {
   font-size: clamp(16px, 1.5cqw, 30px);
 }
+.balance {
+  order: 3;
+  flex-basis: 100%;
+  display: flex;
+  height: 5px;
+  background: #0b0e18;
+}
+.balance i {
+  display: block;
+  height: 100%;
+  transition: width 0.6s ease;
+}
 .chapter {
   position: absolute;
-  inset: 30% 0 auto;
-  padding: 0.35em 4%;
-  font-size: clamp(34px, 6.4cqw, 128px);
+  inset: 28% 0 auto;
+  padding: 0.45em 4%;
   text-align: center;
   color: var(--color-paper);
-  background: #10131fe0;
+  background: linear-gradient(90deg, transparent, #0f1220e8 18%, #0f1220e8 82%, transparent);
+  border-top: 2px solid #ffcf2188;
+  border-bottom: 2px solid #ffcf2188;
+  pointer-events: none;
+}
+.chapter h2 {
+  font-size: clamp(34px, 6cqw, 120px);
+  line-height: 1.05;
+}
+.chapter p {
+  margin-top: 6px;
+  font: 700 clamp(15px, 1.5cqw, 30px)/1.25 var(--font-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-sulphur);
 }
 .chapter-enter-active,
 .chapter-leave-active {
@@ -1359,24 +1428,95 @@ dd .low {
 .chapter-enter-from,
 .chapter-leave-to {
   opacity: 0;
-  transform: scaleY(0.4);
+  transform: scaleY(0.5);
 }
 .caption {
+  --accent: var(--color-sulphur);
   position: absolute;
   left: clamp(12px, 2cqw, 40px);
   bottom: clamp(12px, 3cqh, 40px);
-  max-width: 52%;
-  padding: clamp(10px, 1.1cqw, 22px) clamp(14px, 1.6cqw, 32px);
-  background: #10131fe8;
-  border-left: 8px solid var(--color-sulphur);
+  max-width: 50%;
+  padding: clamp(10px, 1.1cqw, 20px) clamp(14px, 1.6cqw, 30px);
+  background: #0f1220ed;
+  border-left: 7px solid var(--accent);
   border-radius: 4px;
+  box-shadow: 0 10px 28px #00000055;
+  pointer-events: none;
+}
+.caption.tone-hot {
+  border-left-color: #ff5a4a;
+}
+.caption.tone-turn {
+  border-left-color: var(--color-sulphur);
+}
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 2px;
+  font: 800 clamp(11px, 0.88cqw, 17px)/1.2 var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-sulphur);
+}
+.tone-hot .kicker {
+  color: #ff7c6e;
+}
+.pulse {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: #ff5a4a;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
 }
 .caption h3 {
-  font-size: clamp(24px, 2.8cqw, 58px);
+  font-size: clamp(22px, 2.5cqw, 52px);
+  line-height: 1.08;
 }
 .caption p {
   margin-top: 4px;
-  font-size: clamp(17px, 1.6cqw, 32px);
+  font-size: clamp(15px, 1.45cqw, 29px);
+  line-height: 1.28;
+}
+.odds {
+  margin-top: 8px;
+}
+.odds-bar {
+  display: flex;
+  height: 5px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #ffffff1f;
+}
+.odds-bar i {
+  display: block;
+  height: 100%;
+  transition: width 0.5s ease;
+}
+.odds small,
+.caption .meta {
+  display: block;
+  margin-top: 5px;
+  font: 700 clamp(12px, 0.95cqw, 19px)/1.2 var(--font-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-stage-dim);
+}
+.caption-enter-active,
+.caption-leave-active {
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.caption-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.caption-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
 }
 .told {
   position: absolute;
@@ -1386,12 +1526,23 @@ dd .low {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  pointer-events: none;
+}
+.told .told-head {
+  padding: 2px 10px 1px;
+  font: 800 clamp(10px, 0.8cqw, 15px)/1.2 var(--font-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-sulphur);
+  background: transparent;
+  opacity: 0.85;
 }
 .told li {
   padding: 5px 10px;
-  font: 600 clamp(14px, 1.1cqw, 22px)/1.25 var(--font-label);
+  font: 600 clamp(13px, 1.05cqw, 21px)/1.25 var(--font-label);
   background: #10131fd9;
   border-radius: 4px;
+  transition: opacity 0.3s ease;
 }
 .told i {
   margin-right: 8px;

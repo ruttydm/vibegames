@@ -12,7 +12,7 @@ watch(open, (on) => {
 </script>
 
 <template>
-  <dialog ref="el" :aria-labelledby="id" data-on="ink" :class="{ wide }" @close="open = false" @click.self="open = false">
+  <dialog ref="el" :aria-labelledby="id" class="dialog" data-on="sheet" :class="{ wide }" @close="open = false" @click.self="open = false">
     <div class="body">
       <h2 :id="id">{{ title }}</h2>
       <button class="close" aria-label="Close" @click="open = false"><Icon name="mdi:close" /></button>
@@ -25,8 +25,8 @@ watch(open, (on) => {
 dialog {
   margin: auto;
   width: min(440px, calc(100vw - 32px));
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--sheet);
+  color: var(--on);
   border-radius: 4px;
 }
 dialog.wide {

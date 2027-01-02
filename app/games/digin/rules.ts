@@ -8,7 +8,7 @@ export const VERSION = 1
 export const EARTH = 0, WOOD = 1, SCRAP = 2, FUEL = 3
 export const STUFF = ['earth', 'wood', 'scrap', 'fuel'] as const
 export type Cost = readonly [earth: number, wood: number, scrap: number, fuel: number]
-/** What you start with, and what lies there every dawn. */
+/** What you start with, and what the cart leaves at your lamp every dawn, however the night went. */
 export const PURSE: Cost = [8, 18, 12, 4], DAWN: Cost = [0, 8, 6, 3]
 
 // ---- The dead
@@ -44,7 +44,7 @@ export const DEAD: readonly Kind[] = [
   z('nurse', 'Nurse', 14, 5, 55, 1.15, 6, 1, WALK, 'Gets the bodies around her back on their feet.', 'Burn or bury them. No bodies, no work.'),
   z('bride', 'Bride', 15, 5, 65, 1.2, 12, 1, WALK, 'Screams, and everyone who hears it runs.', 'One good shot before she is close.'),
   z('librarian', 'Librarian', 16, 4, 60, 1.7, 15, 1, OPEN, 'Makes no sound, and cannot be seen in the dark.', 'Lamps, and cans on a string.'),
-  z('taxman', 'Taxman', 17, 5, 95, 1.6, 6, 2, YARD, 'Ignores you, empties your store and walks off with it.', 'Go after him. He pays back double.'),
+  z('taxman', 'Taxman', 17, 5, 95, 1.6, 6, 2, YARD, 'Ignores you, empties your store and walks off with it.', 'Get him on his way back. He pays double.'),
   z('fisherman', 'Fisherman', 18, 5, 90, 1.2, 9, 1, WALK, 'Walks through a moat and hooks people off the wall.', 'Current in the water.'),
   z('electrician', 'Electrician', 19, 5, 80, 1.3, 9, 1, WALK, 'Drinks power: turrets near him stop.', 'Guns in your hands, and the crank gun.'),
   z('undertaker', 'Undertaker', 20, 15, 300, 0.8, 14, 2, BIG, 'Behind his coffin to your gate, with six of them inside.', 'Break it open far away.', { heavy: true, teeth: 5 }),
@@ -57,7 +57,7 @@ export const DEAD: readonly Kind[] = [
   z('bird', 'Pigeon', 99, 0, 5, 3.4, 2, 0, CLIMB, 'Comes with the Pigeon man.', 'A net.'),
   // Every fifth night one of these leads the rest.
   z('ploughman', 'The Ploughman', 99, 0, 900, 1.5, 22, 30, BIG, 'Ploughs in a straight line through banks, wire and ditches, and leaves a furrow.', 'Make him turn where you want a ditch.', { heavy: true, teeth: 12 }),
-  z('organist', 'The Organist', 99, 0, 700, 1, 12, 2, WALK, 'Sits out of range. While he plays, the dead get up.', 'Somebody has to go out there.', { heavy: true, teeth: 12 }),
+  z('organist', 'The Organist', 99, 0, 700, 1, 12, 2, WALK, 'Sits out of range. While he plays, the dead get up. When the others are gone, he comes to you.', 'A rifle reaches him. Or hold on until he comes.', { heavy: true, teeth: 12 }),
   z('roller', 'The Steamroller', 99, 0, 1400, 0.9, 30, 40, BIG, 'Flattens everything that stands up.', 'Mud, or a ditch three wide. Then mines.', { heavy: true, teeth: 12 }),
   z('mole', 'Old Mole', 99, 0, 800, 1.2, 20, 4, WALK, 'Digs out the ground under your base until it sinks.', 'Hear him, and blow him up when he surfaces.', { heavy: true, teeth: 12 }),
   z('flock', 'The Flock', 99, 0, 650, 2, 3, 0, CLIMB, 'A cloud of crows. Walls mean nothing to it, and it keeps you away from your teeth.', 'Nets, shotguns and a searchlight.', { heavy: true, teeth: 12 }),
@@ -65,6 +65,16 @@ export const DEAD: readonly Kind[] = [
   z('wheel', 'The Big Wheel', 99, 0, 1300, 1.7, 26, 30, BIG, 'Rolls right through, and drops a passenger at every turn.', 'Harpoon the axle, or dig where it will fall.', { heavy: true, teeth: 12 }),
   z('landlord', 'The Landlord', 99, 0, 2500, 1.1, 30, 12, BIG, 'Wakes when the last grave is closed. All ground is his: his hands come out of every hole you ever dug.', 'Decide which holes to fill, and which to trap.', { heavy: true, teeth: 30 })
 ]
+/**
+ * What they leave behind for you, next to teeth: of everything they carry, how much is earth, wood, scrap and fuel. Whoever leads them
+ * carries exactly so many. Who isn't here has nothing.
+ */
+export const LEAVES: Readonly<Record<string, Cost>> = {
+  villager: [0, 0.6, 0.3, 0.1], paperboy: [0, 0.3, 0.7, 0], butcher: [0, 0, 1, 0], brewer: [0, 0.2, 0, 0.8], mason: [0.8, 0, 0.2, 0], postman: [0, 0.3, 0.7, 0], gravedigger: [0.4, 0.4, 0.2, 0], milkman: [0, 0, 1, 0],
+  sweep: [0, 1, 0, 0], huntsman: [0, 0.3, 0.7, 0], lamplighter: [0, 0, 0.2, 0.8], pigeons: [0, 1, 0, 0], carpenter: [0, 1, 0, 0], nurse: [0, 0, 0.3, 0.7], bride: [0, 0, 1, 0], librarian: [0, 1, 0, 0], taxman: [0, 0, 1, 0],
+  fisherman: [0, 0.7, 0.3, 0], electrician: [0, 0, 0.8, 0.2], undertaker: [0, 1, 0, 0], scarecrow: [0, 1, 0, 0], pair: [0, 1, 0, 0], conductor: [0, 0, 1, 0],
+  ploughman: [0, 4, 16, 0], organist: [0, 14, 8, 0], roller: [0, 0, 16, 6], mole: [12, 0, 12, 0], flock: [0, 12, 6, 2], mayor: [0, 4, 16, 2], wheel: [0, 4, 18, 2], landlord: [0, 20, 20, 10]
+}
 const named = <T extends { id: string }>(list: readonly T[]) => Object.fromEntries(list.map((one, i) => [one.id, i])) as Record<string, number>
 /** The place of each in DEAD */
 export const Z = named(DEAD)
@@ -76,6 +86,8 @@ export const flies = (k: number) => k === Z.bird || k === Z.flock
 
 /** How many points of dead come: a few in the first night, and always a bit more than last time. */
 export const points = (night: number, people: number, hard: number) => Math.round((14 + 12 * (night - 1) + 2.5 * (night - 1) * (night - 1)) * (1 + 0.7 * (people - 1)) * [0.7, 1, 1.3][hard]!)
+/** What all of tonight's dead carry together. The harder night brings more of them, not more of this. */
+export const purse = (night: number, people: number) => Math.min(60, 22 + 2 * (night - 1)) * (1 + 0.35 * (people - 1))
 /** They also get a little tougher every night, and when a grave closes the others push harder. */
 export const tough = (night: number, closed: number, heads: number, hard: number) => (1 + 0.08 * (heads - 1) + 0.09 * (heads - 1) * (heads - 1))
   * (1 + 0.06 * (night - 1) + 0.011 * (night - 1) * (night - 1)) * (1 + 0.1 * closed) * [0.72, 1, 1.12][hard]!
@@ -90,7 +102,7 @@ export const MOST = 300
 export const spread = (night: number) => Math.min(95, 34 + night * 4)
 export const BOSS_EVERY = 5, CARDS_FROM = 6
 /** Teeth for the next card, for one person */
-export const need = (level: number, people: number) => Math.round((5 + level * 3.15 + level * level * 0.05) * (1 + 0.7 * (people - 1)))
+export const need = (level: number, people: number) => Math.round((5 + level * 3.5 + level * level * 0.06) * (1 + 0.7 * (people - 1)))
 
 export interface Card { id: string; name: string; what: string; gain: string }
 export const CARDS: readonly Card[] = [
@@ -103,7 +115,7 @@ export const CARDS: readonly Card[] = [
   { id: 'market', name: 'Market night', what: 'Half as many, and not one villager.', gain: 'A card for everybody' },
   { id: 'double', name: 'Double shift', what: 'Two nights, no day in between.', gain: 'A second crate and a boss gift' },
   { id: 'quiet', name: 'Quiet please', what: 'Whoever hears a shot starts to run.', gain: 'The spade gives two teeth' },
-  { id: 'gold', name: 'Gold teeth', what: 'Crows take teeth quickly.', gain: 'All teeth count double' }
+  { id: 'gold', name: 'Gold teeth', what: 'Crows take the teeth that fall in the dark.', gain: 'All teeth count double' }
 ]
 export const C = named(CARDS)
 
@@ -266,17 +278,14 @@ export const TREE = 1, WRECK = 2, HEDGE = 3, ROCK = 4, EARTHEN = 5, SHED = 6, RI
 /** What a hit on it gives, how many hits are in it, and how long one takes */
 export const FOUND: readonly { name: string; gives: Cost; left: number; work: number }[] = [
   { name: '', gives: [0, 0, 0, 0], left: 0, work: 1 },
-  { name: 'Tree', gives: [0, 1, 0, 0], left: 5, work: 12 },
-  { name: 'Wreck', gives: [0, 0, 1, 0], left: 6, work: 13 },
+  { name: 'Tree', gives: [0, 1, 0, 0], left: 2, work: 14 },
+  { name: 'Wreck', gives: [0, 0, 1, 0], left: 2, work: 15 },
   { name: 'Hedge', gives: [0, 1, 0, 0], left: 1, work: 16 },
   { name: 'Rock', gives: [0, 0, 0, 0], left: 99, work: 999 },
   { name: 'Earth', gives: [1, 0, 0, 0], left: 2, work: 7 },
-  { name: 'Shed', gives: [0, 2, 1, 1], left: 3, work: 16 },
-  { name: 'Ride', gives: [0, 0, 1, 1], left: 6, work: 15 }
+  { name: 'Shed', gives: [0, 1, 1, 0], left: 2, work: 16 },
+  { name: 'Ride', gives: [0, 0, 1, 0], left: 2, work: 15 }
 ]
-
-/** What a helper finds there: 0 wood, 1 scrap, 2 both */
-export const THING_WANT: Record<number, number> = { [TREE]: 0, [WRECK]: 1, [HEDGE]: 0, [SHED]: 2, [RIDE]: 1 }
 
 // ---- People
 
@@ -285,8 +294,8 @@ const h = (id: string, name: string, one: string, two: string, three: string): H
 export const HABITS: readonly Habit[] = [
   h('left', 'Left-handed', 'Dig and build without shooting slower.', 'And do both a fifth quicker.', 'And another fifth.'),
   h('mole', 'Mole', 'Dig one and a half times as fast.', 'Dig twice as fast.', 'Three times, and you feel what moves below.'),
-  h('magpie', 'Magpie', 'Teeth fly to you from farther.', 'From twice as far.', 'And one in four counts double.'),
-  h('mule', 'Mule', 'Cut and break things twice as fast.', 'One more of everything you gather, now and then.', 'Your guns hold half more.'),
+  h('magpie', 'Magpie', 'What falls in the dark comes to you too, from seven cells.', 'From twelve cells.', 'And one tooth in four counts double.'),
+  h('mule', 'Mule', 'Of the wood, scrap and fuel that comes to you, one in five counts double.', 'One in three.', 'And your guns hold half more.'),
   h('owl', 'Night owl', 'You see and shoot a cell farther.', 'Two cells.', 'Three, and those in the dark take a fifth more.'),
   h('pyro', 'Pyromaniac', 'Fire does not hurt you.', 'Every fire hurts one and a half times as much.', 'And yours twice as long.'),
   h('boots', 'Wet boots', 'You leave wet ground where you run.', 'It stays wet twice as long.', 'And you run a little faster.'),
@@ -323,7 +332,7 @@ export const CREW: readonly Person[] = [
   { id: 'widow', name: 'The Widow', what: 'Starts with a shotgun. They notice her last.', gun: 'shotgun', unlock: '', hp: 90, speed: 4.1 },
   { id: 'plumber', name: 'The Plumber', what: 'Starts with the fire hose. Wet ones take a quarter more from everybody near.', gun: 'hose', unlock: 'Fill 50 cells with water', hp: 105, speed: 4 },
   { id: 'electrician', name: 'The Electrician', what: 'Starts with the spark gun. Whatever you stand next to has power.', gun: 'spark', unlock: 'Kill 40 with a shock', hp: 90, speed: 4.1 },
-  { id: 'postwoman', name: 'The Postwoman', what: 'Very fast, and picks up teeth from afar. Builds at half speed.', unlock: 'Gather 150 teeth outside the light', hp: 85, speed: 5.1 },
+  { id: 'postwoman', name: 'The Postwoman', what: 'Very fast, and what falls in the dark comes to her from twelve cells. Builds at half speed.', unlock: 'Get 150 teeth that fell in the dark', hp: 85, speed: 5.1 },
   { id: 'baker', name: 'The Baker', what: 'Whoever is near slowly heals, and the kitchen costs nothing.', unlock: 'Eat 300 health worth of soup', hp: 120, speed: 3.9 },
   { id: 'ringer', name: 'The Bell-ringer', what: 'Makes no noise. Alarm clocks ring twice as long.', gun: 'crossbow', unlock: 'Close a grave', hp: 95, speed: 4.2 },
   { id: 'twins', name: 'The Twins', what: 'Two small people. The second shoots everything again, a bit softer, one second later.', unlock: 'Secret: lift somebody 10 times', hp: 70, speed: 4.3 },
@@ -337,8 +346,8 @@ export interface Place { id: string; name: string; what: string; unlock: string;
 export const MAPS: readonly Place[] = [
   { id: 'field', name: 'The Back Field', what: 'Soft earth and five graves. Everything works.', unlock: '', graves: 5 },
   { id: 'beach', name: 'The Beach', what: 'You dig twice as fast. Twice a night the sea comes up.', unlock: 'Reach night 8', graves: 4 },
-  { id: 'allotments', name: 'The Allotments', what: 'Hedges, sheds and fences. Plenty of wood, no long shot.', unlock: 'Close 3 graves', graves: 5 },
-  { id: 'quarry', name: 'The Quarry', what: 'Stone: only dynamite digs here. Lots of scrap.', unlock: 'Use 20 sticks of dynamite', graves: 4 },
+  { id: 'allotments', name: 'The Allotments', what: 'Hedges, sheds and fences. Good cover, no long shot.', unlock: 'Close 3 graves', graves: 5 },
+  { id: 'quarry', name: 'The Quarry', what: 'Stone: only dynamite digs here. Earth comes with the cart.', unlock: 'Use 20 sticks of dynamite', graves: 4 },
   { id: 'fair', name: 'The Fair', what: 'Concrete in the middle, so no ditches there. Power comes for free.', unlock: 'Beat three bosses', graves: 5 },
   { id: 'bog', name: 'The Bog', what: 'Every hole fills with water. Fog every other night.', unlock: 'Win once', graves: 5 },
   { id: 'downstairs', name: 'Downstairs', what: 'All underground. You dig the rooms yourself.', unlock: 'Secret: win twice', graves: 4 }

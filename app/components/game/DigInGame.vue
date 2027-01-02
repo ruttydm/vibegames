@@ -351,7 +351,7 @@ function heard(item: News, now: number) {
     case 'bossdown': announce(`${DEAD[a]!.name} is down`, 'What was left behind hangs on your guns'); break
     case 'landlord': announce('The Landlord', 'All ground is his. This is the last night, one way or the other.', true); break
     case 'closed': announce('That one stays shut', game.graves.some(grave => grave.open) ? `${game.graves.filter(grave => grave.open).length} to go` : 'But something else woke up', false); break
-    case 'fuse': tell('The fuse burns. Somebody has to stay close for twenty seconds.'); break
+    case 'fuse': tell('The fuse burns. Somebody has to stay close for twelve seconds.'); break
     case 'pinched': tell('They put the fuse out. Nobody was near.'); break
     case 'lampout': tell('A lamp went out. Stand next to it and it burns again.'); break
     case 'tax': tell('The Taxman is at your store. Stop him before he walks off.'); break
@@ -694,7 +694,7 @@ function keydown(event: KeyboardEvent) {
 }
 const costs = (cost: readonly number[]) => cost.flatMap((n, s) => n ? [{ n, s, name: STUFF[s]! }] : [])
 const toolText = computed(() => tool.value === RAZE ? 'Tap or draw over what has to go. You get half back.' : !tool.value ? '' : aims(tool.value) ? 'Press where it goes, and pull to point it.' : isLine(tool.value) ? 'Draw it on the ground, in the light.' : 'Tap where it goes, in the light.')
-const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
+const work = ['', 'Building', 'Mending', 'Burying', 'Clearing', 'Helping up']
 </script>
 
 <template>
@@ -711,7 +711,7 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
       <div class="teeth" role="progressbar" aria-label="Teeth for the next card" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(desk.teeth * 100)"><i :style="{ width: desk.teeth * 100 + '%' }" /><DigPic of="own:tooth" :size="1" /></div>
       <div class="top">
         <ul class="stuff" aria-label="What you have">
-          <li v-for="(n, s) in desk.stock" :key="s" :title="STUFF[s]" :class="{ none: !n }"><DigPic :of="`own:${STUFF[s]}`" :size="2" :max="30" /><b>{{ n }}</b><small v-if="desk.load[s]">+{{ desk.load[s] }}</small><span class="sr-only">{{ STUFF[s] }}</span></li>
+          <li v-for="(n, s) in desk.stock" :key="s" :title="STUFF[s]" :class="{ none: !n }"><DigPic :of="`own:${STUFF[s]}`" :size="2" :max="30" /><b :key="n">{{ n }}</b><small v-if="desk.load[s]">+{{ desk.load[s] }}</small><span class="sr-only">{{ STUFF[s] }}</span></li>
           <li v-if="!tv" class="bite" title="Teeth for the next card"><DigPic of="own:tooth" :size="2" :max="24" /><b>{{ desk.bite }}</b><span class="sr-only">teeth for the next card</span></li>
         </ul>
         <p class="night"><b>{{ desk.day ? `Before night ${desk.night}` : desk.last ? 'The last night' : `Night ${desk.night}` }}</b><span v-if="!desk.day">{{ desk.left }} left</span><span v-else-if="tv">{{ desk.ready }} of {{ desk.people }} ready</span><span v-if="desk.card">{{ desk.card.name }}</span></p>
@@ -796,7 +796,7 @@ const work = ['', 'Building', 'Mending', 'Burying', 'Gathering', 'Helping up']
         <div class="key-row"><dt>1 – 7</dt><dd>Throw something where you point</dd></div>
         <div class="key-row"><dt>C, R, N</dt><dd>Cards, bell, notebook</dd></div>
         <div class="key-row"><dt>Space</dt><dd>Hold your fire</dd></div>
-        <div><dt>Stand still</dt><dd>Next to a tree, a wreck or a body: you gather, or bury</dd></div>
+        <div><dt>Stand still</dt><dd>Near a plan, a broken wall or a body: you build, mend or bury</dd></div>
       </dl>
       <p>Your night is saved. You can leave and carry on later.</p>
       <template #actions>

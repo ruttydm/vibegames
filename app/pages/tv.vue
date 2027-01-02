@@ -45,7 +45,7 @@ function change() {
 </script>
 
 <template>
-  <div class="evening">
+  <div class="evening site">
     <TvGuide v-if="guide" @full="fill" @hide="dismiss" />
     <div class="picker">
       <aside>
@@ -137,7 +137,7 @@ li {
   display: flex;
   align-items: center;
   gap: 0.3em;
-  background: var(--color-ink);
+  background: var(--tag);
   color: var(--color-paper);
   border-radius: 4px;
   padding: 0.2em 0.6em;
@@ -174,7 +174,7 @@ section > p {
   width: min(100%, 100vh);
   height: auto;
   margin-bottom: 3vh;
-  border: 8px solid var(--color-ink);
+  border: 8px solid var(--on);
 }
 form {
   display: flex;

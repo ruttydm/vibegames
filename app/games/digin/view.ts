@@ -390,6 +390,7 @@ export class NightView {
         if (b === this.me) this.jolt(a >= 0 && isBoss(a) ? 5 : 1.4)
         break
       case 'tooth': this.burst(x, y, 3, [PAPER, GOLD], 34, 300, 6); break
+      case 'goods': this.burst(x, y, 3, [GOODS[a]![1], GOODS[a]![2]], 40, 320, 8); break
       case 'crow': this.show(x, y, 900, (c, t) => put(c, crow(Math.floor(t * 12), false), x * CELL + t * 90, y * CELL - 4 - t * 70)); break
       case 'boom': {
         const r = a || 2
@@ -537,10 +538,12 @@ export class NightView {
     const day = game.phase === 'day', want = this.darkness(), ticks = Math.floor(now / 130)
     this.shade += Math.max(-ms / 1800, Math.min(ms / 1800, want - this.shade))
     const lights: [number, number, number][] = [], stage: { y: number; draw: () => void }[] = []
-    const stand = (made: Picture, x: number, y: number, way = 1, shadow = true) => stage.push({
+    const stand = (made: Picture, x: number, y: number, way = 1, shadow = true, faint = false) => stage.push({
       y, draw: () => {
         if (shadow) weave(c, x - 6, y - 1, 12, 3, INK, 0.45)
+        if (faint) c.globalAlpha = 0.5
         put(c, made, x, y, way)
+        c.globalAlpha = 1
       }
     })
 
@@ -567,7 +570,8 @@ export class NightView {
       if (thing && thing !== EARTHEN) {
         const shaken = now - (this.struck.get(i) ?? -1e6) < 120 ? 1 : 0
         const made = thing === TREE ? game.setup.map === M.downstairs ? roots(i) : oak(i, Math.min(5, game.left[i]!)) : thing === WRECK ? car(Math.floor(hash(i) * 4)) : thing === HEDGE ? hedge(i) : thing === ROCK ? rock(i) : thing === SHED ? shed(i) : ride(i)
-        stand(made, mx + shaken, my + 1, thing === WRECK && hash(i * 3) < 0.5 ? -1 : 1)
+        // Whatever makes room for something you drew is half gone already.
+        stand(made, mx + shaken, my + 1, thing === WRECK && hash(i * 3) < 0.5 ? -1 : 1, true, game.plan[i]! > 0)
       }
       if (kind) this.thing(c, stage, i, x, y, lights, now)
       if (game.roof[i]) {
@@ -669,6 +673,11 @@ export class NightView {
     for (const [x, y] of marks) {
       const up = Math.floor(now / 160) & 1
       poly(c, [x - 3, y - 3 - up, x + 3, y - 3 - up, x, y - up], GOLD)
+    }
+    for (const [gx, gy, much, age, , what] of game.goods as [number, number, number, number, number, number][]) {
+      // It pops out of a pocket, and lies there until it comes to you.
+      const x = Math.round(gx * CELL), y = Math.round(gy * CELL - (age < 8 ? Math.sin(age / 8 * Math.PI) * 9 : 0))
+      if (this.inside(x, y, 8)) load(c, x, y, what, much > 2)
     }
     for (const [tx, ty, worth] of game.teeth as [number, number, number][]) {
       const x = tx * CELL, y = ty * CELL
@@ -1059,6 +1068,36 @@ export class NightView {
     if (chief && !chief.under) edge(chief.x, chief.y, '#c7a2ff')
     if (game.phase === 'day') for (const path of this.paths) edge(path.x, path.y, path.part >= 40 ? '#ff5a2b' : GOLD)
     else for (const z of game.dead) if (z.k === Z.taxman && z.a) edge(z.x, z.y, GOLD, own('scrap'), true)
+  }
+}
+/** Earth, wood, scrap and fuel: the dark of each, its own ink and its light */
+const GOODS = [['#64412f', '#80573a', '#a9794c'], ['#8a5631', '#c99255', '#ecc98a'], ['#5d6880', '#a3afbf', '#d9e2ea'], ['#8e2f35', '#e0523f', '#ffb25e']] as const
+/** A handful of one of them on the ground */
+function load(c: Ctx, x: number, y: number, what: number, big: boolean) {
+  const [dark, ink, light] = GOODS[what]!, r = big ? 1 : 0
+  if (what === 1) {
+    // Two boards
+    for (const [a, b] of big ? [[-5, -4], [-4, 0]] as const : [[-4, -1]] as const) {
+      rect(c, x + a - 1, y + b - 1, 11, 5, INK)
+      rect(c, x + a, y + b, 9, 3, ink)
+      rect(c, x + a, y + b, 9, 1, light)
+      rect(c, x + a + 7, y + b + 1, 2, 2, dark)
+    }
+  } else if (what === 3) {
+    // A can
+    rect(c, x - 3 - r, y - 4 - r, 7 + r * 2, 9 + r * 2, INK)
+    rect(c, x - 2 - r, y - 2 - r, 5 + r * 2, 6 + r * 2, ink)
+    rect(c, x - 2 - r, y - 2 - r, 1, 6 + r * 2, light)
+    rect(c, x - 2, y, 5, 1, dark)
+    rect(c, x + 1, y - 5 - r, 2, 3, light)
+  } else {
+    // A lump of earth, or a plate with a bolt through it
+    rect(c, x - 4 - r, y - 2 - r, 9 + r * 2, 6 + r * 2, INK)
+    rect(c, x - 2 - r, y - 3 - r, 5 + r * 2, 8 + r * 2, INK)
+    rect(c, x - 3 - r, y - 1 - r, 7 + r * 2, 4 + r * 2, ink)
+    rect(c, x - 1 - r, y - 2 - r, 3 + r * 2, 1, light)
+    rect(c, x - 3 - r, y + 2 + r, 7 + r * 2, 1, dark)
+    if (what === 2) rect(c, x - 1, y - 1, 2, 2, INK)
   }
 }
 const DOTS = { lamp: [255, 226, 122], turret: [159, 240, 255], built: [201, 146, 85], water: [63, 120, 214], ditch: [38, 24, 35], rock: [52, 40, 50], tree: [47, 82, 48], sea: [47, 93, 152], lit: [141, 171, 78], grass: [84, 108, 56], sand: [170, 146, 92], stone: [112, 110, 112], open: [224, 55, 43], shut: [140, 147, 161], dead: [166, 238, 134], crate: [255, 207, 33], me: [255, 255, 255], down: [255, 90, 74], friend: [121, 174, 245] }

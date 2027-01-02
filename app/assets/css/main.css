@@ -2,7 +2,8 @@
 
 /* VibeGames: matchbox labels.
    Flat printer's inks on drawer-blue paper. Each page sets its own ground through usePageTheme(),
-   and everything on it reads --ground, --on (text) and --off (text on a filled --on shape). */
+   and everything on it reads --ground, --on (text) and --off (text on a filled --on shape).
+   Dark mode follows the system: see "Lights off" below. What is printed (labels, boxes, matches) keeps its inks. */
 
 @theme {
   --color-*: initial;
@@ -38,6 +39,22 @@
   --frame-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23151a2e'%3E%3Cpath stroke-width='2.500' d='M18 2H54A16 16 0 0 0 70 18V54A16 16 0 0 0 54 70H18A16 16 0 0 0 2 54V18A16 16 0 0 0 18 2Z'/%3E%3Cpath d='M23 6.500H49A21 21 0 0 0 65.500 23V49A21 21 0 0 0 49 65.500H23A21 21 0 0 0 6.500 49V23A21 21 0 0 0 23 6.500Z'/%3E%3C/svg%3E");
   --frame-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23fdfaf0'%3E%3Cpath stroke-width='2.500' d='M18 2H54A16 16 0 0 0 70 18V54A16 16 0 0 0 54 70H18A16 16 0 0 0 2 54V18A16 16 0 0 0 18 2Z'/%3E%3Cpath d='M23 6.500H49A21 21 0 0 0 65.500 23V49A21 21 0 0 0 49 65.500H23A21 21 0 0 0 6.500 49V23A21 21 0 0 0 23 6.500Z'/%3E%3C/svg%3E");
   --frame: var(--frame-ink);
+
+  /* Surfaces that go dark with the system. Put data-on="sheet" on what stands on a sheet or a shelf. */
+  --sheet: var(--color-paper);
+  --shelf: var(--color-drawer);
+  --banner: var(--color-sulphur);
+  --board: var(--color-ink);
+  --chip: var(--color-tray);
+  --chip-hover: #86b6dc;
+  --tag: var(--color-ink);
+  --field: var(--color-paper);
+  --field-on: var(--color-ink);
+  --faint: #4a5068;
+  --hint: #5d6379;
+  --accent: var(--color-match);
+  --warn: #b01f14;
+  --violet: #4a1c9c;
 }
 
 [data-on="paper"] {
@@ -46,10 +63,53 @@
   --frame: var(--frame-paper);
 }
 
-[data-on="ink"] {
+[data-on="ink"],
+[data-on="sheet"] {
   --on: var(--color-ink);
   --off: var(--color-paper);
   --frame: var(--frame-ink);
+}
+
+body[data-on] {
+  --ground: var(--day);
+}
+
+/* Lights off. Only for the site and its dialogs: the stage is dark by itself, and every game keeps its own colours. */
+@media (prefers-color-scheme: dark) {
+  html:has(.site),
+  .dialog {
+    color-scheme: dark;
+    --sheet: #1c2236;
+    --shelf: #1b2b40;
+    --banner: #33290d;
+    --board: #0b0e19;
+    --chip: #2c4862;
+    --chip-hover: #3a5c7c;
+    --tag: #3a4262;
+    --field: #0b0e19;
+    --field-on: var(--color-paper);
+    --faint: #b3bad3;
+    --hint: #98a0bb;
+    --accent: #ff8a7a;
+    --warn: #ff8a7a;
+    --violet: #c9b1ff;
+  }
+
+  html:has(.site) body {
+    --ground: var(--night, #142132);
+  }
+
+  html:has(.site) body,
+  html:has(.site) [data-on="sheet"],
+  .dialog[data-on="sheet"] {
+    --on: var(--color-paper);
+    --off: var(--color-ink);
+    --frame: var(--frame-paper);
+  }
+
+  .dialog {
+    --ground: var(--shelf);
+  }
 }
 
 html {
@@ -163,14 +223,14 @@ kbd {
   min-height: 52px;
   padding: 8px 16px;
   font: 600 20px/1.2 var(--font-body);
-  color: var(--color-ink);
-  background: var(--color-paper);
+  color: var(--field-on);
+  background: var(--field);
   border: 2px solid var(--on);
   border-radius: 4px;
 }
 
 .text-field::placeholder {
-  color: #5d6379;
+  color: var(--hint);
   opacity: 1;
 }
 

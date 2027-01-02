@@ -16,7 +16,7 @@ useSiteMeta('About', 'What VibeGames is, how rooms and saves work, and what we d
       They all open straight away.
     </p>
 
-    <div class="back">
+    <div class="back" data-on="sheet">
       <div class="framed">
         <h2>On the back of the box</h2>
         <dl>
@@ -81,7 +81,7 @@ h1 {
   margin: 22px 0 44px;
 }
 .back {
-  background: var(--color-paper);
+  background: var(--sheet);
   padding: 8px;
   margin-bottom: 40px;
 }
@@ -99,7 +99,7 @@ dl {
 }
 dt {
   font: 400 20px/1.3 var(--font-display);
-  color: var(--color-match);
+  color: var(--accent);
 }
 dd {
   max-width: 42ch;

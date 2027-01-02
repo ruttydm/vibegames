@@ -13,7 +13,7 @@ const TURRET: Record<number, Sound> = { [P.nest!]: 'digin.rifle', [P.crank!]: 'd
 const PLAIN: Record<string, Sound> = {
   swing: 'digin.swing', flames: 'digin.flames', spray: 'digin.spray', zap: 'digin.zap', spark: 'digin.zap', hook: 'digin.hook', net: 'digin.swing', charge: 'digin.zap', pop: 'digin.pop', buzz: 'digin.buzz', clack: 'digin.clack',
   bite: 'digin.bite', chew: 'digin.chew', broke: 'digin.broke', boom: 'digin.boom', smash: 'digin.smash', splat: 'digin.splat', freeze: 'digin.freeze', steam: 'digin.steam', splash: 'digin.splash', light: 'digin.light',
-  built: 'digin.built', plan: 'digin.plan', down: 'digin.down', tooth: 'digin.tooth', crate: 'digin.crate', bury: 'digin.spade', fall: 'digin.fall', up: 'digin.up', scream: 'digin.scream', organ: 'digin.organ', speech: 'digin.speech',
+  built: 'digin.built', plan: 'digin.plan', down: 'digin.down', tooth: 'digin.tooth', goods: 'digin.goods', crate: 'digin.crate', bury: 'digin.spade', fall: 'digin.fall', up: 'digin.up', scream: 'digin.scream', organ: 'digin.organ', speech: 'digin.speech',
   alarm: 'digin.alarm', cans: 'digin.cans', rake: 'digin.rake', jaws: 'digin.snap', trapdoor: 'digin.snap', spring: 'digin.spring', log: 'digin.log', lob: 'digin.lob', toss: 'digin.swing', milk: 'digin.swing', bark: 'digin.bark', crow: 'digin.crow',
   burrow: 'digin.spade', mound: 'digin.spade', plank: 'digin.hammer', mend: 'digin.hammer', tumble: 'digin.hit', thud: 'digin.hit', hatch: 'digin.snap', puff: 'digin.steam', word: 'digin.smash', taxed: 'digin.crate', tax: 'digin.down', lampout: 'digin.down', nurse: 'digin.groan'
 }

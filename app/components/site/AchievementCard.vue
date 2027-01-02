@@ -55,7 +55,7 @@ img,
 .far {
   position: relative;
   padding: 6px 10px;
-  background: var(--color-paper);
+  background: var(--sheet);
   border-radius: 4px;
 }
 .pic b {
