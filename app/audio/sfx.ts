@@ -9,6 +9,7 @@ import { furrowSfx } from '~/games/deepfurrow/audio'
 import { earthSfx } from '~/games/whereonearth/audio'
 import { gutSfx } from '~/games/gutfeeling/audio'
 import { starchSfx } from '~/games/heavystarch/audio'
+import { sueSfx } from '~/games/suepeople/audio'
 import { mudSfx } from '~/games/mudcrowns/audio'
 import { peelSfx } from '~/games/peelout/audio'
 import { liquidWarSfx } from '~/games/liquidwar/audio'
@@ -237,11 +238,12 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War, Lunar, Mind the Step and Where on Earth
+  // Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War, Lunar, Mind the Step, Move Fast, Sue People and Where on Earth
   ...seaSfx,
   ...auralisSfx,
   ...sparkSfx,
   ...cropSfx,
+  ...sueSfx,
   ...sleepSfx,
   ...stepSfx,
   ...furrowSfx,

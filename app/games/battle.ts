@@ -1,3 +1,4 @@
+import type { Game } from '../catalog'
 import type { Worn } from '../utils/levels'
 
 /** Games whose rooms run in step: the server deals out seeds and orders, and every browser plays the same battle. */
@@ -102,6 +103,13 @@ export interface NextBattle {
   /** Milliseconds until it starts */
   starts: number | null
 }
+
+/** Facts that every battle room takes from the catalog. */
+export const catalogRoom = (game: Game, title = game.title) => ({
+  title,
+  prefix: game.room!.prefix!,
+  seats: game.maxPlayers
+})
 
 export const whole = (value: unknown, least: number, most: number): value is number =>
   Number.isInteger(value) && (value as number) >= least && (value as number) <= most

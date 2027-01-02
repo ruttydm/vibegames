@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import RaceBoard, { type Ghost } from '~/games/escargo/RaceBoard.vue'
 import SnailArt from '~/games/escargo/SnailArt.vue'
 import { LEVELS } from '~/games/escargo/bot'
@@ -10,41 +9,17 @@ import { crawls, current, ITEMS, standings, useful, type ItemId } from '~/games/
 import { say } from '~/games/escargo/words'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
 /** After the last race: by points, then wins, then who was ahead in the last one. */
 const ranking = ({ racers, places }: SnailView) => racers.slice().sort((a, b) => b.points - a.points || b.wins - a.wins || places.findIndex(({ id }) => id === a.id) - places.findIndex(({ id }) => id === b.id))
-const { view, you, tv, leading, left, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<SnailView, undefined>('/snail', 'escargo', (view, you) => {
+const table = useTable<SnailView, undefined>('/snail', 'escargo', (view, you) => {
   const order = ranking(view), place = order.findIndex(({ id }) => id === you) + 1
   return view.phase === 'podium' ? { won: place === 1, place, of: order.length, score: order[place - 1]?.points } : undefined
 })
+const { view, you, tv, leading, left, seconds, problem, lost, opening, open: stage, wait, code, send } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table, { public: true })
 
-/** With a TV in the room the phones stay quiet. */
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
-
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door, and a public match doesn't wait.
-  if (active.value || known.value || code.value === PUBLIC) return enter()
-  asking.value = true
-}
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
 })
 onBeforeUnmount(() => {
@@ -79,13 +54,6 @@ const order = computed(() => view.value?.race ? standings(view.value.race) : [])
 const field = computed(() => view.value?.race?.snails.map(snail => ({ ...snail, ...racer(snail.id), ...order.value.find(({ id }) => id === snail.id)!, place: order.value.findIndex(({ id }) => id === snail.id) + 1 })) ?? [])
 const podium = computed(() => view.value ? ranking(view.value) : [])
 const called = ({ id, name }: Pick<Racer, 'id' | 'name'>) => id === you.value ? 'You' : name
-
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 
 // ---- Your turn
 const board = ref<InstanceType<typeof RaceBoard>>()
@@ -189,31 +157,17 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
 <template>
   <div class="game" data-on="ink">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Crawl to the start' : 'Open a room' }}</h2>
-        <label for="guest">What’s your name?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:flag-checkered" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Waking the snails…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:flag-checkered" join-title="Crawl to the start" loading="Waking the snails…" @enter="enter" @retry="begin" />
 
     <!-- Before the cup -->
     <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="escargo" title="Escargo!" :open="stage" :left="wait" :people="view.people" :you="you" :inks="[...SHELLS]" rule="Be the first across the garden. Every turn you crawl a square, or put a match in somebody’s way." />
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names" :inks="[...SHELLS]" tip="Race your snail to the other side and put matches in everyone’s way. Up to four snails, and the computer steers the rest.">
-      <div class="choice" role="group" aria-label="How many races">
+      <TableChoice label="How many races">
         <button v-for="(races, i) in LENGTHS" :key="races" :aria-pressed="view.length === i" @click="send({ length: i })">{{ races === 1 ? '1 race' : `${races} races` }}</button>
-      </div>
+      </TableChoice>
       <Button size="lg" icon="mdi:flag-checkered" :disabled="!view.people.length" @click="send({ start: true })">Start the cup</Button>
     </TvLobby>
-    <div v-else-if="phase === 'lobby'" class="lobby">
-      <div class="inner">
+    <TableLobby v-else-if="phase === 'lobby'">
         <section>
           <h2>{{ view.solo ? 'The slowest Grand Prix there is' : `Room ${pass?.code}` }}</h2>
           <ul class="grid">
@@ -255,13 +209,8 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
             <li v-for="(about, id) in ITEMS" :key="id"><Icon :name="ICONS[id]" /><span><b>{{ about.name }}</b>{{ about.short }}</span></li>
           </ul>
         </section>
-        <section v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button variant="line" icon="mdi:share-variant" @click="invite('Escargo!', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </section>
-      </div>
-    </div>
+        <TableTicket v-if="!view.solo && !view.tv" title="Escargo!" :code="pass?.code" :qr :address />
+    </TableLobby>
 
     <!-- The cup is over -->
     <div v-else-if="phase === 'podium'" class="lobby">
@@ -354,7 +303,7 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
       <p>The race is paused. Hard to tell, we know.</p>
       <template v-if="leading" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your snail again…</p>
+    <TableLost :lost text="Lost the connection. Finding your snail again…" />
   </div>
 </template>
 
@@ -369,24 +318,6 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
 .game :focus-visible {
   outline-color: var(--color-ink);
 }
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.door .sheet {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  background: var(--color-paper);
-}
 .away {
   opacity: 0.55;
 }
@@ -397,31 +328,12 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
   gap: 10px;
 }
 
-/* ---- Before the cup */
+/* ---- Before the cup & podium */
 .lobby {
   display: grid;
   height: 100%;
   overflow-y: auto;
   padding: clamp(16px, 3cqw, 56px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 32px clamp(24px, 4cqw, 64px);
-  width: min(100%, 1220px);
-  margin: auto;
-}
-.inner section {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 18px;
-}
-.inner h2 {
-  font-size: clamp(28px, 3cqw, 44px);
-}
-.inner h3 {
-  font-size: 20px;
 }
 .grid {
   display: grid;
@@ -460,37 +372,6 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
   height: 44px;
   margin: 0 -8px 0 auto;
 }
-.setting {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-}
-.choice {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 4px;
-}
-.choice button {
-  flex: 1;
-  min-height: 48px;
-  padding: 4px 8px;
-  font-weight: 700;
-  line-height: 1.15;
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-}
-.choice [aria-pressed='true'] {
-  background: var(--color-sulphur);
-  box-shadow: inset 0 0 0 2px var(--color-ink);
-}
-.rules p {
-  line-height: 1.4;
-}
-.rules p b {
-  display: block;
-  font: 400 1.1em/1.3 var(--font-display);
-}
 .items {
   display: grid;
   width: 100%;
@@ -514,23 +395,6 @@ const nth = (place: number) => ['1st', '2nd', '3rd', '4th'][place - 1]
 }
 .items b {
   display: block;
-}
-.inner .ticket {
-  justify-items: center;
-  align-self: start;
-  gap: 10px;
-  padding: 16px;
-  background: var(--color-paper);
-  border-radius: 4px;
-}
-.ticket img {
-  width: min(100%, 220px);
-  height: auto;
-}
-.code {
-  font: 400 clamp(28px, 3cqw, 40px)/1 var(--font-display);
-  white-space: nowrap;
-  user-select: all;
 }
 
 /* ---- The race */

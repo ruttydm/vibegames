@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { renderAsync } from '@resvg/resvg-js'
 import type { Peer } from 'crossws'
+import { promptwars } from '../../app/catalog/games/promptwars'
 import { Desk, type Said } from '../../app/games/promptwars/commands'
 import { bearing, War, type Mark, type Unit } from '../../app/games/promptwars/engine'
 import { manual } from '../../app/games/promptwars/manual'
@@ -89,7 +90,7 @@ function seatOf(team: number, computer: boolean, code: string, name = ''): Seat 
   return { team, name, computer, ticket: secret(24), token: `pw-${code.slice(4)}-${secret(26)}`, helpers: [], ready: false, heard: 0, read: {}, notes: '', model: '', log: [] }
 }
 function makeRoom(mode: Mode, size: Size, level: number): Room {
-  const code = roomCode('WAR', { has: c => rooms.has(c) || stored.has(c) }), { teams } = MODES[mode]
+  const code = roomCode(promptwars.room!.prefix!, { has: c => rooms.has(c) || stored.has(c) }), { teams } = MODES[mode]
   const room: Room = {
     code, mode, level, phase: 'lobby', paused: false, war: new War(crypto.getRandomValues(new Uint32Array(1))[0]!, teams.map(t => ({ ...t })), size), seats: teams.map(({ computer }, team) => seatOf(team, computer, code)),
     screens: new Map(), waiters: new Set(), orders: [], film: [], every: 10, used: Date.now(), saved: 0, slow: 0

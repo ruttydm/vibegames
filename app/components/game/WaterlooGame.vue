@@ -12,7 +12,7 @@ const { roomy } = useBigScreen()
 
 const ARMIES = ['French', 'Allied']
 const phase = ref<'setup' | 'count' | 'play' | 'paused' | 'over'>('setup')
-const count = ref(3)
+const { count, run: countIn, cancel: stopCount } = useCountIn()
 const setup = reactive<Setup>({ field: 'ridge', bots: 1, skill: 0, together: false })
 /** Your own settings, kept while a room shows the host's. */
 let mine: Setup | undefined
@@ -28,8 +28,20 @@ const report = ref('')
 const canSquare = ref<'square' | 'line' | ''>('')
 
 let battle: WaterlooBattle | undefined, view: WaterlooView | undefined
-let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0
-let counter: ReturnType<typeof setInterval> | undefined
+let me = 0, names: string[] = [], refreshed = 0
+const loop = useStepLoop(RATE, (now, step) => {
+  if (!battle || !view) return
+  if (phase.value === 'play') {
+    step(online.value, advance, () => battle!.step())
+    for (const item of battle.news.splice(0)) heard(item, now)
+    if (now - refreshed > 200 || battle.won !== -1) {
+      refreshed = now
+      refresh()
+    }
+    if (battle.won !== -1) decide()
+  }
+  view.draw(now, chosen.value, preview)
+})
 
 const { mark } = usePlays()
 const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
@@ -91,28 +103,15 @@ function begin(round: RoundStart<Setup>, returning = false) {
     if (battle === next) taught.value = true
   }, 20000)
   choose([])
-  const go = () => {
+  if (!returning) phase.value = 'count'
+  countIn(() => {
     phase.value = 'play'
     startSong('waterloo')
-  }
-  if (returning) go()
-  else {
-    phase.value = 'count'
-    count.value = 3
-    playSfx('countdown.beep')
-    counter = setInterval(() => {
-      playSfx(--count.value ? 'countdown.beep' : 'countdown.go')
-      if (count.value) return
-      clearInterval(counter)
-      go()
-    }, 1000)
-  }
+  }, returning)
   void nextTick(() => {
     if (!canvas.value || battle !== next) return
     view = new WaterlooView(canvas.value, next, tv ? -1 : me, mySide.value)
-    last = performance.now()
-    due = 0
-    frame = requestAnimationFrame(loop)
+    loop.start()
   })
 }
 function halt() {
@@ -120,27 +119,9 @@ function halt() {
   fingers.clear()
   drag = undefined
   preview = {}
-  cancelAnimationFrame(frame)
-  clearInterval(counter)
+  loop.stop()
+  stopCount()
   stopSong()
-}
-
-function loop(now: number) {
-  if (!battle || !view) return
-  frame = requestAnimationFrame(loop)
-  const dt = Math.min(0.1, (now - last) / 1000)
-  last = now
-  if (phase.value === 'play') {
-    if (online.value) advance(now, dt * RATE)
-    else for (due += dt * RATE; due >= 1; due--) battle.step()
-    for (const item of battle.news.splice(0)) heard(item, now)
-    if (now - refreshed > 200 || battle.won !== -1) {
-      refreshed = now
-      refresh()
-    }
-    if (battle.won !== -1) decide()
-  }
-  view.draw(now, chosen.value, preview)
 }
 
 let quiet = 0
@@ -374,50 +355,47 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
   <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="sides(total, people, setup.together).map(side => COATS[side]!)">
     <Button v-if="room?.people.length && total >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
-  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
-    <div class="den">
-      <section class="orders" aria-label="Battle settings">
-        <h2 v-if="away">Getting you back into your battle…</h2>
-        <BattleLobby v-else-if="room" :room="room" slug="waterloo" title="Waterloo" :left="left" :inks="room.people.map((_, i) => COATS[sides(Math.max(total, open ? setup.bots + 1 : 0), people, setup.together)[i]!]!)" rule="The army that keeps its nerve wins. Computer generals fill the empty places." />
-        <template v-else>
-          <h2>Break their nerve</h2>
-          <p class="tip">Regiments run when they have lost too many men too fast. Hit them from the side, ride down their cannon, and form square when the cavalry comes.</p>
-        </template>
-        <template v-if="!open && !away">
-          <fieldset :disabled="!hosting">
-            <legend>Computer generals</legend>
-            <label class="dial">
-              <input v-model.number="setup.bots" type="range" :min="room ? 0 : 1" :max="GENERALS_MOST - 1" aria-label="Computer generals">
-              <output>{{ setup.bots }}</output>
-            </label>
-            <p class="tip">{{ match ? `${match}. ` : '' }}{{ total > 2 ? 'Generals on one side share its regiments.' : 'You lead the whole army.' }}</p>
-          </fieldset>
-          <fieldset :disabled="!hosting">
-            <legend>Difficulty</legend>
-            <div class="chips">
-              <label v-for="(name, i) in ['Easy', 'Fair', 'Hard']" :key="name"><input v-model.number="setup.skill" type="radio" name="skill" :value="i"><span>{{ name }}</span></label>
-            </div>
-          </fieldset>
-          <fieldset v-if="room" :disabled="!hosting">
-            <legend>You and your friends</legend>
-            <div class="chips">
-              <label><input v-model="setup.together" type="radio" name="together" :value="false"><span>Against each other</span></label>
-              <label><input v-model="setup.together" type="radio" name="together" :value="true" :disabled="people >= GENERALS_MOST" @change="setup.bots ||= 1"><span>On one side</span></label>
-            </div>
-          </fieldset>
-          <div class="go">
-            <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="total < 2 || room?.running" @click="start">Start the battle</Button>
-            <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
-            <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
-          </div>
-          <p v-if="room?.running" role="status">A battle is on. You’re in the next one.</p>
-          <p v-else-if="room && !hosting" role="status">The host picks the field and starts.</p>
-          <p v-else-if="total < 2" role="status">You need an opponent. Add a computer general or wait for a friend.</p>
-        </template>
-        <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
-      </section>
+  <BattleSetup v-else-if="phase === 'setup'" :problem="problem || trouble">
+    <h2 v-if="away">Getting you back into your battle…</h2>
+    <BattleLobby v-else-if="room" :room="room" slug="waterloo" title="Waterloo" :left="left" :inks="room.people.map((_, i) => COATS[sides(Math.max(total, open ? setup.bots + 1 : 0), people, setup.together)[i]!]!)" rule="The army that keeps its nerve wins. Computer generals fill the empty places." />
+    <template v-else>
+      <h2>Break their nerve</h2>
+      <p class="tip">Regiments run when they have lost too many men too fast. Hit them from the side, ride down their cannon, and form square when the cavalry comes.</p>
+    </template>
+    <template v-if="!open && !away">
+      <fieldset :disabled="!hosting">
+        <legend>Computer generals</legend>
+        <label class="dial">
+          <input v-model.number="setup.bots" type="range" :min="room ? 0 : 1" :max="GENERALS_MOST - 1" aria-label="Computer generals">
+          <output>{{ setup.bots }}</output>
+        </label>
+        <p class="tip">{{ match ? `${match}. ` : '' }}{{ total > 2 ? 'Generals on one side share its regiments.' : 'You lead the whole army.' }}</p>
+      </fieldset>
+      <fieldset :disabled="!hosting">
+        <legend>Difficulty</legend>
+        <div class="chips">
+          <label v-for="(name, i) in ['Easy', 'Fair', 'Hard']" :key="name"><input v-model.number="setup.skill" type="radio" name="skill" :value="i"><span>{{ name }}</span></label>
+        </div>
+      </fieldset>
+      <fieldset v-if="room" :disabled="!hosting">
+        <legend>You and your friends</legend>
+        <div class="chips">
+          <label><input v-model="setup.together" type="radio" name="together" :value="false"><span>Against each other</span></label>
+          <label><input v-model="setup.together" type="radio" name="together" :value="true" :disabled="people >= GENERALS_MOST" @change="setup.bots ||= 1"><span>On one side</span></label>
+        </div>
+      </fieldset>
+      <div class="go">
+        <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="total < 2 || room?.running" @click="start">Start the battle</Button>
+        <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
+        <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
+        <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
+      </div>
+      <p v-if="room?.running" role="status">A battle is on. You’re in the next one.</p>
+      <p v-else-if="room && !hosting" role="status">The host picks the field and starts.</p>
+      <p v-else-if="total < 2" role="status">You need an opponent. Add a computer general or wait for a friend.</p>
+    </template>
 
+    <template #side>
       <fieldset class="fields" :disabled="!hosting">
         <legend>{{ hosting ? 'Pick a field' : 'The field' }}</legend>
         <label v-for="{ id, name } in FIELDS.filter(field => hosting || field.id === setup.field)" :key="id">
@@ -433,8 +411,8 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
           <b>{{ name }}</b>
         </label>
       </fieldset>
-    </div>
-  </div>
+    </template>
+  </BattleSetup>
 
   <div v-else class="match">
     <div class="hud">
@@ -479,142 +457,11 @@ const mapOf = (id: string) => FIELDS.find(field => field.id === id)!
         <Button variant="line" @click="toSetup">Change field</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'over'" over :title="outcome.title">
-      <p>{{ outcome.text }}</p>
-      <template v-if="open" #actions>
-        <NextUp />
-        <Button variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-      <template v-else #actions>
-        <Button v-if="hosting || tv" icon="mdi:replay" @click="start">Fight again</Button>
-        <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change field' }}</Button>
-        <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-    </PlayCard>
+    <BattleOver v-if="phase === 'over'" :title="outcome.title" :text="outcome.text" :open="!!open" :can-restart="hosting || tv" :in-room="!!room" again-label="Fight again" @again="start" @setup="toSetup" @exit="emit('exit')" />
   </div>
 </template>
 
 <style scoped>
-.setup {
-  height: 100%;
-  overflow-y: auto;
-  color: var(--color-stage-text);
-}
-.den {
-  display: grid;
-  grid-template-columns: minmax(300px, 380px) 1fr;
-  gap: 32px clamp(28px, 4vw, 64px);
-  max-width: 1200px;
-  margin-inline: auto;
-  padding: clamp(18px, 3vw, 40px) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
-}
-h2 {
-  font-size: clamp(28px, 3vw, 42px);
-}
-.tip {
-  margin-top: 10px;
-  color: var(--color-stage-dim);
-}
-.orders fieldset {
-  margin-top: 20px;
-}
-fieldset .tip {
-  margin-top: 0;
-}
-legend {
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-.dial {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.dial input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  accent-color: var(--color-sulphur);
-}
-.dial output {
-  min-width: 2ch;
-  text-align: right;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.chips label {
-  position: relative;
-}
-.chips input,
-.fields input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.chips span {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding-inline: 16px;
-  border: 2px solid var(--color-stage-line);
-  border-radius: 4px;
-}
-.chips input:checked + span {
-  border-color: var(--color-sulphur);
-  color: var(--color-sulphur);
-}
-.chips input:focus-visible + span,
-.fields input:focus-visible + svg {
-  outline: 3px solid var(--color-sulphur);
-  outline-offset: 2px;
-}
-.go {
-  display: grid;
-  gap: 10px;
-  margin: 24px 0 12px;
-}
-.problem {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  border-left: 10px solid var(--color-match);
-  padding: 10px 14px;
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  align-content: start;
-  gap: 18px 16px;
-}
-.fields legend {
-  grid-column: 1 / -1;
-}
-.fields label {
-  position: relative;
-}
-.fields svg {
-  display: block;
-  width: 100%;
-  border: 3px solid var(--color-stage-line);
-  border-radius: 4px;
-}
-.fields label:hover svg {
-  border-color: var(--color-stage-dim);
-}
-.fields input:checked + svg {
-  border-color: var(--color-sulphur);
-}
-.fields input:checked ~ b {
-  color: var(--color-sulphur);
-}
-
 .match {
   position: relative;
   display: flex;
@@ -757,12 +604,6 @@ dt {
   font-weight: 700;
 }
 @media (max-width: 760px) {
-  .den {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .fields {
-    grid-template-columns: repeat(2, 1fr);
-  }
   .wide,
   .report {
     display: none;

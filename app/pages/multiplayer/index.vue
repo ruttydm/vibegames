@@ -1,13 +1,32 @@
 <script setup lang="ts">
-import { roomPathOf } from '~/catalog'
+import { GAMES as games, roomPathOf } from '~/catalog'
+import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
+import { breadcrumbJsonLd, itemListJsonLd } from '~/guides/render'
+
+const crumbs = [{ name: 'Home', to: '/' }, { name: 'Play together' }]
 
 usePageTheme('table')
-useSiteMeta('Play together', 'Join a friend with a room code, play on a TV with your phones, or open a room yourself. Alone? Join a public match that starts within seconds. Free in your browser.')
+useSiteMeta('Play together – online rooms, TV games and public matches', 'Join a friend with a room code, host a game on your TV for phones, or jump into a public match. Free multiplayer games in your browser.')
+useHead({
+  script: [{
+    type: 'application/ld+json',
+    innerHTML: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        itemListJsonLd('Multiplayer games on VibeGames', games),
+        breadcrumbJsonLd(crumbs, '/multiplayer')
+      ]
+    })
+  }]
+})
 </script>
 
 <template>
   <div class="wrap together">
-    <h1>Play together</h1>
+    <div>
+      <GuideCrumbs :items="crumbs" />
+      <h1>Play together</h1>
+    </div>
     <WaysIn />
     <MatchBoard />
     <section>

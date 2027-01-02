@@ -2,6 +2,10 @@
 import { ACHIEVEMENTS } from '~/utils/achievements'
 import { artOf, gameBySlug, roomPathOf, seats } from '~/catalog'
 import { exampleOf } from '~/catalog/rooms'
+import GameGuide from '~/components/guide/GameGuide.vue'
+import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
+import { loadGuide } from '~/guides/load'
+import { gameBreadcrumbs } from '~/guides/render'
 import { PICTURE_OF } from '~/utils/finds'
 import { publicPath, type Matches } from '~/utils/matches'
 
@@ -10,7 +14,9 @@ const slug = String(route.params.slug)
 const found = gameBySlug(slug)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Game not found' })
 const game = found
-if (slug === 'party') await navigateTo('/party', { replace: true })
+if (slug === 'party') await navigateTo('/party', { replace: true, redirectCode: 301 })
+
+const { data: guide } = await useAsyncData(`guide-${slug}`, () => loadGuide(slug))
 
 /** The public match of this game that you would get */
 const { data: board } = await useFetch<Matches>('/api/matches')
@@ -31,6 +37,7 @@ const round = useState('another-round', () => 0)
 const spark = useState('spark', () => ({ x: 50, y: 50 }))
 
 const solo = computed(() => playsFromUrl(route))
+const noindex = computed(() => solo.value || route.query.tv === '1' || route.query.window === '1')
 const score = ref<number>()
 const saved = ref(false)
 
@@ -100,25 +107,10 @@ onMounted(async () => {
   }
 })
 
+const crumbs = gameBreadcrumbs(game)
+
 usePageTheme(game)
-useSiteMeta(game.title, game.description, `/games/${slug}/og.png`)
-useHead({
-  script: [{
-    type: 'application/ld+json',
-    innerHTML: JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'VideoGame',
-      'name': game.title,
-      'description': game.description,
-      'image': `${SITE}/games/${slug}/og.png`,
-      'genre': game.categories,
-      'playMode': game.minPlayers > 1 ? 'MultiPlayer' : game.maxPlayers > 1 ? ['SinglePlayer', 'MultiPlayer'] : 'SinglePlayer',
-      'applicationCategory': 'Game',
-      'operatingSystem': 'Web Browser',
-      'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD' }
-    })
-  }]
-})
+useGameHead(game, guide, { noindex })
 const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
 </script>
 
@@ -157,6 +149,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <LazyPeelOutGame v-else-if="slug === 'peelout'" @exit="leave" />
     <LazyPivotGame v-else-if="slug === 'pivot'" :key="route.query.create || route.query.join ? 'room' : 'local'" :is-fullscreen="isFullscreen" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyPromptWarsGame v-else-if="slug === 'promptwars'" @exit="leave" />
+    <LazySuePeopleGame v-else-if="slug === 'suepeople'" :key="round" @exit="leave" />
     <LazyTreadLightlyGame v-else-if="slug === 'treadlightly'" @exit="leave" />
     <LazyWhereOnEarthGame v-else-if="slug === 'whereonearth'" :key="round" @score="score = $event" @exit="leave" />
     <LazyWaterlooGame v-else-if="slug === 'waterloo'" :key="round" @exit="leave" />
@@ -172,15 +165,16 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
       </picture>
       <div class="wrap">
         <div class="words">
+          <GuideCrumbs :items="crumbs" />
           <h1>{{ game.title }}</h1>
           <p class="what"><b>{{ game.what }}.</b> {{ game.tagline }}.</p>
           <GameFacts :game="game" />
           <div class="actions">
             <Button size="lg" icon="mdi:play" class="play" @click="play">{{ primary }}</Button>
             <nav v-if="game.room" aria-label="Play with others">
-              <NuxtLink :to="roomPathOf(game) + '&tv=1'"><Icon name="mdi:television" />On TV</NuxtLink>
-              <NuxtLink :to="roomPathOf(game)"><Icon name="mdi:account-multiple-plus" />Friends</NuxtLink>
-              <NuxtLink v-if="open" :to="publicPath(slug)"><Icon name="mdi:earth" />Public</NuxtLink>
+              <NuxtLink :to="roomPathOf(game) + '&tv=1'"><Icon name="mdi:television" />Play on TV</NuxtLink>
+              <NuxtLink :to="roomPathOf(game)"><Icon name="mdi:account-multiple-plus" />Open a room</NuxtLink>
+              <NuxtLink v-if="open" :to="publicPath(slug)"><Icon name="mdi:earth" />Public match</NuxtLink>
             </nav>
           </div>
           <p v-if="open" class="note">{{ waiting }}</p>
@@ -194,7 +188,6 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <section class="inside" data-on="sheet">
       <div class="wrap cols">
         <div>
-          <p class="about">{{ game.description }}</p>
           <h2>Controls</h2>
           <dl>
             <div v-for="control in game.controls" :key="control.key">
@@ -202,19 +195,13 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
               <dd>{{ control.action }}</dd>
             </div>
           </dl>
-          <p v-if="slug === 'snake'" class="touch">On a phone, swipe anywhere on the board and hold the button to sprint.</p>
-          <p v-if="slug === 'asteroids'" class="touch">On a phone, use the buttons under the screen.</p>
-          <p v-if="slug === 'lunar'" class="touch">On a phone, use the buttons on the screen. Pause shows every key on a computer.</p>
         </div>
         <div>
-          <h2>With others</h2>
-          <p>{{ game.together }}</p>
-          <p v-if="game.room && slug !== 'pivot'" class="touch">For a shared screen, choose On TV here and scan its code with each phone. Everybody plays from their own phone, and stays in for the next game.</p>
-          <p v-if="game.room?.window" class="touch">Rather play on your laptop? Choose Friends and then Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
-          <p v-if="(game.room?.from ?? 1) > 1 && game.minPlayers === 1" class="touch">A room of this game starts with two people. Alone, just press Play.</p>
-          <p v-if="slug === 'pivot'" class="touch">Play by voice on one shared screen, or open a room so each founder can tap commands from their phone.</p>
-          <p v-if="slug === 'promptwars'" class="touch">You need an AI agent that can run a command or use MCP, such as Claude Code or Codex. On a laptop, put the agent next to the game. On a phone, switch between the two apps: the war goes on.</p>
-          <CodeForm v-if="game.room && seats(game, 2)" class="join" :example="exampleOf(game)" />
+          <template v-if="game.room && seats(game, 2)">
+            <h2>Join a room</h2>
+            <CodeForm :example="exampleOf(game)" />
+            <p v-if="(game.room.from ?? 1) > 1 && game.minPlayers === 1" class="touch">A room of this game starts with two people. Alone, just press Play.</p>
+          </template>
           <template v-if="feats.length">
             <h2 class="feats">{{ feats.length > 1 ? 'Achievements' : 'Achievement' }}</h2>
             <p v-for="one in feats" :key="one.id"><b>{{ one.name }}.</b> {{ one.how.replace(/^[^:]+: (.)/, (_, letter) => letter.toUpperCase()) }}</p>
@@ -222,6 +209,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
           <p v-if="PICTURE_OF[slug]" class="touch">Now and then a game brings a pack with something in it, and half of them are for the picture <NuxtLink :to="`/pictures/${PICTURE_OF[slug]![0]}`" class="link">{{ PICTURE_OF[slug]![1] }}</NuxtLink>.</p>
         </div>
       </div>
+      <GameGuide :game="game" :guide="guide" />
       <MoreGames :slug="slug" />
     </section>
   </div>
@@ -274,10 +262,14 @@ h1 {
 .actions nav a {
   display: flex;
   align-items: center;
+  flex-direction: column;
   justify-content: center;
-  gap: 7px;
-  min-height: 48px;
+  gap: 3px;
+  min-height: 64px;
+  padding: 7px 4px;
   font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
 }
 .actions nav a + a {
   border-left: 2px solid var(--on);
@@ -289,9 +281,9 @@ h1 {
 .actions nav a:focus-visible {
   outline-offset: -5px;
 }
-.actions .iconify {
+.actions nav .iconify {
   flex: none;
-  font-size: 22px;
+  font-size: 24px;
 }
 .note {
   margin-top: 16px;
@@ -301,10 +293,6 @@ h1 {
   background: var(--shelf);
   color: var(--on);
   padding-block: 60px 72px;
-}
-.about {
-  margin-bottom: 36px;
-  font-size: 20px;
 }
 .inside h2 {
   font-size: clamp(26px, 2.4vw, 36px);
@@ -332,9 +320,6 @@ dl > div:last-child {
 }
 .inside .feats {
   margin: 34px 0 10px;
-}
-.join {
-  margin-top: 30px;
 }
 /* In the dark the picture lies on the table, in its full inks. */
 @media (prefers-color-scheme: dark) {

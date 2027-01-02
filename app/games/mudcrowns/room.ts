@@ -1,4 +1,5 @@
-import { whole, type BattleGame, type BattleSetup } from '../battle'
+import { mudcrowns as meta } from '../../catalog/games/mudcrowns'
+import { catalogRoom, whole, type BattleGame, type BattleSetup } from '../battle'
 import { HOME, MARCH, type Order } from './engine'
 import { MAPS } from './land'
 import { RATE } from './rules'
@@ -34,5 +35,5 @@ function open(turn: number) {
 }
 
 export const mudcrowns: BattleGame<Setup, Order> = {
-  title: 'Mud & Crowns', prefix: 'MUD', rate: RATE, seats: LORDS_MOST, every: true, computers: LORDS, validSetup, validOrder, open
+  ...catalogRoom(meta), rate: RATE, every: true, computers: LORDS, validSetup, validOrder, open
 }

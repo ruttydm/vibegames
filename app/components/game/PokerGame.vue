@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import { rankOf, RANKS, type Card } from '~/games/auldlangsea/cards'
 import { keep, toss } from '~/games/poker/bots'
 import { BOX, CLOCKS, HANDS_PER_LEVEL, LEVELS, SEATS, standings, type PokerMine, type PokerView } from '~/games/poker/engine'
@@ -12,21 +11,15 @@ import PokerTable from '~/games/poker/PokerTable.vue'
 import { gameName, isMix, MIXES, variant, type GameId } from '~/games/poker/variants'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<PokerView, PokerMine>('/poker', 'poker', ({ players }, you) => {
+const table = useTable<PokerView, PokerMine>('/poker', 'poker', ({ players }, you) => {
   const me = players.find(({ id }) => id === you)
   return me?.place === undefined ? undefined : { place: me.place, of: players.length, won: me.place === 1, score: me.stack }
 }, heard)
+const { view, mine, you, tv, leading, left, problem, lost, opening, open: stage, wait, code, send } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table, { public: true })
 
 const { mark } = usePlays()
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
 const menu = ref(false)
 const rules = ref(false)
 const hidden = ref(false)
@@ -37,7 +30,6 @@ const to = ref(0)
 
 const phase = computed(() => view.value?.phase)
 const me = computed(() => view.value?.players.find(({ id }) => id === you.value))
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
 const game = computed(() => variant(view.value?.variant ?? 'holdem'))
 const choice = computed(() => view.value?.paused == null ? mine.value?.choice : undefined)
 const myTurn = computed(() => !!view.value && view.value.turn === you.value && view.value.paused === null)
@@ -74,22 +66,7 @@ const status = computed(() => {
   return now.turn === null ? '' : now.turn === you.value ? '' : `${turnName.value} is thinking`
 })
 
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door, and a public match doesn't wait.
-  if (active.value || known.value || code.value === PUBLIC) return enter()
-  asking.value = true
-}
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
 })
 onBeforeUnmount(() => {
@@ -98,12 +75,6 @@ onBeforeUnmount(() => {
   emit('score', undefined)
 })
 
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 watch(() => me.value && phase.value !== 'lobby' ? me.value.stack : undefined, stack => emit('score', stack))
 watch(() => [view.value?.serial, choice.value?.min] as const, () => {
   to.value = choice.value?.min ?? 0
@@ -201,31 +172,15 @@ watch(seconds, (now) => {
 <template>
   <div class="game">
     <!-- At the door -->
-    <div v-if="!view" class="door" data-on="paper">
-      <form v-if="asking" class="card" @submit.prevent="enter">
-        <h2>{{ code ? 'Take a chair' : 'Open a table' }}</h2>
-        <label for="guest">What shall we call you?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:cards-playing-outline" :disabled="opening">{{ code ? `Join ${code}` : 'Open the table' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="card">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Shuffling the cards…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" data-on="paper" :asking :code :opening :problem icon="mdi:cards-playing-outline" join-title="Take a chair" open-title="Open a table" open-label="Open the table" prompt="What shall we call you?" loading="Shuffling the cards…" @enter="enter" @retry="begin" />
 
     <!-- Before the game -->
     <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="poker" title="Matchstick Poker" :open="stage" :left="wait" :people="view.players" :you="you" :inks="view.players.map(({ id }) => chair(id).ink)" rule="Everyone gets a box of 100 matches, and they are never worth money." />
     <div v-else-if="phase === 'lobby'" class="lobby" :class="{ tv, solo: view.solo }" data-on="paper">
       <div class="inner">
-        <div v-if="!view.solo" class="ticket" :class="{ late: !tv }">
-          <p v-if="tv" class="scan">Scan to play</p>
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this table">
-          <p class="code">{{ pass?.code }}</p>
-          <Button v-if="!tv" variant="line" data-on="ink" icon="mdi:share-variant" @click="invite('Matchstick Poker', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </div>
+        <TableTicket v-if="!view.solo" :class="{ late: !tv }" title="Matchstick Poker" :code="pass?.code" :qr :address alt="QR code to join this table" :share="!tv">
+          <template v-if="tv" #before><p class="scan">Scan to play</p></template>
+        </TableTicket>
         <section>
           <h2>At the table</h2>
           <ul class="people">
@@ -356,7 +311,7 @@ watch(seconds, (now) => {
       <p>The table is waiting.</p>
       <template v-if="leading" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your chair again…</p>
+    <TableLost :lost text="Lost the connection. Finding your chair again…" />
   </div>
 </template>
 
@@ -372,26 +327,6 @@ watch(seconds, (now) => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.door .card {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border-left: 10px solid var(--color-match);
 }
 
 /* ---- Before the game */

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import SeaBattle from '~/games/auldlangsea/SeaBattle.vue'
 import SeaCard from '~/games/auldlangsea/SeaCard.vue'
 import SeaChart from '~/games/auldlangsea/SeaChart.vue'
@@ -10,36 +9,12 @@ import { look } from '~/games/auldlangsea/room'
 import { newYear } from '~/games/party/protocol'
 
 const emit = defineEmits<{ exit: [] }>()
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
-const { sea, mine, you, tv, leading, waters, captains, revealed, seconds, problem, now, lost, opening, open: stage, wait, code, create, join, resume, send, order, reply, pearl } = useSea()
+const table = useSea()
+const { sea, mine, you, tv, leading, waters, captains, revealed, seconds, problem, now, lost, opening, open: stage, wait, code, send, order, reply, pearl } = table
+const { loud, asking, name, qr, address, pass, enter: board, begin } = useTableShell({ ...table, view: sea }, { public: true })
 
-/** With a TV in the room the phones stay quiet. */
-const loud = computed(() => !!sea.value && (tv.value || !sea.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
-
-function board() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door, and a public match doesn't wait.
-  if (active.value || known.value || code.value === PUBLIC) return board()
-  asking.value = true
-}
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
 })
 onBeforeUnmount(() => {
@@ -51,13 +26,6 @@ function keys(event: KeyboardEvent) {
   event.preventDefault()
   send({ pause: sea.value.paused === null })
 }
-
-const pass = computed(() => sea.value && ticket(sea.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 
 const phase = computed(() => sea.value?.phase)
 const battle = computed(() => phase.value === 'battle' ? sea.value!.battles[sea.value!.current] : undefined)
@@ -125,30 +93,14 @@ const realClock = computed(() => {
 <template>
   <div class="game">
     <!-- At the door -->
-    <div v-if="!sea" class="door" data-on="paper">
-      <form v-if="asking" class="card" @submit.prevent="board">
-        <h2>{{ code ? 'Come aboard' : 'Open a room' }}</h2>
-        <label for="captain">What do they call you, captain?</label>
-        <input id="captain" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname" data-on="ink">
-        <Button type="submit" size="lg" icon="mdi:ferry" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="card">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Raising the sails…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!sea" v-model:name="name" class="sea-door" data-on="paper" :asking :code :opening :problem icon="mdi:ferry" join-title="Come aboard" prompt="What do they call you, captain?" input-id="captain" loading="Raising the sails…" @enter="board" @retry="begin" />
 
     <!-- In the harbour -->
     <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="auldlangsea" title="Auld Lang Sea" :open="stage" :left="wait" :people="sea.captains" :you="you" :inks="sea.captains.map(({ id }) => look(id).ink)" rule="Raid islands with a hand of poker. The richest captain at midnight wins." />
     <div v-else-if="phase === 'lobby'" class="harbour" :class="{ tv }" data-on="paper">
-      <div class="ticket" data-on="ink">
-        <h2>{{ tv ? 'Scan to come aboard' : 'Bring your friends' }}</h2>
-        <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-        <p class="code">{{ pass?.code }}</p>
-        <Button v-if="!tv" variant="line" icon="mdi:share-variant" @click="invite('Auld Lang Sea', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-      </div>
+      <TableTicket title="Auld Lang Sea" :code="pass?.code" :qr :address :share="!tv">
+        <template #before><h2>{{ tv ? 'Scan to come aboard' : 'Bring your friends' }}</h2></template>
+      </TableTicket>
       <div class="list">
         <h2>{{ sea.captains.length ? 'On board' : 'Waiting for captains' }}</h2>
         <ul :class="{ pairs: sea.captains.length > 4 }">
@@ -257,7 +209,7 @@ const realClock = computed(() => {
       <template v-if="leading" #actions><Button icon="mdi:play" @click="send({ pause: false })">Resume</Button></template>
     </PlayCard>
     <div v-if="newYearNow" class="newyear" role="alert"><SeaSky v-if="untilNew <= 0" /><b>{{ untilNew > 0 ? untilNew : 'Happy New Year!' }}</b></div>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Getting you back on board…</p>
+    <TableLost :lost text="Lost the connection. Getting you back on board…" />
   </div>
 </template>
 
@@ -273,26 +225,8 @@ const realClock = computed(() => {
   flex-wrap: wrap;
   gap: 8px;
 }
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
+.sea-door {
   background: #14508c;
-}
-.door .card {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  border-left: 10px solid var(--color-match);
 }
 
 .harbour {

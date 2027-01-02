@@ -6,7 +6,7 @@ const hex = (x: number, y: number, ink: string) => shape(`M${x - 62} ${y}L${x - 
 export const garage: Picture = {
   id: 'garage',
   title: 'Worth a billion',
-  games: ['pivot'],
+  games: ['pivot', 'suepeople'],
   ground: '#0f4a3a',
   look: 'toy',
   on: 'paper',

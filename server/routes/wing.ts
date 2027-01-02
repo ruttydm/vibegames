@@ -1,4 +1,5 @@
 import type { Peer } from 'crossws'
+import { wingit } from '../../app/catalog/games/wingit'
 import { isBird } from '../../app/games/wingit/birds'
 import { readNest, SEATS, Town } from '../../app/games/wingit/engine'
 import { hatch } from '../../app/games/wingit/flight'
@@ -67,7 +68,7 @@ function flush(room: Room, t: number) {
 const fill = (room: Room) => room.locals.fill(Math.max(2, COMPANY - birds(room)), clock(room))
 
 function make(open?: Match) {
-  const code = roomCode('WING', rooms), news: News[] = [], town = new Town(item => void news.push(item))
+  const code = roomCode(wingit.room!.prefix!, rooms), news: News[] = [], town = new Town(item => void news.push(item))
   const room: Room = { code, town, locals: new Locals(town), began: Date.now(), eyes: new Set(), people: new Map(), next: 1, news, open, beat: 0, asked: Date.now() }
   rooms.set(code, room)
   fill(room)

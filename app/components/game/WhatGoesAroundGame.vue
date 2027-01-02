@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import CrewLine from '~/games/whatgoesaround/CrewLine.vue'
 import type { Fleet, Goal, News, OrbitMine, OrbitView, World } from '~/games/whatgoesaround/engine'
 import PlanPanel from '~/games/whatgoesaround/PlanPanel.vue'
@@ -10,24 +9,18 @@ import { Chart, type Mark, type Plan } from '~/games/whatgoesaround/view'
 import WorldPanel from '~/games/whatgoesaround/WorldPanel.vue'
 
 const emit = defineEmits<{ exit: [] }>()
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
-const { view: told, mine, you, tv, leading, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround', ({ phase, winner, people }, you) => {
+const table = useTable<OrbitView, OrbitMine>('/orbit', 'whatgoesaround', ({ phase, winner, people }, you) => {
   const side = (id?: number) => people.find(person => person.id === id)?.side, mine = people.filter(person => person.side === side(you))
   // Without worlds you can still win, as long as somebody on your side has one.
   return phase === 'final' ? { won: winner !== undefined && side(winner) === side(you) } : mine.every(({ out }) => out !== undefined) ? { won: false } : undefined
 })
+const { view: told, mine, you, tv, leading, problem, lost, opening, open: stage, wait, code, send, serverTime } = table
+const { asking, name, qr, address, pass, enter, begin } = useTableShell(table, { public: true })
 
 /** What everybody hears, with my own plans in it */
 const view = computed(() => told.value && reveal(told.value, mine.value, you.value))
 
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
 const phase = computed(() => view.value?.phase)
 const paused = computed(() => view.value?.paused != null)
 const people = computed(() => view.value?.people ?? [])
@@ -38,19 +31,6 @@ const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.f
 /** Can this screen give orders? */
 const plays = computed(() => phase.value === 'play' && !tv.value && !!me.value && me.value.out === undefined)
 const foe = (id: number | null | undefined) => !!me.value && person(id) !== undefined && person(id)!.side !== me.value.side
-
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door, and a public match doesn't wait.
-  if (active.value || known.value || code.value === PUBLIC) return enter()
-  asking.value = true
-}
 
 // ---- Time
 /** The game's clock: everything that flies is where it is at this moment. */
@@ -439,12 +419,6 @@ const winners = computed(() => {
 })
 const won = computed(() => winners.value.some(({ id }) => id === you.value))
 const eager = computed(() => people.value.filter(({ bot, online, out }) => !bot && online && out === undefined))
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 
 function keys(event: KeyboardEvent) {
   if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey || event.repeat || !view.value?.end) return
@@ -462,8 +436,6 @@ function keys(event: KeyboardEvent) {
 }
 let watcher: ResizeObserver | undefined, beat: ReturnType<typeof setInterval>
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
   still = matchMedia('(prefers-reduced-motion: reduce)').matches
   try {
     for (const what of (localStorage.getItem(LEARNED) ?? '').split(',')) if (what) knows.add(what)
@@ -484,7 +456,6 @@ onMounted(() => {
     think()
     strike.value = fleet.value && foe(fleet.value.who) && view.value && mine.value ? crossing(view.value, mine.value, you.value, fleet.value, t.value) : undefined
   }, 200)
-  resume(code.value, begin)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
@@ -498,20 +469,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="orbit" data-on="paper">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Take a planet' : 'Open a room' }}</h2>
-        <label for="pilot">What’s your name?</label>
-        <input id="pilot" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:orbit" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Looking for a sun…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:orbit" join-title="Take a planet" input-id="pilot" loading="Looking for a sun…" @enter="enter" @retry="begin" />
 
     <!-- Before the war -->
     <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="whatgoesaround" title="What Goes Around" :open="stage" :left="wait" :people="people" :you="you" :inks="INKS" rule="Everything follows its orbit, so wait until the planets stand right and send your landers. Hold every world to win: about 25 minutes." />
@@ -563,11 +521,7 @@ onBeforeUnmount(() => {
             <li><b>Hold every world.</b> There’s no clock. Half an hour for two, longer for six.</li>
           </ul>
         </section>
-        <section v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button variant="line" icon="mdi:share-variant" @click="invite('What Goes Around', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </section>
+        <TableTicket v-if="!view.solo && !view.tv" title="What Goes Around" :code="pass?.code" :qr :address />
       </div>
     </div>
 

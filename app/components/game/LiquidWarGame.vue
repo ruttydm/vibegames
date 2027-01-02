@@ -20,7 +20,7 @@ const { roomy } = useBigScreen()
 
 type Phase = 'setup' | 'count' | 'fight' | 'paused' | 'over'
 const phase = ref<Phase>('setup')
-const count = ref(3)
+const { count, run: countIn, cancel: stopCount } = useCountIn({ beep: 'liquidwar.count', go: 'liquidwar.go', each: false })
 const maps = shallowRef<BattleMap[]>([])
 const setup = reactive<Setup>({ map: '2d', bots: 1, rules: { ...CLASSIC } })
 const showAll = ref(false)
@@ -64,9 +64,21 @@ const roll = computed(() => {
 const outcome = ref({ title: '', text: '' })
 
 let battle: Battle | undefined, view: BattleView | undefined
-let me = 0, frame = 0, last = 0, due = 0, refreshed = 0
+let me = 0, refreshed = 0
 let alive: boolean[] = []
-let counter: ReturnType<typeof setInterval> | undefined
+const loop = useStepLoop(RATE, (now, step) => {
+  if (!battle || !view) return
+  if (phase.value === 'fight') {
+    if (!tv) steer()
+    step(online.value, advance, () => battle!.step())
+    if (now - refreshed > 150 || battle.won >= 0) {
+      refreshed = now
+      refresh()
+    }
+    if (battle.won >= 0) decide()
+  }
+  view.draw(tv ? -1 : me, tv ? undefined : target)
+})
 const held = new Set<number>()
 /** The spot you sent your army to. */
 let target: { x: number; y: number } | undefined
@@ -123,22 +135,11 @@ async function begin({ setup: { map: id, rules }, ...round }: RoundStart<Setup>,
   letGo()
   arena.value = map
   trouble.value = ''
-  const fight = () => {
+  if (!returning) phase.value = 'count'
+  countIn(() => {
     phase.value = 'fight'
     startSong('liquidwar')
-  }
-  if (returning) fight()
-  else {
-    phase.value = 'count'
-    count.value = 3
-    playSfx('liquidwar.count')
-    counter = setInterval(() => {
-      if (--count.value > 0) return
-      clearInterval(counter)
-      playSfx('liquidwar.go')
-      fight()
-    }, 1000)
-  }
+  }, returning)
   let opened, bare, wall
   try {
     const [floor, engine] = await Promise.all([floorOf(map), loadEngine()])
@@ -155,34 +156,14 @@ async function begin({ setup: { map: id, rules }, ...round }: RoundStart<Setup>,
   // The wall texture carries on around the map, at the same scale.
   frameTile.value = { url: wall.src, size: wall.width / map.w }
   refresh()
-  last = performance.now()
-  due = 0
-  frame = requestAnimationFrame(loop)
+  loop.start()
 }
 
 function halt() {
   battle = undefined
-  cancelAnimationFrame(frame)
-  clearInterval(counter)
+  loop.stop()
+  stopCount()
   stopSong()
-}
-
-function loop(now: number) {
-  if (!battle || !view) return
-  frame = requestAnimationFrame(loop)
-  const dt = Math.min(0.1, (now - last) / 1000)
-  last = now
-  if (phase.value === 'fight') {
-    if (!tv) steer()
-    if (online.value) advance(now, dt * RATE)
-    else for (due += dt * RATE; due >= 1; due--) battle.step()
-    if (now - refreshed > 150 || battle.won >= 0) {
-      refreshed = now
-      refresh()
-    }
-    if (battle.won >= 0) decide()
-  }
-  view.draw(tv ? -1 : me, tv ? undefined : target)
 }
 
 function playBeat(beat: Beat<Order>) {
@@ -318,51 +299,48 @@ function drop() {
   <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="INKS">
     <Button v-if="room?.people.length && ready" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
-  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
-    <div class="tent">
-      <section class="orders" aria-label="Round settings">
-        <h2 v-if="away">Getting you back into your battle…</h2>
-        <BattleLobby v-else-if="room" :room="room" slug="liquidwar" title="Liquid War" :left="left" :inks="INKS" rule="The last army standing wins, however long it takes. Computer generals fill the empty places." />
-        <template v-else>
-          <h2>Pick a battlefield</h2>
-          <p class="tip">Your army runs to your cursor. Lead it round behind the others: it swallows whatever it surrounds.</p>
-        </template>
+  <BattleSetup v-else-if="phase === 'setup'" label="Round settings" :problem="problem || trouble" wide="1360px" sticky>
+    <h2 v-if="away">Getting you back into your battle…</h2>
+    <BattleLobby v-else-if="room" :room="room" slug="liquidwar" title="Liquid War" :left="left" :inks="INKS" rule="The last army standing wins, however long it takes. Computer generals fill the empty places." />
+    <template v-else>
+      <h2>Pick a battlefield</h2>
+      <p class="tip">Your army runs to your cursor. Lead it round behind the others: it swallows whatever it surrounds.</p>
+    </template>
 
-        <fieldset v-if="!open && !away" :disabled="!hosting">
-          <legend>Computer generals</legend>
-          <label class="dial">
-            <input v-model.number="setup.bots" type="range" min="0" :max="MAX_TEAMS - 1" aria-label="Computer generals">
-            <output>{{ setup.bots }}</output>
-          </label>
-        </fieldset>
-        <details v-if="!open && !away" class="rules">
-          <summary>Rules: {{ classic ? 'classic' : 'your own' }}</summary>
-          <fieldset :disabled="!hosting">
-            <legend class="sr-only">Rules</legend>
-            <label v-for="[rule, name] in RULES" :key="rule" class="dial">
-              <span>{{ name }}</span>
-              <input v-model.number="setup.rules[rule]" type="range" :min="rule === 'speed' ? 1 : 0" :max="rule === 'speed' ? 5 : 32">
-              <output>{{ setup.rules[rule] }}</output>
-            </label>
-            <Button v-if="!classic && hosting" variant="line" @click="Object.assign(setup.rules, CLASSIC)">Classic rules</Button>
-          </fieldset>
-        </details>
+    <fieldset v-if="!open && !away" :disabled="!hosting">
+      <legend>Computer generals</legend>
+      <label class="dial">
+        <input v-model.number="setup.bots" type="range" min="0" :max="MAX_TEAMS - 1" aria-label="Computer generals">
+        <output>{{ setup.bots }}</output>
+      </label>
+    </fieldset>
+    <details v-if="!open && !away" class="rules">
+      <summary>Rules: {{ classic ? 'classic' : 'your own' }}</summary>
+      <fieldset :disabled="!hosting">
+        <legend class="sr-only">Rules</legend>
+        <label v-for="[rule, name] in RULES" :key="rule" class="dial">
+          <span>{{ name }}</span>
+          <input v-model.number="setup.rules[rule]" type="range" :min="rule === 'speed' ? 1 : 0" :max="rule === 'speed' ? 5 : 32">
+          <output>{{ setup.rules[rule] }}</output>
+        </label>
+        <Button v-if="!classic && hosting" variant="line" @click="Object.assign(setup.rules, CLASSIC)">Classic rules</Button>
+      </fieldset>
+    </details>
 
-        <div v-if="!open && !away" class="go">
-          <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room?.running" @click="start">Start the battle</Button>
-          <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="!maps.length || opening" @click="create({ ...setup })">
-            {{ opening ? 'Opening room…' : 'Open a room' }}
-          </Button>
-          <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="!maps.length || opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-          <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || opening" @click="joinPublic">Join a public match</Button>
-        </div>
-        <p v-if="open" class="tip">You lead the army in your colour. Tap or click a spot, or use the arrow keys.</p>
-        <p v-else-if="room?.running" role="status">A round is on. You’re in the next one.</p>
-        <p v-else-if="room && !hosting" role="status">The host picks the map and starts the battle.</p>
-        <p v-else-if="!ready && maps.length" role="status">You need an opponent. Add a general{{ room ? ' or wait for a friend' : '' }}.</p>
-        <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
-      </section>
+    <div v-if="!open && !away" class="go">
+      <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room?.running" @click="start">Start the battle</Button>
+      <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="!maps.length || opening" @click="create({ ...setup })">
+        {{ opening ? 'Opening room…' : 'Open a room' }}
+      </Button>
+      <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="!maps.length || opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
+      <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="!maps.length || opening" @click="joinPublic">Join a public match</Button>
+    </div>
+    <p v-if="open" class="tip">You lead the army in your colour. Tap or click a spot, or use the arrow keys.</p>
+    <p v-else-if="room?.running" role="status">A round is on. You’re in the next one.</p>
+    <p v-else-if="room && !hosting" role="status">The host picks the map and starts the battle.</p>
+    <p v-else-if="!ready && maps.length" role="status">You need an opponent. Add a general{{ room ? ' or wait for a friend' : '' }}.</p>
 
+    <template #side>
       <section class="atlas" aria-label="Maps">
         <div v-if="hosting" class="find">
           <input v-model="search" type="search" class="text-field" placeholder="Search maps" aria-label="Search maps">
@@ -381,8 +359,8 @@ function drop() {
         <p v-if="chosen" class="by"><b>{{ chosen.name }}</b> by {{ chosen.by }}.</p>
         <p class="by">Liquid War 5 © 1998–2025 Christian Mauduit. Rules by Thomas Colcombet, music by Tim Chadburn, painted maps by Kasper Hviid and others. The game, its maps, textures, sounds and music are free software under the <a class="link" href="https://github.com/ruttydm/vibegames/blob/main/app/games/liquidwar/LICENSE.md" target="_blank" rel="noopener">GNU GPL</a>, without warranty.</p>
       </section>
-    </div>
-  </div>
+    </template>
+  </BattleSetup>
 
   <div v-else class="field-of-war">
     <div class="hud">
@@ -427,54 +405,11 @@ function drop() {
         <Button variant="line" @click="toSetup">Change map</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'over'" over :title="outcome.title">
-      <p>{{ outcome.text }}</p>
-      <template v-if="open" #actions>
-        <NextUp />
-        <Button variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-      <template v-else #actions>
-        <Button v-if="hosting || tv" icon="mdi:restart" @click="start">Fight again</Button>
-        <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change map' }}</Button>
-        <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-    </PlayCard>
+    <BattleOver v-if="phase === 'over'" :title="outcome.title" :text="outcome.text" :open="!!open" :can-restart="hosting || tv" :in-room="!!room" again-label="Fight again" again-icon="mdi:restart" setup-label="Change map" @again="start" @setup="toSetup" @exit="emit('exit')" />
   </div>
 </template>
 
 <style scoped>
-.setup {
-  height: 100%;
-  overflow-y: auto;
-  color: var(--color-stage-text);
-}
-.tent {
-  display: grid;
-  grid-template-columns: minmax(300px, 380px) 1fr;
-  gap: 32px clamp(28px, 4vw, 64px);
-  max-width: 1360px;
-  margin-inline: auto;
-  padding: clamp(18px, 3vw, 40px) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
-}
-.orders {
-  position: sticky;
-  top: clamp(18px, 3vw, 40px);
-  align-self: start;
-}
-h2 {
-  font-size: clamp(28px, 3vw, 42px);
-}
-.tip {
-  margin-top: 10px;
-  color: var(--color-stage-dim);
-}
-.orders fieldset {
-  margin-top: 20px;
-}
-legend {
-  font-weight: 700;
-  margin-bottom: 8px;
-}
 .dial {
   display: flex;
   align-items: center;
@@ -519,17 +454,6 @@ input[type="radio"] {
 .maps input:focus-visible + .sheet {
   outline: 3px solid var(--color-sulphur);
   outline-offset: 2px;
-}
-.go {
-  display: grid;
-  gap: 10px;
-  margin: 24px 0 12px;
-}
-.problem {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  border-left: 10px solid var(--color-match);
-  padding: 10px 14px;
 }
 .find {
   display: flex;
@@ -714,12 +638,6 @@ input[type="radio"] {
   padding-inline: 16px;
 }
 @media (max-width: 760px) {
-  .tent {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .orders {
-    position: static;
-  }
   .maps {
     grid-template-columns: repeat(3, 1fr);
     gap: 12px 10px;

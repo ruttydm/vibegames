@@ -18,7 +18,7 @@ async function get(path) {
 }
 
 const catalog = await get('/games')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'auralis', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'suepeople', 'poker', 'promptwars', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout', 'party']) {
   const thumbnail = '/games/' + slug + '/thumbnail.svg'
   assert.ok(catalog.includes(thumbnail), slug)
   assert.match(await get(thumbnail), /<svg/)
@@ -26,12 +26,18 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow',
 }
 await get('/multiplayer')
 const picker = await get('/tv')
-for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout']) {
+for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow', 'digin', 'overthetop', 'evosim', 'antcolony', 'liquidwar', 'lunar', 'gutfeeling', 'whereonearth', 'onemorerule', 'bumpercrop', 'mindthestep', 'escargo', 'pivot', 'suepeople', 'notmymess', 'treadlightly', 'wingit', 'whatgoesaround', 'heavystarch', 'peelout']) {
   assert.ok(picker.includes('/games/' + slug + '/thumbnail.svg'), slug)
 }
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
 assert.ok(picker.includes('/games/party/thumbnail.svg'))
 assert.match(await get('/night'), /game night/i)
+assert.match(await get('/robots.txt'), /Sitemap: https:\/\/games\.gingermedia\.biz\/sitemap\.xml/)
+assert.match(await get('/sitemap.xml'), /<loc>https:\/\/games\.gingermedia\.biz\/games\/snake<\/loc>/)
+assert.match(await get('/llms.txt'), /https:\/\/games\.gingermedia\.biz\/games\/promptwars\.md/)
+assert.match(await get('/games/snake.md'), /^# Snake\b/)
+assert.match(await get('/party.md'), /^# Midnight Fever\b/)
+assert.match(await get('/games/snake?play=1'), /name="robots" content="noindex, follow"/)
 
 // Star ratings. Only a server with the test database gets a real one; anywhere else we look and send things it must refuse.
 const rate = (body, type = 'application/json') => fetch(at('/api/rating'), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })
@@ -246,6 +252,43 @@ async function orbits() {
   }
 }
 const system = orbits()
+
+// Move Fast, Sue People: two offices, and nobody sees the other's floor.
+async function startups() {
+  const ann = await simulationPeer('/sue'), bo = await simulationPeer('/sue'), cy = await simulationPeer('/sue')
+  const until = async (peer, test) => {
+    for (;;) {
+      const message = await peer.read()
+      if (message.view && test(message)) return message
+    }
+  }
+  try {
+    ann.send({ create: true, name: 'Ann' })
+    const { view: { code } } = await until(ann, () => true)
+    assert.match(code, /^SUE-[A-Z0-9]{4}$/)
+    bo.send({ join: code, name: 'Bo' })
+    let news = await until(ann, ({ view }) => view.people.length === 2)
+    cy.send({ join: code, name: 'Cy' })
+    assert.ok((await cy.read()).error)
+    ann.send({ start: true, serial: news.view.serial })
+    const { view: { serial, zero }, now } = await until(ann, ({ view }) => view.phase === 'month')
+    // Nobody builds before the city moves, and a break-in opens in March.
+    await new Promise(next => setTimeout(next, zero - now + 300))
+    ann.send({ build: 'chat', serial })
+    ann.send({ place: true, x: 0, y: 0, turns: 0, serial })
+    ann.send({ heist: 'front', serial })
+    news = await until(ann, ({ mine }) => mine?.floor.rooms.length === 1)
+    assert.equal(news.mine.visit, undefined)
+    const seen = await until(bo, ({ view }) => view.sides[0]?.features.chat)
+    assert.deepEqual(seen.mine.floor.rooms, [])
+    assert.ok(!JSON.stringify(seen).includes('"cells"'))
+    await until(bo, ({ view }) => view.folk.some(({ at }) => at === 0))
+    console.log('Move Fast, Sue People sells a first feature and keeps the floor plan to itself.')
+  } finally {
+    for (const peer of [ann, bo, cy]) peer.close()
+  }
+}
+const city = startups()
 
 // A game night: one code, a vote, a game on the TV, and everybody back for the next one.
 async function gameNight() {
@@ -1218,3 +1261,4 @@ await evening
 await alone
 await street
 await system
+await city

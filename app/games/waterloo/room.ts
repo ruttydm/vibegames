@@ -1,4 +1,5 @@
-import { whole, type BattleGame, type BattleSetup } from '../battle'
+import { waterloo as meta } from '../../catalog/games/waterloo'
+import { catalogRoom, whole, type BattleGame, type BattleSetup } from '../battle'
 import { FIELDS, H, HALT, MOVE, RATE, W, type Order } from './engine'
 
 export interface Setup extends BattleSetup {
@@ -32,5 +33,5 @@ function open(turn: number) {
 }
 
 export const waterloo: BattleGame<Setup, Order[]> = {
-  title: 'Waterloo', prefix: 'WAT', rate: RATE, seats: GENERALS_MOST, every: true, computers: GENERALS, validSetup, validOrder, open
+  ...catalogRoom(meta, meta.label), rate: RATE, every: true, computers: GENERALS, validSetup, validOrder, open
 }

@@ -60,6 +60,23 @@ describe('a war', () => {
     }, 60000)
   }
 
+  test('the same seed runs the same war every time', () => {
+    const play = () => {
+      const game = new Orrery('T', false, false, dice(46))
+      game.add('x')
+      game.view.people[0]!.bot = true
+      game.view.bots = 5
+      game.start(1)
+      let now = 1
+      for (let i = 0; i < 200 && game.view.phase === 'play'; i++) {
+        now = Math.max(now + 20, Math.ceil(game.wake()) + 1)
+        game.tick(now)
+      }
+      return JSON.stringify([game.at, game.view.worlds, game.view.fleets, game.view.news])
+    }
+    expect(play()).toBe(play())
+  })
+
   test('a gentle captain lets a beginner settle in first', () => {
     const game = new Orrery('T', false, true, dice(3))
     game.add('Ann')

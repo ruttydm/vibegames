@@ -15,6 +15,7 @@ const host = ref('')
 
 usePageTheme('table')
 useSiteMeta('Game night', 'One code for the whole evening. Everybody joins once, plays along on their own phone and votes for the next game.')
+useHead({ meta: [{ name: 'robots', content: 'noindex, follow' }] })
 onMounted(() => {
   initPlayer()
   name.value = playerName.value

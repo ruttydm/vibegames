@@ -29,7 +29,7 @@ const GUNS = [
   { id: BOMBS, name: 'Airship', icon: 'airship', key: 'Z' }
 ]
 const phase = ref<'setup' | 'count' | 'play' | 'paused' | 'over'>('setup')
-const count = ref(3)
+const { count, run: countIn, cancel: stopCount } = useCountIn()
 const setup = reactive<Setup>({ ground: 'meadow', bots: 1, skill: 0, together: false })
 /** Your own settings, kept while a room shows the host's. */
 let mine: Setup | undefined
@@ -48,7 +48,6 @@ const faces = shallowRef<string[]>([])
 
 let war: War | undefined, view: TrenchView | undefined, teller: Teller | undefined
 let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0, said = 0, stormy = 0, hushed = 0
-let counter: ReturnType<typeof setInterval> | undefined
 const told = new Set<string>()
 
 /** What the desk shows, read from the war a few times a second. */
@@ -142,22 +141,11 @@ function begin(round: RoundStart<Setup>, returning = false) {
   told.clear()
   paint(false)
   desk.value = read()
-  const go = () => {
+  if (!returning) phase.value = 'count'
+  countIn(() => {
     phase.value = 'play'
     startSong('overthetop')
-  }
-  if (returning) go()
-  else {
-    phase.value = 'count'
-    count.value = 3
-    playSfx('countdown.beep')
-    counter = setInterval(() => {
-      playSfx(--count.value ? 'countdown.beep' : 'countdown.go')
-      if (count.value) return
-      clearInterval(counter)
-      go()
-    }, 1000)
-  }
+  }, returning)
   void nextTick(() => {
     if (!canvas.value || war !== next) return
     view = new TrenchView(canvas.value, next, tv ? -1 : me, mySide.value)
@@ -179,7 +167,7 @@ function halt() {
   fingers.clear()
   drag = undefined
   cancelAnimationFrame(frame)
-  clearInterval(counter)
+  stopCount()
   stopSong()
 }
 
@@ -618,8 +606,7 @@ const ink = (i: number) => COATS[sides(Math.max(total.value, open.value ? setup.
         <Button variant="line" @click="toSetup">Change ground</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'over' && outcome" over :title="outcome.title">
-      <p>{{ outcome.text }}</p>
+    <BattleOver v-if="phase === 'over' && outcome" :title="outcome.title" :text="outcome.text" :open="!!open" :can-restart="hosting || tv" :in-room="!!room" again-label="Again" setup-label="Change ground" @again="start" @setup="toSetup" @exit="emit('exit')">
       <figure>
         <svg viewBox="0 -2 300 122" role="img" aria-label="Where the front was, month by month" shape-rendering="crispEdges">
           <path d="M0 0h300v100H0z" :fill="COATS[tv ? 1 : 1 - mySide]![0]" /><path :d="outcome.held" :fill="COATS[tv ? 0 : mySide]![0]" />
@@ -629,16 +616,7 @@ const ink = (i: number) => COATS[sides(Math.max(total.value, open.value ? setup.
         <figcaption>The land between the two front trenches</figcaption>
       </figure>
       <p>{{ outcome.fell[0] }} {{ tv ? 'Blue' : 'of your' }} men and {{ outcome.fell[1] }} {{ tv ? 'Red' : 'of theirs' }} did not come home.</p>
-      <template v-if="open" #actions>
-        <NextUp />
-        <Button variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-      <template v-else #actions>
-        <Button v-if="hosting || tv" icon="mdi:replay" @click="start">Again</Button>
-        <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change ground' }}</Button>
-        <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-    </PlayCard>
+    </BattleOver>
   </div>
 </template>
 

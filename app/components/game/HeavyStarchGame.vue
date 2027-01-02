@@ -412,38 +412,35 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
   <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="INKS" tip="Two players, two laptops. The TV shows the fight, your laptop shows your machine from the inside.">
     <Button v-if="room?.people.length === 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
-  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
-    <div class="den">
-      <section aria-label="Game settings">
-        <h2 v-if="away">Getting you back into your machine…</h2>
-        <BattleLobby v-else-if="room" :room="room" slug="heavystarch" title="Heavy Starch" :left="left" :inks="INKS" rule="" />
-        <template v-else>
-          <h2>Two brothers, one walker</h2>
-          <p class="tip">Your laptop shows your half of the walker from the inside. The TV shows both halves fighting. Look up to decide, look down to do it.</p>
-        </template>
-        <template v-if="!away">
-          <fieldset :disabled="!hosting">
-            <legend>Start at</legend>
-            <div class="chapters">
-              <label v-for="(name, i) in CHAPTERS" :key="name"><input v-model.number="setup.chapter" type="radio" name="chapter" :value="i"><span><b>{{ i || 'All' }}</b>{{ name }}</span></label>
-            </div>
-          </fieldset>
-          <fieldset v-if="people < 2" :disabled="!hosting">
-            <legend>Computer brother</legend>
-            <div class="chips">
-              <label v-for="(name, i) in ['Easy', 'Fair', 'Hard']" :key="name"><input v-model.number="setup.skill" type="radio" name="skill" :value="i"><span>{{ name }}</span></label>
-            </div>
-          </fieldset>
-          <div class="go">
-            <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="room?.running" @click="start">{{ people > 1 ? 'Start' : 'Play with the computer' }}</Button>
-            <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup, bots: 0 })">{{ opening ? 'Opening room…' : 'Open a room for two' }}</Button>
-            <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup, bots: 0 })">Two laptops and a TV</Button>
-          </div>
-          <p v-if="room?.running" role="status">They are playing now. You’re in the next game.</p>
-          <p v-else-if="room && !hosting" role="status">The host starts the game.</p>
-        </template>
-        <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
-      </section>
+  <BattleSetup v-else-if="phase === 'setup'" label="Game settings" :problem="problem || trouble" wide="1160px" side="minmax(320px, 460px)">
+    <h2 v-if="away">Getting you back into your machine…</h2>
+    <BattleLobby v-else-if="room" :room="room" slug="heavystarch" title="Heavy Starch" :left="left" :inks="INKS" rule="" />
+    <template v-else>
+      <h2>Two brothers, one walker</h2>
+      <p class="tip">Your laptop shows your half of the walker from the inside. The TV shows both halves fighting. Look up to decide, look down to do it.</p>
+    </template>
+    <template v-if="!away">
+      <fieldset :disabled="!hosting">
+        <legend>Start at</legend>
+        <div class="chapters">
+          <label v-for="(name, i) in CHAPTERS" :key="name"><input v-model.number="setup.chapter" type="radio" name="chapter" :value="i"><span><b>{{ i || 'All' }}</b>{{ name }}</span></label>
+        </div>
+      </fieldset>
+      <fieldset v-if="people < 2" :disabled="!hosting">
+        <legend>Computer brother</legend>
+        <div class="chips">
+          <label v-for="(name, i) in ['Easy', 'Fair', 'Hard']" :key="name"><input v-model.number="setup.skill" type="radio" name="skill" :value="i"><span>{{ name }}</span></label>
+        </div>
+      </fieldset>
+      <div class="go">
+        <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="room?.running" @click="start">{{ people > 1 ? 'Start' : 'Play with the computer' }}</Button>
+        <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup, bots: 0 })">{{ opening ? 'Opening room…' : 'Open a room for two' }}</Button>
+        <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup, bots: 0 })">Two laptops and a TV</Button>
+      </div>
+      <p v-if="room?.running" role="status">They are playing now. You’re in the next game.</p>
+      <p v-else-if="room && !hosting" role="status">The host starts the game.</p>
+    </template>
+    <template #side>
       <section class="how" aria-label="How to play">
         <img src="/games/heavystarch/thumbnail.svg" alt="">
         <h3>Your keys</h3>
@@ -456,8 +453,8 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
         </dl>
         <p class="tip">About 20 minutes. On a phone you get buttons on the screen; a laptop works better.</p>
       </section>
-    </div>
-  </div>
+    </template>
+  </BattleSetup>
 
   <div v-else class="match" :class="{ blue: team, far: tv }">
     <canvas v-show="!tv" ref="house" :class="{ away: above === 'full' }" role="img" :aria-label="`The inside of ${BROTHERS[team]}’s machine`" />
@@ -494,51 +491,19 @@ if (import.meta.dev) Object.assign(window, { starch: { get game() { return game 
 </template>
 
 <style scoped>
-.setup {
-  height: 100%;
-  overflow-y: auto;
-  color: var(--color-stage-text);
-}
-.den {
-  display: grid;
-  grid-template-columns: minmax(320px, 460px) 1fr;
-  gap: 32px clamp(28px, 5vw, 80px);
-  max-width: 1160px;
-  margin-inline: auto;
-  padding: clamp(18px, 3vw, 40px) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
-}
-h2 {
-  font-size: clamp(28px, 3vw, 42px);
-}
 h3 {
   margin: 20px 0 6px;
   font-size: 22px;
 }
-.tip {
-  margin-top: 10px;
-  color: var(--color-stage-dim);
-}
-fieldset {
-  margin-top: 20px;
-}
-legend {
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-.chips,
-.chapters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .chapters {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
-label {
+.chapters label {
   position: relative;
 }
-input {
+.chapters input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -546,7 +511,7 @@ input {
   opacity: 0;
   cursor: pointer;
 }
-label span {
+.chapters span {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -555,28 +520,17 @@ label span {
   border: 2px solid var(--color-stage-line);
   border-radius: 4px;
 }
-label b {
+.chapters b {
   color: var(--color-stage-dim);
   font: 400 17px/1 var(--font-display);
 }
-input:checked + span {
+.chapters input:checked + span {
   border-color: var(--color-sulphur);
   color: var(--color-sulphur);
 }
-input:focus-visible + span {
+.chapters input:focus-visible + span {
   outline: 3px solid var(--color-sulphur);
   outline-offset: 2px;
-}
-.go {
-  display: grid;
-  gap: 10px;
-  margin: 24px 0 12px;
-}
-.problem {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  border-left: 10px solid var(--color-match);
-  padding: 10px 14px;
 }
 .how img {
   width: 100%;
@@ -717,9 +671,6 @@ canvas {
   border-top: 1px solid var(--color-stage-line);
 }
 @media (max-width: 820px) {
-  .den {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .how img {
     display: none;
   }

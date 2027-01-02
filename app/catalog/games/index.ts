@@ -23,6 +23,7 @@ import { pivot } from './pivot'
 import { poker } from './poker'
 import { promptwars } from './promptwars'
 import { snake } from './snake'
+import { suepeople } from './suepeople'
 import { treadlightly } from './treadlightly'
 import { waterloo } from './waterloo'
 import { whatgoesaround } from './whatgoesaround'
@@ -55,6 +56,7 @@ export const GAMES = [
   mindthestep,
   escargo,
   pivot,
+  suepeople,
   peelout,
   poker,
   notmymess,
