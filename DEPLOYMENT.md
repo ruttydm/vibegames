@@ -13,7 +13,8 @@ version in a free one:
 - **New visitors** go to the current copy. That is the one that also has the Nomad service name `vibegames-production`.
 - **Whoever plays** stays in the copy where they play, also after a reload or a lost connection. Old copies just keep running.
 - **Auralis is different**: it is one world, so it moves. The old copy sees the new one within 15 seconds, writes every hero down and sends
-  its people there. They see a few seconds of "the world moves" and go on where they were. After a rollback to a version from before
+  its people there. They see a few seconds of "the world moves" and go on where they were. A hunt goes on by itself and a party
+  finds each other again, when all of them are there within three minutes. After a rollback to a version from before
   Auralis nobody is sent away: `/api/copy` of the newest copy says whether it has a `world`.
 - **A guest's hero in Auralis is sealed with a key that follows from `DATABASE_URL`.** When that address or its password changes, put the
   old one in `DATABASE_URL_BEFORE` for a few months, or every guest loses their hero. Heroes of an account don't need it.
