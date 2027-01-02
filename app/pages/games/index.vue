@@ -1,30 +1,25 @@
 <script setup lang="ts">
+import { breadcrumbJsonLd, itemListJsonLd } from '~/guides/render'
+
+const route = useRoute()
 const games = useGames().getAllGames()
+const filtered = computed(() => Boolean(route.query.q || route.query.players))
 
 usePageTheme('drawer')
-useSiteMeta('All games', 'Every game on VibeGames with player counts and what you need to play. Free, in your browser.')
-useHead({
+useSiteMeta('All games', `All ${games.length} free browser games on VibeGames with player counts and what you need to play. No account, no download.`)
+useHead(() => ({
+  meta: filtered.value ? [{ name: 'robots', content: 'noindex, follow' }] : [],
   script: [{
     type: 'application/ld+json',
     innerHTML: JSON.stringify({
       '@context': 'https://schema.org',
-      '@type': 'ItemList',
-      'name': 'All games',
-      'numberOfItems': games.length,
-      'itemListElement': games.map((game, i) => ({
-        '@type': 'ListItem',
-        'position': i + 1,
-        'item': {
-          '@type': 'VideoGame',
-          'name': game.title,
-          'description': game.description,
-          'url': `${SITE}/games/${game.slug}`,
-          'image': `${SITE}${game.thumbnail}`
-        }
-      }))
+      '@graph': [
+        itemListJsonLd('All games', games),
+        breadcrumbJsonLd([{ name: 'Home', to: '/' }, { name: 'All games' }], '/games')
+      ]
     })
   }]
-})
+}))
 </script>
 
 <template>

@@ -42,7 +42,7 @@ const server = Bun.serve({
 })
 if (args.includes('--open')) console.log(`${server.url}?scene=${names[0] ?? ''}`)
 else {
-  const browser = chrome(), graphics = ON_LINUX.length ? ON_LINUX : ['--use-angle=metal', '--enable-unsafe-webgpu'], patience = Number(flag('patience', '40'))
+  const browser = chrome(), graphics = ON_LINUX.length ? ON_LINUX : process.env.SOFTWARE ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--use-angle=metal', '--enable-unsafe-webgpu'], patience = Number(flag('patience', '40'))
   const todo = names.length ? [...names] : ['']
   // Three at a time: more only makes the graphics card slower.
   await Promise.all([1, 2, 3].slice(0, Number(flag('jobs', '3'))).map(async (job) => {

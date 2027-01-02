@@ -7,10 +7,15 @@ export const wait = (seconds: number) => new Promise(done => setTimeout(done, se
 
 /** Where the browser is, and what a box without a graphics card needs. */
 export const ON_LINUX = process.platform === 'linux' ? ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] : []
+const GRAPHICS = ON_LINUX.length ? ON_LINUX : process.env.SOFTWARE ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-accelerated-2d-canvas', '--ignore-gpu-blocklist'] : []
 export function chrome() {
   if (process.env.CHROME) return process.env.CHROME
+  const caches = [
+    [join(homedir(), '.cache/ms-playwright'), 'chromium-*/chrome-linux*/chrome'],
+    [join(homedir(), 'Library/Caches/ms-playwright'), 'chromium-*/chrome-mac*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing']
+  ] as const
   const places = [
-    ...[...new Bun.Glob('chromium-*/chrome-linux*/chrome').scanSync(join(homedir(), '.cache/ms-playwright'))].sort().reverse().map(path => join(homedir(), '.cache/ms-playwright', path)),
+    ...caches.flatMap(([dir, glob]) => existsSync(dir) ? [...new Bun.Glob(glob).scanSync(dir)].sort().reverse().map(path => join(dir, path)) : []),
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium', '/usr/bin/google-chrome'
   ]
   const found = places.find(path => existsSync(path))
@@ -129,7 +134,7 @@ export class Browser {
 
   static async start() {
     const profile = mkdtempSync(join(tmpdir(), 'pictures-'))
-    const view = Bun.spawn([chrome(), '--headless=new', ...ON_LINUX, '--remote-debugging-port=0', '--mute-audio', '--hide-scrollbars', '--no-first-run',
+    const view = Bun.spawn([chrome(), '--headless=new', ...GRAPHICS, '--remote-debugging-port=0', '--mute-audio', '--hide-scrollbars', '--no-first-run',
       '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1',
       '--use-fake-ui-for-media-stream', `--user-data-dir=${profile}`, 'about:blank'], { stderr: 'ignore', stdout: 'ignore' })
     const port = join(profile, 'DevToolsActivePort')

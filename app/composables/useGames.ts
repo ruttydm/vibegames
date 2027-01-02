@@ -683,14 +683,14 @@ const games: Game[] = [
 ]
 
 const categories: Category[] = [
-  { slug: 'arcade', name: 'Arcade', icon: 'mdi:pac-man' },
-  { slug: 'shooter', name: 'Shooter', icon: 'mdi:target' },
-  { slug: 'classic', name: 'Classic', icon: 'mdi:gamepad-classic' },
-  { slug: 'strategy', name: 'Strategy', icon: 'mdi:chess-knight' },
-  { slug: 'cards', name: 'Cards', icon: 'mdi:cards-playing' },
-  { slug: 'quiz', name: 'Quiz', icon: 'mdi:lightbulb-on' },
-  { slug: 'party', name: 'Party', icon: 'mdi:party-popper' },
-  { slug: 'simulation', name: 'Simulation', icon: 'mdi:dna' }
+  { slug: 'arcade', name: 'Arcade', icon: 'mdi:pac-man', description: 'Quick-to-learn browser arcade games you can play solo, against bots or online with friends.' },
+  { slug: 'shooter', name: 'Shooter', icon: 'mdi:target', description: 'Free browser shooters, from space rock dodging and zombie night shifts to potato war machines.' },
+  { slug: 'classic', name: 'Classic', icon: 'mdi:gamepad-classic', description: 'Familiar games like Snake, Asteroids, Liquid War, poker and chess with fresh multiplayer twists.' },
+  { slug: 'strategy', name: 'Strategy', icon: 'mdi:chess-knight', description: 'Real-time and turn-based strategy games in your browser: medieval towns, trench wars, orbits, chess and AI agent battles.' },
+  { slug: 'cards', name: 'Cards', icon: 'mdi:cards-playing', description: 'Card games played for matches in your browser, with friends around a TV or online.' },
+  { slug: 'quiz', name: 'Quiz', icon: 'mdi:lightbulb-on', description: 'Group quizzes, estimation games, geography maps and IQ tests you can play solo or on a TV with phones.' },
+  { slug: 'party', name: 'Party', icon: 'mdi:party-popper', description: 'Living-room party games for a TV and phones, or online with a room code. No app to install.' },
+  { slug: 'simulation', name: 'Simulation', icon: 'mdi:dna', description: 'Browser simulations from ant colonies and evolving swimmers to orbital mechanics and open-world bird flight.' }
 ]
 
 export const gamePath = (game: Game) => game.slug === 'party' ? '/party' : `/games/${game.slug}`

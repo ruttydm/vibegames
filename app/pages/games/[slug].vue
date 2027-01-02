@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { ACHIEVEMENTS } from '~/utils/achievements'
+import GameGuide from '~/components/guide/GameGuide.vue'
+import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
 import { playerRange, seats } from '~/composables/useGames'
+import { loadGuide } from '~/guides/load'
+import { gameBreadcrumbs } from '~/guides/render'
 import { PICTURE_OF } from '~/utils/finds'
 import { publicPath, type Matches } from '~/utils/matches'
+import { ROOM_EXAMPLES, WATCHABLE_TV } from '~/utils/rooms'
 
 const route = useRoute()
 const slug = String(route.params.slug)
-const found = useGames().getGameBySlug(slug)
+const catalog = useGames()
+const found = catalog.getGameBySlug(slug)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Game not found' })
 const game = found
-if (slug === 'party') await navigateTo('/party', { replace: true })
+if (slug === 'party') await navigateTo('/party', { replace: true, redirectCode: 301 })
+
+const { data: guide } = await useAsyncData(`guide-${slug}`, () => loadGuide(slug))
 
 /** The public match of this game that you would get */
 const { data: board } = await useFetch<Matches>('/api/matches')
@@ -29,6 +37,7 @@ const spark = useState('spark', () => ({ x: 50, y: 50 }))
 
 const online = game.mode === 'coop'
 const solo = computed(() => playsFromUrl(route))
+const noindex = computed(() => solo.value || route.query.tv === '1' || route.query.window === '1')
 const score = ref<number>()
 const saved = ref(false)
 
@@ -36,9 +45,9 @@ const primary = computed(() => {
   if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : slug === 'pivot' ? 'Continue your match' : 'Continue your world'
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', bumpercrop: 'CROP-7Q2B', deepfurrow: 'FURR-7Q2B', digin: 'DIG-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', peelout: 'PEEL-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', promptwars: 'WAR-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B', whatgoesaround: 'ORB-7Q2B', whereonearth: 'MAP-7Q2B', wingit: 'WING-7Q2B' }
+const examples = ROOM_EXAMPLES
 /** You can add a TV to an open room of these. */
-const tvs = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo', 'asteroids', 'treadlightly', 'heavystarch', 'deepfurrow', 'digin', 'peelout', 'promptwars', 'wingit']
+const tvs = WATCHABLE_TV
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -101,25 +110,10 @@ onMounted(async () => {
   }
 })
 
+const crumbs = gameBreadcrumbs(game, catalog.getAllCategories())
+
 usePageTheme(game)
-useSiteMeta(game.title, game.description, `/games/${slug}/og.png`)
-useHead({
-  script: [{
-    type: 'application/ld+json',
-    innerHTML: JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'VideoGame',
-      'name': game.title,
-      'description': game.description,
-      'image': `${SITE}/games/${slug}/og.png`,
-      'genre': game.categories,
-      'playMode': (game.minPlayers ?? 1) > 1 ? 'MultiPlayer' : (game.maxPlayers ?? 1) > 1 ? ['SinglePlayer', 'MultiPlayer'] : 'SinglePlayer',
-      'applicationCategory': 'Game',
-      'operatingSystem': 'Web Browser',
-      'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD' }
-    })
-  }]
-})
+useGameHead(game, guide, { noindex })
 const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
 </script>
 
@@ -172,6 +166,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
       </picture>
       <div class="wrap">
         <div class="words">
+          <GuideCrumbs :items="crumbs" />
           <h1>{{ game.title }}</h1>
           <p class="about">{{ game.description }}</p>
           <div class="actions">
@@ -222,6 +217,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
           </template>
         </div>
       </div>
+      <GameGuide :game="game" :guide="guide" />
       <MoreBoxes :slug="slug" />
     </section>
   </div>

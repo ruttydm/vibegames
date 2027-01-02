@@ -1,3 +1,40 @@
+/** Example room code per game, used in join forms and agent docs. */
+export const ROOM_EXAMPLES: Record<string, string> = {
+  auldlangsea: 'SEA-7Q2B',
+  brightspark: 'IQ-7Q2B',
+  bumpercrop: 'CROP-7Q2B',
+  deepfurrow: 'FURR-7Q2B',
+  digin: 'DIG-7Q2B',
+  escargo: 'SLOW-7Q2B',
+  asteroids: 'ROCK-7Q2B',
+  snake: 'SNAK-7Q2B',
+  evosim: 'EVO-3F0A9',
+  antcolony: '4C07BE',
+  gutfeeling: 'GUT-7Q2B',
+  heavystarch: 'SPUD-7Q2B',
+  liquidwar: 'LIQ-7Q2B',
+  lunar: 'MOON-7Q2B',
+  mudcrowns: 'MUD-7Q2B',
+  notmymess: 'MESS-7Q2B',
+  onemorerule: 'RULE-7Q2B',
+  overthetop: 'TOP-7Q2B',
+  peelout: 'PEEL-7Q2B',
+  pivot: 'PIV-7Q2B',
+  poker: 'CARD-7Q2B',
+  promptwars: 'WAR-7Q2B',
+  treadlightly: 'SAND-7Q2B',
+  waterloo: 'WAT-7Q2B',
+  whatgoesaround: 'ORB-7Q2B',
+  whereonearth: 'MAP-7Q2B',
+  wingit: 'WING-7Q2B'
+}
+
+/** Games where a second screen can watch an already-open room via ?tv=1&join=CODE. */
+export const WATCHABLE_TV: readonly string[] = [
+  'snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo', 'asteroids',
+  'treadlightly', 'heavystarch', 'deepfurrow', 'digin', 'peelout', 'promptwars', 'wingit'
+]
+
 /** Every game has its own code shape, so one box can open any room. */
 export function roomPath(input: string): string | null {
   const code = input.trim().toUpperCase()

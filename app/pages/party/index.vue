@@ -1,14 +1,27 @@
 <script setup lang="ts">
+import GameGuide from '~/components/guide/GameGuide.vue'
+import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
 import FeverStage from '~/components/party/shared/FeverStage.vue'
+import { loadGuide } from '~/guides/load'
+import { gameBreadcrumbs } from '~/guides/render'
 import { newYear, type Update } from '~/games/party/protocol'
-const game = useGames().getGameBySlug('party')!
+const route = useRoute()
+const catalog = useGames()
+const game = catalog.getGameBySlug('party')!
+const crumbs = gameBreadcrumbs(game, catalog.getAllCategories())
+const { data: guide } = await useAsyncData('guide-party', () => loadGuide('party'))
+const noindex = computed(() => route.query.host === '1')
 usePageTheme(game)
-useSiteMeta('Midnight Fever, a New Year’s Eve party game', 'Turn your TV into a New Year’s Eve game show for 2 to 10 friends. Everyone joins with a phone.', '/games/party/og.png')
+useGameHead(game, guide, {
+  noindex,
+  fallbackTitle: 'Midnight Fever – New Year’s Eve party game for TV and phones',
+  fallbackDescription: 'Turn your TV into a New Year’s Eve game show for 2 to 10 friends. Everyone joins with a phone.'
+})
 const busy = ref(false)
 const error = ref('')
 const now = ref(0)
 let timer: ReturnType<typeof setInterval>
-const atOnce = useRoute().query.host === '1'
+const atOnce = route.query.host === '1'
 let socket: WebSocket | undefined
 let timeout: ReturnType<typeof setTimeout>
 onMounted(() => {
@@ -75,6 +88,7 @@ const rounds = [
       <FeverStage hero class="show" />
       <div class="wrap">
         <div class="words">
+          <GuideCrumbs :items="crumbs" />
           <h1>Midnight Fever</h1>
           <p class="about">{{ game.description }}</p>
           <div class="actions">
@@ -113,6 +127,7 @@ const rounds = [
           </dl>
         </div>
       </div>
+      <GameGuide :game="game" :guide="guide" />
       <MoreBoxes slug="party" />
     </section>
   </div>
