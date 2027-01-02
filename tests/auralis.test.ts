@@ -273,6 +273,9 @@ test('friends see each other, walk together and share a fight', async () => {
   await one.say({ do: 'hunt', beast: 'ostrich' })
   pass(150)
   expect(one.last('fight')!.fight.actors.filter(actor => actor.kind === 'hero').length).toBe(2)
+  // The party sees how far each of them is by now.
+  expect(one.hero.level).toBeGreaterThan(1)
+  expect(one.last('party')!.people.map(mate => mate.level)).toEqual([one.hero.level, two.hero.level])
   expect(two.hero.won.ostrich).toBe(one.hero.won.ostrich!)
   // Whoever decides for themselves doesn't follow any more.
   while (two.last('state')!.doing === 'fight') pass(1)

@@ -11,12 +11,13 @@ import { useDesk } from './desk'
 import ItemBox from './ItemBox.vue'
 
 /** Everybody else: who walks along, who you can hire, the games, the market and your clan. None of it is ever needed. */
-const game = useAuralis(), desk = useDesk(), { hero, party, others, inn, games, market, clans, bell, guest, you } = game, { together, offering, now } = desk
+const game = useAuralis(), desk = useDesk(), { hero, party, others, inn, games, market, clans, bell, guest, you, fight } = game, { together, offering, now } = desk
 const PARTS = [['party', 'People'], ['inn', 'Inn'], ['arena', 'Arena'], ['market', 'Market'], ['clan', 'Clan']] as const
 const people = computed(() => [...others.values()].filter(one => !party.value.some(mate => mate.id === one.id)).sort((a, b) => Math.abs(a.level - hero.value.level) - Math.abs(b.level - hero.value.level)).slice(0, 30))
 const leads = computed(() => party.value[0]?.id === you.value)
 const me = computed(() => party.value.find(mate => mate.id === you.value))
 const { door } = useAccount()
+const fighting = computed(() => fight.value?.kind === 'boss' && !fight.value.over), fought = computed(() => !!bell.value && hero.value.back.bell === bell.value.starts)
 
 watch(together, (part) => {
   if (part === 'inn') game.say({ do: 'inn' })
@@ -67,8 +68,8 @@ const CRESTS = ['mdi:fire', 'mdi:waves', 'mdi:paw', 'mdi:shield', 'mdi:sword-cro
     <template v-if="together === 'party'">
       <div v-if="bell" class="plank on col">
         <h3>{{ beastOf(bell.boss)?.name }}</h3>
-        <p>{{ bell.starts > now ? `Comes up in ${zoneOf(bell.zone).name} in ${clock(bell.starts - now)}. Ten fight it together, and everybody is equally strong.` : 'It is here. There may still be room.' }}</p>
-        <button class="b go" @click="game.say({ do: 'bell' })">{{ bell.starts > now ? bell.in ? 'Stay home after all' : 'Count me in' : 'Join the fight' }}</button>
+        <p>{{ bell.starts > now ? `Comes up in ${zoneOf(bell.zone).name} in ${clock(bell.starts - now)}. Ten fight it together, and everybody is equally strong.` : fought ? 'You were there. The next one comes within the hour.' : fighting ? 'It is here, and you are in the middle of it.' : 'It is here. There may still be room.' }}</p>
+        <button v-if="bell.starts > now || !fought && !fighting" class="b go" @click="game.say({ do: 'bell' })">{{ bell.starts > now ? bell.in ? 'Stay home after all' : 'Count me in' : 'Join the fight' }}</button>
         <p class="small dim">{{ bell.people === 1 ? 'One' : bell.people }} so far. Regulars of the inn fill the places.</p>
       </div>
       <template v-if="party.length > 1">

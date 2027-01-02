@@ -43,6 +43,8 @@ watch(() => fight.value?.id, (id) => {
   if (!id) return void (inFight.value = false)
   inFight.value = true
   if (!state.value.hunt) peek.value = false
+  // You read on while you hunt, but nobody wants to miss this.
+  if (fight.value?.kind !== 'wild') desk.close()
   desk.place.value = desk.person.value = undefined
 })
 function done() {
