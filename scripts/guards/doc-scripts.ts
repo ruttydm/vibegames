@@ -1,8 +1,7 @@
 import { basename } from 'node:path/posix'
-import { isDocument, type RepoFiles } from './repo-files'
+import { isDocument, updateFence, type FenceState, type RepoFiles } from './repo-files'
 
-const FENCE_RE = /^\s*(?:`{3,}|~{3,})/
-const FILE_OR_PLACEHOLDER_RE = /^[-<$]|[/.](?:ts|tsx|js|jsx|mjs|cjs|sh)$|\//
+const FILE_OR_PLACEHOLDER_RE = /^[-<$[]|[/.](?:ts|tsx|js|jsx|mjs|cjs|sh)$|\//
 
 function stripShellComment(line: string): string {
   let quote: '"' | '\'' | null = null
@@ -33,11 +32,11 @@ function parseBunRunScript(tokens: readonly string[], start: number): { script: 
   let i = start
   while (i < tokens.length) {
     const token = tokens[i]!
-    if (token === '--env-file' && i + 1 < tokens.length) {
+    if ((token === '--env-file' || token === '--cwd') && i + 1 < tokens.length) {
       i += 2
       continue
     }
-    if (token.startsWith('--env-file=') || token === '--silent' || token === '-s' || token === '--bun') {
+    if (token.startsWith('--') || (token.startsWith('-') && token.length <= 3)) {
       i++
       continue
     }
@@ -86,13 +85,14 @@ export function findMissingDocScripts(files: RepoFiles): string[] {
 
   for (const [file, text] of files) {
     if (!isDocument(file)) continue
-    let inFence = false
+    let fence: FenceState | null = null
     for (const [index, line] of text.split('\n').entries()) {
-      if (FENCE_RE.test(line)) {
-        inFence = !inFence
+      const nextFence = updateFence(line, fence)
+      if (nextFence !== fence) {
+        fence = nextFence
         continue
       }
-      if (inFence) {
+      if (fence) {
         checkCommandLine(stripShellComment(line), file, index + 1, scripts, violations)
         continue
       }

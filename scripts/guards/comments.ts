@@ -1,5 +1,6 @@
 import { extname } from 'node:path/posix'
-import { isDocument, type RepoFiles } from './repo-files'
+import ts from 'typescript'
+import { extractVueBlocks, isDocument, lineAt, type RepoFiles } from './repo-files'
 
 export interface Comment {
   text: string
@@ -7,91 +8,117 @@ export interface Comment {
   lines: number
 }
 
+interface RawComment {
+  body: string
+  start: number
+  end: number
+}
+
 const DIRECTIVE_RE = /^(?:\/\/\/?|\/\*\*?|<!--|#)\s*(?:eslint-|@ts-|@type \{|shellcheck |GENERATED\b)/
-const SECTION_RE = /\bMARK:|^(?:\/\/|\/\*|<!--|#)\s*[-=─━*#]{3,}/
+const SUPPRESSION_DIRECTIVE_RE = /^(?:\/\/\/?|\/\*\*?|<!--)\s*(?:@ts-(?:ignore|expect-error|nocheck)\b|eslint-disable(?:-next-line|-line)?\b)/
+const SECTION_RE = /\bMARK:|^(?:\/\/|\/\*|<!--|#)\s*[-=─━*#]{3,}/m
 const HISTORY_RE = /\b(?:TODO|FIXME|HACK|XXX|workaround|backwards?[- ]compat\w*|deprecated)\b/i
 
-const LINE_OR_BLOCK = String.raw`(?<comment>\/\/[^\n]*|\/\*[\s\S]*?\*\/)`
-const QUOTED = String.raw`"(?:\\[\s\S]|[^"\\\n])*"`
-const SYNTAX = {
-  script: new RegExp(
-    String.raw`${QUOTED}|'(?:\\[\s\S]|[^'\\\n])*'|${'`'}(?:\\[\s\S]|[^${'`'}\\] )*${'`'}|${LINE_OR_BLOCK}|(?<=(?:^|[(,=:[!&|?{};+>\n]|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[a-z]*`.replace(' ]*', ']*'),
-    'g'
-  ),
-  style: /"[^"\n]*"|'[^'\n]*'|url\([^)]*\)|(?<comment>\/\*[\s\S]*?\*\/)/g,
-  hash: /^[ \t]*(?<comment>#(?!!|include)[^\n]*)/gm
-}
-const SYNTAX_BY_EXT: Record<string, RegExp> = {
-  '.ts': SYNTAX.script,
-  '.tsx': SYNTAX.script,
-  '.js': SYNTAX.script,
-  '.jsx': SYNTAX.script,
-  '.mjs': SYNTAX.script,
-  '.css': SYNTAX.style,
-  '.sh': SYNTAX.hash,
-  '.yml': SYNTAX.hash,
-  '.yaml': SYNTAX.hash
-}
-const VUE_PART_RE = /<(script|style)\b[^>]*>([\s\S]*?)<\/\1>|(?<comment><!--[\s\S]*?-->)/g
+const SCRIPT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs'])
+const STYLE_COMMENT_RE = /"[^"\n]*"|'[^'\n]*'|url\([^)]*\)|(?<comment>\/\*[\s\S]*?\*\/)/g
+const HASH_COMMENT_RE = /^[ \t]*(?<comment>#(?!!|include)[^\n]*)/gm
+const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g
 
-function scan(text: string, syntax: RegExp): Array<{ body: string, start: number }> {
+function scanScriptTokens(text: string): RawComment[] {
+  const sf = ts.createSourceFile('file.ts', text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)
+  const seen = new Map<number, RawComment>()
+  const add = (ranges: readonly ts.CommentRange[] | undefined) => {
+    if (!ranges) return
+    for (const range of ranges) {
+      if (seen.has(range.pos)) continue
+      seen.set(range.pos, { body: text.slice(range.pos, range.end), start: range.pos, end: range.end })
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    add(ts.getLeadingCommentRanges(text, node.pos))
+    add(ts.getTrailingCommentRanges(text, node.end))
+    ts.forEachChild(node, visit)
+  }
+  visit(sf)
+  add(ts.getLeadingCommentRanges(text, sf.endOfFileToken.pos))
+  return [...seen.values()].sort((a, b) => a.start - b.start)
+}
+
+function scanRegex(text: string, syntax: RegExp): RawComment[] {
   return [...text.matchAll(syntax)].flatMap((match) => {
     const body = match.groups?.comment
-    return body === undefined ? [] : [{ body, start: (match.index ?? 0) + match[0].indexOf(body) }]
+    if (body === undefined) return []
+    const start = (match.index ?? 0) + match[0].indexOf(body)
+    return [{ body, start, end: start + body.length }]
   })
 }
 
-function vueComments(text: string): Array<{ body: string, start: number }> {
-  return [...text.matchAll(VUE_PART_RE)].flatMap((part) => {
-    if (part.groups?.comment) return [{ body: part.groups.comment, start: part.index ?? 0 }]
-    const offset = (part.index ?? 0) + part[0].indexOf('>') + 1
-    return scan(part[2] ?? '', part[1] === 'script' ? SYNTAX.script : SYNTAX.style)
-      .map(({ body, start }) => ({ body, start: start + offset }))
+function scanHtmlComments(text: string, offset: number): RawComment[] {
+  return [...text.matchAll(HTML_COMMENT_RE)].map((match) => {
+    const start = offset + (match.index ?? 0)
+    return { body: match[0], start, end: start + match[0].length }
   })
 }
 
-function lineAt(text: string, index: number): number {
-  let line = 1
-  for (let at = text.indexOf('\n'); at !== -1 && at < index; at = text.indexOf('\n', at + 1)) line++
-  return line
+function scanRawComments(path: string, text: string): RawComment[] {
+  if (path.endsWith('.vue')) {
+    const found: RawComment[] = []
+    for (const block of extractVueBlocks(text)) {
+      if (block.tag === 'script') {
+        found.push(...scanScriptTokens(block.body).map(c => ({ body: c.body, start: c.start + block.bodyStart, end: c.end + block.bodyStart })))
+      } else if (block.tag === 'style') {
+        found.push(...scanRegex(block.body, STYLE_COMMENT_RE).map(c => ({ body: c.body, start: c.start + block.bodyStart, end: c.end + block.bodyStart })))
+      } else if (block.tag === 'template') {
+        found.push(...scanHtmlComments(block.body, block.bodyStart))
+      }
+    }
+    return found.sort((a, b) => a.start - b.start)
+  }
+  const ext = extname(path)
+  if (SCRIPT_EXTS.has(ext)) return scanScriptTokens(text)
+  if (ext === '.css') return scanRegex(text, STYLE_COMMENT_RE)
+  if (ext === '.sh' || ext === '.yml' || ext === '.yaml') return scanRegex(text, HASH_COMMENT_RE)
+  return []
 }
 
-export function stripScriptComments(text: string): string {
-  return text.replace(SYNTAX.script, (match, ...args) => {
-    const groups = args.at(-1) as { comment?: string } | undefined
-    if (!groups?.comment) return match
-    return match.replace(/[^\n]/g, ' ')
-  })
+function blankRanges(text: string, ranges: readonly RawComment[]): string {
+  if (ranges.length === 0) return text
+  let out = ''
+  let cursor = 0
+  for (const { start, end } of ranges) {
+    if (start < cursor) continue
+    out += text.slice(cursor, start)
+    out += text.slice(start, end).replace(/[^\n]/g, ' ')
+    cursor = end
+  }
+  return out + text.slice(cursor)
 }
 
 export function stripCodeComments(path: string, text: string): string {
-  if (!path.endsWith('.vue')) return stripScriptComments(text)
-  return text.replace(VUE_PART_RE, (match, tag: string | undefined, body: string | undefined) => {
-    if (!tag || body === undefined) return match.replace(/[^\n]/g, ' ')
-    if (tag !== 'script') return match
-    const openEnd = match.indexOf('>') + 1
-    return match.slice(0, openEnd) + stripScriptComments(body) + match.slice(openEnd + body.length)
-  })
+  return blankRanges(text, scanRawComments(path, text))
 }
 
 export function findComments(path: string, text: string): Comment[] {
-  const syntax = SYNTAX_BY_EXT[extname(path)]
-  if (!path.endsWith('.vue') && !syntax) return []
-  const found = (path.endsWith('.vue') ? vueComments(text) : scan(text, syntax!))
-    .filter(({ body }) => !DIRECTIVE_RE.test(body))
+  const found = scanRawComments(path, text).filter(({ body }) => !DIRECTIVE_RE.test(body))
   const comments: Array<Comment & { end: number }> = []
-  for (const { body, start } of found) {
+  for (const { body, start, end } of found) {
     const previous = comments.at(-1)
     const aloneOnLine = /(?:^|\n)[ \t]*$/.test(text.slice(Math.max(0, start - 200), start))
-    if (previous && aloneOnLine && !body.startsWith('/*') && /^[ \t]*\n[ \t]*$/.test(text.slice(previous.end, start))) {
+    if (previous && aloneOnLine && !body.startsWith('/*') && !body.startsWith('<!--') && /^[ \t]*\n[ \t]*$/.test(text.slice(previous.end, start))) {
       previous.text += `\n${body}`
       previous.lines += 1
-      previous.end = start + body.length
+      previous.end = end
       continue
     }
-    comments.push({ text: body, line: lineAt(text, start), lines: body.split('\n').length, end: start + body.length })
+    comments.push({ text: body, line: lineAt(text, start), lines: body.split('\n').length, end })
   }
   return comments
+}
+
+export function findSuppressionsInFile(path: string, text: string): string[] {
+  return scanRawComments(path, text)
+    .filter(({ body }) => SUPPRESSION_DIRECTIVE_RE.test(body))
+    .map(({ body, start }) => `${path}:${lineAt(text, start)} ${body.split('\n')[0]!.trim().slice(0, 90)}`)
 }
 
 const cache = new WeakMap<RepoFiles, Array<Comment & { path: string }>>()

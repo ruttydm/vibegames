@@ -1,10 +1,54 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, lstatSync, readFileSync, readlinkSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readlinkSync, statSync } from 'node:fs'
 import { basename, dirname, extname, relative, resolve } from 'node:path'
+import ts from 'typescript'
 
 export const REPO_ROOT = resolve(import.meta.dir, '../..')
 
 export type RepoFiles = ReadonlyMap<string, string>
+
+export interface FenceState {
+  char: string
+  len: number
+}
+
+const FENCE_RE = /^\s*(`{3,}|~{3,})/
+
+export function updateFence(line: string, fence: FenceState | null): FenceState | null {
+  const match = FENCE_RE.exec(line)
+  if (!match) return fence
+  const token = match[1]!
+  const char = token[0]!
+  if (!fence) return { char, len: token.length }
+  if (char === fence.char && token.length >= fence.len && line.trim() === token) return null
+  return fence
+}
+
+export function scriptKindForExt(ext: string): ts.ScriptKind {
+  if (ext === '.tsx') return ts.ScriptKind.TSX
+  if (ext === '.jsx') return ts.ScriptKind.JSX
+  if (ext === '.js' || ext === '.mjs') return ts.ScriptKind.JS
+  return ts.ScriptKind.TS
+}
+
+export function scriptKindForVueAttrs(attrs: string): ts.ScriptKind {
+  const match = /\blang\s*=\s*['"]?([a-zA-Z]+)['"]?/i.exec(attrs)
+  const lang = match?.[1]?.toLowerCase() ?? 'js'
+  if (lang === 'tsx') return ts.ScriptKind.TSX
+  if (lang === 'ts') return ts.ScriptKind.TS
+  if (lang === 'jsx') return ts.ScriptKind.JSX
+  return ts.ScriptKind.JS
+}
+
+export interface VueBlock {
+  tag: 'script' | 'style' | 'template'
+  attrs: string
+  body: string
+  bodyStart: number
+  blockStart: number
+  blockEnd: number
+  lineOffset: number
+}
 
 const CODE_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.vue'])
 const CONFIG_EXTS = new Set(['.css', '.sh', '.yml', '.yaml'])
@@ -33,6 +77,54 @@ export function countLines(text: string): number {
   return text.endsWith('\n') ? newlines : newlines + 1
 }
 
+export function lineAt(text: string, index: number): number {
+  let line = 1
+  for (let at = text.indexOf('\n'); at !== -1 && at < index; at = text.indexOf('\n', at + 1)) line++
+  return line
+}
+
+function findTagClose(text: string, start: number): number {
+  let quote: '"' | '\'' | null = null
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i]!
+    if (quote) {
+      if (ch === quote) quote = null
+    } else if (ch === '"' || ch === '\'') {
+      quote = ch
+    } else if (ch === '>') {
+      return i
+    }
+  }
+  return -1
+}
+
+/** Extracts top-level <script>, <style>, and <template> blocks, respecting quoted `>` in attributes (e.g. generic="T extends A<B>"). */
+export function extractVueBlocks(text: string): VueBlock[] {
+  const blocks: VueBlock[] = []
+  const openRe = /<(script|style|template)(?=[\s>])/gi
+  let match: RegExpExecArray | null
+  while ((match = openRe.exec(text)) !== null) {
+    const tag = match[1]!.toLowerCase() as VueBlock['tag']
+    const openEnd = findTagClose(text, match.index + match[0].length)
+    if (openEnd === -1) break
+    const closeTag = `</${tag}>`
+    const closeIdx = text.toLowerCase().indexOf(closeTag, openEnd + 1)
+    if (closeIdx === -1) break
+    const bodyStart = openEnd + 1
+    blocks.push({
+      tag,
+      attrs: text.slice(match.index + match[0].length, openEnd),
+      body: text.slice(bodyStart, closeIdx),
+      bodyStart,
+      blockStart: match.index,
+      blockEnd: closeIdx + closeTag.length,
+      lineOffset: lineAt(text, bodyStart) - 1
+    })
+    openRe.lastIndex = closeIdx + closeTag.length
+  }
+  return blocks
+}
+
 function pathExistsOnDisk(abs: string): boolean {
   try {
     lstatSync(abs)
@@ -42,13 +134,21 @@ function pathExistsOnDisk(abs: string): boolean {
   }
 }
 
+function isRegularFile(abs: string): boolean {
+  try {
+    return statSync(abs).isFile()
+  } catch {
+    return false
+  }
+}
+
 export function listRepoPaths(root = REPO_ROOT): string[] {
-  const out = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+  const out = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024
   })
-  return [...new Set(out.split('\n'))]
+  return [...new Set(out.split('\0'))]
     .filter(path => path.length > 0 && pathExistsOnDisk(resolve(root, path)))
     .sort()
 }
@@ -68,7 +168,7 @@ export function findRepoSymlinks(paths: readonly string[], root = REPO_ROOT): Ma
 export function loadRepoFiles(paths: readonly string[], root = REPO_ROOT): RepoFiles {
   return new Map(
     paths
-      .filter(path => isMeasured(path) && existsSync(resolve(root, path)) && !lstatSync(resolve(root, path)).isDirectory())
+      .filter(path => isMeasured(path) && isRegularFile(resolve(root, path)))
       .map(path => [path, readFileSync(resolve(root, path), 'utf8')])
   )
 }

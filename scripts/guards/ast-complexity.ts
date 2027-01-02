@@ -1,5 +1,6 @@
 import { extname } from 'node:path'
 import ts from 'typescript'
+import { extractVueBlocks, scriptKindForExt, scriptKindForVueAttrs } from './repo-files'
 
 export interface ComplexityFinding {
   file: string
@@ -13,8 +14,6 @@ const LOGICAL_OPERATORS = new Set<ts.SyntaxKind>([
   ts.SyntaxKind.BarBarToken,
   ts.SyntaxKind.QuestionQuestionToken
 ])
-
-const VUE_SCRIPT_BLOCK_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi
 
 type FunctionLikeWithBody = ts.FunctionLikeDeclarationBase & { body: ts.ConciseBody }
 
@@ -51,6 +50,7 @@ function isDecisionNode(node: ts.Node): boolean {
 
 function computeFunctionCC(fn: FunctionLikeWithBody): number {
   let cc = 1
+  if (isDecisionNode(fn.body)) cc++
   const visit = (node: ts.Node): void => {
     if (isFunctionLikeWithBody(node)) return
     if (isDecisionNode(node)) cc++
@@ -89,30 +89,6 @@ function resolveFunctionName(node: FunctionLikeWithBody, sf: ts.SourceFile): str
   return '<anonymous>'
 }
 
-function scriptKindForExtension(ext: string): ts.ScriptKind {
-  if (ext === '.tsx') return ts.ScriptKind.TSX
-  if (ext === '.jsx') return ts.ScriptKind.JSX
-  if (ext === '.js' || ext === '.mjs') return ts.ScriptKind.JS
-  return ts.ScriptKind.TS
-}
-
-function scriptKindForVueAttrs(attrs: string): ts.ScriptKind {
-  const match = /\blang\s*=\s*['"]?([a-zA-Z]+)['"]?/i.exec(attrs)
-  const lang = match?.[1]?.toLowerCase() ?? 'js'
-  if (lang === 'tsx') return ts.ScriptKind.TSX
-  if (lang === 'ts') return ts.ScriptKind.TS
-  if (lang === 'jsx') return ts.ScriptKind.JSX
-  return ts.ScriptKind.JS
-}
-
-function countNewlines(text: string): number {
-  let count = 0
-  for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) === 10) count++
-  }
-  return count
-}
-
 function analyzeTsSource(
   file: string,
   code: string,
@@ -146,20 +122,12 @@ function analyzeTsSource(
 export function findComplexFunctions(file: string, content: string, threshold = 20): ComplexityFinding[] {
   const ext = extname(file).toLowerCase()
   if (ext === '.vue') {
-    const findings: ComplexityFinding[] = []
-    VUE_SCRIPT_BLOCK_RE.lastIndex = 0
-    let match: RegExpExecArray | null
-    while ((match = VUE_SCRIPT_BLOCK_RE.exec(content)) !== null) {
-      const attrs = match[1] ?? ''
-      const body = match[2] ?? ''
-      const tagEnd = content.indexOf('>', match.index) + 1
-      const lineOffset = countNewlines(content.slice(0, tagEnd))
-      findings.push(...analyzeTsSource(file, body, scriptKindForVueAttrs(attrs), threshold, lineOffset))
-    }
-    return findings
+    return extractVueBlocks(content)
+      .filter(block => block.tag === 'script')
+      .flatMap(block => analyzeTsSource(file, block.body, scriptKindForVueAttrs(block.attrs), threshold, block.lineOffset))
   }
   if (ext === '.ts' || ext === '.tsx' || ext === '.js' || ext === '.jsx' || ext === '.mjs') {
-    return analyzeTsSource(file, content, scriptKindForExtension(ext), threshold, 0)
+    return analyzeTsSource(file, content, scriptKindForExt(ext), threshold, 0)
   }
   return []
 }

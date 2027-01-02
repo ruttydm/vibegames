@@ -1,15 +1,11 @@
-import { countLines, type RepoFiles } from './repo-files'
+import { stripCodeComments } from './comments'
+import { countLines, lineAt, type RepoFiles } from './repo-files'
 
 export const MAX_TEST_LINES = 1000
 
-const SNAPSHOT_MATCHER_RE = /\btoMatch(?:Inline)?Snapshot\s*\(/
-const WAIT_TIMEOUT_RE = /\.waitForTimeout\s*\(/
-
-function lineOf(text: string, pattern: RegExp): number {
-  const match = pattern.exec(text)
-  if (!match) return 1
-  return text.slice(0, match.index).split('\n').length
-}
+const TEST_CODE_RE = /\.(?:ts|tsx|js|jsx|mjs)$/
+const SNAPSHOT_MATCHER_RE = /\btoMatch(?:Inline)?Snapshot\s*\(/g
+const WAIT_TIMEOUT_RE = /\.waitForTimeout\s*\(/g
 
 export function findTestHygieneViolations(tracked: readonly string[], files: RepoFiles): string[] {
   const violations: string[] = []
@@ -21,12 +17,13 @@ export function findTestHygieneViolations(tracked: readonly string[], files: Rep
   }
 
   for (const [path, text] of files) {
-    if (!path.startsWith('tests/')) continue
-    if (SNAPSHOT_MATCHER_RE.test(text)) {
-      violations.push(`${path}:${lineOf(text, SNAPSHOT_MATCHER_RE)} snapshot matchers are not allowed; assert stable fields instead.`)
+    if (!path.startsWith('tests/') || !TEST_CODE_RE.test(path)) continue
+    const stripped = stripCodeComments(path, text)
+    for (const match of stripped.matchAll(SNAPSHOT_MATCHER_RE)) {
+      violations.push(`${path}:${lineAt(stripped, match.index ?? 0)} snapshot matchers are not allowed; assert stable fields instead.`)
     }
-    if (WAIT_TIMEOUT_RE.test(text)) {
-      violations.push(`${path}:${lineOf(text, WAIT_TIMEOUT_RE)} avoid fixed waitForTimeout sleeps in tests; wait for a state transition.`)
+    for (const match of stripped.matchAll(WAIT_TIMEOUT_RE)) {
+      violations.push(`${path}:${lineAt(stripped, match.index ?? 0)} avoid fixed waitForTimeout sleeps in tests; wait for a state transition.`)
     }
   }
 
@@ -36,7 +33,7 @@ export function findTestHygieneViolations(tracked: readonly string[], files: Rep
 export function measureLargeTests(files: RepoFiles): Record<string, number> {
   return Object.fromEntries(
     [...files]
-      .filter(([path]) => path.startsWith('tests/') && /\.(?:ts|mjs|js)$/.test(path))
+      .filter(([path]) => path.startsWith('tests/') && TEST_CODE_RE.test(path))
       .map(([path, text]) => [path, countLines(text)] as const)
       .filter(([, lines]) => lines > MAX_TEST_LINES)
       .sort(([a], [b]) => a.localeCompare(b))

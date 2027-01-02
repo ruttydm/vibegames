@@ -1,6 +1,6 @@
 import { stripCodeComments } from './comments'
 import { extractImports, resolveImport } from './imports'
-import type { RepoFiles } from './repo-files'
+import { extractVueBlocks, lineAt, type RepoFiles } from './repo-files'
 
 export interface BoundaryViolation {
   file: string
@@ -19,26 +19,58 @@ const WHEREONEARTH_SERVER_ONLY = new Set([
 
 const DETERMINISTIC_LOCKSTEP_FILES = new Set([
   'app/games/snake/engine.ts',
-  'app/games/mudcrowns/engine.ts',
-  'app/games/overthetop/engine.ts',
-  'app/games/digin/engine.ts',
-  'app/games/bumpercrop/field.ts',
   'app/games/waterloo/engine.ts',
   'app/games/waterloo/orders.ts',
+  'app/games/mudcrowns/engine.ts',
+  'app/games/mudcrowns/lords.ts',
+  'app/games/mudcrowns/land.ts',
+  'app/games/overthetop/engine.ts',
+  'app/games/overthetop/generals.ts',
+  'app/games/overthetop/town.ts',
+  'app/games/digin/engine.ts',
+  'app/games/digin/horde.ts',
+  'app/games/digin/arms.ts',
+  'app/games/digin/helpers.ts',
+  'app/games/digin/land.ts',
+  'app/games/digin/flow.ts',
+  'app/games/bumpercrop/field.ts',
   'app/games/mindthestep/raid.ts',
-  'app/games/auralis/fight.ts'
+  'app/games/auralis/fight.ts',
+  'app/games/treadlightly/engine.ts',
+  'app/games/heavystarch/engine.ts',
+  'app/games/heavystarch/bot.ts',
+  'app/games/deepfurrow/engine.ts',
+  'app/games/deepfurrow/bot.ts',
+  'app/games/deepfurrow/ground.ts',
+  'app/games/peelout/engine.ts',
+  'app/games/peelout/bot.ts',
+  'app/games/peelout/cook.ts'
 ])
 
-const EXTERNAL_IMAGE_RE = /<img\b[^>]*\bsrc\s*=\s*['"]https?:\/\/|url\(\s*['"]?https?:\/\//g
-const RAW_WS_RE = /\bnew\s+WebSocket\s*\(([^)]*)\)/g
-const RAW_WS_HANDLER_RE = /\bdefineWebSocketHandler\s*\(/g
-const MATH_RANDOM_RE = /\bMath\.random\s*\(/g
+const NO_TRANSCENDENTAL_MATH_FILES = new Set([
+  'app/games/snake/engine.ts',
+  'app/games/waterloo/engine.ts',
+  'app/games/bumpercrop/field.ts',
+  'app/games/heavystarch/engine.ts',
+  'app/games/deepfurrow/engine.ts'
+])
 
-function lineAt(text: string, index: number): number {
-  let line = 1
-  for (let at = text.indexOf('\n'); at !== -1 && at < index; at = text.indexOf('\n', at + 1)) line++
-  return line
-}
+const NO_TICK_RND_SCREEN_FILES = new Set([
+  'app/games/mudcrowns/view.ts',
+  'app/games/overthetop/view.ts',
+  'app/games/digin/view.ts',
+  'app/components/game/MudCrownsGame.vue',
+  'app/components/game/OverTheTopGame.vue',
+  'app/components/game/DigInGame.vue'
+])
+
+const RAW_WS_RE = /\bnew\s+(?:(?:globalThis|window)\.)?WebSocket\s*\(\s*(?!socketUrl\s*\()/g
+const RAW_WS_HANDLER_RE = /\bdefineWebSocketHandler\s*\(/g
+const MATH_RANDOM_RE = /\bMath\.random\b/g
+const TRANSCENDENTAL_MATH_RE = /\bMath\.(?:sin|cos|tan|atan|atan2|asin|acos|pow|exp|log|hypot)\s*\(/g
+const TICK_RND_RE = /\.rnd\s*\(/g
+const EXTERNAL_IMG_RE = /<img\b[^>]*\bsrc\s*=\s*['"]https?:\/\//gi
+const EXTERNAL_CSS_URL_RE = /url\(\s*['"]?https?:\/\//gi
 
 function gameSlugOf(path: string): string | null {
   const match = /^app\/games\/([^/]+)\//.exec(path)
@@ -49,11 +81,26 @@ function checkImports(path: string, text: string, files: RepoFiles, violations: 
   const imports = extractImports(path, text)
   const slug = gameSlugOf(path)
   const isClientFile = path.startsWith('app/') && !WHEREONEARTH_SERVER_ONLY.has(path)
-  const isComponentOrPage = path.startsWith('app/components/') || path.startsWith('app/pages/')
 
   for (const ref of imports) {
+    if (path.startsWith('server/') && path !== 'server/utils/database.ts' && ref.source === 'postgres' && !ref.isTypeOnly) {
+      violations.push({
+        file: path,
+        line: ref.line,
+        message: 'only server/utils/database.ts may open PostgreSQL connections; import types only or use database.ask().'
+      })
+    }
+
     const target = resolveImport(files, path, ref.source)
     if (!target) continue
+
+    if (isClientFile && target.startsWith('server/') && !ref.isTypeOnly) {
+      violations.push({
+        file: path,
+        line: ref.line,
+        message: `client code cannot import runtime server code (${ref.source}); use import type or an API endpoint.`
+      })
+    }
 
     if (isClientFile && WHEREONEARTH_SERVER_ONLY.has(target)) {
       violations.push({
@@ -63,11 +110,11 @@ function checkImports(path: string, text: string, files: RepoFiles, violations: 
       })
     }
 
-    if (isComponentOrPage && target === 'app/finds/index.ts') {
+    if (path.startsWith('app/') && !path.startsWith('app/finds/') && (target === 'app/finds/index.ts' || target === 'app/finds')) {
       violations.push({
         file: path,
         line: ref.line,
-        message: 'components and pages must lazy-load finds through app/finds/load.ts instead of importing app/finds/index.ts.'
+        message: 'client code must lazy-load finds through app/finds/load.ts instead of importing app/finds/index.ts.'
       })
     }
 
@@ -87,15 +134,13 @@ function checkImports(path: string, text: string, files: RepoFiles, violations: 
 function checkPatterns(path: string, text: string, violations: BoundaryViolation[]): void {
   const stripped = stripCodeComments(path, text)
 
-  if (path.startsWith('app/') && path !== 'app/utils/copies.ts') {
+  if (path.startsWith('app/') && path !== 'app/composables/useCopies.ts') {
     for (const match of stripped.matchAll(RAW_WS_RE)) {
-      if (!/\bsocketUrl\s*\(/.test(match[1] ?? '')) {
-        violations.push({
-          file: path,
-          line: lineAt(stripped, match.index ?? 0),
-          message: 'open every client WebSocket with socketUrl(...) from app/utils/copies.ts so multi-copy deploys stay isolated.'
-        })
-      }
+      violations.push({
+        file: path,
+        line: lineAt(stripped, match.index ?? 0),
+        message: 'open every client WebSocket with socketUrl(...) from app/composables/useCopies.ts so multi-copy deploys stay isolated.'
+      })
     }
   }
 
@@ -114,18 +159,52 @@ function checkPatterns(path: string, text: string, violations: BoundaryViolation
       violations.push({
         file: path,
         line: lineAt(stripped, match.index ?? 0),
-        message: 'deterministic lockstep engines must not call Math.random(); use the seeded RNG inside a tick.'
+        message: 'deterministic lockstep engines must not use Math.random; use the seeded RNG inside a tick.'
+      })
+    }
+  }
+
+  if (NO_TRANSCENDENTAL_MATH_FILES.has(path)) {
+    for (const match of stripped.matchAll(TRANSCENDENTAL_MATH_RE)) {
+      violations.push({
+        file: path,
+        line: lineAt(stripped, match.index ?? 0),
+        message: `avoid ${match[0].slice(0, -1)} in cross-browser lockstep math; stick to +, -, *, / and Math.sqrt.`
+      })
+    }
+  }
+
+  if (NO_TICK_RND_SCREEN_FILES.has(path)) {
+    for (const match of stripped.matchAll(TICK_RND_RE)) {
+      violations.push({
+        file: path,
+        line: lineAt(stripped, match.index ?? 0),
+        message: 'never call .rnd() from view/screen code; RNG must only advance inside a simulation tick.'
       })
     }
   }
 
   if (path.startsWith('app/')) {
-    for (const match of text.matchAll(EXTERNAL_IMAGE_RE)) {
-      violations.push({
-        file: path,
-        line: lineAt(text, match.index ?? 0),
-        message: 'external image URLs are not allowed; keep all visual assets local.'
-      })
+    if (path.endsWith('.vue')) {
+      for (const block of extractVueBlocks(stripped)) {
+        const pattern = block.tag === 'template' ? EXTERNAL_IMG_RE : block.tag === 'style' ? EXTERNAL_CSS_URL_RE : null
+        if (!pattern) continue
+        for (const match of block.body.matchAll(pattern)) {
+          violations.push({
+            file: path,
+            line: lineAt(block.body, match.index ?? 0) + block.lineOffset,
+            message: 'external image URLs are not allowed; keep all visual assets local.'
+          })
+        }
+      }
+    } else if (path.endsWith('.css')) {
+      for (const match of stripped.matchAll(EXTERNAL_CSS_URL_RE)) {
+        violations.push({
+          file: path,
+          line: lineAt(stripped, match.index ?? 0),
+          message: 'external image URLs are not allowed; keep all visual assets local.'
+        })
+      }
     }
   }
 }

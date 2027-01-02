@@ -3,7 +3,35 @@ import { countLines, type RepoFiles } from './repo-files'
 export const MAX_SKILL_LINES = 500
 
 const SKILL_ROOTS = ['.agents/skills', '.claude/skills'] as const
-const FRONTMATTER_RE = /^---\n([\s\S]*?)\n---\n/
+const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
+
+function unquote(value: string): string {
+  const trimmed = value.trim()
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith('\'') && trimmed.endsWith('\''))) {
+    return trimmed.slice(1, -1).trim()
+  }
+  return trimmed
+}
+
+function parseFrontmatterField(front: string, key: string): string | null {
+  const lines = front.split(/\r?\n/)
+  const prefix = `${key}:`
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    if (!line.startsWith(prefix)) continue
+    const inline = line.slice(prefix.length).trim()
+    if (inline && !/^[>|][-+]?$/.test(inline)) return unquote(inline)
+    const parts: string[] = []
+    for (let j = i + 1; j < lines.length; j++) {
+      const next = lines[j]!
+      if (/^[ \t]+/.test(next)) parts.push(next.trim())
+      else if (next.trim() === '') parts.push('')
+      else break
+    }
+    return parts.join(' ').trim()
+  }
+  return null
+}
 
 export function findSkillViolations(
   tracked: readonly string[],
@@ -46,12 +74,12 @@ export function findSkillViolations(
       violations.push(`${skillPath} is missing YAML frontmatter (name and description).`)
       continue
     }
-    const nameMatch = /^name:\s*(.+)$/m.exec(front)
-    const descMatch = /^description:\s*(.+)$/m.exec(front)
-    if (!nameMatch || nameMatch[1]!.trim() !== folderName) {
+    const name = parseFrontmatterField(front, 'name')
+    const desc = parseFrontmatterField(front, 'description')
+    if (!name || name !== folderName) {
       violations.push(`${skillPath} frontmatter name must match folder "${folderName}".`)
     }
-    if (!descMatch || descMatch[1]!.trim().length < 10) {
+    if (!desc || desc.length < 10) {
       violations.push(`${skillPath} frontmatter must include a trigger description.`)
     }
   }

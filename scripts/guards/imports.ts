@@ -1,54 +1,85 @@
-import { dirname, join, normalize } from 'node:path/posix'
-import type { RepoFiles } from './repo-files'
+import { dirname, extname, join, normalize } from 'node:path/posix'
+import ts from 'typescript'
+import { extractVueBlocks, scriptKindForExt, scriptKindForVueAttrs, type RepoFiles } from './repo-files'
 
 export interface ImportRef {
   source: string
   line: number
+  isTypeOnly: boolean
 }
 
-const VUE_SCRIPT_RE = /<script\b[^>]*>([\s\S]*?)<\/script>/gi
-const IMPORT_RE = /^[ \t]*(?:import|export)\s+(?:type\s+)?(?:[^"';\n]*?\s+from\s+)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/gm
-
-function lineAt(text: string, index: number): number {
-  let line = 1
-  for (let at = text.indexOf('\n'); at !== -1 && at < index; at = text.indexOf('\n', at + 1)) line++
-  return line
+function isTypeOnlyImport(node: ts.ImportDeclaration): boolean {
+  const clause = node.importClause
+  if (!clause) return false
+  if (clause.isTypeOnly) return true
+  if (clause.name) return false
+  const bindings = clause.namedBindings
+  if (!bindings || !ts.isNamedImports(bindings) || bindings.elements.length === 0) return false
+  return bindings.elements.every(el => el.isTypeOnly)
 }
 
-function scanScript(text: string, lineOffset: number): ImportRef[] {
+function isTypeOnlyExport(node: ts.ExportDeclaration): boolean {
+  if (node.isTypeOnly) return true
+  const clause = node.exportClause
+  if (!clause || !ts.isNamedExports(clause) || clause.elements.length === 0) return false
+  return clause.elements.every(el => el.isTypeOnly)
+}
+
+function scanAstImports(file: string, code: string, kind: ts.ScriptKind, lineOffset: number): ImportRef[] {
+  const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, kind)
   const refs: ImportRef[] = []
-  for (const match of text.matchAll(IMPORT_RE)) {
-    const source = match[1] ?? match[2]
-    if (!source) continue
-    refs.push({ source, line: lineAt(text, match.index ?? 0) + lineOffset })
+
+  const walk = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+      refs.push({ source: node.moduleSpecifier.text, line: line + 1 + lineOffset, isTypeOnly: isTypeOnlyImport(node) })
+      return
+    }
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+      refs.push({ source: node.moduleSpecifier.text, line: line + 1 + lineOffset, isTypeOnly: isTypeOnlyExport(node) })
+      return
+    }
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length > 0) {
+      const first = node.arguments[0]!
+      if (ts.isStringLiteral(first) || ts.isNoSubstitutionTemplateLiteral(first)) {
+        const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
+        refs.push({ source: first.text, line: line + 1 + lineOffset, isTypeOnly: false })
+      }
+    }
+    ts.forEachChild(node, walk)
   }
+
+  walk(sf)
   return refs
 }
 
 export function extractImports(path: string, text: string): ImportRef[] {
-  if (!path.endsWith('.vue')) return scanScript(text, 0)
-  const refs: ImportRef[] = []
-  VUE_SCRIPT_RE.lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = VUE_SCRIPT_RE.exec(text)) !== null) {
-    const tagEnd = text.indexOf('>', match.index) + 1
-    const offset = lineAt(text, tagEnd) - 1
-    refs.push(...scanScript(match[1] ?? '', offset))
+  if (path.endsWith('.vue')) {
+    return extractVueBlocks(text)
+      .filter(block => block.tag === 'script')
+      .flatMap(block => scanAstImports(path, block.body, scriptKindForVueAttrs(block.attrs), block.lineOffset))
   }
-  return refs
+  const ext = extname(path).toLowerCase()
+  if (ext === '.ts' || ext === '.tsx' || ext === '.js' || ext === '.jsx' || ext === '.mjs') {
+    return scanAstImports(path, text, scriptKindForExt(ext), 0)
+  }
+  return []
 }
 
 export function resolveImport(files: RepoFiles, from: string, source: string): string | null {
+  const cleaned = source.replace(/[?#].*$/, '')
   let base: string
-  if (source.startsWith('~/') || source.startsWith('@/')) {
-    base = `app/${source.slice(2)}`
-  } else if (source.startsWith('~~/') || source.startsWith('@@/')) {
-    base = source.slice(3)
-  } else if (source.startsWith('.')) {
-    base = normalize(join(dirname(from), source))
+  if (cleaned.startsWith('~/') || cleaned.startsWith('@/')) {
+    base = normalize(`app/${cleaned.slice(2)}`)
+  } else if (cleaned.startsWith('~~/') || cleaned.startsWith('@@/')) {
+    base = normalize(cleaned.slice(3))
+  } else if (cleaned.startsWith('.')) {
+    base = normalize(join(dirname(from), cleaned))
   } else {
     return null
   }
-  const candidates = [base, `${base}.ts`, `${base}.vue`, `${base}.mjs`, `${base}.js`, `${base}/index.ts`]
-  return candidates.find(candidate => files.has(candidate)) ?? base
+  const trimmed = base.replace(/\/+$/, '')
+  const candidates = [trimmed, `${trimmed}.ts`, `${trimmed}.vue`, `${trimmed}.mjs`, `${trimmed}.js`, `${trimmed}/index.ts`]
+  return candidates.find(candidate => files.has(candidate)) ?? trimmed
 }

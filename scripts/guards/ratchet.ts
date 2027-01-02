@@ -1,20 +1,11 @@
 import { findComplexFunctions } from './ast-complexity'
-import { historyComments, sectionComments } from './comments'
+import { findSuppressionsInFile, historyComments, sectionComments } from './comments'
 import { countLines, isProduction, type RepoFiles } from './repo-files'
 import { findLongSkills } from './skills'
 import { MAX_TEST_LINES, measureLargeTests } from './test-hygiene'
 
 export const MAX_FILE_LINES = 500
 export const MAX_COMPLEXITY = 20
-
-const SUPPRESSION_RE = /@ts-(?:ignore|expect-error|nocheck)\b|eslint-disable(?:-next-line|-line)?\b/g
-
-function matchesInProduction(pattern: RegExp) {
-  return (files: RepoFiles): string[] => [...files]
-    .filter(([path]) => isProduction(path))
-    .flatMap(([path, text]) => [...text.matchAll(pattern)]
-      .map(match => `${path}:${text.slice(0, match.index).split('\n').length} ${match[0]}`))
-}
 
 export const COUNTS = {
   complexFunctions: {
@@ -28,7 +19,9 @@ export const COUNTS = {
   suppressions: {
     label: 'Lint and type suppressions in app/ and server/',
     fix: 'Fix the underlying type or rule, or use an audited allowlist in eslint.config.mjs.',
-    find: matchesInProduction(SUPPRESSION_RE)
+    find: (files: RepoFiles) => [...files]
+      .filter(([path]) => isProduction(path))
+      .flatMap(([path, text]) => findSuppressionsInFile(path, text))
   },
   sectionComments: {
     label: 'Section banner comments (// ===, // ---, MARK:)',
@@ -87,13 +80,19 @@ function grown(
     .map(([key, value]) => message(key, value, allowed[key]))
 }
 
-export function findRegressions(current: Measurement, ratchet: Ratchet): string[] {
+export function findRegressions(current: Measurement, ratchet: Ratchet, changedFiles?: ReadonlySet<string>): string[] {
   const violations: string[] = []
   for (const name of Object.keys(COUNTS) as CountName[]) {
     const allowed = ratchet.counts[name] ?? 0
     if (current.counts[name] <= allowed) continue
     violations.push(`${COUNTS[name].label}: ${current.counts[name]}, was ${allowed}. ${COUNTS[name].fix}`)
-    violations.push(...current.places[name].slice(0, 15).map(place => `  ${place}`))
+    const prioritized = changedFiles?.size
+      ? [
+          ...current.places[name].filter(place => changedFiles.has(place.split(':')[0]!)),
+          ...current.places[name].filter(place => !changedFiles.has(place.split(':')[0]!))
+        ]
+      : current.places[name]
+    violations.push(...prioritized.slice(0, 15).map(place => `  ${place}`))
   }
   violations.push(...grown(current.filesOverLimit, ratchet.filesOverLimit, (file, lines, before) => before === undefined
     ? `${file} is ${lines} lines, over ${MAX_FILE_LINES}. Split it into focused modules.`
