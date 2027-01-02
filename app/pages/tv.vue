@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
-import { roomPath } from '~/utils/rooms'
+import { artOf, gamePath, GAMES } from '~/catalog'
+import { roomPath } from '~/catalog/rooms'
 
 /** The TV of a game night: one code for the evening, who is in, and the vote. */
 const route = useRoute()
 const { night, tv, active, problem, left, ticket, host, leave } = useNight()
 const { guide, fill, dismiss } = useBigScreen()
 const qr = ref(''), address = ref('')
-const { game, title, thumbnail, news } = useWinner()
+const { game, title, shown, news } = useWinner()
 const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const word = computed(() => {
   if (!night.value) return problem.value || 'Opening your game night…'
@@ -34,7 +35,7 @@ watch(() => night.value?.code, async (code) => {
 const code = ref(''), wrong = ref(false)
 function change() {
   const path = roomPath(code.value)
-  wrong.value = !path || !/^\/night\/|\/(asteroids|deepfurrow|digin|heavystarch|snake|liquidwar|waterloo|mudcrowns|overthetop|peelout|promptwars|treadlightly)\?/.test(path)
+  wrong.value = !path?.startsWith('/night/') && !GAMES.some(game => game.room?.window && path?.startsWith(gamePath(game) + '?'))
   if (wrong.value) return
   if (path!.startsWith('/night/')) host(code.value.trim().toUpperCase())
   else {
@@ -67,7 +68,7 @@ function change() {
         </header>
         <p role="status">{{ word }}</p>
         <div v-if="game" class="winner">
-          <img :src="thumbnail" alt="" width="320" height="180">
+          <img v-if="shown" :src="artOf(shown)" alt="" width="320" height="180">
           <NightNext big />
         </div>
         <NightVote v-else />
@@ -75,7 +76,7 @@ function change() {
           <label for="watch">Already playing? Type that code</label>
           <input id="watch" v-model="code" class="text-field" maxlength="12" placeholder="PLAY-7Q2B" autocomplete="off" autocapitalize="characters" spellcheck="false" :aria-invalid="wrong" :aria-describedby="wrong ? 'watch-error' : undefined" @input="wrong = false">
           <Button type="submit" variant="line" icon="mdi:television-play">Show it</Button>
-          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room of Snake, Liquid War, Waterloo, Mud & Crowns, Heavy Starch, Deep Furrow, Peel Out or Asteroids.</p>
+          <p v-if="wrong" id="watch-error" role="alert">Type the code of a game night, or of a room that shows its battle on a TV, such as Snake or Liquid War.</p>
         </form>
       </section>
     </div>

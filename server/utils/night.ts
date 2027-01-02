@@ -1,8 +1,7 @@
-import { useGames } from '../../app/composables/useGames'
-import type { Game } from '../../app/types/game'
+import { nightGames, type Game } from '../../app/catalog'
+import { roomPath } from '../../app/catalog/rooms'
 import { enough, lot, misfit, RANDOM, SHOW, SHUFFLE, TV_SEAT, type NightView } from '../../app/utils/night'
-import { roomPath } from '../../app/utils/rooms'
-import { favourites } from './ratings'
+import { charts } from './charts'
 
 /** From the first vote until the count, when not everybody has voted */
 const VOTE = 20000
@@ -20,9 +19,9 @@ export class Night {
   constructor(
     code: string,
     private random: () => number = Math.random,
-    private catalog: () => Pick<Game, 'slug' | 'maxPlayers' | 'sharedScreen'>[] = () => useGames().getNightGames(),
+    private catalog: () => Pick<Game, 'slug' | 'maxPlayers' | 'sharedScreen' | 'room' | 'bring'>[] = nightGames,
     /** Better rated games are drawn more often. */
-    private luck: Pick<typeof favourites, 'look' | 'of'> = favourites
+    private luck: Pick<typeof charts, 'look' | 'of'> = charts
   ) {
     this.view = { code, phase: 'vote', serial: 1, guests: [], tv: false, maker: TV_SEAT, end: 0, played: [] }
     luck.look()
@@ -137,7 +136,7 @@ export class Night {
   pick(id: number, slug: unknown, now: number) {
     const game = this.find(slug)
     if (id === TV_SEAT && this.view.phase === 'vote' && slug === RANDOM.slug && this.lot.length) this.draw(now)
-    else if (id === TV_SEAT && this.view.phase !== 'play' && game && (game.sharedScreen || this.here.length <= (game.maxPlayers ?? 1))) this.play(game.slug, now)
+    else if (id === TV_SEAT && this.view.phase !== 'play' && game && (game.sharedScreen || this.here.length <= (game.maxPlayers))) this.play(game.slug, now)
   }
   /** Ready for the next game. The TV decides alone. */
   done(id: number, now: number) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { Game } from '~/catalog'
 import { gameMarkdownPath } from '~/guides/render'
 import type { GameGuide } from '~/guides/types'
-import type { Game } from '~/types/game'
 
 const props = defineProps<{
   game: Game
@@ -144,10 +144,10 @@ h3 {
 }
 .step {
   padding-block: 28px;
-  border-top: 2px solid var(--on);
+  border-top: 2px solid var(--line, var(--on));
 }
 .step:last-child {
-  border-bottom: 2px solid var(--on);
+  border-bottom: 2px solid var(--line, var(--on));
 }
 .step.with-shot {
   display: grid;
@@ -172,8 +172,8 @@ h3 {
   display: block;
   width: 100%;
   height: auto;
-  border: 3px solid var(--on);
-  border-radius: 4px;
+  border: 2px solid var(--line, var(--on));
+  border-radius: 12px;
   background: var(--color-stage);
 }
 .shot figcaption {
@@ -194,11 +194,11 @@ h3 {
 .mistakes li {
   position: relative;
   padding: 12px 0 12px 22px;
-  border-top: 2px solid var(--on);
+  border-top: 2px solid var(--line, var(--on));
   max-width: 60ch;
 }
 .mistakes li:last-child {
-  border-bottom: 2px solid var(--on);
+  border-bottom: 2px solid var(--line, var(--on));
 }
 .mistakes li::before {
   content: '';
@@ -212,8 +212,8 @@ h3 {
 }
 .agents {
   background: var(--shelf);
-  border: 2px solid var(--on);
-  border-radius: 4px;
+  border: 2px solid var(--line, var(--on));
+  border-radius: 12px;
   padding: clamp(20px, 3vw, 32px);
 }
 .agent-list {
@@ -224,10 +224,10 @@ h3 {
   grid-template-columns: 180px minmax(0, 1fr);
   gap: 12px 24px;
   padding-block: 14px;
-  border-top: 2px solid var(--on);
+  border-top: 2px solid var(--line, var(--on));
 }
 .agent-list > div:last-child {
-  border-bottom: 2px solid var(--on);
+  border-bottom: 2px solid var(--line, var(--on));
 }
 .agent-list dt {
   font-weight: 700;
@@ -239,8 +239,8 @@ h3 {
   font: 600 16px/1.35 ui-monospace, monospace;
   background: var(--field);
   color: var(--field-on);
-  border: 2px solid var(--on);
-  border-radius: 4px;
+  border: 2px solid var(--line, var(--on));
+  border-radius: 8px;
   overflow-wrap: anywhere;
 }
 .faq {
@@ -250,7 +250,7 @@ h3 {
 }
 .faq article {
   padding-top: 16px;
-  border-top: 2px solid var(--on);
+  border-top: 2px solid var(--line, var(--on));
 }
 .faq p {
   max-width: 56ch;
@@ -258,7 +258,7 @@ h3 {
 .plain {
   margin-top: 48px;
   padding-top: 20px;
-  border-top: 2px solid var(--on);
+  border-top: 2px solid var(--line, var(--on));
   font-size: 16px;
   color: var(--faint);
 }

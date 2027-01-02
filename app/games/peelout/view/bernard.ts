@@ -95,13 +95,6 @@ export class Bernard extends Group {
   constructor(private mats: Mats, { shadows = true } = {}) {
     super()
     const white = mats.linen('#f6f0e4', { side: false }), apron = mats.linen('#e9dfcb'), red = mats.linen('#c8321f'), hair = mats.plain('#3a2218', .75), navy = mats.gloss('#1d2f4f'), steel = mats.steel('#d2d7da', { rough: .18 }), oak = mats.timber('#8a5230', { along: 'y', gloss: .6 })
-    const put = (to: Object3D, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0) => {
-      const o = new Mesh(g, m)
-      o.position.set(x, y, z)
-      o.castShadow = o.receiveShadow = true
-      to.add(o)
-      return o
-    }
     // The body: a big soft barrel with hunched shoulders
     this.add(this.torso)
     const barrel = bend(new LatheGeometry([[0, -11], [6.3, -11], [6.7, -6], [6.9, -1], [6.7, 3], [6.2, 6.5], [5.4, 9], [4, 10.8], [2.4, 11.8], [1.6, 12.4], [0, 12.4]].map(([r, y]) => new Vector2(r, y)), 64), (v) => {
@@ -505,6 +498,14 @@ const dampAngle = (from: number, to: number, speed: number, dt: number) => {
   return from + d * (1 - Math.exp(-speed * dt))
 }
 
+function put(to: Object3D, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0) {
+  const o = new Mesh(g, m)
+  o.position.set(x, y, z)
+  o.castShadow = o.receiveShadow = true
+  to.add(o)
+  return o
+}
+
 /** A big soft hand. Fingers point along +z, the palm looks down. */
 class Hand extends Group {
   private fingers: [Group, Group][] = []
@@ -512,13 +513,6 @@ class Hand extends Group {
   private now: number[] = [...GRIPS.rest]
   constructor(flesh: Material, white: Material, private way: number) {
     super()
-    const put = (to: Object3D, g: BufferGeometry, m: Material, x = 0, y = 0, z = 0) => {
-      const o = new Mesh(g, m)
-      o.position.set(x, y, z)
-      o.castShadow = o.receiveShadow = true
-      to.add(o)
-      return o
-    }
     const palm = put(this, bend(new SphereGeometry(1, 40, 30), (v) => {
       v.x *= 1.28 + v.z * .12
       v.y *= .56

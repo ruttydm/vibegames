@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { roomPath } from '~/utils/rooms'
+import { roomPath } from '~/catalog/rooms'
 
 /** One field for every kind of room code. */
 withDefaults(defineProps<{ example?: string }>(), { example: 'SNAK-7Q2B' })

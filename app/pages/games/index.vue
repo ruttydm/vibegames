@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { GAMES as games } from '~/catalog'
 import { breadcrumbJsonLd, itemListJsonLd } from '~/guides/render'
 
 const route = useRoute()
-const games = useGames().getAllGames()
 const filtered = computed(() => Boolean(route.query.q || route.query.players))
 
 usePageTheme('drawer')

@@ -1,3 +1,4 @@
+import { dropSeat, joinScore, leaveSeat, pauseTimer, quizLeaderCommand, setOnline, setPhase, stillWaiting, tickQuiz, uniqueName } from '../table'
 import type { Random } from './figures'
 import { ORDER, type Draft, type Level, type Paper, type Question } from './question'
 import { knowledge } from './knowledge'
@@ -102,31 +103,26 @@ export class Exam {
     if (people.length >= CANDIDATES) return 'full' as const
     let id = 0
     while (this.person(id)) id++
-    let free = name
-    for (let n = 2; people.some(person => person.name === free); n++) free = `${name} ${n}`
+    const free = uniqueName(people, name)
     // Whoever comes late starts level with the last in line.
-    const score = phase === 'lobby' || phase === 'final' || !people.length ? 0 : Math.min(...people.map(person => person.score))
+    const score = joinScore(people, phase)
     people.push({ id, name: free, online: true, score, gain: 0, ready: false })
     this.secrets.set(id, blank())
     return id
   }
   remove(id: number) {
-    this.view.people = this.view.people.filter(person => person.id !== id)
-    this.secrets.delete(id)
+    dropSeat(this.view, this.secrets, id)
   }
   online(id: number, on: boolean) {
-    const person = this.person(id)
-    if (person) person.online = on
+    setOnline(this.view.people, id, on)
   }
   leave(id: number) {
     // The result stays on the wall until the next test.
-    if (this.view.phase === 'final') this.online(id, false)
-    else this.remove(id)
+    leaveSeat(this.view, this.secrets, id)
   }
 
   private phase(phase: Phase, seconds: number, now: number) {
-    const { view } = this
-    Object.assign(view, { phase, serial: view.serial + 1, duration: seconds * 1000, end: seconds ? now + seconds * 1000 : 0, paused: null })
+    setPhase(this.view, phase, seconds, now)
   }
   lobby(now: number) {
     const { view } = this
@@ -204,24 +200,15 @@ export class Exam {
   }
 
   pause(now: number, on: boolean) {
-    const { view } = this
-    if (!view.end || on === (view.paused !== null)) return
-    if (on) view.paused = Math.max(0, view.end - now)
-    else {
-      view.end = now + view.paused!
-      view.paused = null
-    }
+    pauseTimer(this.view, now, on)
   }
   private waiting() {
     const { phase, people } = this.view
-    return phase !== 'ask' || people.some(({ online, ready }) => online && !ready) || !people.some(({ ready }) => ready)
+    return phase !== 'ask' || stillWaiting(people)
   }
   /** True when something changed. */
   tick(now: number) {
-    const { view } = this
-    if (!view.end || view.paused !== null || (now < view.end && this.waiting())) return false
-    this.advance(now)
-    return true
+    return tickQuiz(this.view, now, this.waiting(), t => this.advance(t))
   }
   advance(now: number) {
     const { phase } = this.view
@@ -231,17 +218,9 @@ export class Exam {
   }
 
   command(id: number, leads: boolean, data: Record<string, unknown>, now: number) {
-    const { view } = this
-    if (leads) {
-      if (data.start === true && view.phase === 'lobby') return this.start(now), true
-      if (data.again === true && view.phase === 'final') return this.lobby(now), true
-      if (LENGTHS.includes(data.length as number) && view.phase === 'lobby') {
-        view.length = data.length as number
-        return true
-      }
-      if (typeof data.pause === 'boolean') return this.pause(now, data.pause), true
-      if (data.skip === true && view.paused === null && (view.phase === 'reveal' || view.phase === 'intro')) return this.advance(now), true
-    }
+    if (leads && quizLeaderCommand(this.view, data, now, LENGTHS, ['reveal', 'intro'], {
+      start: t => this.start(t), lobby: t => this.lobby(t), pause: (t, on) => this.pause(t, on), advance: t => this.advance(t)
+    })) return true
     return this.answer(id, data.answer, data.strike === true, now)
   }
 }

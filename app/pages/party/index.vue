@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import GameGuide from '~/components/guide/GameGuide.vue'
 import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
 import FeverStage from '~/components/party/shared/FeverStage.vue'
@@ -6,9 +7,8 @@ import { loadGuide } from '~/guides/load'
 import { gameBreadcrumbs } from '~/guides/render'
 import { newYear, type Update } from '~/games/party/protocol'
 const route = useRoute()
-const catalog = useGames()
-const game = catalog.getGameBySlug('party')!
-const crumbs = gameBreadcrumbs(game, catalog.getAllCategories())
+const game = gameBySlug('party')!
+const crumbs = gameBreadcrumbs(game)
 const { data: guide } = await useAsyncData('guide-party', () => loadGuide('party'))
 const noindex = computed(() => route.query.host === '1')
 usePageTheme(game)

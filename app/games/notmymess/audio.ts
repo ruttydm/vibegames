@@ -1,18 +1,8 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut as ready, playNotes } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-function ready() {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  return output && engine.isInitialized() ? output : undefined
-}
-function notes(type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [note: string, at: number, length: number][], volume: number) {
-  const output = ready()
-  if (!output) return
-  const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.004, decay: 0.1, sustain: 0.2, release: 0.15 }, volume }).connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 2500)
-}
+const notes = (type: 'sine' | 'square' | 'triangle' | 'sawtooth', line: [string, number, number][], volume: number) => playNotes(type, line, volume, { attack: 0.004, decay: 0.1, sustain: 0.2, release: 0.15, life: 2500 })
 /** One note that slides */
 function slide(type: 'sine' | 'triangle' | 'sawtooth', from: number, to: number, seconds: number, volume: number) {
   const output = ready()

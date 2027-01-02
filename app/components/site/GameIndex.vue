@@ -1,13 +1,12 @@
 <script setup lang="ts">
+import { CATEGORIES, GAMES, gamePath, playersOf, seats, type Category } from '~/catalog'
 import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
-import type { Category } from '~/types/game'
-import { gamePath, playerRange, seats } from '~/composables/useGames'
+import { CATEGORY_DESCRIPTIONS } from '~/guides/render'
 
 const props = defineProps<{ category?: Category }>()
 const route = useRoute()
-const { getAllGames, getGamesByCategory, getAllCategories } = useGames()
-const pool = props.category ? getGamesByCategory(props.category.slug) : getAllGames()
-const categories = getAllCategories()
+const pool = GAMES.filter(({ categories }) => !props.category || categories.includes(props.category.slug))
+const categories = CATEGORIES
 const gear = {
   keyboard: ['mdi:keyboard-outline', 'Keyboard'],
   touch: ['mdi:gesture-tap', 'Touch'],
@@ -44,7 +43,7 @@ const crumbs = computed(() => props.category
   <div class="wrap index">
     <GuideCrumbs :items="crumbs" />
     <h1>{{ category ? category.name + ' games' : 'All games' }}</h1>
-    <p v-if="category?.description" class="lead">{{ category.description }}</p>
+    <p v-if="category" class="lead">{{ CATEGORY_DESCRIPTIONS[category.slug] }}</p>
 
     <div class="filters">
       <div class="search">
@@ -76,7 +75,7 @@ const crumbs = computed(() => props.category
             <p>{{ game.description }}</p>
           </div>
           <span class="facts">
-            <span><Icon name="mdi:account-multiple" /><span><b>{{ playerRange(game) }}</b><br>{{ game.company }}</span></span>
+            <span><Icon name="mdi:account-multiple" /><span><b>{{ playersOf(game) }}</b><br>{{ game.company }}</span></span>
             <span><Icon :name="gear[game.plays[0]!][0]" />{{ game.plays.map(p => p === 'tv' ? 'TV and phones' : gear[p][1]).join(' or ') }}</span>
           </span>
           <Icon name="mdi:arrow-right" class="go" />

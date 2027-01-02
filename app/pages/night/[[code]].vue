@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { artOf } from '~/catalog'
+
 /** A phone or laptop in a game night: say who you are once, then vote. */
 const route = useRoute()
 const code = computed(() => String(route.params.code ?? '').toUpperCase())
@@ -8,7 +10,7 @@ const { copied, invite } = useInvite()
 const { roomy, open } = useBigScreen()
 const name = ref('')
 const inside = computed(() => !!night.value && (!code.value || night.value.code === code.value))
-const { game, title, thumbnail, news } = useWinner()
+const { game, title, shown, news } = useWinner()
 const host = ref('')
 
 usePageTheme('sulphur')
@@ -71,7 +73,7 @@ const share = () => invite('Join our game night', `${location.origin}/night/${ni
         <NightVote />
       </section>
       <section v-else class="now">
-        <img :src="thumbnail" alt="" width="320" height="180">
+        <img v-if="shown" :src="artOf(shown)" alt="" width="320" height="180">
         <div>
           <h1>{{ title }}</h1>
           <p role="status">{{ night.phase === 'next' ? news : night.room ? 'This game is on.' : game?.sharedScreen ? 'Playing on the TV. Put your phone down — or vote for the next game when you’re ready.' : 'Opening the room…' }}</p>

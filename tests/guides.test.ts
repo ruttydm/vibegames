@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { gamePath, useGames } from '../app/composables/useGames'
+import { CATEGORIES, GAMES, gameBySlug, gamePath } from '../app/catalog'
 import { GUIDE_SLUGS, loadGuide } from '../app/guides/load'
 import { gameJsonLd, gameMarkdownPath, renderGameMarkdown, renderLlmsTxt, renderSitemapXml } from '../app/guides/render'
 import { PUBLIC_GAMES } from '../server/utils/publicGames'
@@ -10,20 +10,17 @@ const webpSize = (bytes: ArrayBuffer) => {
 }
 
 test('sitemap.xml includes every game and category, and excludes play/TV routes', () => {
-  const { getAllGames, getAllCategories } = useGames()
-  const games = getAllGames()
-  const categories = getAllCategories()
-  const xml = renderSitemapXml(games, categories)
+  const xml = renderSitemapXml(GAMES)
 
   expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>')
   expect(xml).toContain('<loc>https://games.gingermedia.biz/</loc>')
   expect(xml).toContain('<loc>https://games.gingermedia.biz/games</loc>')
   expect(xml).toContain('<loc>https://games.gingermedia.biz/multiplayer</loc>')
   expect(xml).toContain('<loc>https://games.gingermedia.biz/about</loc>')
-  for (const category of categories) {
+  for (const category of CATEGORIES) {
     expect(xml).toContain(`<loc>https://games.gingermedia.biz/category/${category.slug}</loc>`)
   }
-  for (const game of games) {
+  for (const game of GAMES) {
     expect(xml).toContain(`<loc>https://games.gingermedia.biz${gamePath(game)}</loc>`)
   }
   expect(xml).not.toContain('/games/party</loc>')
@@ -40,11 +37,8 @@ test('robots.txt names the sitemap and leaves game pages crawlable', async () =>
 })
 
 test('llms.txt covers every game, room links, and Prompt Wars agent endpoints', async () => {
-  const { getAllGames, getAllCategories } = useGames()
-  const games = getAllGames()
-  const categories = getAllCategories()
-  const guides = Object.fromEntries(await Promise.all(games.map(async game => [game.slug, await loadGuide(game.slug)] as const)))
-  const text = renderLlmsTxt(games, categories, guides, new Set(Object.keys(PUBLIC_GAMES)))
+  const guides = Object.fromEntries(await Promise.all(GAMES.map(async game => [game.slug, await loadGuide(game.slug)] as const)))
+  const text = renderLlmsTxt(GAMES, guides, new Set(Object.keys(PUBLIC_GAMES)))
 
   expect(text).toContain('# VibeGames')
   expect(text).toContain('?play=1')
@@ -53,18 +47,26 @@ test('llms.txt covers every game, room links, and Prompt Wars agent endpoints', 
   expect(text).toContain('?join=PUBLIC')
   expect(text).toContain('https://games.gingermedia.biz/mcp')
   expect(text).toContain('https://games.gingermedia.biz/pw')
-  for (const game of games) {
+  for (const game of GAMES) {
     expect(text).toContain(`[${game.title}](https://games.gingermedia.biz${gameMarkdownPath(game)})`)
   }
 })
 
+test('aggregateRating appears in JSON-LD only when real ratings exist', () => {
+  const snake = gameBySlug('snake')!
+  expect(JSON.stringify(gameJsonLd(snake, undefined, undefined))).not.toContain('aggregateRating')
+  expect(JSON.stringify(gameJsonLd(snake, undefined, { ratings: 0, plays: 12 }))).not.toContain('aggregateRating')
+  const rated = JSON.stringify(gameJsonLd(snake, undefined, { stars: 4.6, ratings: 18, plays: 90 }))
+  expect(rated).toContain('"aggregateRating"')
+  expect(rated).toContain('"ratingValue":4.6')
+  expect(rated).toContain('"ratingCount":18')
+})
+
 test('every written guide has valid copy, structured data, Markdown, and screenshots on disk', async () => {
-  const { getGameBySlug, getAllCategories } = useGames()
-  const categories = getAllCategories()
   expect(GUIDE_SLUGS.length).toBeGreaterThan(0)
 
   for (const slug of GUIDE_SLUGS) {
-    const game = getGameBySlug(slug)
+    const game = gameBySlug(slug)
     expect(game).toBeDefined()
     const guide = await loadGuide(slug)
     expect(guide).toBeDefined()
@@ -89,14 +91,14 @@ test('every written guide has valid copy, structured data, Markdown, and screens
       expect([path, width, height]).toEqual([path, shot.width, shot.height])
     }
 
-    const ld = gameJsonLd(game!, guide, categories)
+    const ld = gameJsonLd(game!, guide)
     const serialized = JSON.stringify(ld)
     expect(serialized).not.toContain('aggregateRating')
     expect(serialized).toContain('VideoGame')
     expect(serialized).toContain('BreadcrumbList')
     expect(serialized).toContain('FAQPage')
 
-    const md = renderGameMarkdown(game!, guide, categories, slug in PUBLIC_GAMES)
+    const md = renderGameMarkdown(game!, guide, slug in PUBLIC_GAMES)
     expect(md).toContain(`# ${game!.title}`)
     expect(md).toContain('## Walkthrough')
     expect(md).toContain('## Common questions')

@@ -1,4 +1,5 @@
 /** What a bird keeps for next time, in this browser: the list, the birds, the nest and everybody who flew off. */
+import { readStorage, writeStorage } from '../storage'
 import { BIRDS, isBird, type BirdId } from './birds'
 import { readNest } from './engine'
 import type { Nest } from './room'
@@ -22,7 +23,7 @@ export const blank = (touch = false): Saved => ({ bird: 'pigeon', done: [], coun
 export function load(touch = false): Saved {
   const it = blank(touch)
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null
+    const s = JSON.parse(readStorage(KEY) ?? 'null') as Partial<Saved> | null
     if (!s) return it
     it.done = (Array.isArray(s.done) ? s.done : []).filter(id => DEEDS.some(d => d.id === id))
     if (isBird(s.bird) && open(it.done.length).includes(s.bird)) it.bird = s.bird
@@ -38,11 +39,7 @@ export function load(touch = false): Saved {
   return it
 }
 export function keep(s: Saved) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s))
-  } catch {
-    // Storage is blocked; then it lasts as long as this page.
-  }
+  writeStorage(KEY, JSON.stringify(s))
 }
 /** The birds that come along after so many things on the list */
 export const open = (done: number) => BIRDS.filter(b => b.from <= done).map(b => b.id)

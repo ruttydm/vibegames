@@ -10,7 +10,7 @@ Complete guide for adding a new game to VibeGames.
 ## Overview
 
 Adding a new game involves:
-1. Game metadata in `useGames.ts`
+1. Its file in `app/catalog/games/`
 2. Game engine in `app/games/[slug]/`
 3. Vue component in `app/components/game/`
 4. Label art in `public/games/[slug]/`
@@ -20,32 +20,36 @@ Adding a new game involves:
 
 ## Step 1: Add Game Metadata
 
-Edit `app/composables/useGames.ts` and add to the `games` array:
+Make `app/catalog/games/your-game.ts` and add it to the list in `app/catalog/games/index.ts`. `app/catalog/types.ts` explains every field:
 
 ```typescript
-{
-  slug: 'your-game',           // URL-safe identifier
-  title: 'Your Game',          // Display name
-  label: 'Your Game',          // Name on the label, 14 characters at most
-  tagline: 'One short line',   // Under the name on the label
-  description: 'Short description of the game.',
-  thumbnail: '/games/your-game/thumbnail.svg',
-  categories: ['arcade', 'puzzle'],  // See categories array for options
-  mode: 'coop',                // 'singleplayer' | 'multiplayer' | 'coop' (has rooms)
-  controls: [
-    { key: 'Arrow Keys', action: 'Move' },
-    { key: 'Space', action: 'Action' }
-  ],
+import type { Game } from '../types'
+
+export const yourgame: Game = {
+  slug: 'yourgame',
+  since: '2027-01-02',
+  title: 'Your Game',
+  label: 'Your Game',                // 14 characters at most
+  what: 'Snail race board game',     // what it is, in plain words; people choose by it
+  tagline: 'One short line with some character',
+  description: 'Two or three sentences.',
+  together: 'What it is like with others.',
+  categories: ['arcade'],
   minPlayers: 1,
-  maxPlayers: 4,               // Also the number of matches in the drawer
-  ground: '#0b6f78',           // Label colour, equal to the art's background
-  on: 'paper',                 // 'ink' or 'paper': the text colour that reads on it
-  plays: ['keyboard', 'touch'],
-  company: 'Solo or online'
+  maxPlayers: 4,
+  minutes: [5, 10],                  // one normal game alone; null when it has no end
+  company: 'Solo or online',
+  plays: ['tv', 'keyboard', 'touch'],
+  room: { prefix: 'YOUR' },          // its codes are YOUR-XXXX
+  controls: [
+    { key: 'Arrow Keys', action: 'Move' }
+  ],
+  ground: '#0b6f78',                 // equal to the art's background
+  on: 'paper'                        // 'ink' or 'paper': the text colour that reads on it
 }
 ```
 
-**Available categories:** see the `categories` array in the same file. Add one there if none fits.
+That is enough for its card, the filters, room codes, the Play together page and the vote of a game night.
 
 ---
 
@@ -371,14 +375,13 @@ Add the component to the `PlayStage` slot in `app/pages/games/[slug].vue`:
 <LazyYourGame v-else-if="slug === 'your-game'" @score="score = $event" @exit="leave" />
 ```
 
-`@score` shows the score in the bar; emit `undefined` to hide it. If the game has rooms, add its slug to `useStage.ts`,
-teach `app/utils/rooms.ts` its code shape and add it to the Play together page.
+`@score` shows the score in the bar; emit `undefined` to hide it.
 
 ---
 
 ## Checklist
 
-- [ ] Game metadata added to `useGames.ts`
+- [ ] Its file in `app/catalog/games/`, with a playing time you measured or worked out
 - [ ] Game engine created at `app/games/[slug]/engine.ts`
 - [ ] Renderer created at `app/games/[slug]/renderer.ts` (if canvas-based)
 - [ ] Vue component created at `app/components/game/[Name]Game.vue`
@@ -417,8 +420,8 @@ Three ways, each with examples in the repository:
 
 A game with rooms also needs:
 
-- [ ] Its code shape in `app/utils/rooms.ts` and its slug in `playsFromUrl()` in `app/composables/useStage.ts`
-- [ ] A place on the Play together page and in `README.md`
+- [ ] `room` in its catalog file, with the prefix that the server uses for its codes
+- [ ] A place in `README.md`
 - [ ] Game night: `<NightNext big />` on its result, and `ticket(code)` instead of its own code (see "Game night" in AGENTS.md)
 - [ ] A TV that gives no secrets away, when it has one
 - [ ] Public matches, when it has computer players and is fun with strangers: a line in `PUBLIC_GAMES`

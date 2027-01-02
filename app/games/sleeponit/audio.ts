@@ -1,9 +1,10 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut } from '~/audio/kit'
 
 type Wave = 'sine' | 'square' | 'triangle'
 function notes(type: Wave, line: [note: string, at: number, length: number][], volume: number, slide?: string) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const now = Tone.now(), synth = new Tone.Synth({ oscillator: { type }, envelope: { attack: 0.004, decay: 0.12, sustain: 0.2, release: 0.08 }, volume }).connect(output)
   for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
   if (slide) synth.frequency.rampTo(slide, line[0]![2], now + 0.01)

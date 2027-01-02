@@ -1,3 +1,4 @@
+import { freezeClock } from '../table'
 import { LEVELS, marksIn, peek, rig, scheme } from './bot'
 import { filmOf } from './film'
 import { ROOMS, scatter } from './house'
@@ -195,16 +196,9 @@ export class Evening {
     return true
   }
   pause(now: number, on: boolean) {
+    const gone = freezeClock(this.view, now, on)
+    if (!gone) return
     const { view } = this
-    if (on === (view.paused !== null)) return
-    if (on) {
-      view.paused = Math.max(0, view.end - now)
-      view.frozen = now
-      return
-    }
-    const gone = now - view.frozen
-    view.paused = null
-    if (view.end) view.end += gone
     if (view.show) view.show = { ...view.show, start: view.show.start + gone }
     this.due += gone
     this.gone = this.gone.map(at => at + gone) as [number, number]

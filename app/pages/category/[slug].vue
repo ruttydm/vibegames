@@ -1,18 +1,16 @@
 <script setup lang="ts">
-import { breadcrumbJsonLd, itemListJsonLd } from '~/guides/render'
+import { GAMES, categoryBySlug } from '~/catalog'
+import { CATEGORY_DESCRIPTIONS, breadcrumbJsonLd, itemListJsonLd } from '~/guides/render'
 
 const route = useRoute()
-const { getCategoryBySlug, getGamesByCategory } = useGames()
-const category = getCategoryBySlug(String(route.params.slug))
+const category = categoryBySlug(String(route.params.slug))
 if (!category) throw createError({ statusCode: 404, statusMessage: 'Category not found' })
-const games = getGamesByCategory(category.slug)
+const games = GAMES.filter(game => game.categories.includes(category.slug))
 const filtered = computed(() => Boolean(route.query.q || route.query.players))
+const description = CATEGORY_DESCRIPTIONS[category.slug]
 
 usePageTheme('drawer')
-useSiteMeta(
-  `${category.name} games`,
-  category.description ?? `Free ${category.name.toLowerCase()} games on VibeGames. Play in your browser, no download needed.`
-)
+useSiteMeta(`${category.name} games`, description)
 useHead(() => ({
   meta: filtered.value ? [{ name: 'robots', content: 'noindex, follow' }] : [],
   script: [{

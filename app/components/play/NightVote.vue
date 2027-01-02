@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { artOf, nightGames } from '~/catalog'
 import { lot, misfit, RANDOM } from '~/utils/night'
 
 /** Tonight's games with the votes on them. On a phone you vote; on the TV you pick at once. */
 const { night, me, tv, vote, pick } = useNight()
-const games = useGames().getNightGames()
+const games = nightGames()
 const here = computed(() => night.value?.guests.filter(({ on }) => on) ?? [])
 const votersOf = (slug: string) => here.value.filter(guest => guest.vote === slug)
 /** The first box: the server draws a game that fits. */
@@ -15,7 +16,7 @@ const rows = computed(() => [random.value, ...games.map((game) => {
   const voters = votersOf(game.slug), why = misfit(game, Math.max(1, here.value.length), !!night.value?.tv)
   // The remote may pick a game before everybody is in.
   const note = why || (night.value?.played.at(-1) === game.slug ? 'Just played' : game.sharedScreen ? 'On the TV' : `Up to ${game.maxPlayers}`)
-  return { game, voters, note, shut: tv.value ? !night.value || (!game.sharedScreen && here.value.length > (game.maxPlayers ?? 1)) : !!why, mine: me.value?.vote === game.slug }
+  return { game, voters, note, shut: tv.value ? !night.value || (!game.sharedScreen && here.value.length > (game.maxPlayers)) : !!why, mine: me.value?.vote === game.slug }
 })])
 const most = computed(() => Math.max(0, ...rows.value.map(({ voters }) => voters.length)))
 const grid = ref<HTMLElement>()
@@ -47,7 +48,7 @@ watch(() => tv.value && !!night.value, (on) => {
       :aria-pressed="tv ? undefined : mine"
       @click="tv ? pick(game.slug) : vote(game.slug)"
     >
-      <img :src="game.thumbnail" alt="" width="320" height="180">
+      <img :src="artOf(game)" alt="" width="320" height="180">
       <span class="name">
         <strong>{{ game.label }}</strong>
         <small>{{ note }}</small>

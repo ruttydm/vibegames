@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { ACHIEVEMENTS } from '~/utils/achievements'
+import { artOf, gameBySlug, playersOf, seats } from '~/catalog'
+import { exampleOf } from '~/catalog/rooms'
 import GameGuide from '~/components/guide/GameGuide.vue'
 import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
-import { playerRange, seats } from '~/composables/useGames'
 import { loadGuide } from '~/guides/load'
 import { gameBreadcrumbs } from '~/guides/render'
 import { PICTURE_OF } from '~/utils/finds'
 import { publicPath, type Matches } from '~/utils/matches'
-import { ROOM_EXAMPLES, WATCHABLE_TV } from '~/utils/rooms'
 
 const route = useRoute()
 const slug = String(route.params.slug)
-const catalog = useGames()
-const found = catalog.getGameBySlug(slug)
+const found = gameBySlug(slug)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Game not found' })
 const game = found
 if (slug === 'party') await navigateTo('/party', { replace: true, redirectCode: 301 })
@@ -35,7 +34,7 @@ const round = useState('another-round', () => 0)
 
 const spark = useState('spark', () => ({ x: 50, y: 50 }))
 
-const online = game.mode === 'coop'
+const online = !!game.room || !!game.world
 const solo = computed(() => playsFromUrl(route))
 const noindex = computed(() => solo.value || route.query.tv === '1' || route.query.window === '1')
 const score = ref<number>()
@@ -43,11 +42,8 @@ const saved = ref(false)
 
 const primary = computed(() => {
   if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : slug === 'pivot' ? 'Continue your match' : 'Continue your world'
-  return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
+  return 'Play'
 })
-const examples = ROOM_EXAMPLES
-/** You can add a TV to an open room of these. */
-const tvs = WATCHABLE_TV
 
 function strike(event: MouseEvent) {
   if (event.detail) spark.value = { x: event.clientX / innerWidth * 100, y: event.clientY / innerHeight * 100 }
@@ -110,7 +106,7 @@ onMounted(async () => {
   }
 })
 
-const crumbs = gameBreadcrumbs(game, catalog.getAllCategories())
+const crumbs = gameBreadcrumbs(game)
 
 usePageTheme(game)
 useGameHead(game, guide, { noindex })
@@ -161,9 +157,9 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
   <div v-else>
     <section class="hero">
       <picture>
-        <source media="(prefers-color-scheme: dark)" :srcset="game.thumbnail">
+        <source media="(prefers-color-scheme: dark)" :srcset="artOf(game)">
         <source media="(min-width: 861px)" :srcset="`/games/${slug}/hero.svg`">
-        <img class="art" :src="game.thumbnail" alt="" width="320" height="180">
+        <img class="art" :src="artOf(game)" alt="" width="320" height="180">
       </picture>
       <div class="wrap">
         <div class="words">
@@ -189,7 +185,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
         <div>
           <h2>How to play</h2>
           <p v-if="online && slug !== 'pivot'" class="touch">For a shared screen, choose Play on TV here, then scan its code with each phone. Everyone controls their own game from their phone, and stays in for the next game.</p>
-          <p v-if="tvs.includes(slug)" class="touch">Rather play on your laptop? Open a room and choose Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
+          <p v-if="game.room?.window" class="touch">Rather play on your laptop? Open a room and choose Add a TV. You keep your own view, and the TV shows the whole battle, with AirPlay or a cable.</p>
           <dl>
             <div v-for="control in game.controls" :key="control.key">
               <dt><kbd>{{ control.key }}</kbd></dt>
@@ -205,8 +201,8 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
         <div>
           <h2>In the box</h2>
           <div class="contents">
-            <span class="sticks"><MatchStick v-for="i in game.maxPlayers || 1" :key="i" /></span>
-            <p><b>{{ playerRange(game) }}</b><br>{{ game.company }}</p>
+            <span class="sticks"><MatchStick v-for="i in game.maxPlayers" :key="i" /></span>
+            <p><b>{{ playersOf(game) }}</b><br>{{ game.company }}</p>
           </div>
           <template v-if="feats.length">
             <h2 class="feats">{{ feats.length > 1 ? 'Achievements' : 'Achievement' }}</h2>
@@ -214,7 +210,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
           </template>
           <p v-if="PICTURE_OF[slug]" class="touch">Now and then a game brings a box with something in it, and half of them are for the picture <NuxtLink :to="`/pictures/${PICTURE_OF[slug]![0]}`" class="link">{{ PICTURE_OF[slug]![1] }}</NuxtLink>.</p>
           <template v-if="online && seats(game, 2)">
-            <CodeForm class="join" :example="examples[slug]" />
+            <CodeForm class="join" :example="exampleOf(game)" />
           </template>
         </div>
       </div>

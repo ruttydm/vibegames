@@ -1,9 +1,9 @@
-import { gamePath, playerRange } from '../composables/useGames'
-import type { Category, Game } from '../types/game'
+import { CATEGORIES, gamePath, playersOf, timeOf, type CategorySlug, type Game } from '../catalog'
+import type { Chart } from '../catalog/charts'
+import { exampleOf } from '../catalog/rooms'
 import { ACHIEVEMENTS } from '../utils/achievements'
 import { PICTURE_OF } from '../utils/finds'
 import { publicPath } from '../utils/matches'
-import { ROOM_EXAMPLES, WATCHABLE_TV } from '../utils/rooms'
 import { SITE } from '../utils/site'
 import type { GameGuide } from './types'
 
@@ -12,11 +12,22 @@ export interface Crumb {
   to?: string
 }
 
+export const CATEGORY_DESCRIPTIONS: Record<CategorySlug, string> = {
+  arcade: 'Quick-to-learn browser arcade games you can play solo, against bots or online with friends.',
+  shooter: 'Free browser shooters, from space rock dodging and zombie night shifts to potato war machines.',
+  classic: 'Familiar games like Snake, Asteroids, Liquid War, poker and chess with fresh multiplayer twists.',
+  strategy: 'Real-time and turn-based strategy games in your browser: medieval towns, trench wars, orbits, chess and AI agent battles.',
+  cards: 'Card games played for matches in your browser, with friends around a TV or online.',
+  quiz: 'Group quizzes, estimation games, geography maps and IQ tests you can play solo or on a TV with phones.',
+  party: 'Living-room party games for a TV and phones, or online with a room code. No app to install.',
+  simulation: 'Browser simulations from ant colonies and evolving swimmers to orbital mechanics and open-world bird flight.'
+}
+
 export const gameMarkdownPath = (game: Pick<Game, 'slug'>) =>
   game.slug === 'party' ? '/party.md' : `/games/${game.slug}.md`
 
-export function gameBreadcrumbs(game: Game, categories: Category[]): Crumb[] {
-  const primary = categories.find(category => category.slug === game.categories[0])
+export function gameBreadcrumbs(game: Game): Crumb[] {
+  const primary = CATEGORIES.find(category => category.slug === game.categories[0])
   return [
     { name: 'Home', to: '/' },
     { name: 'All games', to: '/games' },
@@ -37,7 +48,7 @@ export function breadcrumbJsonLd(crumbs: Crumb[], currentPath: string) {
   }
 }
 
-export function itemListJsonLd(name: string, games: Game[]) {
+export function itemListJsonLd(name: string, games: readonly Game[]) {
   return {
     '@type': 'ItemList',
     name,
@@ -56,12 +67,10 @@ export function itemListJsonLd(name: string, games: Game[]) {
   }
 }
 
-export function gameJsonLd(game: Game, guide: GameGuide | undefined, categories: Category[]) {
+export function gameJsonLd(game: Game, guide?: GameGuide, chart?: Chart) {
   const path = gamePath(game)
   const url = `${SITE}${path}`
-  const genres = game.categories.map(slug => categories.find(category => category.slug === slug)?.name ?? slug)
-  const minPlayers = game.minPlayers ?? 1
-  const maxPlayers = game.maxPlayers ?? 1
+  const genres = game.categories.map(slug => CATEGORIES.find(category => category.slug === slug)?.name ?? slug)
   const shots = (guide?.steps ?? [])
     .map(step => step.shot)
     .filter((shot): shot is NonNullable<typeof shot> => !!shot)
@@ -80,11 +89,11 @@ export function gameJsonLd(game: Game, guide: GameGuide | undefined, categories:
     'description': guide?.description ?? game.description,
     'image': `${SITE}/games/${game.slug}/og.png`,
     'genre': genres,
-    'playMode': minPlayers > 1 ? 'MultiPlayer' : maxPlayers > 1 ? ['SinglePlayer', 'MultiPlayer'] : 'SinglePlayer',
+    'playMode': game.minPlayers > 1 ? 'MultiPlayer' : game.maxPlayers > 1 ? ['SinglePlayer', 'MultiPlayer'] : 'SinglePlayer',
     'numberOfPlayers': {
       '@type': 'QuantitativeValue',
-      'minValue': minPlayers,
-      'maxValue': maxPlayers
+      'minValue': game.minPlayers,
+      'maxValue': game.maxPlayers
     },
     'gamePlatform': 'Web Browser',
     'applicationCategory': 'Game',
@@ -103,10 +112,19 @@ export function gameJsonLd(game: Game, guide: GameGuide | undefined, categories:
     }
   }
   if (shots.length) app.screenshot = shots
+  if (chart?.stars && chart.ratings > 0) {
+    app.aggregateRating = {
+      '@type': 'AggregateRating',
+      'ratingValue': chart.stars,
+      'ratingCount': chart.ratings,
+      'bestRating': 5,
+      'worstRating': 1
+    }
+  }
 
   const graph: Record<string, unknown>[] = [
     app,
-    breadcrumbJsonLd(gameBreadcrumbs(game, categories), path)
+    breadcrumbJsonLd(gameBreadcrumbs(game), path)
   ]
   if (guide?.faq.length) {
     graph.push({
@@ -141,17 +159,17 @@ export function gameLinks(game: Game, hasPublicMatch: boolean): { label: string;
     )
     return links
   }
-  links.push({ label: 'Play solo', url: `${base}?play=1` })
-  if (game.mode === 'coop') {
+  links.push({ label: game.world ? 'Walk in' : 'Play solo', url: `${base}?play=1` })
+  if (game.room) {
     links.push({ label: 'Open a private room', url: `${base}?create=1` })
     if (game.plays.includes('tv')) {
       links.push({ label: 'Host on a TV', url: `${base}?create=1&tv=1`, note: 'Shows a QR code and room code for phones to join.' })
     }
-    const example = ROOM_EXAMPLES[game.slug]
+    const example = exampleOf(game)
     if (example) {
       links.push({ label: 'Join by room code', url: `${base}?join=CODE`, note: `Code shape: ${example}.` })
     }
-    if (WATCHABLE_TV.includes(game.slug)) {
+    if (game.room.window) {
       links.push({ label: 'Watch a running room on a TV', url: `${base}?tv=1&join=CODE`, note: 'Shows the match on a second screen without taking a player seat.' })
     }
   }
@@ -161,17 +179,21 @@ export function gameLinks(game: Game, hasPublicMatch: boolean): { label: string;
   return links
 }
 
-export function renderGameMarkdown(game: Game, guide: GameGuide | undefined, categories: Category[], hasPublicMatch: boolean): string {
+export function renderGameMarkdown(game: Game, guide: GameGuide | undefined, hasPublicMatch: boolean, chart?: Chart): string {
   const lines: string[] = []
-  const categoryNames = game.categories.map(slug => categories.find(category => category.slug === slug)?.name ?? slug)
+  const categoryNames = game.categories.map(slug => CATEGORIES.find(category => category.slug === slug)?.name ?? slug)
   const feats = ACHIEVEMENTS.filter(one => one.game === game.slug)
   const picture = PICTURE_OF[game.slug]
 
   lines.push(`# ${game.title}`, '')
   lines.push(`> ${guide?.description ?? game.description}`, '')
-  lines.push(`- **Players:** ${playerRange(game)} (${game.company})`)
+  lines.push(`- **Kind:** ${game.what}`)
+  lines.push(`- **Players:** ${playersOf(game)} (${game.company})`)
+  lines.push(`- **Playing time:** ${timeOf(game)}`)
   lines.push(`- **Categories:** ${categoryNames.join(', ')}`)
-  lines.push(`- **Inputs:** ${game.plays.map(play => GEAR_LABEL[play]).join(', ')}`)
+  lines.push(`- **Devices / inputs:** ${game.plays.map(play => GEAR_LABEL[play]).join(', ')}`)
+  if (game.bring) lines.push(`- **Bring:** ${game.bring}`)
+  if (chart?.stars && chart.ratings > 0) lines.push(`- **Player rating:** ${chart.stars} / 5 (${chart.ratings} ${chart.ratings === 1 ? 'rating' : 'ratings'})`)
   lines.push('- **Price:** Free, in your browser, no account or download needed', '')
 
   lines.push('## Open and play', '')
@@ -210,6 +232,8 @@ export function renderGameMarkdown(game: Game, guide: GameGuide | undefined, cat
       }
       lines.push('')
     }
+  } else {
+    lines.push('## Playing with others', '', game.together, '')
   }
 
   lines.push('## Controls', '')
@@ -244,8 +268,7 @@ export function renderGameMarkdown(game: Game, guide: GameGuide | undefined, cat
 }
 
 export function renderLlmsTxt(
-  games: Game[],
-  categories: Category[],
+  games: readonly Game[],
   guides: Record<string, GameGuide | undefined>,
   publicSlugs: ReadonlySet<string>
 ): string {
@@ -280,7 +303,7 @@ export function renderLlmsTxt(
     const guide = guides[game.slug]
     const mdUrl = `${SITE}${gameMarkdownPath(game)}`
     const webUrl = `${SITE}${gamePath(game)}`
-    const bits = [playerRange(game), game.company]
+    const bits = [game.what, playersOf(game), timeOf(game), game.company]
     if (publicSlugs.has(game.slug)) bits.push('public matches')
     const summary = guide?.description ?? game.description
     lines.push(`- [${game.title}](${mdUrl}): ${summary} (${bits.join('; ')}; play: ${webUrl})`)
@@ -291,9 +314,8 @@ export function renderLlmsTxt(
   lines.push(`- [All games](${SITE}/games): Searchable index of all ${games.length} games with player counts and input requirements.`)
   lines.push(`- [Play together](${SITE}/multiplayer): Enter any room code, join a public match or open a private room.`)
   lines.push(`- [About](${SITE}/about): How VibeGames, accounts, sticks, achievements and boxes work.`)
-  for (const category of categories) {
-    const count = games.filter(game => game.categories.includes(category.slug)).length
-    lines.push(`- [${category.name} games](${SITE}/category/${category.slug}): ${category.description ?? `${count} free browser ${category.name.toLowerCase()} games.`}`)
+  for (const category of CATEGORIES) {
+    lines.push(`- [${category.name} games](${SITE}/category/${category.slug}): ${CATEGORY_DESCRIPTIONS[category.slug]}`)
   }
 
   return lines.join('\n') + '\n'
@@ -302,13 +324,13 @@ export function renderLlmsTxt(
 const escapeXml = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll('\'', '&apos;')
 
-export function renderSitemapXml(games: Game[], categories: Category[]): string {
+export function renderSitemapXml(games: readonly Game[]): string {
   const paths = [
     '/',
     '/games',
     '/multiplayer',
     '/about',
-    ...categories.map(category => `/category/${category.slug}`),
+    ...CATEGORIES.map(category => `/category/${category.slug}`),
     ...games.map(game => gamePath(game))
   ]
   const urls = paths.map(path => `  <url><loc>${escapeXml(SITE + (path === '/' ? '/' : path))}</loc></url>`)

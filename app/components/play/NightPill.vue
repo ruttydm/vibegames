@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 /** On the rest of the site, while your game night goes on without you. */
 const { night, home } = useNight()
 const route = useRoute()
-const game = computed(() => night.value?.phase === 'play' ? useGames().getGameBySlug(night.value.game!)?.label : undefined)
+const game = computed(() => night.value?.phase === 'play' ? gameBySlug(night.value.game)?.label : undefined)
 </script>
 
 <template>
