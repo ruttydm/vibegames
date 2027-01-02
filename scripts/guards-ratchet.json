@@ -4,7 +4,7 @@
     "suppressions": 1,
     "sectionComments": 382,
     "historyComments": 0,
-    "longSkills": 1
+    "longSkills": 0
   },
   "filesOverLimit": {
     "app/components/game/AntColonyGame.vue": 931,
