@@ -47,8 +47,8 @@ password is `DB_PASSWORD` in the Nomad Variable `nomad/jobs/vibegames-production
 starts. Without the variable, or while the database is away, the site runs, no stars show and everybody plays as a guest; it
 looks again every 30 seconds. The role may have two connections, for all copies and the ranking together.
 
-An account is a username and a password, without an email address, so nobody can prove that an account is theirs. Don't reset a
-password for somebody who asks. Players delete their own account on `/me`; copies stay in the backups until those are replaced.
+An account is a username with a passkey or a password, without an email address, so nobody can prove that an account is theirs. Don't reset a
+password or passkey for somebody who asks. Players delete their own account on `/me`; copies stay in the backups until those are replaced.
 
 ## Release
 

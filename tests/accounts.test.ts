@@ -117,8 +117,12 @@ describe.skipIf(!url)('with a database', () => {
   test('nothing in the tables can be read as a password, a token or an address', async () => {
     const { token } = made(await accounts.login('Kestrel', 'ten lives now'))
     expect(JSON.stringify([await sql`select * from accounts`, (await sql`select * from sessions`).map(({ token }) => Buffer.from(token).toString('base64url'))])).not.toMatch(new RegExp(`lives|${token}`))
-    const columns = await sql`select table_name || '.' || column_name as place from information_schema.columns where table_schema = ${schema} and table_name in ('accounts', 'sessions') order by 1`
-    expect(columns.map(({ place }) => place)).toEqual(['accounts.id', 'accounts.joined', 'accounts.name', 'accounts.password', 'accounts.spare', 'accounts.stamp', 'accounts.sticks', 'sessions.account', 'sessions.token', 'sessions.used'])
+    const columns = await sql`select table_name || '.' || column_name as place from information_schema.columns where table_schema = ${schema} and table_name in ('accounts', 'sessions', 'passkeys') order by 1`
+    expect(columns.map(({ place }) => place)).toEqual([
+      'accounts.handle', 'accounts.has_password', 'accounts.id', 'accounts.joined', 'accounts.name', 'accounts.password', 'accounts.spare', 'accounts.stamp', 'accounts.sticks',
+      'passkeys.account', 'passkeys.backed_up', 'passkeys.counter', 'passkeys.created_at', 'passkeys.id', 'passkeys.label', 'passkeys.public_key', 'passkeys.transports', 'passkeys.used_at',
+      'sessions.account', 'sessions.token', 'sessions.used'
+    ])
   })
   test('deleting needs the password, and takes everything', async () => {
     const { token, account } = made(await accounts.login('Kestrel', 'ten lives now'))

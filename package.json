@@ -22,6 +22,8 @@
     "@nuxt/fonts": "^1.2.2",
     "@nuxt/icon": "^2.6.5",
     "@resvg/resvg-js": "2.6.2",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@tailwindcss/vite": "^4.3.5",
     "crossws": "^0.4.17",
     "nuxt": "^4.7.1",

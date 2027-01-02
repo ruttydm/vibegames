@@ -10,7 +10,7 @@ async function copy() {
 
 <template>
   <div>
-    <p>This is your recovery code. If you ever lose your password, it lets you back in. We can’t show it again, and we can’t send it: we don’t have your email.</p>
+    <p>This is your recovery code. If you ever lose your passkey or password, it lets you back in. We can’t show it again, and we can’t send it: we don’t have your email.</p>
     <output class="code">{{ code }}</output>
     <div class="actions">
       <Button icon="mdi:check" @click="$emit('kept')">I have it</Button>
