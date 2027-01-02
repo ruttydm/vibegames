@@ -365,6 +365,11 @@ watches, `lab()` takes moments from a 3D lab) and run `bun scripts/pictures.ts $
 `bun scripts/pictures.ts keep your-game 2 5 9` keeps three: different moments, full of action, readable at 300 pixels wide. No menus,
 no room codes, and only made-up names.
 
+Also keep two or three larger 960×540 walkthrough pictures from the same sheet with `bun scripts/pictures.ts guide your-game 2 5 9`
+(writing `guide-1.webp` to `guide-3.webp`, under 140 KB each), add `app/guides/your-game.ts` and register it in `app/guides/load.ts`.
+Page text, JSON-LD, `/games/your-game.md`, `/llms.txt` and `/sitemap.xml` all read from the catalog and that guide file, and
+`tests/guides.test.ts` checks that every catalog game has its guide and screenshots on disk.
+
 ---
 
 ## Step 6: Wire Up in Game Page
@@ -387,6 +392,7 @@ Add the component to the `PlayStage` slot in `app/pages/games/[slug].vue`:
 - [ ] Vue component created at `app/components/game/[Name]Game.vue`
 - [ ] `thumbnail.svg`, `hero.svg` and `og.png` in `public/games/[slug]/`
 - [ ] `play-1.webp` to `play-3.webp` there too: the game while it is being played (`scripts/pictures.ts`)
+- [ ] `guide-1.webp` to `guide-3.webp` (960×540, via `bun scripts/pictures.ts guide`) and `app/guides/[slug].ts` registered in `app/guides/load.ts` (`tests/guides.test.ts` checks this)
 - [ ] Component wired in game page template
 - [ ] Keyboard controls work (arrows, WASD, Space, P/Escape)
 - [ ] Score emits correctly
