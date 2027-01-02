@@ -122,7 +122,7 @@ export class Atlas {
     }
     for (const i of shapes) reach(this.world.shapes[i]!.lon, this.world.shapes[i]!.lat, Math.max(3, this.world.shapes[i]!.size * air / 2))
     for (const [lon, lat] of others) reach(lon, lat, 2)
-    return box[2] - box[0] > 210 ? this.whole(first.lon) : this.frame([box[0], Math.max(-62, box[1]), box[2], Math.min(83, box[3])], 0.06)
+    return box[2] - box[0] > 210 ? this.whole(first.lon) : this.frame([box[0], Math.max(-62, box[1]), box[2], Math.min(83, box[3])], others.length ? 0.11 : 0.06)
   }
   /** The middle of what you see */
   get middle() {
@@ -187,8 +187,9 @@ export class Atlas {
       if (d < near) [best, near] = [i, d]
     })
     const under = this.world.shapes.findIndex(shape => this.inside(shape, at.lon, at.lat))
-    // A finger in the middle of a big country means that one, unless the small one is really close.
-    if (best !== undefined && (under < 0 || near < 13)) return { shape: best, ...at }
+    // A finger in the middle of a big country means that one. Between its middle and a small one the closest counts.
+    const home = this.world.shapes[under], middle = home && this.project(home.lon, home.lat)
+    if (best !== undefined && (!middle || (near < 13 && near < Math.hypot(middle.x - px, middle.y - py)))) return { shape: best, ...at }
     if (under >= 0) return { shape: under, ...at }
     // Just off the coast still counts.
     let close: number | undefined, least = 14
@@ -322,8 +323,12 @@ export class Atlas {
     if (scene.missing !== undefined) this.write(world.shapes[scene.missing]!, '?', 44 * u, PAPER)
     for (const [i, { on, letter }] of Object.entries(scene.owned ?? {})) {
       const shape = world.shapes[Number(i)]!
-      if (!lit.has(Number(i)) && shape.size * cam.k > 26 * u) this.write(shape, letter, clamp(shape.size * cam.k * 0.3, 11 * u, 30 * u), on)
+      if (lit.has(Number(i)) || !letter) continue
+      // On a road the number stands on a stop.
+      if (scene.trail) this.stop(shape, letter, u)
+      else if (shape.size * cam.k > 26 * u) this.write(shape, letter, clamp(shape.size * cam.k * 0.3, 11 * u, 30 * u), on)
     }
+    this.taken = []
     for (const label of scene.labels ?? []) this.label(label, u)
     for (const [i, pin] of (scene.pins ?? []).entries()) this.pin(pin, i, u)
     if (scene.cross) this.cross(u)
@@ -459,11 +464,31 @@ export class Atlas {
     ctx.fillStyle = ink
     ctx.fillText(text, x, y + size * 0.04)
   }
+  private stop(shape: Shape, text: string, u: number) {
+    const { ctx } = this, { x, y } = this.project(shape.lon, shape.lat)
+    ctx.beginPath()
+    ctx.arc(x, y, 11 * u, 0, 7)
+    ctx.fillStyle = PAPER
+    ctx.fill()
+    ctx.lineWidth = 2 * u
+    ctx.strokeStyle = INK
+    ctx.stroke()
+    this.write(shape, text, 12 * u, INK)
+  }
+  /** Where names stand already in this picture, so the next one keeps clear */
+  private taken: [left: number, top: number, right: number, bottom: number][] = []
   private label({ lon, lat, text, strong, of }: Label, u: number) {
     const { ctx } = this, { x: left, y: middle } = this.project(lon, lat), size = (strong ? 24 : 15) * u
     ctx.font = strong ? `400 ${size}px "Dela Gothic One", sans-serif` : `700 ${size}px "Sofia Sans", sans-serif`
     const long = ctx.measureText(text).width, edge = long / 2 + 6 * u, x = left > 0 && left < this.w ? clamp(left, edge, this.w - edge) : left
-    const wide = of === undefined ? 0 : this.world.shapes[of]!.size * this.cam.k, y = of !== undefined && wide < long ? middle + Math.max(38 * u, wide * 0.42 + size) : middle
+    const wide = of === undefined ? 0 : this.world.shapes[of]!.size * this.cam.k
+    let y = of !== undefined && wide < long ? middle + Math.max(38 * u, wide * 0.42 + size) : middle
+    for (let tries = 0; tries < 5; tries++) {
+      const other = this.taken.find(([left, top, right, bottom]) => x - long / 2 < right && x + long / 2 > left && y - size * 0.5 < bottom && y + size * 0.5 > top)
+      if (!other) break
+      y = other[3] + size * 0.56
+    }
+    this.taken.push([x - long / 2, y - size * 0.5, x + long / 2, y + size * 0.5])
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'

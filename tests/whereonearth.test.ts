@@ -6,6 +6,7 @@ import { CITIES } from '../app/games/whereonearth/cities'
 import { COUNTRIES, COUNTRY, MISTAKES, NO_CAPITAL, NO_FLAG, ODD_BORDERS, PARTS, SAME_NAME, TWINS, UNSETTLED } from '../app/games/whereonearth/countries'
 import { Earth, programme } from '../app/games/whereonearth/engine'
 import { AREAS, CHOICES, KINDS, LENGTHS, SEATS, SETUP, STAKE, TICKETS, worthAt, type Area, type Kind } from '../app/games/whereonearth/kinds'
+import { Atlas } from '../app/games/whereonearth/map'
 import { hard, Mind, NAMES, type Help } from '../app/games/whereonearth/mind'
 import { byNumber, capitalAt, km, middle, neighbours, number, ORDER, spot, steps, touch } from '../app/games/whereonearth/places'
 import { fits, route, the, trips, twins, write, type Maker } from '../app/games/whereonearth/questions'
@@ -64,6 +65,19 @@ describe('the atlas', () => {
       expect([iso, shown]).toEqual([iso, neighbours(iso, false).sort()])
       const { lon, lat } = world.shapes[number(iso)]!
       expect(km([lon, lat], middle(iso))).toBeLessThan(5)
+    }
+  })
+  test('a finger in the middle of a country means that country, also on a phone with the whole world on it', () => {
+    const atlas = new Atlas({} as CanvasRenderingContext2D, world)
+    for (const [w, h] of [[390, 640], [1280, 660]] as const) {
+      atlas.size(w, h, 1, { top: 0, right: 0, bottom: 0, left: 0 })
+      for (const { iso } of COUNTRIES) for (const air of [1.5, 6, 15]) {
+        atlas.cam = atlas.near([number(iso)], [], air)
+        const { x, y } = atlas.project(...middle(iso)), { size } = world.shapes[number(iso)]!
+        // Something smaller than a finger may be next to something else that is.
+        if (size * atlas.cam.k > 15) expect([iso, air, ORDER[atlas.pick(x, y).shape!]]).toEqual([iso, air, iso])
+        else expect(atlas.pick(x, y).shape).toBeDefined()
+      }
     }
   })
   test('no neighbours in the same ink', () => {

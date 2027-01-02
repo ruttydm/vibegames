@@ -56,9 +56,9 @@ export function fits(kind: Kind, { iso, fame }: Country): boolean {
   }
 }
 /** Clearly smaller, and not too small to show next to it */
-const smaller = ({ iso, fame }: Pick<Country, 'iso' | 'fame'>, area: Area, [from, to] = [1.35, 1e6]) => within(area).filter((other) => {
+const smaller = ({ iso, fame }: Pick<Country, 'iso' | 'fame'>, area: Area, [from, to]: [number, number] = [1.35, 1e6]) => within(area).filter((other) => {
   const times = spot(iso).area! / spot(other.iso).area!
-  return other.iso !== iso && !UNSETTLED.has(other.iso) && spot(other.iso).area! > 25000 && other.fame <= Math.max(3, fame) && times >= from! && times <= to!
+  return other.iso !== iso && !UNSETTLED.has(other.iso) && spot(other.iso).area! > 25000 && other.fame <= Math.max(3, fame) && times >= from && times <= to
 })
 const known = new Map<string, [string, string][]>()
 /** Two countries a good trip apart, and the shortest way is the same whichever borders you count */
@@ -195,7 +195,7 @@ export function write(kind: Kind, target: Country, maker: Maker): Question {
     }
     case 'bigger': {
       // For people who know a lot the sizes are closer together.
-      const gap = maker.level > 0.8 ? [1.35, 2.2] : maker.level > -0.4 ? [1.5, 3.5] : [2, 8]
+      const gap: [number, number] = maker.level > 0.8 ? [1.35, 2.2] : maker.level > -0.4 ? [1.5, 3.5] : [2, 8]
       const rest = [smaller(target, maker.area, gap), smaller(target, maker.area), smaller(target, 'world')].find(list => list.length > 1)!, list = shuffle(random, [target, ...shuffle(random, rest).slice(0, 2)])
       const shapes = list.map(other => ({ shape: number(other.iso), name: other.name })), answer = list.indexOf(target)
       return {

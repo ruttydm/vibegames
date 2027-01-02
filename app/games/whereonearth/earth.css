@@ -564,7 +564,8 @@
   }
   .round header .fuse {
     flex: 1 1 200px;
-    margin-block: 0;
+    /* Room for three digits */
+    margin: 0 3.7em 0 0;
   }
   .worth {
     order: 2;

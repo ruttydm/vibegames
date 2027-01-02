@@ -168,7 +168,7 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
     }
   } }),
   // Somebody who knows their countries. The first picture of a round has the question, the next one the answer.
-  whereonearth: solo('Start', { count: 30, seconds: 2.5, size: [960, 540], act: async (p, i) => {
+  whereonearth: solo('Set off', { count: 24, seconds: 2.5, act: async (p, i) => {
     if (i % 2) {
       const { view, mine } = await p.run<{ view: EarthView; mine: EarthMine }>('({ view: window.heard.view, mine: window.heard.mine })'), { ask = '', picture, serial } = view, { input } = mine
       if (view.phase !== 'ask' || !input) return

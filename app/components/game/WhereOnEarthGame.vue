@@ -229,7 +229,7 @@ const fit = () => {
   const box = root.value?.getBoundingClientRect(), below = head.value?.getBoundingClientRect(), side = panel.value?.getBoundingClientRect()
   if (!box) return
   // The scores stand at the bottom of the map.
-  const next = { top: below?.height ? below.bottom - box.top : 0, right: 0, bottom: below?.height && !view.value?.solo ? tv.value ? 76 : 46 : 0, left: 0 }
+  const next = { top: below?.height ? below.bottom - box.top : 0, right: 0, bottom: below?.height && !view.value?.solo && !flat.value ? tv.value ? 76 : 46 : 0, left: 0 }
   if (side?.width) {
     if (side.width > box.width * 0.7) next.bottom += box.bottom - side.top
     else next.right = box.right - side.left
@@ -237,9 +237,11 @@ const fit = () => {
   if (Object.entries(next).some(([key, value]) => Math.abs(value - pad.value[key as keyof typeof next]) > 2)) pad.value = next
   tall.value = box.height > box.width * 1.05
 }
+/** Flags to choose from take most of a screen, so the scores step aside. */
+const flat = computed(() => kind.value === 'flags' && !result.value && !tv.value)
 const pad = ref({ top: 0, right: 0, bottom: 0, left: 0 })
 const tall = ref(false)
-watch([head, panel], ([head, panel], [oldHead, oldPanel]) => {
+watch([head, panel, flat], ([head, panel], [oldHead, oldPanel]) => {
   for (const el of [oldHead, oldPanel]) if (el) measure?.unobserve(el)
   for (const el of [head, panel]) if (el) measure?.observe(el)
   fit()
@@ -290,7 +292,7 @@ const aim = computed<Aim>(() => {
   if (phase.value === 'choose') return card.value === undefined ? { key, lon: 12 } : { key: `${key}/${card.value}`, near: [mine.value!.hand![card.value]!.shape], air: 4 }
   if (phase.value === 'card') return { key, lon: here, large: tall.value }
   if (out?.cards) return { key, near: out.cards.map(({ shape }) => shape), with: pins.value.map(({ lon, lat }) => [lon, lat]), air: 3 }
-  if (its?.t === 'route') return { key, near: [its.from, its.to], with: its.names.map(({ at }) => at), air: 2 }
+  if (its?.t === 'route') return { key, near: [its.from, its.to], with: its.names.map(({ at }) => at), air: 1.5 }
   if (out) return { key, near: [out.shape], with: pins.value.map(({ lon, lat }) => [lon, lat]), air: kind.value === 'missing' ? 2.4 : 3.2 }
   const box = input.value?.t === 'tap' ? input.value.box : its?.t === 'map' ? its.box : undefined
   return { key, box, lon: here, large: tall.value }
@@ -484,7 +486,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
     </div>
 
     <!-- A round -->
-    <div v-else-if="look" class="round" :class="{ shared: tv, flat: kind === 'flags' && !result && !tv }">
+    <div v-else-if="look" class="round" :class="{ shared: tv, flat }">
       <header ref="head">
         <p class="tab" :data-on="look.on" :style="{ background: look.ground }">{{ look.title }}</p>
         <template v-if="trip">
@@ -538,7 +540,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
               <div><h2>{{ headline.big }}</h2><p v-if="headline.small">{{ headline.small }}</p></div>
               <img v-if="result.flag ?? (picture?.t === 'flag' ? picture.src : undefined)" :src="ownUrl(`/api/whereonearth/${result.flag ?? (picture as { src: string }).src}`)" :alt="`The flag of ${result.name}`" width="160" height="120">
             </div>
-            <p class="fact">{{ result.fact }}</p>
+            <p class="fact"><b v-if="kind === 'route'">{{ result.name }}:</b> {{ result.fact }}</p>
             <ul v-if="people.length > 1 && told.length" class="told">
               <li v-for="its in told" :key="its.id"><i v-bind="chip(its.id)">{{ letters.get(its.id) }}</i><p><b>{{ named(its.id) }}</b> {{ its.said }}</p><Icon v-if="its.sure" name="mdi:postage-stamp" aria-label="with a stamp" /><Icon v-if="result.owner === its.id" name="mdi:flag" aria-label="takes the country" /><b class="n">{{ its.gain > 0 ? '+' : '' }}{{ its.gain }}</b></li>
             </ul>
@@ -571,7 +573,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
         </template>
       </section>
 
-      <footer v-if="!view.solo && !(kind === 'flags' && !result && !tv)">
+      <footer v-if="!view.solo && !flat">
         <ol>
           <li v-for="person in people" :key="person.id" v-bind="chip(person.id)" :class="{ away: !person.online, done: person.ready && !result }"><b>{{ tv ? person.name : letters.get(person.id) }}</b><Icon v-if="person.ready && !result" name="mdi:check-bold" aria-label="is done" /><span class="n">{{ person.score }}</span></li>
         </ol>

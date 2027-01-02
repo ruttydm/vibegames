@@ -19,7 +19,7 @@ for (const { iso } of COUNTRIES) {
   // The fine print of a coat of arms needs less than the big forms.
   let svg = tidy(2)
   if (svg.length > 9000) svg = tidy(1)
-  const { pixels, width, height } = new Resvg(svg, { fitTo: { mode: 'width', value: 120 } }).render(), count = new Map<string, number>()
+  const { pixels, width, height } = new Resvg(svg, { fitTo: { mode: 'width', value: 640 } }).render(), count = new Map<string, number>()
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3]! < 128) continue
     const [r, g, b] = pixels.subarray(i, i + 3), off = ([, x, y, z]: typeof INKS[number]) => (x - r!) ** 2 + (y - g!) ** 2 + (z - b!) ** 2

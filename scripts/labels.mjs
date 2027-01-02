@@ -569,7 +569,7 @@ ${one('sheep', 20, 158, 3.1)}${one('sheep', 96, 164, 3.3)}${one('sheep', 288, 16
   })
   const boot = seen.filter(({ shape }) => shape.size > 5 && !shape.kind).sort((a, b) => Math.hypot(a.shape.lon - 12, a.shape.lat - 42.5) - Math.hypot(b.shape.lon - 12, b.shape.lat - 42.5))[0]
   save('whereonearth', 'A map of southern Europe. Italy is red, has eyes, and looks surprised that somebody found it', `
-<path fill="#4aa8d8" d="M-320-10h640v200h-640z"/>
+<path fill="#4aa8d8" d="M0 0h320v180H0z"/>
 <g fill="#2f86b5" transform="translate(0 5)"><path d="${seen.map(({ low }) => low).join('')}"/></g>
 <g stroke="${INK}" stroke-width="1.600" stroke-linejoin="round">${seen.filter(one => one !== boot).map(({ shape, d }) => `<path fill="${shape.kind ? '#dcdccf' : TINTS[shape.tint]}" d="${d}"/>`).join('')}</g>
 <g data-hero><path fill="#2f86b5" d="M-320-20H17L9 36L19 92L8 148L16 200H-320Z"/><path fill="${INK}" d="M-320-20H13L5 36L15 92L4 148L12 200H-320Z"/><path fill="#4aa8d8" d="M-320-20H9L1 36L11 92L0 148L8 200H-320Z"/></g>
