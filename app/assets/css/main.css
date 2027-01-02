@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
-/* VibeGames: matchbox labels.
-   Flat printer's inks on drawer-blue paper. Each page sets its own ground through usePageTheme(),
-   and everything on it reads --ground, --on (text) and --off (text on a filled --on shape).
-   Dark mode follows the system: see "Lights off" below. What is printed (labels, boxes, matches) keeps its inks. */
+/* VibeGames: playing cards on a quiet table.
+   Flat printer's inks with a dark outline. The games bring the colour: pages of the site lie on one pale table, and a page about a game
+   takes the ground of its card through usePageTheme(). Everything on it reads --ground, --on (text) and --off (text on a filled --on shape).
+   Dark mode follows the system: see "Lights off" below. Cards keep their inks. */
 
 @theme {
   --color-*: initial;
@@ -11,12 +11,10 @@
   --color-black: #000000;
   --color-ink: #151a2e;
   --color-paper: #fdfaf0;
-  --color-drawer: #a5cdea;
-  --color-tray: #6ba3cf;
+  --color-table: #dbe9f4;
   --color-match: #d92b1e;
   --color-sulphur: #ffcf21;
   --color-splint: #eec88c;
-  --color-striker: #3b1d28;
 
   /* The dark stage games are played on */
   --color-stage: #10131f;
@@ -31,22 +29,20 @@
 }
 
 :root {
-  --ground: var(--color-drawer);
+  --ground: var(--color-table);
   --on: var(--color-ink);
   --off: var(--color-paper);
   --gutter: clamp(16px, 4vw, 56px);
-  /* Label keyline with notched corners, as a nine-slice border image */
-  --frame-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23151a2e'%3E%3Cpath stroke-width='2.500' d='M18 2H54A16 16 0 0 0 70 18V54A16 16 0 0 0 54 70H18A16 16 0 0 0 2 54V18A16 16 0 0 0 18 2Z'/%3E%3Cpath d='M23 6.500H49A21 21 0 0 0 65.500 23V49A21 21 0 0 0 49 65.500H23A21 21 0 0 0 6.500 49V23A21 21 0 0 0 23 6.500Z'/%3E%3C/svg%3E");
-  --frame-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23fdfaf0'%3E%3Cpath stroke-width='2.500' d='M18 2H54A16 16 0 0 0 70 18V54A16 16 0 0 0 54 70H18A16 16 0 0 0 2 54V18A16 16 0 0 0 18 2Z'/%3E%3Cpath d='M23 6.500H49A21 21 0 0 0 65.500 23V49A21 21 0 0 0 49 65.500H23A21 21 0 0 0 6.500 49V23A21 21 0 0 0 23 6.500Z'/%3E%3C/svg%3E");
-  --frame: var(--frame-ink);
 
   /* Surfaces that go dark with the system. Put data-on="sheet" on what stands on a sheet or a shelf. */
   --sheet: var(--color-paper);
-  --shelf: var(--color-drawer);
+  --shelf: var(--color-table);
   --banner: var(--color-sulphur);
   --board: var(--color-ink);
-  --chip: var(--color-tray);
-  --chip-hover: #86b6dc;
+  --chip: #bdd5e8;
+  --chip-hover: #a6c6df;
+  /* Around cards and fields */
+  --line: var(--color-ink);
   --tag: var(--color-ink);
   --field: var(--color-paper);
   --field-on: var(--color-ink);
@@ -60,14 +56,23 @@
 [data-on="paper"] {
   --on: var(--color-paper);
   --off: var(--color-ink);
-  --frame: var(--frame-paper);
+}
+
+/* On a dark ground a field is dark too, or it looks like the button under it. */
+.stage,
+[data-on="paper"] {
+  --field: #0b0e1966;
+  --field-on: var(--color-paper);
+  --hint: #e2e4ee;
 }
 
 [data-on="ink"],
 [data-on="sheet"] {
   --on: var(--color-ink);
   --off: var(--color-paper);
-  --frame: var(--frame-ink);
+  --field: var(--color-paper);
+  --field-on: var(--color-ink);
+  --hint: #5d6379;
 }
 
 body[data-on] {
@@ -85,11 +90,9 @@ body[data-on] {
     --board: #0b0e19;
     --chip: #2c4862;
     --chip-hover: #3a5c7c;
+    --line: #0b0e19;
     --tag: #3a4262;
-    --field: #0b0e19;
-    --field-on: var(--color-paper);
     --faint: #b3bad3;
-    --hint: #98a0bb;
     --accent: #ff8a7a;
     --warn: #ff8a7a;
     --violet: #c9b1ff;
@@ -104,7 +107,9 @@ body[data-on] {
   .dialog[data-on="sheet"] {
     --on: var(--color-paper);
     --off: var(--color-ink);
-    --frame: var(--frame-paper);
+    --field: #0b0e19;
+    --field-on: var(--color-paper);
+    --hint: #98a0bb;
   }
 
   .dialog {
@@ -113,7 +118,7 @@ body[data-on] {
 }
 
 html {
-  background: var(--color-striker);
+  background: var(--color-ink);
 }
 
 body {
@@ -169,23 +174,6 @@ button:disabled {
   padding-inline: var(--gutter);
 }
 
-/* Label keyline. The element supplies its own ground. */
-.framed {
-  border: 22px solid transparent;
-  border-image: var(--frame) 24 / 24px / 0 stretch;
-}
-
-/* The rough strip on the side of the box */
-.striker {
-  background-color: var(--color-striker);
-  background-image:
-    radial-gradient(circle, #ffffff24 0.9px, transparent 1.4px),
-    radial-gradient(circle, #00000066 1px, transparent 1.6px),
-    radial-gradient(circle, #ff8a7a2b 0.8px, transparent 1.3px);
-  background-size: 7px 7px, 5px 6px, 11px 9px;
-  background-position: 0 0, 2px 3px, 4px 1px;
-}
-
 .link {
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -226,7 +214,7 @@ kbd {
   color: var(--field-on);
   background: var(--field);
   border: 2px solid var(--on);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .text-field::placeholder {
@@ -260,4 +248,17 @@ kbd {
 .key.held {
   background: var(--color-match);
   color: var(--color-white);
+}
+
+/* Game cards next to each other: two on a phone, up to six on a wide screen */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 15.5vw, 210px), 1fr));
+  gap: clamp(12px, 1.5vw, 22px);
+}
+
+@media (max-width: 560px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

@@ -16,10 +16,10 @@ defineProps<{ kind: Rarity }>()
   color: var(--color-ink);
   background: var(--color-paper);
   border: 2px solid var(--color-ink);
-  border-radius: 4px;
+  border-radius: 6px;
 }
 .uncommon {
-  background: var(--color-tray);
+  background: #8fb9dc;
 }
 .rare {
   color: var(--color-paper);

@@ -1,6 +1,6 @@
 ---
 name: create-game
-description: Add a new game to VibeGames, from the catalog entry and the engine to the label art, rooms, public matches, sound and stars. Use when building a new game in this repository or wiring an existing one into the site.
+description: Add a new game to VibeGames, from the catalog entry and the engine to the art, rooms, public matches, sound and stars. Use when building a new game in this repository or wiring an existing one into the site.
 ---
 
 # Create a game
@@ -13,7 +13,7 @@ Adding a new game involves:
 1. Its file in `app/catalog/games/`
 2. Game engine in `app/games/[slug]/`
 3. Vue component in `app/components/game/`
-4. Label art in `public/games/[slug]/`
+4. Art in `public/games/[slug]/`
 5. Wiring in the game page
 
 ---
@@ -201,7 +201,7 @@ const gameState = ref<GameState | null>(null)
 const isPaused = ref(false)
 const isStarted = ref(false)
 const lastScore = ref(0)
-/** Plays give sticks: say when one starts, how it ended, and when somebody leaves. */
+/** Plays give points: say when one starts, how it ended, and when somebody leaves. */
 const plays = usePlays()
 
 const config = {
@@ -346,20 +346,22 @@ canvas {
 
 ---
 
-## Step 5: Draw the label
+## Step 5: Draw the art
 
-Add the game to `scripts/labels.mjs` and run `bun scripts/labels.mjs`. It writes two files:
+Add the game to `scripts/labels.mjs` and run `bun scripts/labels.mjs`. It writes these files:
 
 - `thumbnail.svg`, 320x180: one big, funny, recognisable subject in flat inks. The background equals `ground`.
   An ink copy of the main shape, printed about 6 units lower, gives it weight.
 - `hero.svg`: the same art with empty ground on the left, used behind the title on wide screens. Groups marked
   `data-label` appear only on the thumbnail, `data-hero` only on the hero. Let ground lines run far to the left.
+- `card.svg`: the same art for the game's card, with room for the name above and its floor running on below. Add the colour of the floor to
+  `FLOOR`, and a line to `CROP` when the picture runs into the name. Look at the card on the home page, at a laptop's and a phone's size.
 
-No text, gradients, filters or outlines in the art. The site prints the name and the keyline over it.
+No text, gradients or filters in the art.
 
-Also add `og.png`, 1200x630: the hero with the wordmark, the title and the tagline.
+Then run `bun scripts/share.ts your-game`. It draws `og.png`, the picture that shows when somebody shares a link.
 
-Later, when the game plays well, make the three pictures that show when somebody points at its box. Say in
+Later, when the game plays well, make the three pictures that show when somebody points at its card. Say in
 `scripts/pictures/games.ts` how the game is played (`solo()` presses a button and plays along, `battle()` lets computers fight while a TV
 watches, `lab()` takes moments from a 3D lab) and run `bun scripts/pictures.ts $(dev url) your-game`. It writes a numbered sheet.
 `bun scripts/pictures.ts keep your-game 2 5 9` keeps three: different moments, full of action, readable at 300 pixels wide. No menus,
@@ -392,7 +394,7 @@ Add the component to the `PlayStage` slot in `app/pages/games/[slug].vue`:
 - [ ] Score emits correctly
 - [ ] Pause/resume works
 - [ ] Restart works
-- [ ] It counts as a play: see "Plays, sticks and levels" in AGENTS.md. `done({ won, place, of, score })` with `useBattle()`, the third argument of
+- [ ] It counts as a play: see "Plays, points and levels" in AGENTS.md. `done({ won, place, of, score })` with `useBattle()`, the third argument of
       `useTable()`, or `begin`, `end` and `leave` of `usePlays()`. `<PlayHaul />` above the buttons of a last screen of your own
 - [ ] One achievement in `app/utils/achievements.ts`, for a moment that people will talk about. Every game has exactly one; the tests ask for it
 - [ ] The stars show on the result: `over` on the last `PlayCard`, or `<RateGame />` on a last screen of your own
@@ -431,7 +433,7 @@ A game with rooms also needs:
 
 ## Finds
 
-Every game has finds in its own art style; the tests ask for it. Boxes after a game hold finds that belong in a picture (`app/finds/`).
+Every game has finds in its own art style; the tests ask for it. Packs after a game hold finds that belong in a picture (`app/finds/`).
 
 - [ ] When a picture has the same subject and looks like your game, add the slug to its `games`. Otherwise draw a new picture: twelve finds
   and a background, in a file of its own. Three at most share one

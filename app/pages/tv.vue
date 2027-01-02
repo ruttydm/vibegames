@@ -16,7 +16,7 @@ const word = computed(() => {
   if (night.value.phase === 'play') return night.value.room ? 'You are playing this on your own screens. This TV is back for the next game.' : game.value?.sharedScreen ? 'Playing on this TV.' : 'Opening the room…'
   return left.value ? `Counting the votes in ${left.value}` : here.value.length ? 'Vote on your phone, or pick one here.' : 'Scan the code once. You stay together for every game.'
 })
-usePageTheme('drawer')
+usePageTheme('table')
 useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones and go from game to game together.')
 
 onMounted(() => {
@@ -103,8 +103,8 @@ function change() {
   background: white;
   color: var(--color-ink);
   padding: 2vh 0.8vw;
-  border: 5px solid;
-  box-shadow: 7px 8px 0 var(--color-ink);
+  border: 3px solid var(--color-ink);
+  border-radius: 16px;
 }
 .ticket h2 {
   font-size: clamp(22px, 2.1vw, 4vh);
@@ -140,7 +140,7 @@ li {
   gap: 0.3em;
   background: var(--tag);
   color: var(--color-paper);
-  border-radius: 4px;
+  border-radius: 8px;
   padding: 0.2em 0.6em;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -175,7 +175,8 @@ section > p {
   width: min(100%, 100vh);
   height: auto;
   margin-bottom: 3vh;
-  border: 8px solid var(--on);
+  border: 3px solid var(--line);
+  border-radius: 16px;
 }
 form {
   display: flex;

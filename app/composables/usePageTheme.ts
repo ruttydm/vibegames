@@ -2,10 +2,8 @@ import type { Game } from '~/catalog'
 
 /** By day, the words on it, and with the lights off */
 const grounds = {
-  drawer: ['#a5cdea', 'ink', '#142132'],
-  sulphur: ['#ffcf21', 'ink', '#2e230c'],
-  match: ['#d92b1e', 'paper', '#36140f'],
-  tray: ['#6ba3cf', 'ink', '#142132']
+  table: ['#dbe9f4', 'ink', '#142132'],
+  red: ['#d92b1e', 'paper', '#36140f']
 } as const
 
 /** The same ground with the lights off: its own hue, so dark that paper-white words read on any of them. */

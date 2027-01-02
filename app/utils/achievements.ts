@@ -55,17 +55,17 @@ const HOUR = 3600
 const CRUMBS = 5000
 
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'first', name: 'First strike', how: 'Play a game to the end.', have: past => one(sum(past, game => game.finished) > 0) },
-  { id: 'ten', name: 'Well stocked', how: 'Play ten different games.', goal: 10, have: past => Object.keys(past.games).length },
-  { id: 'five', name: 'Chain reaction', how: 'Play five different games in one day.', goal: 5, have: past => past.busiest },
-  { id: 'days', name: 'Pilot light', how: 'Play on ten different days.', goal: 10, have: past => past.days },
-  { id: 'long', name: 'Slow burner', how: 'Play one game for over an hour.', have: past => one(most(past, game => game.longest) >= HOUR) },
+  { id: 'first', name: 'Opening move', how: 'Play a game to the end.', have: past => one(sum(past, game => game.finished) > 0) },
+  { id: 'ten', name: 'Full hand', how: 'Play ten different games.', goal: 10, have: past => Object.keys(past.games).length },
+  { id: 'five', name: 'On a roll', how: 'Play five different games in one day.', goal: 5, have: past => past.busiest },
+  { id: 'days', name: 'Regular', how: 'Play on ten different days.', goal: 10, have: past => past.days },
+  { id: 'long', name: 'Just one more', how: 'Play one game for over an hour.', have: past => one(most(past, game => game.longest) >= HOUR) },
   { id: 'company', name: 'Good company', how: 'Finish a game with four real people.', goal: 4, have: past => most(past, game => game.people) },
-  { id: 'crowd', name: 'Campfire', how: 'Finish a game with eight real people.', goal: 8, have: past => most(past, game => game.people) },
-  { id: 'damp', name: 'Damp match', how: 'Lose ten games, and carry on.', goal: 10, have: past => sum(past, game => game.lost) },
-  { id: 'top', name: 'Top match', how: 'Win a public match.', have: past => one(sum(past, game => game.open) > 0) },
+  { id: 'crowd', name: 'Full table', how: 'Finish a game with eight real people.', goal: 8, have: past => most(past, game => game.people) },
+  { id: 'damp', name: 'Good loser', how: 'Lose ten games, and carry on.', goal: 10, have: past => sum(past, game => game.lost) },
+  { id: 'top', name: 'Top card', how: 'Win a public match.', have: past => one(sum(past, game => game.open) > 0) },
   // As many as the site has
-  { id: 'shelf', name: 'The whole shelf', how: 'Play every game on the site.', goal: Infinity, have: past => Object.keys(past.games).length },
+  { id: 'shelf', name: 'The whole deck', how: 'Play every game on the site.', goal: Infinity, have: past => Object.keys(past.games).length },
 
   { id: 'snake.long', game: 'snake', name: 'Long lunch', how: 'Snake: grow to 40 long.', marks: ['long'] },
   { id: 'lunar.worlds', game: 'lunar', name: 'Soft touch', how: 'Lunar: land on all nine worlds.', goal: WORLDS.length, marks: WORLDS },
@@ -99,7 +99,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'evosim.hunter', game: 'evosim', name: 'It grew teeth', how: 'EvoSim: let a hunter evolve from something peaceful.', marks: ['hunter'] },
   { id: 'party.five', game: 'party', name: 'Life of the party', how: 'Midnight Fever: win a party of five people or more.', have: ({ games }) => one((games.party?.beaten ?? 0) >= 5) },
 
-  { id: 'find.first', name: 'Finders keepers', how: 'Find something in a box.', given: true },
+  { id: 'find.first', name: 'Finders keepers', how: 'Find something in a pack.', given: true },
   { id: 'picture.first', name: 'Full picture', how: 'Finish a picture.', given: true },
   { id: 'picture.all', name: 'Curator', how: 'Finish every picture.', given: true }
 ]

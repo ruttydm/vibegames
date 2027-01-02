@@ -5,7 +5,7 @@ export const peelout: Game = {
   since: '2027-01-01',
   title: 'Peel Out',
   label: 'Peel Out',
-  what: 'Two-potato kitchen escape',
+  what: 'Kitchen escape for two',
   tagline: 'Escape the mash. Steal the gold.',
   description: 'Two bickering potatoes escape from a weeping cook’s giant kitchen. Throw each other, hide from his eyes and work together to open every door, because only one of you carries the gold sticker out. For two laptops and a TV, or practise with a computer friend.',
   together: 'Two potatoes escape a giant kitchen together, and only one carries the sticker out. Two laptops, and a TV for the cook.',

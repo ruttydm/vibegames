@@ -14,8 +14,10 @@ export const nightGames = () => GAMES.filter(game => !game.world)
 export const gamePath = ({ slug }: Pick<Game, 'slug'>) => slug === 'party' ? '/party' : `/games/${slug}`
 /** Opens a room for friends, or walks straight into a world. */
 export const roomPathOf = (game: Game) => game.slug === 'party' ? '/party' : `${gamePath(game)}?${game.world ? 'play=1' : 'create=1'}`
-/** The flat picture on its card, 320x180 */
+/** The flat picture of the game, 320x180 */
 export const artOf = ({ slug }: Pick<Game, 'slug'>) => `/games/${slug}/thumbnail.svg`
+/** The same for its card: with room for the name above it and its floor running on below. `scripts/labels.mjs` draws both. */
+export const cardOf = ({ slug }: Pick<Game, 'slug'>) => `/games/${slug}/card.svg`
 /** What it looks like while it is being played. `scripts/pictures.ts` makes them. */
 export const picturesOf = ({ slug }: Pick<Game, 'slug'>) => [1, 2, 3].map(n => `/games/${slug}/play-${n}.webp`)
 

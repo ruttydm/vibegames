@@ -7,7 +7,6 @@ import { levelOf } from '~/utils/levels'
 /** Your own page: your level, your achievements and what you played. Nobody else can see it. */
 const { account, open, door } = useAccount()
 const level = computed(() => levelOf(account.value?.sticks ?? 0))
-const STICKS = 34
 const shelf = shallowRef<Shelf>(), away = ref(false)
 async function look() {
   const name = account.value?.name
@@ -25,7 +24,7 @@ watch(account, (now, before) => {
   away.value = false
   void look()
 }, { immediate: true })
-// A box that they open here can bring an achievement.
+// A pack that they open here can bring an achievement.
 const { unboxing } = useFinds()
 watch(unboxing, box => box || void look())
 
@@ -42,7 +41,7 @@ const time = computed(() => {
   const minutes = Math.round((shelf.value?.seconds ?? 0) / 60), hours = Math.floor(minutes / 60)
   return hours > 99 ? `${hours} h` : hours ? `${hours} h ${minutes % 60}` : `${minutes} min`
 })
-usePageTheme('drawer')
+usePageTheme('table')
 useSiteMeta('Your page', 'Your own page on VibeGames. Only you can see it.')
 useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
 </script>
@@ -51,10 +50,10 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
   <ClientOnly>
     <div v-if="account" class="me">
       <div class="wrap top">
-        <section class="box" :aria-label="`Level ${level.level}`">
-          <div class="lid"><div class="framed"><span>Level</span><strong>{{ level.level }}</strong><h1>{{ account.name }}</h1></div></div>
-          <span class="tray" aria-hidden="true"><MatchStick v-for="i in STICKS" :key="i" :class="{ none: i > Math.floor(level.have / level.need * STICKS) }" /></span>
-          <p><span>{{ level.have }} of {{ level.need }} sticks</span><span>{{ level.need - level.have }} to level {{ level.level + 1 }}</span></p>
+        <section class="mine" :aria-label="`Level ${level.level}`">
+          <div class="card"><h1>{{ account.name }}</h1><strong>{{ level.level }}<small>Level</small></strong></div>
+          <LevelBar :have="level.have / level.need" />
+          <p><span>{{ level.have }} of {{ level.need }} points</span><span>{{ level.need - level.have }} to level {{ level.level + 1 }}</span></p>
         </section>
         <div>
           <dl v-if="shelf" class="sums">
@@ -62,7 +61,7 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
             <div><dd>{{ shelf.games }}</dd><dt>of {{ games }} games tried</dt></div>
             <div><dd>{{ time }}</dd><dt>at play</dt></div>
           </dl>
-          <p class="how">Every game gives five sticks a minute, won or lost, and a few more for playing to the end, for winning and with real people. Others see your name, your level and the stamp you choose, never this page.</p>
+          <p class="how">Every game gives five points a minute, won or lost, and a few more for playing to the end, for winning and with real people. Others see your name, your level and the stamp you choose, never this page.</p>
         </div>
       </div>
 
@@ -82,14 +81,14 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
       </section>
 
       <div class="wrap">
-        <AccountKeys>We keep your username, your password and recovery code in a form nobody can read, the day you joined, where you are logged in, your achievements, your boxes, finds and stamp, and the games you played: which, when, how long, with how many people and how it went. Nothing else. Only you see this page.</AccountKeys>
+        <AccountKeys>We keep your username, your password and recovery code in a form nobody can read, the day you joined, where you are logged in, your achievements, your packs, finds and stamp, and the games you played: which, when, how long, with how many people and how it went. Nothing else. Only you see this page.</AccountKeys>
       </div>
     </div>
     <section v-else class="wrap nobody">
       <h1>Nobody is logged in here</h1>
-      <p>{{ open ? 'You can play everything without an account. With one you keep your name, your sticks, your achievements and what you find, on every phone and computer.' : 'Accounts are closed for a moment. You can still play everything.' }}</p>
+      <p>{{ open ? 'You can play everything without an account. With one you keep your name, your points, your achievements and what you find, on every phone and computer.' : 'Accounts are closed for a moment. You can still play everything.' }}</p>
       <div v-if="open" class="row">
-        <Button icon="mdi:fire" @click="door = 'new'">Make an account</Button>
+        <Button icon="mdi:account-plus" @click="door = 'new'">Make an account</Button>
         <Button variant="line" @click="door = 'login'">Log in</Button>
       </div>
     </section>
@@ -104,61 +103,42 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
   gap: 32px clamp(32px, 6vw, 84px);
   padding-block: 24px 56px;
 }
-.box {
+.mine {
   width: 100%;
   max-width: 420px;
 }
-.lid {
-  position: relative;
-  z-index: 1;
-  padding: 7px;
-  text-align: center;
+.card {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 190px;
+  margin-bottom: 14px;
+  padding: 20px 22px;
   color: var(--color-ink);
   background: var(--color-sulphur);
-  border: 7px solid var(--color-paper);
-  outline: 1.5px solid var(--color-ink);
+  border: 2px solid var(--line);
+  border-radius: 12px;
 }
-.lid span {
-  display: block;
-  font: 600 20px/1.2 var(--font-label);
-}
-.lid strong {
-  display: block;
-  margin-block: 2px 8px;
-  font: 400 clamp(84px, 9vw, 116px) / 1 var(--font-display);
-  letter-spacing: -0.03em;
-}
-.lid h1 {
-  font-size: clamp(24px, 2.4vw, 32px);
+.card h1 {
+  min-width: 0;
+  font-size: clamp(26px, 2.6vw, 36px);
   overflow-wrap: anywhere;
 }
-.tray {
-  display: flex;
-  justify-content: center;
-  height: 78px;
-  margin-inline: 11px;
-  padding: 26px 10px 0;
-  overflow: hidden;
-  background: linear-gradient(#0000004d, #0000 12px), var(--color-tray);
-  border: solid var(--color-paper);
-  border-width: 0 5px 6px;
-  outline: 1.5px solid var(--color-ink);
+.card strong {
+  font: 400 clamp(64px, 7vw, 92px)/0.9 var(--font-display);
+  text-align: right;
 }
-.tray :deep(.match) {
-  flex: 0 1 16px;
-  min-width: 0;
-  width: 0;
-  height: 76px;
+.card small {
+  display: block;
+  margin-top: 8px;
+  font: 700 18px/1 var(--font-label);
 }
-.tray .none {
-  opacity: 0.2;
-}
-.box p {
+.mine p {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 16px;
-  margin: 12px 12px 0;
+  margin-top: 10px;
   font: 600 18px/1.3 var(--font-label);
 }
 .sums {

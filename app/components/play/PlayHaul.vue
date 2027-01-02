@@ -2,12 +2,11 @@
 import { levelOf } from '~/utils/levels'
 
 /**
- * What a play brought, above the buttons of a result: sticks and your level, and under that the rest. It is there together
+ * What a play brought, above the buttons of a result: points and your level, and under that the rest. It is there together
  * with the result and never changes its height, so no button moves when the answer of the server comes in.
  * A shared TV never shows it, and a play of under half a minute brings nothing.
  */
 const props = defineProps<{ /** Only the play of this game */ game?: string; center?: boolean }>()
-const STICKS = 34
 const route = useRoute()
 const { haul: last, waiting, found } = usePlays()
 const { account, open, door } = useAccount()
@@ -29,11 +28,9 @@ const level = computed(() => {
   const { before, got } = haul.value!
   if (before === undefined) return
   const was = levelOf(before), now = levelOf(before + got), up = now.level > was.level
-  const share = (sticks: number) => Math.round(sticks / now.need * STICKS), all = Math.min(STICKS, Math.max(share(now.have), got && now.have ? 1 : 0))
-  const old = up ? 0 : Math.min(share(was.have), got ? all - 1 : all)
-  return { ...now, up, old, all }
+  return { ...now, up, fresh: up ? now.have : now.have - was.have }
 })
-/** Boxes of this play, or of everything from before when they just made an account. Once you opened them they make room. */
+/** Packs of this play, or of everything from before when they just made an account. Once you opened them they make room. */
 const joined = ref(false)
 watch(account, async (now, before) => {
   if (!now || before || !haul.value) return
@@ -44,7 +41,7 @@ const boxes = computed(() => {
   const brought = haul.value?.settled?.boxes
   return shelf.value && (brought || joined.value) ? shelf.value.boxes : Array.from({ length: brought ?? 0 }, () => haul.value!.play.game)
 })
-// An older answer knows nothing of the box that just came.
+// An older answer knows nothing of the pack that just came.
 watch(() => haul.value?.settled, settled => settled?.boxes && void load(), { immediate: true })
 </script>
 
@@ -52,18 +49,18 @@ watch(() => haul.value?.settled, settled => settled?.boxes && void load(), { imm
   <section v-if="haul" class="haul" :class="{ center }" data-on="paper" aria-label="What you earned">
     <p class="sum" role="status">
       <LevelBadge v-if="level" :level="level.level" />
-      <b>+{{ haul.got }} {{ haul.got === 1 ? 'stick' : 'sticks' }}</b>
+      <b>+{{ haul.got }} {{ haul.got === 1 ? 'point' : 'points' }}</b>
       <span v-if="level">{{ level.up ? `Level ${level.level}!` : `${level.have} of ${level.need} to level ${level.level + 1}` }}</span>
     </p>
-    <span v-if="level" class="tray" aria-hidden="true"><MatchStick v-for="i in STICKS" :key="i" :lit="i > level.old && i <= level.all" :class="{ none: i > level.all }" /></span>
-    <!-- One row of a fixed height: first where the sticks come from, and instead of that what else this play brought. -->
+    <LevelBar v-if="level" :have="level.have / level.need" :fresh="level.fresh / level.need" />
+    <!-- One row of a fixed height: first where the points come from, and instead of that what else this play brought. -->
     <div class="rest" :class="{ room: level }">
       <NewAchievements v-if="haul.achievements.length" :ids="haul.achievements" />
-      <p v-else-if="haul.got < haul.worth.total" class="why">That’s all the sticks for today. Your games still count.</p>
+      <p v-else-if="haul.got < haul.worth.total" class="why">That’s all the points for today. Your games still count.</p>
       <p v-else class="why"><template v-for="([sticks, what], i) in why" :key="what">{{ i ? ', ' : '' }}<b>{{ sticks }}</b> for {{ what }}</template></p>
-      <button v-if="boxes.length" type="button" class="found" @click="unboxing = boxes[0]"><FindBox :game="boxes[0]!" :count="boxes.length" /><span><i>Something rattles.</i> <b>Open it</b></span></button>
+      <button v-if="boxes.length" type="button" class="found" @click="unboxing = boxes[0]"><FindPack :game="boxes[0]!" :count="boxes.length" /><span><i>A pack!</i> <b>Open it</b></span></button>
     </div>
-    <p v-if="!level && open" class="keep"><MatchStick lit /><span>A box{{ found ? ',' : ' and' }} {{ waiting }} {{ waiting === 1 ? 'stick' : 'sticks' }}{{ found ? ` and ${found} ${found === 1 ? 'achievement' : 'achievements'}` : '' }} are waiting in this browser. <button type="button" @click="door = 'new'">Make an account</button> to keep them.</span></p>
+    <p v-if="!level && open" class="keep"><Icon name="mdi:cards" /><span>A pack{{ found ? ',' : ' and' }} {{ waiting }} {{ waiting === 1 ? 'point' : 'points' }}{{ found ? ` and ${found} ${found === 1 ? 'achievement' : 'achievements'}` : '' }} are waiting in this browser. <button type="button" @click="door = 'new'">Make an account</button> to keep them.</span></p>
   </section>
 </template>
 
@@ -78,7 +75,7 @@ watch(() => haul.value?.settled, settled => settled?.boxes && void load(), { imm
   background: var(--color-stage-panel);
   color: var(--color-stage-text);
   border: 1px solid var(--color-stage-line);
-  border-radius: 4px;
+  border-radius: 10px;
 }
 .haul.center {
   margin-inline: auto;
@@ -104,25 +101,8 @@ watch(() => haul.value?.settled, settled => settled?.boxes && void load(), { imm
   text-align: right;
   color: var(--color-stage-dim);
 }
-.tray {
-  display: flex;
-  justify-content: center;
-  height: 62px;
-  margin-top: 10px;
-  padding: 25px 10px 0;
-  overflow: hidden;
-  background: linear-gradient(#0000004d, #0000 12px), var(--color-tray);
-  border: solid #fdfaf0;
-  border-width: 0 5px 6px;
-}
-.tray :deep(.match) {
-  flex: 0 1 16px;
-  min-width: 0;
-  width: 0;
-  height: 72px;
-}
-.tray .none {
-  opacity: 0.2;
+.level-bar {
+  margin-top: 12px;
 }
 .rest {
   margin-top: 9px;
@@ -173,7 +153,7 @@ watch(() => haul.value?.settled, settled => settled?.boxes && void load(), { imm
     display: none;
   }
 }
-.found:hover :deep(.find-box) {
+.found:hover :deep(.find-pack) {
   animation: rattle 0.3s linear infinite;
 }
 @keyframes arrive {
@@ -207,10 +187,10 @@ watch(() => haul.value?.settled, settled => settled?.boxes && void load(), { imm
   font-size: 17px;
   line-height: 1.3;
 }
-.keep :deep(.match) {
-  width: 10px;
-  height: 42px;
-  margin-top: 12px;
+.keep > .iconify {
+  flex: none;
+  font-size: 30px;
+  color: var(--color-sulphur);
 }
 .keep button {
   padding-block: 4px;
@@ -218,13 +198,13 @@ watch(() => haul.value?.settled, settled => settled?.boxes && void load(), { imm
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-/* A phone on its side has no room for the drawer. */
+/* A phone on its side has no room for the bar. */
 @media (max-height: 480px) {
   .haul {
     margin-block: 8px;
     padding: 8px 12px;
   }
-  .tray {
+  .level-bar {
     display: none;
   }
 }

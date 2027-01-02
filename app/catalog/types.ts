@@ -1,4 +1,4 @@
-/** What a game's box says: everything the site knows about a game, in one place. Each game has a file in `games/`. */
+/** Everything the site knows about a game, in one place. Each game has a file in `games/`. */
 export interface Game {
   slug: string
   /** The day it came to the site */

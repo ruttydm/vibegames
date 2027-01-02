@@ -9,7 +9,7 @@ const found = await loadPicture(id)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Picture not found' })
 const picture = found
 usePageTheme(picture)
-useSiteMeta(picture.title, `A picture of twelve finds on VibeGames. They come out of the boxes that games bring.`)
+useSiteMeta(picture.title, `A picture of twelve finds on VibeGames. They come out of the packs that games bring.`)
 
 const { account, open, door } = useAccount()
 const { shelf, load, swap, choose, wear } = useFinds()
@@ -60,7 +60,7 @@ async function dress(find: string | null) {
       <div>
         <h1>{{ picture.title }}</h1>
         <p v-if="complete">Complete. Twelve of twelve.</p>
-        <p v-else>{{ have.length }} of 12. {{ from ? `Its finds come from boxes of ${from}, or from any box while it is on your table.` : 'Its finds come from boxes of every game while it is on your table.' }}</p>
+        <p v-else>{{ have.length }} of 12. {{ from ? `Its finds come from packs of ${from}, or from any pack while it is on your table.` : 'Its finds come from packs of every game while it is on your table.' }}</p>
       </div>
       <ClientOnly>
         <div v-if="shelf" class="row">

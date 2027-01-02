@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { onStage } = useStage()
+await useCharts()
 </script>
 
 <template>
