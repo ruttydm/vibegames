@@ -394,16 +394,15 @@ describe.skipIf(!url)('with a database', () => {
   })
   /** A database that is away when we say so, and that tells how many questions it had at once */
   const shaky = () => {
-    let now = 0
     const line = {
-      away: false, most: 0,
+      away: false, most: 0, now: 0,
       get open() {
         return !line.away
       },
       ask: async (work: never) => {
         if (line.away) return
-        line.most = Math.max(line.most, ++now)
-        return database.ask(work).finally(() => now--)
+        line.most = Math.max(line.most, ++line.now)
+        return database.ask(work).finally(() => line.now--)
       }
     }
     return line as typeof line & Pick<Database, 'ask' | 'open'>
@@ -462,7 +461,7 @@ describe.skipIf(!url)('with a database', () => {
     await Promise.all([two.say({ do: 'take', id: offer.id }), two.say({ do: 'take', id: offer.id })])
     expect([two.hero.gold, two.hero.bag.length]).toEqual([600, 1])
     pass(61)
-    await settle(() => one.hero.gold === 1380)
+    await settle(() => !!one.last('note'))
     expect(one.hero.gold).toBe(1380)
     expect(one.last('note')!.text).toContain('380')
     // Your own comes back for nothing.
@@ -572,7 +571,7 @@ describe.skipIf(!url)('with a database', () => {
     expect((await new Store(database).list(people[1]!.id))!.find(hero => hero.who === 'warden')!.gold).toBe(1234)
   })
   test('what we gave up on doesn’t happen after all', async () => {
-    const hasty = new Database(url, { schema, patience: 250, pause: 100 }), info = console.info
+    const hasty = new Database(url, { schema, patience: 1500, pause: 100 }), info = console.info
     console.info = () => {}
     await hasty.start()
     const { come, realm } = world(hasty), one = await come('gladiator', '', people[0]), two = await come('gladiator', '', people[1])
@@ -586,6 +585,7 @@ describe.skipIf(!url)('with a database', () => {
     })
     await stuck(() => one.say({ do: 'offer', u: 90, price: 400 }) as Promise<unknown>)
     await Bun.sleep(400)
+    await settle(() => hasty.open)
     expect([one.hero.bag.length, await count()]).toEqual([1, 0])
     await one.say({ do: 'offer', u: one.hero.bag[0]!.u, price: 400 })
     expect([one.hero.bag.length, await count()]).toEqual([0, 1])
@@ -593,6 +593,7 @@ describe.skipIf(!url)('with a database', () => {
     const { id } = two.last('market')!.offers.find(offer => offer.piece?.id === 'beach-ring')!
     await stuck(() => two.say({ do: 'take', id }) as Promise<unknown>)
     await Bun.sleep(400)
+    await settle(() => hasty.open)
     expect([two.hero.bag.length, two.hero.gold, await count()]).toEqual([0, 1000, 1])
     await two.say({ do: 'take', id })
     expect([two.hero.bag.length, two.hero.gold, await count()]).toEqual([1, 600, 0])
@@ -601,8 +602,8 @@ describe.skipIf(!url)('with a database', () => {
     console.info = info
   })
   test('somebody who keeps pressing waits for themselves, and not everybody for them', async () => {
-    const base = shaky(), { come } = world(base), one = await come('gladiator', '', people[0])
-    await settle()
+    const base = shaky(), { come, realm } = world(base), one = await come('gladiator', '', people[0])
+    await settle(() => !base.now && !realm.players.get(one.id)!.waits)
     base.most = 0
     await Promise.all(Array.from({ length: 25 }, () => one.say({ do: 'market' })))
     expect(base.most).toBe(1)
