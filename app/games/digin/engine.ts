@@ -1082,7 +1082,7 @@ export class Dig {
       for (const c of this.crew) this.deal(c)
     }
     for (const crate of this.crates) {
-      const c = this.near(crate.x, crate.y, 1.3)
+      const c = this.near(crate.x, crate.y, 1.6)
       if (!c) continue
       if (crate.what === 1) this.deal(c)
       else {

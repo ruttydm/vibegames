@@ -58,6 +58,16 @@ export function follow(g: Dig, c: Crew) {
   c.walk = facing(dx, dy) + 1
 }
 
+/** The closest cell to here with room to stand, between what was built there */
+function room(g: Dig, x: number, y: number) {
+  let best = y * W + x, least = 99
+  for (let j = -5; j <= 5; j++) for (let k = -5; k <= 5; k++) {
+    const i = (y + j) * W + x + k, d = far(j, k)
+    if (d < least && inside(x + k, y + j) && g.free(i) && !g.hole[i] && !g.plan[i]) [least, best] = [d, i]
+  }
+  return best
+}
+
 export function helper(g: Dig, c: Crew, me: number) {
   c.aim = 0
   if (c.cards.length && (g.tick + me * 11) % 20 === 0) g.choose(c, best(g, c))
@@ -129,14 +139,14 @@ export function helper(g: Dig, c: Crew, me: number) {
   if (goal < 0) {
     // Full ditches first, then what lies around: everything in the light
     for (let i = W; i < N - W; i++) {
-      if (!g.bodies[i] || !(g.lit[i] || (g.hole[i] && g.glow(i)))) continue
+      if (!g.bodies[i] || !g.lit[i]) continue
       const d = here(i) - (g.hole[i] ? 6 : 0) + others.filter(o => o.bot && far(o.x - i % W, o.y - floor(i / W)) < 2).length * 4
       if (d < least) [least, goal] = [d, i]
     }
   }
-  if (goal < 0) for (const crate of g.crates) if (!others.some(o => far(o.x - crate.x, o.y - crate.y) < here(g.at(crate.x, crate.y)))) [goal, near] = [g.at(crate.x, crate.y), 0]
+  if (goal < 0) for (const crate of g.crates) if (!others.some(o => far(o.x - crate.x, o.y - crate.y) < here(g.at(crate.x, crate.y)))) [goal, near] = [room(g, floor(crate.x), floor(crate.y)), 0]
   // Nothing to do: back to the lamp. Nobody goes out there to look for wood; what they need comes to them.
-  if (goal < 0) goal = (MIDDLE + [2, 2, -2, -2][me % 4]!) * W + MIDDLE + [1, -1, 1, -1][me % 4]!
+  if (goal < 0) goal = room(g, MIDDLE + [1, -1, 1, -1][me % 4]!, MIDDLE + [2, 2, -2, -2][me % 4]!)
   go(g, c, goal, near)
   follow(g, c)
 }
