@@ -1,18 +1,18 @@
 import * as THREE from 'three'
-import { KINDS, TEAMS, W, H } from './rules'
-import { CELL, COLS, Land, OPEN, ROWS, STREET, WOOD } from './land'
+import { KINDS, SIZES, TEAMS, type Size } from './rules'
+import { CELL, Land, OPEN, STREET, WOOD } from './land'
 import { sizeOf } from './formations'
 import { CAMP, MELEE, MOVES, RUNS, SQUARE_FLAG, type Frame, type Row, type TownRow, type WorkRow } from './room'
 
 /**
  * The battlefield in 3D, seen like an old strategy game: no perspective, always the same slant, turned in quarters.
- * One unit of the scene is three metres. Soldiers are moved by the graphics card; the processor only tells it where each
+ * One unit of the scene is three metres, and the north-west corner of the map is at 0, 0. Soldiers are moved by the graphics card; the processor only tells it where each
  * battalion is.
  */
-const M = 3, WIDE = W / M, TALL = H / M, RISE = 1.5
+const M = 3, RISE = 1.5
 const INK = '#151a2e', PAPER = '#fdfaf0'
-const sx = (x: number) => x / M - WIDE / 2, sz = (y: number) => y / M - TALL / 2
-export const toWorld = (x: number, z: number) => ({ x: (x + WIDE / 2) * M, y: (z + TALL / 2) * M })
+const sx = (x: number) => x / M, sz = sx
+export const toWorld = (x: number, z: number) => ({ x: x * M, y: z * M })
 const FLAGS = [['#2747a8', PAPER, '#d92b1e'], ['#c9251b', PAPER, '#20398f'], [PAPER, '#4fa3d8', PAPER], ['#c9251b', PAPER, '#2747a8']]
 const random = (seed: number) => {
   let s = seed | 0
@@ -68,12 +68,12 @@ const tent = (): Part[] => [[new THREE.ConeGeometry(3.4, 4.2, 4).rotateY(Math.PI
 
 // ——— Shaders ———
 
-interface Shared { uUnits: { value: THREE.DataTexture }; uHeight: { value: THREE.DataTexture }; uFog: { value: THREE.DataTexture }; uTime: { value: number } }
+interface Shared { uUnits: { value: THREE.DataTexture }; uHeight: { value: THREE.DataTexture }; uFog: { value: THREE.DataTexture }; /** Width and height of the land, and how many cells it has */ uLand: { value: THREE.Vector4 }; uTime: { value: number } }
 const COMMON = /* glsl */`
-  uniform sampler2D uUnits; uniform sampler2D uHeight; uniform float uTime;
+  uniform sampler2D uUnits; uniform sampler2D uHeight; uniform vec4 uLand; uniform float uTime;
   varying vec2 vLand;
-  float landHigh(vec2 p) { return textureLod(uHeight, ((p / vec2(${WIDE.toFixed(1)}, ${TALL.toFixed(1)}) + 0.5) * vec2(${COLS}.0, ${ROWS}.0) + 0.5) / vec2(${COLS + 1}.0, ${ROWS + 1}.0), 0.0).r; }
-  vec2 landAt(vec2 p) { return p / vec2(${WIDE.toFixed(1)}, ${TALL.toFixed(1)}) + 0.5; }
+  float landHigh(vec2 p) { return textureLod(uHeight, (p / uLand.xy * uLand.zw + 0.5) / (uLand.zw + 1.0), 0.0).r; }
+  vec2 landAt(vec2 p) { return p / uLand.xy; }
 `
 const FIGURE = /* glsl */`
   attribute vec4 aSpot; attribute vec3 aFrom; attribute vec4 aCoat; attribute float tint; attribute float whenPart;
@@ -220,7 +220,7 @@ function places(row: Row, most: number, arm: string): Spot[] {
 interface Body { row: Row; slot: number; x: number; z: number; d: number; fx: number; fz: number; fd: number; tx: number; tz: number; td: number; at: number; span: number; shape: string; men: number; blocks: [Pool, number][]; fired: number; name?: string; corps?: string }
 export interface Look { x: number; z: number; wide: number; turn: number }
 export type Mark3 = NonNullable<Frame['marks']>[number]
-export interface Options { canvas: HTMLCanvasElement; labels: HTMLElement; seed: number; calm: boolean; /** Phones get fewer figures */ light: boolean; tv: boolean }
+export interface Options { canvas: HTMLCanvasElement; labels: HTMLElement; seed: number; size: Size; calm: boolean; /** Phones get fewer figures */ light: boolean; tv: boolean }
 
 export class FieldView {
   readonly land: Land
@@ -272,7 +272,7 @@ export class FieldView {
   moved = false
 
   constructor(private readonly o: Options) {
-    const { canvas, seed, light } = o, land = this.land = new Land(seed)
+    const { canvas, seed, size, light } = o, land = this.land = new Land(seed, size), { cols, rows } = land
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: !light, powerPreference: 'high-performance' })
     this.gl.setPixelRatio(Math.min(light ? 1.6 : 2, devicePixelRatio || 1))
     this.gl.shadowMap.enabled = !light
@@ -283,7 +283,7 @@ export class FieldView {
     this.sun.shadow.bias = -0.0012
     this.scene.add(this.sun, this.sun.target, new THREE.HemisphereLight('#eaf3ff', '#9a8b62', 1.6))
 
-    const high = new Float32Array((COLS + 1) * (ROWS + 1))
+    const high = new Float32Array((cols + 1) * (rows + 1))
     land.height.forEach((h, i) => {
       high[i] = h / M * RISE
     })
@@ -300,8 +300,9 @@ export class FieldView {
     }
     this.shared = {
       uUnits: { value: texture(new Float32Array(512 * 4), 512, 1, THREE.RGBAFormat, THREE.FloatType, THREE.NearestFilter) },
-      uHeight: { value: texture(half, COLS + 1, ROWS + 1, THREE.RedFormat, THREE.HalfFloatType, THREE.LinearFilter) },
-      uFog: { value: texture(new Uint8Array(120 * 80), 120, 80, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter) },
+      uHeight: { value: texture(half, cols + 1, rows + 1, THREE.RedFormat, THREE.HalfFloatType, THREE.LinearFilter) },
+      uFog: { value: texture(new Uint8Array(cols / 2 * rows / 2), cols / 2, rows / 2, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter) },
+      uLand: { value: new THREE.Vector4(sx(land.w), sz(land.h), cols, rows) },
       uTime: { value: 0 }
     }
     this.paintGround(high)
@@ -335,7 +336,7 @@ export class FieldView {
     this.dashes = this.instances(box(0.8, 0.16, 2.6), 3000, '#ffcf21')
     this.dashes.castShadow = false
     this.scene.add(this.townGroup, this.workGroup, this.markGroup, this.camp)
-    this.look = { x: 0, z: 0, wide: 420, turn: 0 }
+    this.look = { x: sx(land.w / 2), z: sz(land.h / 2), wide: 420, turn: 0 }
     this.aim = { ...this.look }
   }
   private lambert(colour: string) {
@@ -350,19 +351,19 @@ export class FieldView {
     return mesh
   }
   high(x: number, z: number) {
-    return this.land.high((x + WIDE / 2) * M, (z + TALL / 2) * M) / M * RISE
+    return this.land.high(x * M, z * M) / M * RISE
   }
 
   // ——— The land ———
 
   private paintGround(high: Float32Array) {
-    const { land } = this, k = this.o.light ? 5 : 2.5, w = W / k, h = H / k, canvas = document.createElement('canvas')
+    const { land } = this, k = this.o.light ? 5 : 2.5, w = land.w / k, h = land.h / k, canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
     const g = canvas.getContext('2d')!, image = g.createImageData(w, h), inks = ['#a9c971', '#9fc067', '#dcc873', '#a9c971', '#b7cf7c', '#cdbb68', '#94b65f', '#c8a870'].map(ink => new THREE.Color(ink).convertLinearToSRGB()), hedge = new THREE.Color('#7fa04c').convertLinearToSRGB(), forest = new THREE.Color('#5d8a4b').convertLinearToSRGB(), street = new THREE.Color('#cdb98c').convertLinearToSRGB()
     for (let py = 0; py < h; py++) {
       for (let px = 0; px < w; px++) {
-        const x = (px + 0.5) * k / M, z = (py + 0.5) * k / M, u = x + z * 0.18, v = z - x * 0.12, a = Math.floor(u / 46), shift = v + (a & 1) * 15, b = Math.floor(shift / 33), cover = land.cover[Math.floor(py * k / CELL) * COLS + Math.floor(px * k / CELL)]
+        const x = (px + 0.5) * k / M, z = (py + 0.5) * k / M, u = x + z * 0.18, v = z - x * 0.12, a = Math.floor(u / 46), shift = v + (a & 1) * 15, b = Math.floor(shift / 33), cover = land.cover[Math.floor(py * k / CELL) * land.cols + Math.floor(px * k / CELL)]
         const ink = cover === WOOD ? forest : cover === STREET ? street : u - a * 46 < 1.6 || shift - b * 33 < 1.6 ? hedge : inks[Math.abs(Math.imul(a * 73 + 11, b * 151 + 7) >> 2) % inks.length]!, grain = 1 + (((px * 7 + py * 13) * 2654435761 >>> 24) / 255 - 0.5) * 0.03, at = (py * w + px) * 4
         image.data[at] = ink.r * 255 * grain
         image.data[at + 1] = ink.g * 255 * grain
@@ -392,7 +393,7 @@ export class FieldView {
     const map = new THREE.CanvasTexture(canvas)
     map.colorSpace = THREE.SRGBColorSpace
     map.anisotropy = 4
-    const geometry = new THREE.PlaneGeometry(WIDE, TALL, COLS, ROWS).rotateX(-Math.PI / 2), p = geometry.attributes.position!
+    const geometry = new THREE.PlaneGeometry(sx(land.w), sz(land.h), land.cols, land.rows).rotateX(-Math.PI / 2).translate(sx(land.w / 2), 0, sz(land.h / 2)), p = geometry.attributes.position!
     for (let i = 0; i < p.count; i++) p.setY(i, high[i]!)
     geometry.computeVertexNormals()
     const ground = new THREE.Mesh(geometry, patch(new THREE.MeshLambertMaterial({ map }), this.shared, 'ground'))
@@ -408,9 +409,9 @@ export class FieldView {
   }
   private plant() {
     const { land } = this, rnd = random(land.seed), crowns: number[][] = [], each = this.o.light ? 1 : 2.4
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const cover = land.cover[r * COLS + c]
+    for (let r = 0; r < land.rows; r++) {
+      for (let c = 0; c < land.cols; c++) {
+        const cover = land.cover[r * land.cols + c]
         const n = cover === WOOD ? each : cover === OPEN && rnd() < 0.006 ? 1 : 0
         for (let i = 0; i < n; i++) if (n !== 2.4 || i < 2 || rnd() < 0.4) crowns.push([sx((c + rnd()) * CELL), sz((r + rnd()) * CELL), 0.8 + rnd() * 0.6, rnd()])
       }
@@ -679,7 +680,7 @@ export class FieldView {
 
   /** What our own can see stays bright. */
   private shade() {
-    const { data } = this.shared.uFog.value.image as { data: Uint8Array }, eyes: [number, number, number][] = []
+    const { data } = this.shared.uFog.value.image as { data: Uint8Array }, { land } = this, wide = land.cols / 2, eyes: [number, number, number][] = []
     if (!this.open) {
       const mine = (team: number) => this.side < 0 || this.sides[team] === this.side
       for (const b of this.bodies.values()) if (mine(b.row[1])) eyes.push([b.row[3] / 50, b.row[4] / 50, (KINDS[b.row[2]]!.sight * (this.side < 0 ? 0.75 : 1) / 50) ** 2])
@@ -689,9 +690,9 @@ export class FieldView {
       })
       for (const w of this.works) if (w.kind === 'balloon' && w.built >= 1 && mine(w.team)) eyes.push([w.x / 50, w.y / 50, 2500])
     }
-    for (let y = 0; y < 80; y++) {
-      for (let x = 0; x < 120; x++) {
-        const lit = this.open || eyes.some(([ex, ey, r]) => (ex - x - 0.5) ** 2 + (ey - y - 0.5) ** 2 < r), at = y * 120 + x
+    for (let y = 0; y < land.rows / 2; y++) {
+      for (let x = 0; x < wide; x++) {
+        const lit = this.open || eyes.some(([ex, ey, r]) => (ex - x - 0.5) ** 2 + (ey - y - 0.5) ** 2 < r), at = y * wide + x
         data[at] = data[at]! + ((lit ? 0 : 255) - data[at]!) * 0.5
       }
     }
@@ -713,9 +714,10 @@ export class FieldView {
     }
   }
   private bound() {
-    this.aim.wide = Math.min(this.size[0] < this.size[1] ? 1300 : 2100, Math.max(55, this.aim.wide))
-    this.aim.x = Math.min(WIDE / 2, Math.max(-WIDE / 2, this.aim.x))
-    this.aim.z = Math.min(TALL / 2, Math.max(-TALL / 2, this.aim.z))
+    const { w, h } = this.land
+    this.aim.wide = Math.min((this.size[0] < this.size[1] ? 1300 : 2100) * w / SIZES.large.w, Math.max(55, this.aim.wide))
+    this.aim.x = Math.min(sx(w), Math.max(0, this.aim.x))
+    this.aim.z = Math.min(sz(h), Math.max(0, this.aim.z))
   }
   pan(dx: number, dy: number) {
     const s = this.look.wide / this.width, a = Math.PI / 4 + this.yaw * Math.PI / 2, u = -dx * s, v = -dy * s / Math.sin(0.62)
@@ -746,7 +748,7 @@ export class FieldView {
     let t = -o.y / d.y
     for (let i = 0; i < 4; i++) t = (this.high(o.x + d.x * t, o.z + d.z * t) - o.y) / d.y
     const at = toWorld(o.x + d.x * t, o.z + d.z * t)
-    return at.x >= 0 && at.y >= 0 && at.x <= W && at.y <= H ? at : undefined
+    return at.x >= 0 && at.y >= 0 && at.x <= this.land.w && at.y <= this.land.h ? at : undefined
   }
   /** The four corners of what the camera sees, on the map */
   frameOnMap(): [number, number][] {

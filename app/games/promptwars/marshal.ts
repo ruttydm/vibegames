@@ -1,5 +1,5 @@
 import type { Order, Town, Unit, War } from './engine'
-import { growth, KINDS, RATE, TECHS, WORKS, type BuildingKey, type TechKey } from './rules'
+import { growth, KINDS, RATE, SIZES, tallest, TECHS, WORKS, type BuildingKey, type TechKey } from './rules'
 
 /** The computer general. It gives orders like everybody else, by rider, and sees only what its side sees. */
 const LEARN: TechKey[] = ['drill', 'staff', 'bayonet', 'steady', 'shells', 'logistics', 'siegecraft', 'rockets', 'semaphore']
@@ -20,7 +20,9 @@ export function command(war: War, team: number, skill: number) {
 
   // Recruits wait at their towns until there are enough for a corps.
   const fresh = ready.filter(u => u.corps === 'R')
-  if (fresh.length >= 9 || (!towns.length && fresh.length)) {
+  // With few left, a handful is a corps too, and with only guns left whoever can take a town goes at once.
+  const field = own.filter(u => u.corps !== 'R' && arm(u) !== 'guns').length
+  if (fresh.length >= (field ? Math.min(9, Math.max(3, field / 2)) : 1) || (!towns.length && fresh.length)) {
     const name = ROMAN.find(r => !own.some(u => u.corps === r)) ?? 'IV'
     for (const u of fresh) u.corps = name
   }
@@ -206,8 +208,8 @@ function economy(war: War, team: number, towns: Town[], skill: number) {
     const busy = (what: string) => town.jobs.some(j => (what === 'masons' ? !!j.building || !!j.grow : what === 'academy' ? !!j.tech : j.kind !== undefined && KINDS[j.kind]!.from[0] === what))
     if (!busy('masons')) {
       const want: BuildingKey[] = town.level >= 3 ? ['barracks', 'arsenal', 'stables', 'academy', 'hospital', 'walls'] : ['barracks', 'walls']
-      const next = want.filter(b => town.buildings[b] < Math.min(town.level, { barracks: 3, stables: 2, arsenal: 3, academy: 3, hospital: 1, walls: 2 }[b])).sort((a, b) => town.buildings[a] - town.buildings[b])[0]
-      if (town.level < 5 && store.gold > growth(town.level).gold + 60 && (!next || town.level < 2 || store.gold > growth(town.level).gold * 1.6)) war.work(team, town, { grow: true })
+      const next = want.filter(b => town.buildings[b] < Math.min(town.level, tallest(b, war.size), { barracks: 3, stables: 2, arsenal: 3, academy: 3, hospital: 1, walls: 2 }[b])).sort((a, b) => town.buildings[a] - town.buildings[b])[0]
+      if (town.level < SIZES[war.size].top && store.gold > growth(town.level).gold + 60 && (!next || town.level < 2 || store.gold > growth(town.level).gold * 1.6)) war.work(team, town, { grow: true })
       else if (next && store.gold > 420) war.work(team, town, { building: next })
     }
     if (town.buildings.academy && !busy('academy') && store.gold > 500) {

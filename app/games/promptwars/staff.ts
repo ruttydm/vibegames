@@ -1,7 +1,7 @@
 import { bearing, fits, type Job, type Town, type Unit, type War } from './engine'
 import { gunsOf, ranksOf, sizeOf } from './formations'
-import { CELL, COLS, ROWS, squareOf, WOOD, type Land } from './land'
-import { BUILDINGS, H, INCOME, KINDS, LEVELS, limit, RATE, SIDES, SQUARE, TEAMS, TECHS, VOICE, W } from './rules'
+import { CELL, squareOf, WOOD, type Land } from './land'
+import { BUILDINGS, INCOME, KINDS, LEVELS, limit, RATE, SIDES, SQUARE, TEAMS, TECHS, VOICE } from './rules'
 
 /** What the staff puts on the table: a report in words, and a map. Both only hold what this side knows. */
 const clock = (ticks: number) => {
@@ -43,7 +43,7 @@ export function unitLine(war: War, u: Unit) {
   const side = war.side(u), { foe, gap } = war.nearest(u), enemy = war.unit(foe)
   const work = u.task?.do === 'build' && !u.task.path.length ? war.works.find(w => w.id === u.task!.work) : undefined
   const notes = [work?.owed ? `waits for ${work.owed} gold to begin` : '', u.melee ? 'IN MELEE' : '', u.flanked ? 'FLANKED' : '', u.shot > 0 ? 'under fire' : '', u.aim && war.tick - u.aim.tick < 20 * RATE && war.unit(u.aim.id) ? `shooting at ${war.label(war.unit(u.aim.id)!, side)}` : silent(war, u), u.powder < 20 ? 'LOW POWDER' : '', enemy && !enemy.gone && gap < 900 && war.visible(enemy, side) ? `${war.code(enemy)} at ${Math.max(0, Math.round(gap))} m` : ''].filter(Boolean)
-  return `${u.name.padEnd(9)} ${KINDS[u.kind]!.key.padEnd(13)} ${String(Math.round(u.men)).padStart(3)}/${u.most} resolve ${String(war.resolve(u)).padStart(3)} tired ${String(Math.round(u.tired)).padStart(2)} powder ${String(Math.round(u.powder)).padStart(3)} ${squareOf(u.x, u.y)} [${Math.round(u.x)},${Math.round(u.y)}] facing ${bearing(u.fx, u.fy)}° ${shapeWords(u)} | ${doing(war, u, side)}${notes.length ? ' | ' + notes.join(', ') : ''}`
+  return `${u.name.padEnd(9)} ${KINDS[u.kind]!.key.padEnd(13)} ${String(Math.round(u.men)).padStart(3)}/${Math.round(u.most)} resolve ${String(war.resolve(u)).padStart(3)} tired ${String(Math.round(u.tired)).padStart(2)} powder ${String(Math.round(u.powder)).padStart(3)} ${squareOf(u.x, u.y)} [${Math.round(u.x)},${Math.round(u.y)}] facing ${bearing(u.fx, u.fy)}° ${shapeWords(u)} | ${doing(war, u, side)}${notes.length ? ' | ' + notes.join(', ') : ''}`
 }
 
 /** How far somebody is with taking a town */
@@ -127,7 +127,7 @@ export function report(war: War, team: number, what: Section, since: number, cor
   const t = war.teams[team]!, { side, store } = t, out: string[] = [], own = war.of(team).filter(u => !corps || corps.includes(u.corps)), towns = war.towns.filter(o => o.team === team)
   const all = what === 'all', names = [...new Set(own.map(u => u.corps))]
   const coming = war.towns.reduce((sum, o) => sum + (o.team === team ? o.jobs.filter(j => j.kind !== undefined).length : 0), 0)
-  out.push(`WAR TIME ${clock(war.tick)} | ${t.name}, side ${SIDES[side]} | towns ${[0, 1].map(s => war.towns.filter(o => war.side(o) === s).length).join(' to ')}, ${war.towns.filter(o => o.team < 0).length} free (${SIDES[0]} to ${SIDES[1]}) | units ${war.of(team).length} of ${limit(war.levels(team), war.teams.length)}${coming ? ` (${coming} more on order)` : ''} | men ${Math.round(own.reduce((s, u) => s + u.men, 0))} | lost ${Math.round(t.lost)}, killed ${Math.round(t.killed)}`)
+  out.push(`WAR TIME ${clock(war.tick)} | ${t.name}, side ${SIDES[side]} | towns ${[0, 1].map(s => war.towns.filter(o => war.side(o) === s).length).join(' to ')}, ${war.towns.filter(o => o.team < 0).length} free (${SIDES[0]} to ${SIDES[1]}) | units ${war.of(team).length} of ${limit(war.levels(team), war.teams.length, war.size)}${coming ? ` (${coming} more on order)` : ''} | men ${Math.round(own.reduce((s, u) => s + u.men, 0))} | lost ${Math.round(t.lost)}, killed ${Math.round(t.killed)}`)
   if (war.won >= 0) out.push(war.won === side ? 'THE WAR IS WON.' : 'The war is lost.')
   const pay = towns.reduce((s, o) => {
     for (const k of ['gold', 'men', 'horses', 'powder'] as const) s[k] += INCOME[o.trade][k] * o.level
@@ -152,6 +152,10 @@ export function report(war: War, team: number, what: Section, since: number, cor
     for (const name of names) out.push('', `CORPS ${name}`, ...own.filter(u => u.corps === name).map(u => unitLine(war, u)))
     const plans = war.plans.filter(p => p.team === team && p.units.some(id => own.some(u => u.id === id)))
     if (plans.length) out.push('', 'WAITING PLANS', ...plans.slice(0, 30).map(p => `${many(p.units.flatMap(id => war.unit(id)?.name ?? []), 4, s => s)}: ${p.label}${late(war, p)}`))
+    // Who has which standing orders, so a helper or a new session can see it
+    const orders = new Map<string, Unit[]>()
+    for (const u of own) orders.set(u.rules.map(r => r.name).join(', ') || 'none', [...orders.get(u.rules.map(r => r.name).join(', ') || 'none') ?? [], u])
+    if (all && orders.size) out.push('', 'STANDING ORDERS', ...[...orders].map(([rules, l]) => `${many(l, 6, u => u.name)}: ${rules}`))
   }
   if (what === 'summary' || what === 'enemy' || all) {
     const groups = crowds(war, side), full = what !== 'summary', old = Object.entries(war.ghosts[side as 0 | 1]).map(([id, g]) => ({ u: war.unit(Number(id)), ...g })).filter(g => g.u && !g.u.gone && !war.visible(g.u, side)).sort((a, b) => b.tick - a.tick)
@@ -201,24 +205,25 @@ const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 
 /** Hills by little strokes down the slope, woods, river, roads: the part of the map that never changes, in metres */
 function ground(land: Land): string {
+  const { w, h, cols, rows } = land
   const out: string[] = []
   let wood = ''
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS; c++) {
-      if (land.cover[r * COLS + c] !== WOOD) continue
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (land.cover[r * cols + c] !== WOOD) continue
       let n = 1
-      while (c + n < COLS && land.cover[r * COLS + c + n] === WOOD) n++
+      while (c + n < cols && land.cover[r * cols + c + n] === WOOD) n++
       wood += `M${c * CELL - 3} ${r * CELL - 3}h${n * CELL + 6}v${CELL + 6}h-${n * CELL + 6}z`
       c += n
     }
   }
   out.push(`<path d="${wood}" fill="#a9c08f"/>`)
   let trees = ''
-  for (let y = 30; y < H; y += 62) for (let x = 30 + y % 2 * 30; x < W; x += 62) if (land.ground(x, y) === WOOD) trees += `M${x - 13} ${y}a13 13 0 1 1 26 0a13 13 0 1 1-26 0`
+  for (let y = 30; y < h; y += 62) for (let x = 30 + y % 2 * 30; x < w; x += 62) if (land.ground(x, y) === WOOD) trees += `M${x - 13} ${y}a13 13 0 1 1 26 0a13 13 0 1 1-26 0`
   out.push(`<path d="${trees}" fill="#86a56d"/>`)
   const strokes = ['', '', '']
-  for (let y = 25; y < H; y += 50) {
-    for (let x = 25 + (y / 50 | 0) % 2 * 25; x < W; x += 50) {
+  for (let y = 25; y < h; y += 50) {
+    for (let x = 25 + (y / 50 | 0) % 2 * 25; x < w; x += 50) {
       const gx = (land.high(x + 20, y) - land.high(x - 20, y)) / 40, gy = (land.high(x, y + 20) - land.high(x, y - 20)) / 40, steep = Math.hypot(gx, gy)
       if (steep < 0.028 || Math.abs(land.river(y) - x) < 50) continue
       const long = Math.min(46, 16 + steep * 220), dx = -gx / steep * long / 2, dy = -gy / steep * long / 2
@@ -227,7 +232,7 @@ function ground(land: Land): string {
   }
   strokes.forEach((d, i) => out.push(`<path d="${d}" stroke="#8a6a44" stroke-width="${[4, 6, 8][i]}" stroke-opacity="${[0.45, 0.6, 0.75][i]}" fill="none"/>`))
   let river = ''
-  for (let y = -50; y <= H + 50; y += 50) river += `${river ? 'L' : 'M'}${Math.round(land.river(y))} ${y}`
+  for (let y = -50; y <= h + 50; y += 50) river += `${river ? 'L' : 'M'}${Math.round(land.river(y))} ${y}`
   out.push(`<path d="${river}" fill="none" stroke="#5f93b5" stroke-width="64" stroke-linejoin="round"/>`)
   const roads = land.roads.map(({ way }) => 'M' + way.map(p => p.map(Math.round).join(' ')).join('L')).join('')
   out.push(`<path d="${roads}" fill="none" stroke="${INK}" stroke-width="20" stroke-linejoin="round"/><path d="${roads}" fill="none" stroke="${PAPER}" stroke-width="12" stroke-linejoin="round"/>`)
@@ -238,21 +243,21 @@ const grounds = new WeakMap<Land, string>()
 
 /** The staff map as SVG, 1200 wide. Text grows with the zoom, so it can always be read. */
 export function staffMap(war: War, team: number, view?: Partial<View>, options: { labels?: boolean } = {}): string {
-  const { land } = war, side = team < 0 ? -1 : war.teams[team]!.side, span = Math.min(W, Math.max(500, view?.span ?? W)), tall = span * 2 / 3, px = span / 1200
-  const left = Math.min(W - span, Math.max(0, (view?.x ?? W / 2) - span / 2)), top = Math.min(H - tall, Math.max(0, (view?.y ?? H / 2) - tall / 2)), close = span <= 2600
+  const { land } = war, { w, h } = land, side = team < 0 ? -1 : war.teams[team]!.side, span = Math.min(w, Math.max(500, view?.span ?? w)), tall = span * 2 / 3, px = span / 1200
+  const left = Math.min(w - span, Math.max(0, (view?.x ?? w / 2) - span / 2)), top = Math.min(h - tall, Math.max(0, (view?.y ?? h / 2) - tall / 2)), close = span <= 2600
   if (!grounds.has(land)) grounds.set(land, ground(land))
   const out: string[] = [], text = (x: number, y: number, s: string, size: number, fill: string, anchor = 'middle') => out.push(`<text x="${r1(x)}" y="${r1(y)}" font-size="${r1(size * px)}" fill="${fill}" text-anchor="${anchor}" stroke="${PAPER}" stroke-width="${r1(size * px * 0.28)}" paint-order="stroke" stroke-linejoin="round">${esc(s)}</text>`)
   const inside = (p: { x: number; y: number }, m = 60) => p.x > left - m && p.y > top - m && p.x < left + span + m && p.y < top + tall + m
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r1(left)} ${r1(top)} ${span} ${r1(tall)}" width="1200" height="800" font-family="Sofia Sans Condensed" font-weight="700"><rect width="${W}" height="${H}" fill="${PAPER}"/>`, grounds.get(land)!)
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r1(left)} ${r1(top)} ${span} ${r1(tall)}" width="1200" height="800" font-family="Sofia Sans Condensed" font-weight="700"><rect width="${w}" height="${h}" fill="${PAPER}"/>`, grounds.get(land)!)
 
   // Where nobody of ours can see
   if (side >= 0 && war.won < 0) {
     const eyes = war.units.filter(u => !u.gone && war.side(u) === side).map(u => [u.x, u.y, KINDS[u.kind]!.sight ** 2] as const), homes = war.towns.filter(t => war.side(t) === side).map(t => [t.x, t.y, (420 + t.level * 60) ** 2] as const), air = war.works.filter(w => w.kind === 'balloon' && w.built >= 1 && war.side(w) === side).map(w => [w.x, w.y, 2500 ** 2] as const), all = [...eyes, ...homes, ...air]
     let dark = ''
-    for (let y = 0; y < H; y += 100) {
-      for (let x = 0; x < W; x += 100) {
+    for (let y = 0; y < h; y += 100) {
+      for (let x = 0; x < w; x += 100) {
         let n = 0
-        while (x + n * 100 < W && !all.some(([ex, ey, d]) => (ex - x - n * 100 - 50) ** 2 + (ey - y - 50) ** 2 < d)) n++
+        while (x + n * 100 < w && !all.some(([ex, ey, d]) => (ex - x - n * 100 - 50) ** 2 + (ey - y - 50) ** 2 < d)) n++
         if (n) dark += `M${x} ${y}h${n * 100}v100h-${n * 100}z`
         x += n * 100
       }
@@ -260,11 +265,11 @@ export function staffMap(war: War, team: number, view?: Partial<View>, options: 
     out.push(`<defs><pattern id="h" width="${r1(9 * px)}" height="${r1(9 * px)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V${r1(9 * px)}" stroke="${INK}" stroke-width="${r1(2.2 * px)}" stroke-opacity=".3"/></pattern></defs><path d="${dark}" fill="url(#h)"/>`)
   }
   let grid = ''
-  for (let x = 0; x <= W; x += SQUARE) grid += `M${x} 0V${H}`
-  for (let y = 0; y <= H; y += SQUARE) grid += `M0 ${y}H${W}`
+  for (let x = 0; x <= w; x += SQUARE) grid += `M${x} 0V${h}`
+  for (let y = 0; y <= h; y += SQUARE) grid += `M0 ${y}H${w}`
   out.push(`<path d="${grid}" stroke="${INK}" stroke-width="${r1(0.9 * px)}" stroke-opacity=".35" fill="none"/>`)
-  for (let c = 0; c < 24; c++) if (inside({ x: (c + 0.5) * SQUARE, y: top + 1 }, 0)) text((c + 0.5) * SQUARE, top + 17 * px, String.fromCharCode(65 + c), 17, INK)
-  for (let r = 0; r < 16; r++) if (inside({ x: left + 1, y: (r + 0.5) * SQUARE }, 0)) text(left + 5 * px, (r + 0.5) * SQUARE + 6 * px, String(r + 1), 17, INK, 'start')
+  for (let c = 0; c < w / SQUARE; c++) if (inside({ x: (c + 0.5) * SQUARE, y: top + 1 }, 0)) text((c + 0.5) * SQUARE, top + 17 * px, String.fromCharCode(65 + c), 17, INK)
+  for (let r = 0; r < h / SQUARE; r++) if (inside({ x: left + 1, y: (r + 0.5) * SQUARE }, 0)) text(left + 5 * px, (r + 0.5) * SQUARE + 6 * px, String(r + 1), 17, INK, 'start')
 
   const colour = (who: number) => who < 0 ? '#7a6a52' : side < 0 ? TEAMS.find(t => t.name === war.teams[who]!.name)!.coat : war.side({ team: who }) === side ? OURS : THEIRS
   const names: [x: number, y: number, half: number][] = [], titles: (() => void)[] = []
@@ -301,7 +306,7 @@ export function staffMap(war: War, team: number, view?: Partial<View>, options: 
     for (const u of shown) {
       if (u.team !== team || !u.task || u.routing || Math.hypot(u.task.x - u.x, u.task.y - u.y) < 60) continue
       const on = u.task.target >= 0 ? war.unit(u.task.target) : undefined, end = on && !on.gone && war.visible(on, side) ? [on.x, on.y] : [u.task.x, u.task.y], path = u.task.path.length ? [...u.task.path.slice(0, -1), end] : [end]
-      const key = ['attack', 'assault', 'charge', 'occupy', 'pursue', 'breach'].includes(u.task.do) ? 'hot' : 'cold', last = path.length > 1 ? path[path.length - 2]! : [u.x, u.y], dx = end[0]! - last[0]!, dy = end[1]! - last[1]!, d = Math.hypot(dx, dy) || 1, hx = dx / d * 11 * px, hy = dy / d * 11 * px
+      const key = ['attack', 'assault', 'charge', 'occupy', 'pursue', 'breach', 'raze'].includes(u.task.do) ? 'hot' : 'cold', last = path.length > 1 ? path[path.length - 2]! : [u.x, u.y], dx = end[0]! - last[0]!, dy = end[1]! - last[1]!, d = Math.hypot(dx, dy) || 1, hx = dx / d * 11 * px, hy = dy / d * 11 * px
       arrows.set(key, `${arrows.get(key) ?? ''}M${Math.round(u.x)} ${Math.round(u.y)}${path.map(p => `L${Math.round(p[0]!)} ${Math.round(p[1]!)}`).join('')}m${r1(-hx - hy * 0.6)} ${r1(-hy + hx * 0.6)}L${Math.round(end[0]!)} ${Math.round(end[1]!)}l${r1(-hx + hy * 0.6)} ${r1(-hy - hx * 0.6)}`)
     }
     for (const [key, d] of arrows) out.push(`<path d="${d}" fill="none" stroke="${OURS}" stroke-opacity="${close ? 0.75 : 0.5}" stroke-width="${r1((key === 'hot' ? 3.2 : 1.8) * px)}" stroke-dasharray="${r1(9 * px)} ${r1(5 * px)}"/>`)

@@ -8,7 +8,7 @@ import { bearing, War, type Mark, type Unit } from '../../app/games/promptwars/e
 import { manual, TOPICS } from '../../app/games/promptwars/manual'
 import { command } from '../../app/games/promptwars/marshal'
 import { CAMP, MELEE, MODES, MOVES, RUNS, SQUARE_FLAG, type Entry, type Frame, type FromServer, type Mode, type RoomView, SECRET, type Row, type Told, type TownRow, type WorkRow } from '../../app/games/promptwars/room'
-import { H, KINDS, limit, RATE, SIDES, W } from '../../app/games/promptwars/rules'
+import { KINDS, limit, RATE, SIDES, SIZES, type Size } from '../../app/games/promptwars/rules'
 import { clockOf, dangers, report, roll, staffMap, type Section } from '../../app/games/promptwars/staff'
 import { squareOf } from '../../app/games/promptwars/land'
 import { accounts } from './accounts'
@@ -88,10 +88,10 @@ function mayMake(who: string) {
 function seatOf(team: number, computer: boolean, code: string, name = ''): Seat {
   return { team, name, computer, ticket: secret(24), token: `pw-${code.slice(4)}-${secret(26)}`, helpers: [], ready: false, heard: 0, read: {}, notes: '', model: '', log: [] }
 }
-function makeRoom(mode: Mode, level: number): Room {
+function makeRoom(mode: Mode, size: Size, level: number): Room {
   const code = roomCode('WAR', { has: c => rooms.has(c) || stored.has(c) }), { teams } = MODES[mode]
   const room: Room = {
-    code, mode, level, phase: 'lobby', paused: false, war: new War(crypto.getRandomValues(new Uint32Array(1))[0]!, teams.map(t => ({ ...t }))), seats: teams.map(({ computer }, team) => seatOf(team, computer, code)),
+    code, mode, level, phase: 'lobby', paused: false, war: new War(crypto.getRandomValues(new Uint32Array(1))[0]!, teams.map(t => ({ ...t })), size), seats: teams.map(({ computer }, team) => seatOf(team, computer, code)),
     screens: new Map(), waiters: new Set(), orders: [], film: [], every: 10, used: Date.now(), saved: 0, slow: 0
   }
   room.war.skill = [0.8, 1, 1.12][level]!
@@ -178,7 +178,7 @@ const flags = (u: Unit) => (u.square ? SQUARE_FLAG : 0) | (u.camp ? CAMP : 0) | 
 function viewOf(room: Room, team: number): RoomView {
   const now = Date.now()
   return {
-    code: room.code, mode: room.mode, level: room.level, phase: room.phase, paused: room.paused, you: team, lead: room.seats.find(s => !s.computer && watched(room, s))?.team ?? -1, seed: room.war.seed, won: room.war.won, tv: team < 0, screens: [...room.screens.values()].filter(s => s.team < 0).length,
+    code: room.code, mode: room.mode, size: room.war.size, level: room.level, phase: room.phase, paused: room.paused, you: team, lead: room.seats.find(s => !s.computer && watched(room, s))?.team ?? -1, seed: room.war.seed, won: room.war.won, tv: team < 0, screens: [...room.screens.values()].filter(s => s.team < 0).length,
     seats: room.seats.map(s => ({ team: s.team, side: room.war.teams[s.team]!.side, army: room.war.teams[s.team]!.name, name: s.name, computer: s.computer, here: watched(room, s), agent: s.heard ? now - s.heard < 120000 ? 'here' : 'quiet' : 'none', model: s.model, helpers: s.helpers.flatMap(h => h.model || []), ready: s.ready, worn: wornAt(room, s) }))
   }
 }
@@ -251,7 +251,7 @@ function show(room: Room, screen: Screen, full = false) {
     frame.riders = war.riders.filter(r => r.team === team).map(r => [Math.round(r.x), Math.round(r.y), r.back ? 1 : 0])
     if (war.tick % 10 === 0 || full) {
       const mine = war.towns.filter(o => o.team === team)
-      frame.desk = { out: t.out, gold: Math.floor(t.store.gold), men: Math.floor(t.store.men), horses: Math.floor(t.store.horses), powder: Math.floor(t.store.powder), riders: t.riders, units: war.of(team).length, most: limit(war.levels(team), war.teams.length), lost: Math.round(t.lost), killed: Math.round(t.killed), people: Math.round(mine.reduce((s, o) => s + o.people, 0)), dangers: dangers(war, team).slice(0, 4) }
+      frame.desk = { out: t.out, gold: Math.floor(t.store.gold), men: Math.floor(t.store.men), horses: Math.floor(t.store.horses), powder: Math.floor(t.store.powder), riders: t.riders, units: war.of(team).length, most: limit(war.levels(team), war.teams.length, war.size), lost: Math.round(t.lost), killed: Math.round(t.killed), people: Math.round(mine.reduce((s, o) => s + o.people, 0)), dangers: dangers(war, team).slice(0, 4) }
     }
     if (war.tick % 10 === 0 || full) {
       const ways: NonNullable<Frame['ways']> = {}
@@ -310,7 +310,7 @@ export async function hear(peer: Peer, data: Record<string, unknown>, from: stri
       keys.delete(s.token)
     }
     room.phase = 'war'
-    war.tell('start', `The war begins. ${SIDES[0]} against the ${SIDES[1]}.`, W / 2, H / 2, 3, -1, 8, true)
+    war.tell('start', `The war begins. ${SIDES[0]} against the ${SIDES[1]}.`, war.land.w / 2, war.land.h / 2, 3, -1, 8, true)
     for (const s of room.seats) if (!s.computer) note(room, s, 'staff', 'The war has begun.')
   } else if (typeof data.pause === 'boolean' && room.phase === 'war') {
     room.paused = data.pause
@@ -327,11 +327,11 @@ export async function hear(peer: Peer, data: Record<string, unknown>, from: stri
     if (!room.timer) beatOnce(room)
   } else if (data.mark) {
     const m = data.mark as Partial<Mark>, n = [m.x, m.y, m.x2, m.y2].map(v => Math.round(Number(v ?? 0)))
-    if (t.marks.length >= 20 || n.some(v => !Number.isFinite(v) || v < -10 || v > W + 10) || !['pin', 'line', 'area', 'route'].includes(m.kind as string)) return
+    if (t.marks.length >= 20 || n.some(v => !Number.isFinite(v) || v < -10 || v > war.land.w + 10) || !['pin', 'line', 'area', 'route'].includes(m.kind as string)) return
     const points = m.kind === 'route' && Array.isArray(m.points) ? m.points.slice(0, 40).map((p): [number, number] => [Math.round(Number(p?.[0])), Math.round(Number(p?.[1]))]) : undefined
-    if (m.kind === 'route' && (!points || points.length < 2 || points.some(([x, y]) => !(x >= 0 && x <= W && y >= 0 && y <= H)))) return
+    if (m.kind === 'route' && (!points || points.length < 2 || points.some(([x, y]) => !(x >= 0 && x <= war.land.w && y >= 0 && y <= war.land.h)))) return
     const letter = [...'ABCDEFGHIJKLMNOPQRST'].find(l => !t.marks.some(o => o.name.endsWith(' ' + l)))!
-    const mark: Mark = { name: `${m.kind} ${letter}`, kind: m.kind as Mark['kind'], x: n[0]!, y: Math.min(H, n[1]!), x2: n[2]!, y2: Math.min(H, n[3]!) }
+    const mark: Mark = { name: `${m.kind} ${letter}`, kind: m.kind as Mark['kind'], x: Math.min(war.land.w - 1, n[0]!), y: Math.min(war.land.h - 1, n[1]!), x2: Math.min(war.land.w - 1, n[2]!), y2: Math.min(war.land.h - 1, n[3]!) }
     if (points) Object.assign(mark, { points, x: points[0]![0], y: points[0]![1], x2: points.at(-1)![0], y2: points.at(-1)![1] })
     t.marks.push(mark)
     room.war.tell('mark', `Your player drew ${mark.name} at ${squareOf(mark.x, mark.y)}${mark.kind === 'line' || mark.kind === 'route' ? ` to ${squareOf(mark.x2, mark.y2)}` : ''}`, mark.x, mark.y, 0, mine.team, 0)
@@ -377,7 +377,7 @@ async function enter(peer: Peer, data: Record<string, unknown>, from: string) {
     // Make room: wars that nobody looks at go to the disk, or away.
     await makeWay()
     if (rooms.size >= LIMITS.wars || [...rooms.values()].filter(r => r.timer).length >= LIMITS.running) return tell(peer, { error: 'busy' })
-    const level = [0, 1, 2].includes(data.level as number) ? data.level as number : 1, room = makeRoom(data.create as Mode, level)
+    const level = [0, 1, 2].includes(data.level as number) ? data.level as number : 1, size: Size = typeof data.size === 'string' && Object.hasOwn(SIZES, data.size) ? data.size as Size : 'small', room = makeRoom(data.create as Mode, size, level)
     if (data.tv === true) return seat(room, peer, -1)
     room.seats[0]!.name = accounts.at(peer)?.name ?? guestName(data.name)
     return seat(room, peer, 0)
@@ -485,6 +485,7 @@ export async function agentCall(token: string, what: Command, args: Record<strin
       if (typeof some === 'string') return no(what2 ? some : `There is no report "${s}". Choose: ${sections.join(', ')}, or name units: "I", "guns of II", "all horse", "3/I"`)
       if (some) return fine([standing(), roll(war, team, some)].filter(Boolean).join('\n'))
       const names = text('corps').split(/\s*,\s*/).filter(Boolean), wanted = names.length ? names.map(n => n.replace(/^corps /i, '')) : undefined
+      if (wanted?.some(c => sections.some(x => x === c.toLowerCase()))) return no(`One report at a time: ask for "${what2}" and "${names.join(', ')}" one after the other, or for "all", which has everything`)
       if (wanted && !war.of(team).some(u => wanted.includes(u.corps))) return no(`You have no corps "${names.join(', ')}". Your corps: ${[...new Set(war.of(team).map(u => u.corps))].join(', ')}`)
       const answer = [standing(), report(war, team, what2!, what2 !== 'news' ? since : args.old || room.phase === 'over' ? 0 : mine.read[reader + ' news'] ?? 0, wanted ? wanted.filter(c => !corps || corps.includes(c)) : corps)].filter(Boolean).join('\n')
       if (what2 !== 'units') read()
@@ -495,8 +496,8 @@ export async function agentCall(token: string, what: Command, args: Record<strin
     case 'map': {
       const at = text('at'), spot = at && !/^(all|whole|everything)$/i.test(at) ? desk.try(() => war.where(desk.spot(at))) : undefined
       if (typeof spot === 'string') return no(spot)
-      const metres = Number(text('span').replace(/ ?m$/, '') || (spot ? 1800 : W))
-      if (!Number.isFinite(metres) || metres < 300 || metres > W) return no('The width of the map is 300 to 6000 metres')
+      const metres = Number(text('span').replace(/ ?m$/, '') || (spot ? 1800 : war.land.w))
+      if (!Number.isFinite(metres) || metres < 300 || metres > war.land.w) return no(`The width of the map is 300 to ${war.land.w} metres`)
       const bucket = buckets.get(token)!
       if (Date.now() - bucket.map < 900) await new Promise(r => setTimeout(r, 900))
       bucket.map = Date.now()
@@ -604,7 +605,7 @@ export async function agentCall(token: string, what: Command, args: Record<strin
       read()
       return fine([found, `War time ${clockOf(war.tick)}. ${standing()}`.trim(), ...news.slice(-14).map(n => `${clockOf(n.tick)} ${n.text}`), ...bad.map(d => `! ${d}`), ...(old > 0 ? [`(${old} ${bad.length ? 'more ' : ''}danger${old > 1 ? 's' : ''} ${bad.length ? '' : 'you know '}in the report)`] : [])].join('\n'))
     }
-    case 'manual': return fine(manual(text('topic') || undefined))
+    case 'manual': return fine(manual(text('topic') || undefined, war.size))
     case 'notes': {
       if (args.text === undefined) return fine(mine.notes || 'No notes yet.')
       if (corps) return no('Only the chief of staff writes the notes')

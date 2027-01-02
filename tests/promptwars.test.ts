@@ -1,17 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 import { Desk, UNREADABLE } from '../app/games/promptwars/commands'
 import { War, type Side } from '../app/games/promptwars/engine'
-import { COLS, Land, ROWS, WATER } from '../app/games/promptwars/land'
+import { Land, WATER } from '../app/games/promptwars/land'
 import { manual, TOPICS } from '../app/games/promptwars/manual'
 import { command } from '../app/games/promptwars/marshal'
 import { agentPrompt, MODES, type FromServer } from '../app/games/promptwars/room'
-import { BUY, FREE, H, KINDS, RATE, SELL, TEAMS, W, WAGE } from '../app/games/promptwars/rules'
+import { BUY, FREE, KINDS, limit, RATE, SELL, SIZES, TEAMS, WAGE, type Size } from '../app/games/promptwars/rules'
 import { picture } from '../app/games/promptwars/story'
 import { report, staffMap } from '../app/games/promptwars/staff'
 import { playing } from '../server/utils/rooms'
 import { agentCall, hear, leave, warLoad } from '../server/utils/wars'
 
-const duel = (seed = 7) => new War(seed, [{ side: 0, computer: false }, { side: 1, computer: false }])
+const ALL = Object.keys(SIZES) as Size[]
+const duel = (seed = 7, size: Size = 'large') => new War(seed, [{ side: 0, computer: false }, { side: 1, computer: false }], size)
 const run = (war: War, seconds: number, generals: number[] = []) => {
   for (let i = 0; i < seconds * RATE && war.won < 0; i++) {
     for (const team of generals) command(war, team, 1)
@@ -20,31 +21,34 @@ const run = (war: War, seconds: number, generals: number[] = []) => {
   return war
 }
 
-test('both sides get the same land, turned half a circle', () => {
+test.each(ALL)('both sides get the same land, turned half a circle: %s', (size) => {
   for (let seed = 1; seed <= 12; seed++) {
-    const land = new Land(seed)
+    const land = new Land(seed, size), { w, h, cols, rows } = land
+    expect([w, h]).toEqual([SIZES[size].w, SIZES[size].h])
+    expect(land.sites.length).toBe(2 * (SIZES[size].towns.length + SIZES[size].open))
     for (let i = 0; i < land.sites.length; i += 2) {
       const a = land.sites[i]!, b = land.sites[i + 1]!
-      expect([b.x, b.y, b.trade, b.level, b.side]).toEqual([W - a.x, H - a.y, a.trade, a.level, a.side < 0 ? -1 : 1 - a.side])
+      expect([b.x, b.y, b.trade, b.level, b.side]).toEqual([w - a.x, h - a.y, a.trade, a.level, a.side < 0 ? -1 : 1 - a.side])
     }
-    const ways = land.crossings.map(c => `${c.ford} ${Math.round(c.y)}`), turned = land.crossings.map(c => `${c.ford} ${Math.round(H - c.y)}`)
+    const ways = land.crossings.map(c => `${c.ford} ${Math.round(c.y)}`), turned = land.crossings.map(c => `${c.ford} ${Math.round(h - c.y)}`)
     expect(ways).toEqual(turned.reverse())
     let wet = 0
-    for (let i = 0; i < COLS * ROWS; i++) if ((land.cover[i] === WATER) !== (land.cover[COLS * ROWS - 1 - i] === WATER)) wet++
+    for (let i = 0; i < cols * rows; i++) if ((land.cover[i] === WATER) !== (land.cover[cols * rows - 1 - i] === WATER)) wet++
     expect(wet).toBeLessThan(40)
   }
 })
 
-test('an army starts far from the enemy, in rows from A to Z, and not in any formation', () => {
-  const war = duel()
-  for (const corps of ['I', 'II']) {
-    const names = war.of(0).filter(u => u.corps === corps).map(u => u.name)
-    expect(names.length).toBeGreaterThan(8)
-    for (const u of war.of(0)) expect(u.camp).toBe(true)
+test.each(ALL)('an army starts far from the enemy, in rows from A to Z, and not in any formation: %s', (size) => {
+  for (const teams of [2, 4]) {
+    const war = new War(7, Array.from({ length: teams }, (_, i) => ({ side: i % 2 as Side, computer: false })), size)
+    for (let t = 0; t < teams; t++) {
+      expect(war.of(t).length).toBeGreaterThan(8)
+      expect(war.of(t).length).toBeLessThanOrEqual(limit(war.levels(t), teams, size))
+      for (const u of war.of(t)) expect([u.camp, u.seen & 1 << 1 - war.side(u), u.x > 0 && u.y > 0 && u.x < war.land.w && u.y < war.land.h]).toEqual([true, 0, true])
+    }
+    const [west, east] = [0, 1].map(s => war.units.filter(u => war.side(u) === s))
+    expect(Math.min(...west!.flatMap(u => east!.map(e => Math.hypot(u.x - e.x, u.y - e.y))))).toBeGreaterThan({ small: 1200, medium: 1800, large: 2500 }[size])
   }
-  const gap = Math.min(...war.of(0).flatMap(u => war.of(1).map(e => Math.hypot(u.x - e.x, u.y - e.y))))
-  expect(gap).toBeGreaterThan(2500)
-  for (const u of war.of(0)) expect(u.seen & 2).toBe(0)
 })
 
 test('nobody hears about an enemy that is out of sight', () => {
@@ -191,7 +195,7 @@ const ask = (token: string, what: Parameters<typeof agentCall>[1], args: Record<
 
 test('an agent says which model it is before it commands, and everybody can see it', async () => {
   const ann = screen(), bo = screen(), tv = screen()
-  await ann.say({ create: 'duel', level: 1, name: 'Ann' })
+  await ann.say({ create: 'duel', size: 'large', level: 1, name: 'Ann' })
   const { code } = ann.room.room
   await bo.say({ join: code, name: 'Bo' })
   await tv.say({ join: code, tv: true })
@@ -363,8 +367,8 @@ describe('money, towns and the chase', () => {
 
   test('a big army costs wages, and one that is not paid loses heart', () => {
     const war = duel(3), before = war.teams[0]!.store.gold
-    expect(war.wages(0)).toBe(Math.max(0, war.of(0).length - FREE(2)) * WAGE)
-    while (war.of(0).length < FREE(2) + 30) war.raise(0, 0, 'X', 300, 300)
+    expect(war.wages(0)).toBe(Math.max(0, war.of(0).length - FREE(2, 'large')) * WAGE)
+    while (war.of(0).length < FREE(2, 'large') + 30) war.raise(0, 0, 'X', 300, 300)
     expect(war.wages(0)).toBe(30 * WAGE)
     const own = war.towns.filter(t => t.team === 0)
     for (const t of own) t.trade = 'horses'
@@ -665,8 +669,8 @@ describe('what the first war on the real site found', () => {
   const range = (far: number, flat = true) => {
     const war = duel(7), gun = war.of(0).find(u => KINDS[u.kind]!.key === 'foot guns' || u.kind === 6)!, foe = war.of(1).find(u => u.kind === 0)!, friend = war.of(0).find(u => u.kind === 0)!
     for (const u of war.units) u.rules = []
-    for (let y = 400; y < H - 400; y += 40) {
-      for (let x = 900; x < W - 900 - far; x += 40) {
+    for (let y = 400; y < war.land.h - 400; y += 40) {
+      for (let x = 900; x < war.land.w - 900 - far; x += 40) {
         let good = war.land.clear(x, y, x + far, y) === flat && war.land.bank(x - 400, y) === war.land.bank(x + far, y)
         for (let d = -400; good && d <= far + 50; d += 50) for (const s of [-100, 0, 100]) good &&= war.land.ground(x + d, y + s) === 0
         for (let d = -400; good && flat && d < far; d += 100) good &&= war.land.clear(x + d, y, x + far, y)

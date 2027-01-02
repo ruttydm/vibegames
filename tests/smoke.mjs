@@ -1076,7 +1076,7 @@ rooms.push((async () => {
 rooms.push((async () => {
   const general2 = await simulationPeer('/war'), snoop = await simulationPeer('/war')
   try {
-    general2.send({ create: 'duel', level: 1, name: 'Ann' })
+    general2.send({ create: 'duel', size: 'large', level: 1, name: 'Ann' })
     const until = async (peer, test) => {
       for (;;) {
         const message = await peer.read()

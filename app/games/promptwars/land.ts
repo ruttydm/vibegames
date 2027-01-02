@@ -1,7 +1,7 @@
-import { H, SQUARE, W, type Trade } from './rules'
+import { SIZES, SQUARE, type Size, type Trade } from './rules'
 
 /** One cell of the land is 25 m. */
-export const CELL = 25, COLS = W / CELL, ROWS = H / CELL
+export const CELL = 25
 export const OPEN = 0, WOOD = 1, WATER = 2, STREET = 3
 export interface Site { name: string; x: number; y: number; trade: Trade; level: number; /** Who starts here: 0, 1, or -1 */ side: number }
 export interface Crossing { x: number; y: number; name: string; /** Shallow water instead of a bridge: slow */ ford: boolean }
@@ -21,8 +21,13 @@ export function dice(seed: number) {
 
 /** The land of one war. It is the same for everybody, and both sides have the same ground, turned half a circle. */
 export class Land {
-  readonly height = new Float32Array((COLS + 1) * (ROWS + 1))
-  readonly cover = new Uint8Array(COLS * ROWS)
+  /** Metres from west to east and from north to south, and the cells in them */
+  readonly w: number
+  readonly h: number
+  readonly cols: number
+  readonly rows: number
+  readonly height: Float32Array
+  readonly cover: Uint8Array
   readonly sites: Site[] = []
   readonly roads: { from: number; to: number; way: Point[] }[] = []
   readonly crossings: Crossing[] = []
@@ -30,80 +35,87 @@ export class Land {
   readonly woods: [x: number, y: number, rx: number, ry: number][] = []
   private readonly bends: [number, number, number][] = []
 
-  constructor(readonly seed: number) {
+  constructor(readonly seed: number, readonly size: Size) {
+    const spec = SIZES[size], { w, h } = spec, cols = w / CELL, rows = h / CELL, scale = w / SIZES.large.w
+    this.w = w
+    this.h = h
+    this.cols = cols
+    this.rows = rows
+    this.height = new Float32Array((cols + 1) * (rows + 1))
+    this.cover = new Uint8Array(cols * rows)
     const random = dice(seed), between = (a: number, b: number) => a + random() * (b - a)
-    this.bends = [[between(120, 260), between(0.9, 1.5), 0], [between(40, 110), between(2.2, 3.4), 0]]
+    this.bends = [[between(120, 260) * scale, between(0.9, 1.5), 0], [between(40, 110) * scale, between(2.2, 3.4), 0]]
 
     // Hills: ridges mostly stand across the way from west to east, so there is something to hold.
     const hills: [number, number, number, number, number][] = []
-    for (let i = 0; i < 9; i++) {
-      const x = between(500, 2750), y = between(200, H - 200), tall = random() < 0.65
-      const hill: [number, number, number, number, number] = [x, y, tall ? between(140, 260) : between(300, 600), tall ? between(450, 900) : between(150, 260), between(18, 52)]
-      hills.push(hill, [W - x, H - y, hill[2], hill[3], hill[4]])
+    for (let i = 0; i < spec.hills; i++) {
+      const x = between(w / 12, w / 2 - 250), y = between(200, h - 200), tall = random() < 0.65
+      const hill: [number, number, number, number, number] = [x, y, tall ? between(140, 260) : between(300, 600) * scale, tall ? between(450, 900) * scale : between(150, 260), between(18, 52)]
+      hills.push(hill, [w - x, h - y, hill[2], hill[3], hill[4]])
     }
-    for (let r = 0; r <= ROWS; r++) {
-      for (let c = 0; c <= COLS; c++) {
+    for (let r = 0; r <= rows; r++) {
+      for (let c = 0; c <= cols; c++) {
         const x = c * CELL, y = r * CELL
-        let h = 4 + Math.sin(x / 410) * Math.cos(y / 370) * 3
+        let rise = 4 + Math.sin(x / 410) * Math.cos(y / 370) * 3
         for (const [hx, hy, rx, ry, high] of hills) {
           const a = (x - hx) / rx, b = (y - hy) / ry, d = a * a + b * b
-          if (d < 9) h += high * Math.exp(-d)
+          if (d < 9) rise += high * Math.exp(-d)
         }
         // The river lies low.
         const far = Math.abs(x - this.river(y))
-        this.height[r * (COLS + 1) + c] = far < 320 ? h * (0.12 + 0.88 * Math.min(1, far / 320)) - (far < 40 ? 2 : 0) : h
+        this.height[r * (cols + 1) + c] = far < 320 ? rise * (0.12 + 0.88 * Math.min(1, far / 320)) - (far < 40 ? 2 : 0) : rise
       }
     }
 
-    // Towns: a capital each, four more each, and four along the river that nobody owns
+    // Towns: a capital each, some more each, and a few along the river that nobody owns
     const names = [...NAMES].sort(() => random() - 0.5)
-    const trades: Trade[] = ['market', 'recruits', 'horses', 'powder', 'recruits']
-    const half: Point[] = [[480, 2000 + between(-350, 350)], [1050, between(560, 900)], [1150, between(3050, 3400)], [1850, between(1350, 1750)], [1950, between(2400, 2750)]]
-    half.forEach(([x, y], i) => {
-      const site = (px: number, py: number, side: number, name: string): Site => ({ name, x: Math.round(px), y: Math.round(py), trade: trades[i]!, level: i ? 1 : 3, side })
-      this.sites.push(site(x, y, 0, names[i * 2]!), site(W - x, H - y, 1, names[i * 2 + 1]!))
+    spec.towns.forEach(([across, down, trade], i) => {
+      const x = typeof across === 'number' ? across : between(...across), y = between(...down)
+      const site = (px: number, py: number, side: number, name: string): Site => ({ name, x: Math.round(px), y: Math.round(py), trade, level: i ? 1 : 3, side })
+      this.sites.push(site(x, y, 0, names[i * 2]!), site(w - x, h - y, 1, names[i * 2 + 1]!))
     })
     // Every free town has a twin on the other side, so nobody starts closer to more of them.
     const free = (x: number, y: number, trade: Trade, level: number, i: number) => {
-      this.sites.push({ name: names[i]!, x: Math.round(x), y: Math.round(y), trade, level, side: -1 }, { name: names[i + 1]!, x: Math.round(W - x), y: Math.round(H - y), trade, level, side: -1 })
+      this.sites.push({ name: names[i]!, x: Math.round(x), y: Math.round(y), trade, level, side: -1 }, { name: names[i + 1]!, x: Math.round(w - x), y: Math.round(h - y), trade, level, side: -1 })
     }
-    const north = between(500, 800), middle = H / 2 - between(170, 260)
-    free(this.river(middle) - 240, middle, 'market', 2, 10)
-    free(this.river(north) - 420, north, 'powder', 1, 12)
+    const north = between(500, 800), middle = h / 2 - between(170, 260), named = spec.towns.length * 2
+    // In a valley the powder is in the middle, so both want it.
+    free(this.river(middle) - 240, middle, spec.towns.some(t => t[2] === 'powder') ? 'market' : 'powder', 2, named)
+    if (spec.open > 1) free(this.river(north) - 420, north, 'powder', 1, named + 2)
 
     // Woods stay away from the towns.
-    for (let i = 0; i < 11; i++) {
-      const x = between(250, 2750), y = between(150, H - 150), rx = between(90, 260), ry = between(90, 260)
+    for (let i = 0; i < spec.woods; i++) {
+      const x = between(250, w / 2 - 250), y = between(150, h - 150), rx = between(90, 260), ry = between(90, 260)
       if (this.sites.some(s => Math.hypot(s.x - x, s.y - y) < 330 + Math.max(rx, ry)) || Math.abs(this.river(y) - x) < rx + 90) continue
-      this.woods.push([x, y, rx, ry], [W - x, H - y, rx, ry])
+      this.woods.push([x, y, rx, ry], [w - x, h - y, rx, ry])
     }
-    this.pave(random)
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
+    this.pave(random, spec)
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
         const x = (c + 0.5) * CELL, y = (r + 0.5) * CELL
-        if (Math.abs(x - this.river(y)) < 32) this.cover[r * COLS + c] = WATER
-        else if (this.sites.some(s => Math.hypot(s.x - x, s.y - y) < 130)) this.cover[r * COLS + c] = STREET
+        if (Math.abs(x - this.river(y)) < 32) this.cover[r * cols + c] = WATER
+        else if (this.sites.some(s => Math.hypot(s.x - x, s.y - y) < 130)) this.cover[r * cols + c] = STREET
         else if (this.woods.some(([wx, wy, rx, ry]) => {
           const a = (x - wx) / rx, b = (y - wy) / ry, edge = 1 + Math.sin(x / 61 + wy) * 0.12 + Math.sin(y / 47 + wx) * 0.12
           return a * a + b * b < edge * edge
-        })) this.cover[r * COLS + c] = WOOD
+        })) this.cover[r * cols + c] = WOOD
       }
     }
   }
 
   /** Where the river runs at this height of the map; turned half a circle it is the same river. */
   river(y: number) {
-    const t = (y - H / 2) / H * Math.PI * 2
-    return W / 2 + this.bends.reduce((sum, [size, turns]) => sum + Math.sin(t * turns) * size, 0)
+    const t = (y - this.h / 2) / this.h * Math.PI * 2
+    return this.w / 2 + this.bends.reduce((sum, [size, turns]) => sum + Math.sin(t * turns) * size, 0)
   }
   /** -1 west of the river, 1 east of it */
   bank(x: number, y: number) {
     return x < this.river(y) ? -1 : 1
   }
 
-  private pave(random: () => number) {
+  private pave(random: () => number, { reach, fords: shallow }: { reach: number; fords: number[] }) {
     // The twin of town 4 is town 5: every road is there twice, turned half a circle.
-    const { sites } = this, linked = new Set([0]), links: [number, number][] = [], twin = (i: number) => i ^ 1
+    const { sites, w, h } = this, linked = new Set([0]), links: [number, number][] = [], twin = (i: number) => i ^ 1
     const far = (a: number, b: number) => Math.hypot(sites[a]!.x - sites[b]!.x, sites[a]!.y - sites[b]!.y)
     const has = (a: number, b: number) => links.some(([c, d]) => (a === c && b === d) || (a === d && b === c))
     const add = (a: number, b: number) => {
@@ -117,7 +129,7 @@ export class Land {
       add(...best!)
     }
     for (let a = 0; a < sites.length; a++) {
-      for (let b = a + 1; b < sites.length; b++) if (far(a, b) < 1500 && links.filter(l => l.includes(a)).length < 4) add(a, b)
+      for (let b = a + 1; b < sites.length; b++) if (far(a, b) < reach && links.filter(l => l.includes(a)).length < 4) add(a, b)
     }
     const done = new Set<string>(), lay = (from: number, to: number, way: Point[]) => {
       done.add(`${from}.${to}`)
@@ -126,7 +138,7 @@ export class Land {
         const [x1, y1] = way[i - 1]!, [x2, y2] = way[i]!
         if (this.bank(x1, y1) === this.bank(x2, y2)) continue
         let y = (y1 + y2) / 2
-        if (Math.abs(y - H / 2) < 90) y = H / 2
+        if (Math.abs(y - h / 2) < 90) y = h / 2
         if (!this.crossings.some(c => Math.abs(c.y - y) < 160)) this.crossings.push({ x: this.river(y), y, name: '', ford: false })
       }
     }
@@ -138,36 +150,37 @@ export class Land {
         return [p.x + (q.x - p.x) * t - (q.y - p.y) * s, p.y + (q.y - p.y) * t + (q.x - p.x) * s]
       })
       lay(a, b, way)
-      if (!self) lay(twin(a), twin(b), way.map(([x, y]): Point => [W - x, H - y]))
+      if (!self) lay(twin(a), twin(b), way.map(([x, y]): Point => [w - x, h - y]))
     }
     // Fords between the bridges, so there is always a way around
-    for (const y of [420, 1230, 2000, 2770, 3580]) if (!this.crossings.some(c => Math.abs(c.y - y) < 430)) this.crossings.push({ x: this.river(y), y, name: '', ford: true })
+    const between = Math.min(430, (shallow[1]! - shallow[0]!) * 0.75)
+    for (const y of shallow) if (!this.crossings.some(c => Math.abs(c.y - y) < between)) this.crossings.push({ x: this.river(y), y, name: '', ford: true })
     this.crossings.sort((a, b) => a.y - b.y)
     let bridges = 0, fords = 0
     for (const c of this.crossings) c.name = c.ford ? `ford ${++fords}` : `bridge ${++bridges}`
   }
 
   high(x: number, y: number) {
-    const u = Math.min(COLS - 0.001, Math.max(0, x / CELL)), v = Math.min(ROWS - 0.001, Math.max(0, y / CELL))
-    const c = Math.floor(u), r = Math.floor(v), a = u - c, b = v - r, at = r * (COLS + 1) + c, { height } = this
-    return (height[at]! * (1 - a) + height[at + 1]! * a) * (1 - b) + (height[at + COLS + 1]! * (1 - a) + height[at + COLS + 2]! * a) * b
+    const u = Math.min(this.cols - 0.001, Math.max(0, x / CELL)), v = Math.min(this.rows - 0.001, Math.max(0, y / CELL))
+    const c = Math.floor(u), r = Math.floor(v), a = u - c, b = v - r, at = r * (this.cols + 1) + c, { height } = this
+    return (height[at]! * (1 - a) + height[at + 1]! * a) * (1 - b) + (height[at + this.cols + 1]! * (1 - a) + height[at + this.cols + 2]! * a) * b
   }
   ground(x: number, y: number) {
-    return this.cover[Math.min(ROWS - 1, Math.max(0, Math.floor(y / CELL))) * COLS + Math.min(COLS - 1, Math.max(0, Math.floor(x / CELL)))]!
+    return this.cover[Math.min(this.rows - 1, Math.max(0, Math.floor(y / CELL))) * this.cols + Math.min(this.cols - 1, Math.max(0, Math.floor(x / CELL)))]!
   }
   onRoad(x: number, y: number) {
-    return this.paved ??= this.lay(), !!this.paved[Math.min(ROWS - 1, Math.max(0, Math.floor(y / CELL))) * COLS + Math.min(COLS - 1, Math.max(0, Math.floor(x / CELL)))]
+    return this.paved ??= this.lay(), !!this.paved[Math.min(this.rows - 1, Math.max(0, Math.floor(y / CELL))) * this.cols + Math.min(this.cols - 1, Math.max(0, Math.floor(x / CELL)))]
   }
   private paved?: Uint8Array
   private lay() {
-    const paved = new Uint8Array(COLS * ROWS)
+    const paved = new Uint8Array(this.cols * this.rows)
     for (const { way } of this.roads) {
       for (let i = 1; i < way.length; i++) {
         for (let t = 0; t < 1; t += 0.2) {
           const x = way[i - 1]![0] + (way[i]![0] - way[i - 1]![0]) * t, y = way[i - 1]![1] + (way[i]![1] - way[i - 1]![1]) * t
           for (const [dx, dy] of [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14]] as const) {
             const c = Math.floor((x + dx) / CELL), r = Math.floor((y + dy) / CELL)
-            if (c >= 0 && r >= 0 && c < COLS && r < ROWS) paved[r * COLS + c] = 1
+            if (c >= 0 && r >= 0 && c < this.cols && r < this.rows) paved[r * this.cols + c] = 1
           }
         }
       }
