@@ -164,6 +164,12 @@ test('a guest’s hero comes back as it was, and nobody can write their own', ()
   expect(unseal(text.slice(0, -4) + 'AAAA')).toBeUndefined()
   expect(unseal('nonsense')).toBeUndefined()
 })
+test('a guest’s hero still comes in after the address of the database changed, when the old one is given', () => {
+  const at = (file: string) => JSON.stringify(`${import.meta.dir}/../${file}`), start = `import { seal, unseal } from ${at('server/utils/auralis/seal.ts')}; import { born } from ${at('app/games/auralis/hero.ts')};`
+  const run = (code: string, env: Record<string, string>) => Bun.spawnSync([process.execPath, '-e', start + code], { env: { PATH: process.env.PATH!, ...env } }).stdout.toString().trim()
+  const sealed = run(`console.log(seal({ ...born('mage', 'f', 'Ann', 0), tag: crypto.randomUUID() }))`, { DATABASE_URL: 'old' }), open = `console.log(unseal('${sealed}')?.name ?? 'nobody')`
+  expect([run(open, { DATABASE_URL: 'old' }), run(open, { DATABASE_URL: 'new' }), run(open, { DATABASE_URL: 'new', DATABASE_URL_BEFORE: 'old' })]).toEqual(['Ann', 'nobody', 'Ann'])
+})
 test('the regulars can look after themselves at any level', () => {
   for (const level of [1, 5, 12, 20, 28, 40]) for (const [name, who, look] of REGULARS.slice(0, 8)) {
     const hero = readyMade(who, look, name, level, diceOf(level * 7)), near = BEASTS.filter(beast => beast.rank === 'common' && beast.level <= Math.max(1, level - 1)).at(-1)!

@@ -44,12 +44,12 @@ function wake() {
 async function lookAhead() {
   const router = process.env.ROUTER, { copy } = useRuntimeConfig().public
   if (!router || !copy || !auralis.players.size) return
-  const now = await new Promise<string | undefined>((resolve) => {
+  const now = await new Promise<{ copy?: string; world?: string } | undefined>((resolve) => {
     const ask = request(router + '/api/copy', { timeout: 2000 }, (answer) => {
       let text = ''
       answer.on('data', part => text += part).on('end', () => {
         try {
-          resolve(JSON.parse(text).copy)
+          resolve(JSON.parse(text))
         } catch {
           resolve(undefined)
         }
@@ -57,7 +57,8 @@ async function lookAhead() {
     }).on('error', () => resolve(undefined)).on('timeout', () => ask.destroy())
     ask.end()
   })
-  if (now && now !== copy) await auralis.close()
+  // A version from before Auralis has no world to go to, so after a rollback everybody stays here.
+  if (now?.world && now.copy && now.copy !== copy) await auralis.close()
 }
 export const shutWorld = () => auralis.close({ now: true })
 /** Sends out who isn't logged in any more: after a new password, on another screen, or because the account is gone. */

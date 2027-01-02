@@ -2,5 +2,6 @@
 export default defineEventHandler((event) => {
   setHeader(event, 'Cache-Control', 'no-store')
   const { copy, version } = useRuntimeConfig(event).public
-  return { copy, version }
+  // `world`: this version has Auralis, so its people can come here. After a rollback the newest copy may be one without.
+  return { copy, version, world: 'auralis' }
 })

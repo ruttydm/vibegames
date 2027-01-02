@@ -1149,6 +1149,8 @@ rooms.push((async () => {
     again.send({ do: 'enter', who: 'mage', sealed: sealed.slice(0, -3) + 'abc' })
     again.send({ do: 'enter', who: 'mage', sealed })
     assert.equal((await until(again, 'in')).hero.name, 'Ann')
+    // An older copy only sends its people to one that has this world.
+    assert.equal(JSON.parse(await get('/api/copy')).world, 'auralis')
     console.log('A guest walks into Auralis and comes back as the same hero.')
   } finally {
     guest.close()
