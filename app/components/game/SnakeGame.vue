@@ -10,7 +10,7 @@ const { playSfx, startSong, stopSong } = useAudio()
 const { roomy } = useBigScreen()
 
 const phase = ref<'setup' | 'count' | 'play' | 'paused' | 'over'>('setup')
-const count = ref(3)
+const { count, run: countIn, cancel: stopCount } = useCountIn()
 const setup = reactive<Setup>({ field: 'meadow', bots: 7 })
 const canvas = ref<HTMLCanvasElement>()
 const table = shallowRef<{ team: number; name: string; ink: string; length: number; alive: boolean }[]>([])
@@ -23,9 +23,24 @@ const said = ref('')
 const most = computed(() => mostBots(setup.field))
 
 let battle: SnakeBattle | undefined, view: SnakeView | undefined
-let me = 0, watched = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0
-let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
+let me = 0, watched = 0, names: string[] = [], refreshed = 0
+let saying: ReturnType<typeof setTimeout> | undefined
 const sprint = ref(false)
+const loop = useStepLoop(RATE, (now, step, leftover) => {
+  if (!battle || !view) return
+  if (phase.value === 'play') {
+    step(online.value, advance, () => battle!.step())
+    for (const item of battle.news.splice(0)) heard(item, now)
+    if (now - refreshed > 200 || battle.won !== -1) {
+      refreshed = now
+      refresh()
+    }
+    if (battle.won !== -1) decide()
+  }
+  // Once you are out, follow whoever leads.
+  if (!battle.snakes[watched]?.alive && names.length > 1 && now - refreshed < 20) watched = table.value.find(row => row.alive)?.team ?? watched
+  view.draw(now, phase.value !== 'play' ? 0 : online.value ? part() : leftover(), watched)
+})
 
 const { mark } = usePlays()
 const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('snake', {
@@ -90,59 +105,24 @@ function begin(round: RoundStart<Setup>, returning = false) {
   lost.value = false
   said.value = ''
   letGo()
-  const go = () => {
+  if (!returning) phase.value = 'count'
+  countIn(() => {
     phase.value = 'play'
     startSong('snake')
-  }
-  if (returning) go()
-  else {
-    phase.value = 'count'
-    count.value = 3
-    playSfx('countdown.beep')
-    counter = setInterval(() => {
-      playSfx(--count.value ? 'countdown.beep' : 'countdown.go')
-      if (count.value) return
-      clearInterval(counter)
-      go()
-    }, 1000)
-  }
+  }, returning)
   refresh()
   void nextTick(() => {
     if (!canvas.value || battle !== next) return
     view = new SnakeView(canvas.value, next, names, tv ? -1 : me)
-    last = performance.now()
-    due = 0
-    frame = requestAnimationFrame(loop)
+    loop.start()
   })
 }
 
 function halt() {
   battle = undefined
-  cancelAnimationFrame(frame)
-  clearInterval(counter)
+  loop.stop()
+  stopCount()
   stopSong()
-}
-
-function loop(now: number) {
-  if (!battle || !view) return
-  frame = requestAnimationFrame(loop)
-  const dt = Math.min(0.1, (now - last) / 1000)
-  last = now
-  if (phase.value === 'play') {
-    if (online.value) advance(now, dt * RATE)
-    else {
-      for (due += dt * RATE; due >= 1; due--) battle.step()
-    }
-    for (const item of battle.news.splice(0)) heard(item, now)
-    if (now - refreshed > 200 || battle.won !== -1) {
-      refreshed = now
-      refresh()
-    }
-    if (battle.won !== -1) decide()
-  }
-  // Once you are out, follow whoever leads.
-  if (!battle.snakes[watched]?.alive && names.length > 1 && now - refreshed < 20) watched = table.value.find(row => row.alive)?.team ?? watched
-  view.draw(now, phase.value !== 'play' ? 0 : online.value ? part() : due, watched)
 }
 
 function heard(item: News, now: number) {
@@ -296,38 +276,35 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
   <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="room?.people.length ?? 0" :inks="INKS">
     <Button v-if="room?.people.length && players >= 2" icon="mdi:play" :disabled="room.running" @click="start">Start on TV</Button>
   </TvLobby>
-  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
-    <div class="den">
-      <section class="orders" aria-label="Round settings">
-        <h2 v-if="away">Getting you back into your battle…</h2>
-        <BattleLobby v-else-if="room" :room="room" slug="snake" title="Snake" :left="left" :inks="INKS" rule="The last snake moving wins. Computer snakes fill the empty places." />
-        <template v-else>
-          <h2>Last snake moving wins</h2>
-          <p class="tip">Eat to grow, make the others run into you, and stay off the hedge when it closes in. Hold Space or the sprint button to go faster: that costs length.</p>
-        </template>
-        <p v-if="room && !open && setup.field === 'garden' && players > 4" class="tip">The garden seats four. With more snakes you play in the meadow.</p>
-        <template v-if="!open && !away">
-          <fieldset :disabled="!hosting">
-            <legend>Computer snakes</legend>
-            <label class="dial">
-              <input v-model.number="setup.bots" type="range" min="0" :max="most" aria-label="Computer snakes">
-              <output>{{ setup.bots }}</output>
-            </label>
-          </fieldset>
-          <p v-if="!setup.bots && !room" class="tip">On your own it’s classic Snake: every bite makes you faster.<template v-if="best"> Your best is {{ best }}.</template></p>
-          <div class="go">
-            <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="(!!room && players < 2) || room?.running" @click="start">Start</Button>
-            <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
-            <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
-            <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
-          </div>
-          <p v-if="room?.running" role="status">A round is on. You’re in the next one.</p>
-          <p v-else-if="room && !hosting" role="status">The host picks the field and starts.</p>
-          <p v-else-if="room && players < 2" role="status">You need an opponent. Add a computer snake or wait for a friend.</p>
-        </template>
-        <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
-      </section>
+  <BattleSetup v-else-if="phase === 'setup'" label="Round settings" :problem="problem || trouble">
+    <h2 v-if="away">Getting you back into your battle…</h2>
+    <BattleLobby v-else-if="room" :room="room" slug="snake" title="Snake" :left="left" :inks="INKS" rule="The last snake moving wins. Computer snakes fill the empty places." />
+    <template v-else>
+      <h2>Last snake moving wins</h2>
+      <p class="tip">Eat to grow, make the others run into you, and stay off the hedge when it closes in. Hold Space or the sprint button to go faster: that costs length.</p>
+    </template>
+    <p v-if="room && !open && setup.field === 'garden' && players > 4" class="tip">The garden seats four. With more snakes you play in the meadow.</p>
+    <template v-if="!open && !away">
+      <fieldset :disabled="!hosting">
+        <legend>Computer snakes</legend>
+        <label class="dial">
+          <input v-model.number="setup.bots" type="range" min="0" :max="most" aria-label="Computer snakes">
+          <output>{{ setup.bots }}</output>
+        </label>
+      </fieldset>
+      <p v-if="!setup.bots && !room" class="tip">On your own it’s classic Snake: every bite makes you faster.<template v-if="best"> Your best is {{ best }}.</template></p>
+      <div class="go">
+        <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="(!!room && players < 2) || room?.running" @click="start">Start</Button>
+        <Button v-if="!room" variant="line" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup })">{{ opening ? 'Opening room…' : 'Open a room' }}</Button>
+        <Button v-if="!room && roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup })">Laptop and TV</Button>
+        <Button v-if="!room" variant="line" icon="mdi:sword-cross" :disabled="opening" @click="joinPublic">Join a public match</Button>
+      </div>
+      <p v-if="room?.running" role="status">A round is on. You’re in the next one.</p>
+      <p v-else-if="room && !hosting" role="status">The host picks the field and starts.</p>
+      <p v-else-if="room && players < 2" role="status">You need an opponent. Add a computer snake or wait for a friend.</p>
+    </template>
 
+    <template #side>
       <fieldset class="fields" :disabled="!hosting">
         <legend>{{ hosting ? 'Pick a field' : 'The field' }}</legend>
         <label v-for="field in FIELDS.filter(({ id }) => hosting || id === setup.field)" :key="field.id">
@@ -343,8 +320,8 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
           <b>{{ field.name }}</b>
         </label>
       </fieldset>
-    </div>
-  </div>
+    </template>
+  </BattleSetup>
 
   <div v-else class="match">
     <div class="hud">
@@ -371,116 +348,13 @@ const seconds = (ticks: number) => Math.ceil(ticks / RATE)
         <Button variant="line" @click="toSetup">Change field</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'over'" over :title="outcome.title">
-      <p>{{ outcome.text }}</p>
-      <template v-if="open" #actions>
-        <NextUp />
-        <Button variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-      <template v-else #actions>
-        <Button v-if="hosting || tv" icon="mdi:replay" @click="start">Play again</Button>
-        <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change field' }}</Button>
-        <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-    </PlayCard>
+    <BattleOver v-if="phase === 'over'" :title="outcome.title" :text="outcome.text" :open="!!open" :can-restart="hosting || tv" :in-room="!!room" @again="start" @setup="toSetup" @exit="emit('exit')" />
   </div>
 </template>
 
 <style scoped>
-.setup {
-  height: 100%;
-  overflow-y: auto;
-  color: var(--color-stage-text);
-}
-.den {
-  display: grid;
-  grid-template-columns: minmax(300px, 380px) 1fr;
-  gap: 32px clamp(28px, 4vw, 64px);
-  max-width: 1200px;
-  margin-inline: auto;
-  padding: clamp(18px, 3vw, 40px) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
-}
-h2 {
-  font-size: clamp(28px, 3vw, 42px);
-}
-.tip {
-  margin-top: 10px;
-  color: var(--color-stage-dim);
-}
-.orders fieldset {
-  margin-top: 20px;
-}
-legend {
-  font-weight: 700;
-  margin-bottom: 8px;
-}
-.dial {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.dial input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  accent-color: var(--color-sulphur);
-}
-.dial output {
-  min-width: 2ch;
-  text-align: right;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.go {
-  display: grid;
-  gap: 10px;
-  margin: 24px 0 12px;
-}
-.problem {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  border-left: 10px solid var(--color-match);
-  padding: 10px 14px;
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  align-content: start;
-  gap: 18px 16px;
-}
-.fields legend {
-  grid-column: 1 / -1;
-}
-.fields label {
-  position: relative;
-}
-.fields input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
 .fields svg {
-  display: block;
-  width: 100%;
   background: #1d4a2a;
-  border: 3px solid var(--color-stage-line);
-  border-radius: 4px;
-}
-.fields label:hover svg {
-  border-color: var(--color-stage-dim);
-}
-.fields input:checked + svg {
-  border-color: var(--color-sulphur);
-}
-.fields input:focus-visible + svg {
-  outline: 3px solid var(--color-sulphur);
-  outline-offset: 2px;
-}
-.fields input:checked ~ b {
-  color: var(--color-sulphur);
 }
 
 .match {
@@ -619,12 +493,6 @@ legend {
   }
 }
 @media (max-width: 760px) {
-  .den {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .fields {
-    grid-template-columns: repeat(2, 1fr);
-  }
   .said {
     bottom: 120px;
     max-width: calc(100% - 24px);

@@ -10,7 +10,7 @@ const { playSfx, startSong, stopSong } = useAudio()
 const { roomy } = useBigScreen()
 
 const phase = ref<'setup' | 'count' | 'play' | 'paused' | 'over'>('setup')
-const count = ref(3)
+const { count, run: countIn, cancel: stopCount } = useCountIn()
 const setup = reactive<Setup>({ bots: 1, skill: 0 })
 const canvas = ref<HTMLCanvasElement>()
 const sides = shallowRef<{ name: string; score: number; pots: number }[]>([])
@@ -23,8 +23,18 @@ const shared = ref(false)
 let desert: Desert | undefined, view: SandView | undefined
 /** Rounds won by name, because the seats may swap after a dropped connection */
 let wins: Record<string, number> = {}
-let me = 0, names: string[] = [], frame = 0, last = 0, due = 0
-let counter: ReturnType<typeof setInterval> | undefined, saying: ReturnType<typeof setTimeout> | undefined
+let me = 0, names: string[] = []
+let saying: ReturnType<typeof setTimeout> | undefined
+const loop = useStepLoop(RATE, (now, step, leftover) => {
+  if (!desert || !view) return
+  if (phase.value === 'play') {
+    step(online.value, advance, () => desert!.step())
+    for (const item of desert.news.splice(0)) heard(item, now)
+    refresh()
+    if (desert.won !== -1) decide()
+  }
+  view.draw(now, phase.value === 'over' ? 1 : phase.value === 'count' ? 0 : online.value ? part() : leftover())
+})
 
 const { tv, room, open, hosting, left: starts, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone: practise, done, order, advance, part, start: startRoom, settle } = useBattle<Setup, number>('treadlightly', {
   begin,
@@ -94,51 +104,23 @@ function begin(round: RoundStart<Setup>, returning = false) {
   said.value = ''
   letGo()
   sent = [0, 0]
-  const go = () => {
+  if (!returning) phase.value = 'count'
+  countIn(() => {
     phase.value = 'play'
     startSong('treadlightly')
-  }
-  if (returning) go()
-  else {
-    phase.value = 'count'
-    count.value = 3
-    playSfx('countdown.beep')
-    counter = setInterval(() => {
-      playSfx(--count.value ? 'countdown.beep' : 'countdown.go')
-      if (count.value) return
-      clearInterval(counter)
-      go()
-    }, 1000)
-  }
+  }, returning)
   refresh()
   void nextTick(() => {
     if (!canvas.value || desert !== next) return
     view = new SandView(canvas.value, next, names, tv || shared.value ? -1 : me)
-    last = performance.now()
-    due = 0
-    frame = requestAnimationFrame(loop)
+    loop.start()
   })
 }
 function halt() {
   desert = undefined
-  cancelAnimationFrame(frame)
-  clearInterval(counter)
+  loop.stop()
+  stopCount()
   stopSong()
-}
-
-function loop(now: number) {
-  if (!desert || !view) return
-  frame = requestAnimationFrame(loop)
-  const dt = Math.min(0.1, (now - last) / 1000)
-  last = now
-  if (phase.value === 'play') {
-    if (online.value) advance(now, dt * RATE)
-    else for (due += dt * RATE; due >= 1; due--) desert.step()
-    for (const item of desert.news.splice(0)) heard(item, now)
-    refresh()
-    if (desert.won !== -1) decide()
-  }
-  view.draw(now, phase.value === 'over' ? 1 : phase.value === 'count' ? 0 : online.value ? part() : due)
 }
 
 /** Does this screen play for this side? */
@@ -305,35 +287,33 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
   <TvLobby v-if="tv && phase === 'setup'" :code="room?.code" :problem="problem" :people="room?.people" :count="people" :inks="COATS" tip="One phone each, for two. The first one in starts the round.">
     <Button v-if="ready" icon="mdi:play" :disabled="room?.running" @click="start">Start on TV</Button>
   </TvLobby>
-  <div v-else-if="phase === 'setup'" class="setup" data-on="paper">
-    <div class="den">
-      <section aria-label="Start a round">
-        <h2 v-if="away">Getting you back into your round…</h2>
-        <template v-else-if="room">
-          <BattleLobby :room="room" slug="treadlightly" title="Tread Lightly" :left="starts" :inks="COATS" rule="Bring home the most pots." />
-          <label v-if="hosting && people < 2" class="tick"><input v-model="setup.bots" type="checkbox" :true-value="1" :false-value="0"> Play the computer while I wait</label>
-          <div class="go">
-            <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room.running" @click="start">Start</Button>
-          </div>
-          <p v-if="room.running" role="status">A round is on. You’re in the next one.</p>
-          <p v-else-if="!hosting" role="status">The host starts the round.</p>
-          <p v-else-if="people < 2" role="status">Send the code to the other tinker.</p>
-        </template>
-        <template v-else>
-          <h2>Two tinkers, one light sleeper</h2>
-          <div class="go">
-            <Button v-if="roomy" size="lg" icon="mdi:keyboard" @click="alone(true)">Two on this keyboard</Button>
-            <Button :size="roomy ? undefined : 'lg'" :variant="roomy ? 'line' : undefined" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup, bots: 0 })">{{ opening ? 'Opening room…' : 'Two phones or computers' }}</Button>
-            <Button v-if="roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup, bots: 0 })">Laptop and TV</Button>
-            <Button variant="line" icon="mdi:robot" @click="alone(false)">Against the computer</Button>
-          </div>
-        </template>
-        <fieldset v-if="!away && hosting && (!room || setup.bots)">
-          <legend>The computer is</legend>
-          <label v-for="(name, i) in ['Easy-going', 'Sly']" :key="name" class="tick"><input v-model="setup.skill" type="radio" name="skill" :value="i"> {{ name }}</label>
-        </fieldset>
-        <p v-if="problem || trouble" class="problem" role="alert">{{ problem || trouble }}</p>
-      </section>
+  <BattleSetup v-else-if="phase === 'setup'" label="Start a round" :problem="problem || trouble" wide="1100px" side="minmax(300px, 400px)">
+    <h2 v-if="away">Getting you back into your round…</h2>
+    <template v-else-if="room">
+      <BattleLobby :room="room" slug="treadlightly" title="Tread Lightly" :left="starts" :inks="COATS" rule="Bring home the most pots." />
+      <label v-if="hosting && people < 2" class="tick"><input v-model="setup.bots" type="checkbox" :true-value="1" :false-value="0"> Play the computer while I wait</label>
+      <div class="go">
+        <Button v-if="hosting" size="lg" icon="mdi:play" :disabled="!ready || room.running" @click="start">Start</Button>
+      </div>
+      <p v-if="room.running" role="status">A round is on. You’re in the next one.</p>
+      <p v-else-if="!hosting" role="status">The host starts the round.</p>
+      <p v-else-if="people < 2" role="status">Send the code to the other tinker.</p>
+    </template>
+    <template v-else>
+      <h2>Two tinkers, one light sleeper</h2>
+      <div class="go">
+        <Button v-if="roomy" size="lg" icon="mdi:keyboard" @click="alone(true)">Two on this keyboard</Button>
+        <Button :size="roomy ? undefined : 'lg'" :variant="roomy ? 'line' : undefined" icon="mdi:account-multiple-plus" :disabled="opening" @click="create({ ...setup, bots: 0 })">{{ opening ? 'Opening room…' : 'Two phones or computers' }}</Button>
+        <Button v-if="roomy" variant="line" icon="mdi:television" :disabled="opening" @click="createWithTv({ ...setup, bots: 0 })">Laptop and TV</Button>
+        <Button variant="line" icon="mdi:robot" @click="alone(false)">Against the computer</Button>
+      </div>
+    </template>
+    <fieldset v-if="!away && hosting && (!room || setup.bots)">
+      <legend>The computer is</legend>
+      <label v-for="(name, i) in ['Easy-going', 'Sly']" :key="name" class="tick"><input v-model="setup.skill" type="radio" name="skill" :value="i"> {{ name }}</label>
+    </fieldset>
+
+    <template #side>
       <section class="rules" aria-label="How it works">
         <ul>
           <li><b>Fetch pots.</b> Walk over copper pots to pick them up, and bring them to the rock with your awning.</li>
@@ -350,8 +330,8 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
         </dl>
         <p v-else class="dim">Drag to walk, drag further to run.</p>
       </section>
-    </div>
-  </div>
+    </template>
+  </BattleSetup>
 
   <div v-else class="round">
     <div class="hud">
@@ -382,48 +362,11 @@ const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value
         <Button variant="line" @click="toSetup">Stop this round</Button>
       </template>
     </PlayCard>
-    <PlayCard v-if="phase === 'over'" over :title="outcome.title">
-      <p>{{ outcome.text }}</p>
-      <template v-if="open" #actions>
-        <Button icon="mdi:sword-cross" @click="joinPublic">Next battle</Button>
-      </template>
-      <template v-else #actions>
-        <Button v-if="hosting || tv" icon="mdi:replay" :disabled="!ready" @click="start">Play again</Button>
-        <Button variant="line" @click="toSetup">{{ room ? 'Back to the room' : 'Change players' }}</Button>
-        <Button v-if="!room" variant="line" @click="emit('exit')">Leave</Button>
-      </template>
-    </PlayCard>
+    <BattleOver v-if="phase === 'over'" :title="outcome.title" :text="outcome.text" :open="!!open" :can-restart="hosting || tv" :in-room="!!room" :again-disabled="!ready" setup-label="Change players" next-label="Next battle" @again="start" @setup="toSetup" @exit="emit('exit')" @next="joinPublic" />
   </div>
 </template>
 
 <style scoped>
-.setup {
-  height: 100%;
-  overflow-y: auto;
-  color: var(--color-stage-text);
-}
-.den {
-  display: grid;
-  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
-  gap: 32px clamp(28px, 5vw, 80px);
-  max-width: 1100px;
-  margin-inline: auto;
-  padding: clamp(18px, 4vw, 56px) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
-}
-h2 {
-  font-size: clamp(28px, 3vw, 42px);
-}
-.go {
-  display: grid;
-  gap: 10px;
-  margin: 24px 0 12px;
-}
-fieldset {
-  margin-top: 20px;
-}
-legend {
-  font-weight: 700;
-}
 .tick {
   display: inline-flex;
   align-items: center;
@@ -436,13 +379,6 @@ legend {
   width: 20px;
   height: 20px;
   accent-color: var(--color-sulphur);
-}
-.problem {
-  margin-top: 16px;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  border-left: 10px solid var(--color-match);
-  padding: 10px 14px;
 }
 .rules ul {
   display: grid;
@@ -649,9 +585,6 @@ canvas {
   }
 }
 @media (max-width: 760px) {
-  .den {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .said {
     bottom: 120px;
     max-width: calc(100% - 24px);
