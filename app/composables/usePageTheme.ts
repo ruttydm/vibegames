@@ -1,4 +1,4 @@
-import type { Game } from '~/types/game'
+import type { Game } from '~/catalog'
 
 /** By day, the words on it, and with the lights off */
 const grounds = {

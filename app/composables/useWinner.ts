@@ -1,12 +1,13 @@
+import { gameBySlug, nightGames } from '~/catalog'
 import { lot, RANDOM, SHOW } from '~/utils/night'
 
 /** The game that comes next tonight. A game that was drawn first hides behind a short shuffle, at the same time on every screen. */
 export function useWinner() {
-  const { night, left } = useNight(), { getGameBySlug, getNightGames } = useGames()
-  const game = computed(() => getGameBySlug(night.value?.game ?? ''))
+  const { night, left } = useNight()
+  const game = computed(() => gameBySlug(night.value?.game))
   const still = ref(false), turn = ref(0)
   const shuffling = computed(() => !still.value && night.value?.phase === 'next' && !!night.value.drawn && left.value * 1000 > SHOW)
-  const labels = computed(() => night.value ? [RANDOM, ...lot(getNightGames(), night.value.guests.filter(({ on }) => on).length, night.value.tv, night.value.played.at(-1)).filter(({ slug }) => slug !== game.value?.slug)] : [])
+  const labels = computed(() => night.value ? [RANDOM, ...lot(nightGames(), night.value.guests.filter(({ on }) => on).length, night.value.tv, night.value.played.at(-1)).filter(({ slug }) => slug !== game.value?.slug)] : [])
   let timer: ReturnType<typeof setInterval> | undefined
   onMounted(() => {
     still.value = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -21,7 +22,7 @@ export function useWinner() {
   return {
     game,
     title: computed(() => shuffling.value ? RANDOM.label : game.value?.title),
-    thumbnail: computed(() => shuffling.value ? labels.value[turn.value && (turn.value + night.value!.serial * 3) % labels.value.length]!.thumbnail : game.value?.thumbnail),
+    shown: computed(() => shuffling.value ? labels.value[turn.value && (turn.value + night.value!.serial * 3) % labels.value.length]! : game.value),
     /** What to say before the game opens */
     news: computed(() => shuffling.value ? 'Shuffling the boxes…' : night.value?.drawn ? `Get ready for ${game.value?.title}…` : 'This one won. Get ready…')
   }

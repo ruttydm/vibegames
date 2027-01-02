@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { endless, gameBySlug } from '~/catalog'
 import type { Shelf } from '~~/server/utils/achievements'
 
 /** What you played last, newest first. */
 defineProps<{ plays: Shelf['last'] }>()
-const { getGameBySlug } = useGames()
 type Row = Shelf['last'][number]
 const time = (seconds: number) => {
   const hours = Math.floor(seconds / 3600), minutes = Math.round(seconds / 60) % 60
@@ -25,9 +25,9 @@ const how = ({ kind, people, ended, place, places, score }: Row) => [
     <li v-for="play in plays" :key="play.at">
       <NuxtLink :to="`/games/${play.game}`">
         <img :src="`/games/${play.game}/thumbnail.svg`" alt="" width="320" height="180" loading="lazy">
-        <b>{{ getGameBySlug(play.game)?.title ?? play.game }}</b>
+        <b>{{ gameBySlug(play.game)?.title ?? play.game }}</b>
       </NuxtLink>
-      <span class="how">{{ getGameBySlug(play.game)?.endless ? 'Alone' : how(play) }}</span>
+      <span class="how">{{ endless(gameBySlug(play.game)) ? 'Alone' : how(play) }}</span>
       <span class="time">{{ when(play.at) }}, {{ time(play.seconds) }}</span>
       <span class="got"><template v-if="play.sticks">+{{ play.sticks }}<span class="sr-only"> sticks</span><MatchStick /></template></span>
     </li>

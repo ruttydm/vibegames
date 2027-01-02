@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import { publicPath, type Matches, type PublicMatch } from '~/utils/matches'
 
 /** The public matches that are about to start, in a few games at once. For whoever comes alone. */
@@ -8,8 +9,7 @@ const { matches, seconds } = useMatches(data)
 const held = ref(false)
 const shown = useShown(matches, held)
 const best = computed(() => matches.value[0])
-const { getGameBySlug } = useGames()
-const look = (match: PublicMatch) => getGameBySlug(match.game)!
+const look = (match: PublicMatch) => gameBySlug(match.game)!
 const crowd = (n: number) => n === 1 ? '1 person in' : `${n} people in`
 const when = (match: PublicMatch) => {
   const left = seconds(match)

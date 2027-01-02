@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GAMES } from '~/catalog'
 import type { Shelf } from '~~/server/utils/achievements'
 import { ACHIEVEMENTS } from '~/utils/achievements'
 import { levelOf } from '~/utils/levels'
@@ -28,8 +29,7 @@ watch(account, (now, before) => {
 const { unboxing } = useFinds()
 watch(unboxing, box => box || void look())
 
-const { getAllGames } = useGames()
-const games = getAllGames().length
+const games = GAMES.length
 /** What you have first, newest in front; then the ones you are on your way to. */
 const album = computed(() => {
   const { got, have } = shelf.value!

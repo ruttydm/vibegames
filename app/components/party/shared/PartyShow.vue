@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import QRCode from 'qrcode'
 import { capacity, faces, titles, reactions } from '~/games/party/protocol'
 import { createScore, type Cue } from '~/games/party/score'
@@ -8,7 +9,7 @@ import '~/games/party/fever.css'
 
 const props = defineProps<{ host?: boolean }>()
 const code = String(useRoute().params.room).toUpperCase()
-usePageTheme(useGames().getGameBySlug('party')!)
+usePageTheme(gameBySlug('party')!)
 useSeoMeta({ title: `Room ${code}: Midnight Fever | VibeGames`, robots: 'noindex' })
 const {
   show: s,

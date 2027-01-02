@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const games = useGames().getAllGames()
+import { artOf, GAMES as games } from '~/catalog'
 
 usePageTheme('drawer')
 useSiteMeta('All games', 'Every game on VibeGames with player counts and what you need to play. Free, in your browser.')
@@ -19,7 +19,7 @@ useHead({
           'name': game.title,
           'description': game.description,
           'url': `${SITE}/games/${game.slug}`,
-          'image': `${SITE}${game.thumbnail}`
+          'image': `${SITE}${artOf(game)}`
         }
       }))
     })

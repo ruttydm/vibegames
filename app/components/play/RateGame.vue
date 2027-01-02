@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gameBySlug } from '~/catalog'
 import { LONGEST } from '~/utils/ratings'
 
 /**
@@ -10,7 +11,7 @@ const props = defineProps<{ /** Another game than the one of this page */ game?:
 const route = useRoute()
 const slug = props.game ?? String(route.params.slug)
 // "How was Escargo?", not "How was Escargo!?"
-const title = useGames().getGameBySlug(slug)?.title.replace(/!$/, '')
+const title = gameBySlug(slug)?.title.replace(/!$/, '')
 const { open, stars, rate } = useRatings()
 const shared = computed(() => route.query.tv === '1' && route.query.play !== '1')
 

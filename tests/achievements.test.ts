@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import postgres from 'postgres'
-import { useGames } from '../app/composables/useGames'
+import { endless as noEnd, gameBySlug, GAMES as games } from '../app/catalog'
 import { BODIES } from '../app/games/lunar/model'
 import { ACHIEVEMENTS, achievement, artOf, marksOf, pastOf, progress, reached } from '../app/utils/achievements'
 import { FROM_BEFORE, type Ending, type Play } from '../app/utils/levels'
@@ -10,8 +10,8 @@ import { achieve, award, pastOf as pastIn, shelfOf } from '../server/utils/achie
 import { Database } from '../server/utils/database'
 import { Plays, readPlay } from '../server/utils/plays'
 
-const games = useGames().getAllGames(), slugs = games.map(({ slug }) => slug)
-const endless = (slug: string) => games.find(game => game.slug === slug)?.endless
+const slugs = games.map(({ slug }) => slug)
+const endless = (slug: string) => noEnd(gameBySlug(slug))
 const DAY = 86400000, NOON = new Date().setHours(12, 0, 0, 0) - DAY
 type Old = Play & { at: number }
 const play = (more: Partial<Old> = {}): Old => ({ game: 'liquidwar', kind: 'solo', people: 1, seconds: 60, ended: 'left', at: NOON, ...more })

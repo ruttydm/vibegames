@@ -90,7 +90,7 @@ The old version is still running, so this takes seconds and stops no game. Rever
 ## Which games are best
 
 ```sh
-bun run ratings --live              # the ranking and the newest notes
+bun run ratings --live              # the ranking, the newest notes and how much each game is played
 bun run ratings --live snake        # one game
 bun run ratings --live --days 30    # the last month
 ```
