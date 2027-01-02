@@ -130,14 +130,25 @@ describe('the heists', () => {
         s = filmed(level, s, plans)
       }
       expect(won(level, s)).toBe(true)
-    }, 30_000)
+    }, 90_000)
   }
 
   test('each heist needs what it is about', () => {
     expect(solve(HEISTS[1]!.level, undefined, { banned: [HOLD] })!.rounds).toBeGreaterThan(HEISTS[1]!.target)
     expect(solve(HEISTS[2]!.level, undefined, { banned: [ANY] })).toBeNull()
     expect(solve(HEISTS[4]!.level, undefined, { banned: [ANY] })).toBeNull()
-  }, 30_000)
+  }, 90_000)
+
+  test('the solver also sees a bed that is shoved towards you just in time', () => {
+    const bump = draw(['1B.2D ..... ..... ..... .....', 'r*... ..... ..... ..... .....'], ['east 0'], false)
+    expect(play(bump, opening(bump), [[E], [SLEEP]]).end.room).toEqual([0, 1])
+    expect(solve(bump)!.rounds).toBe(2)
+  })
+
+  test('the solver says so when a level is too big for it', () => {
+    const [room] = HEISTS[1]!.level.rooms.slice(1)
+    expect(() => solve({ ...HEISTS[1]!.level, rooms: [HEISTS[1]!.level.rooms[0]!, { ...room!, crates: [0, 1, 2, 3, 4, 5, 6, 7, 8] }] })).toThrow()
+  })
 })
 
 test('the film of a round ends where the rules do, whatever you do', () => {

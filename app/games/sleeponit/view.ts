@@ -23,7 +23,7 @@ export interface Shot {
   lean: (number | undefined)[]
   /** Somebody who changes rooms in this shot */
   falls?: { who: number; dir: number; cell: number }
-  down?: number
+  down?: number[]
   sounds: string[]
 }
 
@@ -33,16 +33,16 @@ export function film(start: State, beats: Beat[], slow: boolean): Shot[] {
   let from = start
   for (const { state, news } of beats) {
     const lean: (number | undefined)[] = []
-    let sounds: string[] = [], walked = false, moved = false, down: number | undefined
+    let sounds: string[] = [], walked = false, moved = false, down: number[] = []
     const cut = (to: State, length: number, more: Partial<Shot> = {}) => {
       shots.push({ from, to, length: slow ? length : length / 2, lean: [...lean], sounds, ...more })
       from = to
       sounds = []
     }
     const steps = (to: State) => {
-      if (moved || walked) cut(to, down === undefined ? 210 : 420, { down })
+      if (moved || walked) cut(to, down.length ? 420 : 210, { down })
       walked = moved = false
-      down = undefined
+      down = []
     }
     for (const event of news) {
       if (event.kind === 'tilt') {
@@ -68,8 +68,9 @@ export function film(start: State, beats: Beat[], slow: boolean): Shot[] {
         sounds.push('sleep.ring')
         cut(event.now, 700)
       } else {
-        walked = true
-        if (event.kind === 'down') down = event.who
+        // Grabbing the secret while you slide by is no step of its own
+        if (event.kind !== 'secret' || lean.every(dir => dir === undefined)) walked = true
+        if (event.kind === 'down') down.push(event.who)
         sounds.push(({ walk: 'sleep.step', push: 'sleep.push', nope: 'sleep.nope', hold: 'sleep.hold', down: 'sleep.down', set: 'sleep.set', secret: 'sleep.secret' } as const)[event.kind])
       }
     }
@@ -108,7 +109,7 @@ function during({ from, to, lean, falls, down }: Shot, t: number): Pose {
         return { ...still(to, who), z: Math.abs(Math.cos((t - 0.5) * 2 * Math.PI * 0.75)) * (1 - t) * 1.6 }
       }
       if (from.room[who] !== to.room[who]) {
-        if (down === who && t < 0.5) return { ...still(from, who), z: Math.sin(t * 2 * Math.PI) * 0.5, alpha: 1 - t * 2 }
+        if (down?.includes(who) && t < 0.5) return { ...still(from, who), z: Math.sin(t * 2 * Math.PI) * 0.5, alpha: 1 - t * 2 }
         return { ...still(to, who), z: (1 - t) * 1.5, alpha: Math.min(1, t * 2 - 0.6) }
       }
       const [x, y] = between(from.cell[who]!, to.cell[who]!, e), hop = from.cell[who] !== to.cell[who] && !lean.some(dir => dir !== undefined)
@@ -136,6 +137,8 @@ export class SleepView {
   level!: Level
   state!: State
   plan?: Plan
+  /** The film stands still */
+  held = false
   onSound: (name: string) => void = () => {}
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -202,7 +205,7 @@ export class SleepView {
     if (!this.level) return
     let pose = poseOf(this.state), state = this.state
     if (this.reel.length) {
-      this.clock += passed
+      if (!this.held) this.clock += passed
       while (this.reel.length && this.clock >= this.reel[0]!.length) {
         this.clock -= this.reel.shift()!.length
         this.reel[0]?.sounds.forEach(this.onSound)
@@ -397,11 +400,12 @@ export class SleepView {
       ctx.fillStyle = PEOPLE[who]!
       ctx.fill()
       const t = this.calm ? 0.4 : (now / 1800 + who / 2) % 1
-      ctx.globalAlpha *= 1 - t
+      const alpha = ctx.globalAlpha
+      ctx.globalAlpha = alpha * (1 - t)
       ctx.fillStyle = PAPER
       ctx.font = `700 ${u * (0.28 + t * 0.2)}px "Sofia Sans Condensed", sans-serif`
       ctx.fillText('z', px + t * u * 0.35, py - u * (0.25 + t * 0.7))
-      ctx.globalAlpha = 1
+      ctx.globalAlpha = alpha
     })
     if (s.clock !== room) return
     // The alarm clock: how many rounds, and which way it will shove

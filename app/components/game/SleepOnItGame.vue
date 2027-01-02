@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { bedBeside, clockAction, HOLD, IN_POCKET, LONGEST, MOVE, opening, play, SLEEP, stepsIn, stuck, WAIT, won, type State } from '~/games/sleeponit/engine'
+import { bedBeside, clockAction, HOLD, IN_POCKET, LONGEST, MOVE, opening, play, SLEEP, stuck, WAIT, won, type State } from '~/games/sleeponit/engine'
 import { HEISTS } from '~/games/sleeponit/heists'
 import { film, PEOPLE, SleepView } from '~/games/sleeponit/view'
 
@@ -25,6 +25,8 @@ const now = shallowRef<State>(opening(HEISTS[0]!.level))
 const past = shallowRef<{ state: State; plans: Plans }[]>([])
 const plans = ref<Plans>([[], []])
 const screen = ref<'brief' | 'plan' | 'show' | 'won' | 'paused'>('brief')
+/** What goes on after the pause */
+const paused = ref<'plan' | 'show'>('plan')
 const asking = ref<{ who: Who; dir?: number }>()
 const best = ref<Record<string, number>>({})
 const labels = ref<Record<string, string>>({})
@@ -32,7 +34,14 @@ const labels = ref<Record<string, string>>({})
 const plan = computed(() => play(heist.value.level, now.value, plans.value))
 /** How many steps each of you has this round; that changes when somebody falls asleep or wakes up */
 const slots = computed(() => WHO.map(who => plan.value.turns[who].length))
-const round = computed(() => past.value.length + (screen.value === 'show' || screen.value === 'won' ? 0 : 1))
+// Your partner can wake you halfway, and then the steps you had left are gone
+watch(slots, most => {
+  for (const who of WHO) if (plans.value[who].length > most[who]!) plans.value[who].splice(most[who]!)
+}, { flush: 'sync' })
+/** Steps that don't work (any more), because of what the other one planned */
+const fails = computed(() => WHO.map(who => plan.value.turns[who].map(beat => plan.value.beats[beat]!.news.some(event => event.kind === 'nope' && event.who === who))))
+const shown = computed(() => screen.value === 'paused' ? paused.value : screen.value)
+const round = computed(() => past.value.length + (shown.value === 'show' || shown.value === 'won' ? 0 : 1))
 const ready = computed(() => WHO.every(who => plans.value[who].length >= slots.value[who]!))
 const warning = computed(() => {
   if (screen.value !== 'plan') return ''
@@ -60,7 +69,7 @@ const can = computed(() => WHO.map(who => {
     ways: [0, 1, 2, 3].map(dir => more && works(who, MOVE + dir)),
     sleep: more && works(who, SLEEP),
     hold: more && s.room[who] > 0,
-    clock: more && s.clock === IN_POCKET && bedBeside(s, who) >= 0 && !plans.value.some(steps => steps.some(a => a > HOLD))
+    clock: more && s.clock === IN_POCKET && plan.value.end.clock === IN_POCKET && bedBeside(s, who) >= 0
   }
 }))
 
@@ -136,6 +145,7 @@ function begin(n: number, at: 'brief' | 'plan' = 'brief') {
 
 watch([plan, screen, view], () => {
   if (!view.value) return
+  view.value.held = screen.value === 'paused'
   if (screen.value === 'plan') view.value.state = now.value
   view.value.plan = screen.value === 'plan' && plans.value.some(steps => steps.length) ? plan.value : undefined
 })
@@ -145,8 +155,11 @@ function pressed(event: KeyboardEvent) {
   const { code } = event
   if (code === 'Escape' || code === 'KeyP') {
     if (asking.value) asking.value = undefined
-    else if (screen.value === 'plan') screen.value = 'paused'
-    else if (screen.value === 'paused') screen.value = 'plan'
+    else if (screen.value === 'paused') screen.value = paused.value
+    else if (screen.value === 'plan' || screen.value === 'show') {
+      paused.value = screen.value
+      screen.value = 'paused'
+    }
     return
   }
   if (screen.value !== 'plan') return
@@ -156,8 +169,10 @@ function pressed(event: KeyboardEvent) {
     return event.preventDefault()
   }
   if (code === 'Space' || code === 'Enter') {
+    // On a button these keys press that button
+    if ((event.target as HTMLElement | null)?.closest?.('button, a')) return
     event.preventDefault()
-    if (!event.repeat) void go()
+    if (!event.repeat && !open) void go()
     return
   }
   if (code === 'Backspace') {
@@ -181,13 +196,17 @@ function pressed(event: KeyboardEvent) {
     else takeBack(who)
   }
 }
+/** After a mouse click a button gives focus back, so Space plays the round again. */
+function letGo(event: MouseEvent) {
+  if (event.detail) (event.target as HTMLElement).closest('button')?.blur()
+}
 const US: Record<string, string> = { Comma: ',', Period: '.', Slash: '/' }
 const key = (code: string) => (labels.value[code] ?? US[code] ?? code.replace('Key', '')).toUpperCase()
 
 let size: ResizeObserver | undefined
 onMounted(async () => {
   try {
-    best.value = JSON.parse(localStorage.getItem('sleeponit') ?? '{}')
+    best.value = JSON.parse(localStorage.getItem('sleeponit') ?? '{}') ?? {}
   } catch {
     // Somebody else's text in our place: start again
   }
@@ -220,11 +239,11 @@ onBeforeUnmount(() => {
       <p class="warning" role="status">{{ warning }}</p>
     </div>
 
-    <div class="desk" :class="{ off: screen !== 'plan' }">
+    <div class="desk" :class="{ off: screen !== 'plan' }" :inert="screen !== 'plan'" @click="letGo">
       <section v-for="who in WHO" :key="who" class="player" :style="{ '--me': PEOPLE[who] }" :aria-label="`Player ${who + 1}`">
-        <p class="name"><b>Player {{ who + 1 }}</b> <span>{{ ROOM_NAMES[now.room[who]] }}: {{ stepsIn(now.room[who]) }} {{ now.room[who] ? 'steps' : 'step' }}</span></p>
+        <p class="name"><b>Player {{ who + 1 }}</b> <span>{{ ROOM_NAMES[now.room[who]] }}: {{ slots[who] }} {{ slots[who] === 1 ? 'step' : 'steps' }}</span></p>
         <div class="steps">
-          <span v-for="n in slots[who]" :key="n" class="slot" :class="{ full: n <= plans[who].length, next: n === plans[who].length + 1 }">
+          <span v-for="n in slots[who]" :key="n" class="slot" :class="{ full: n <= plans[who].length, next: n === plans[who].length + 1, bad: n <= plans[who].length && fails[who]![n - 1] }">
             <Icon v-if="n <= plans[who].length" :name="icon(plans[who][n - 1]!)" />
           </span>
           <button class="key undo" :disabled="!plans[who].length" :aria-label="`Player ${who + 1}: take back a step`" :title="`Take back (${key(KEYS[who]!.undo)})`" @click="takeBack(who)"><Icon name="mdi:undo" /></button>
@@ -275,7 +294,7 @@ onBeforeUnmount(() => {
     </PlayCard>
     <PlayCard v-else-if="screen === 'paused'" title="Paused">
       <template #actions>
-        <Button icon="mdi:play" @click="screen = 'plan'">Go on</Button>
+        <Button icon="mdi:play" @click="screen = paused">Go on</Button>
         <Button variant="line" icon="mdi:restart" @click="begin(number, 'plan')">Start over</Button>
         <Button variant="line" icon="mdi:format-list-numbered" @click="begin(number)">Other heists</Button>
       </template>
@@ -325,9 +344,14 @@ canvas {
 }
 .warning {
   position: absolute;
-  inset: auto 12px 6px;
+  inset: auto 0 0;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 2px 10px;
   text-align: center;
-  font-size: 18px;
+  font-size: clamp(16px, 2cqw, 18px);
+  line-height: 1.25;
+  background: var(--color-stage);
   color: var(--color-sulphur);
   pointer-events: none;
 }
@@ -394,6 +418,11 @@ canvas {
   border: 0;
   background: var(--me);
   color: var(--color-ink);
+}
+.slot.bad {
+  background: none;
+  border: 2px solid var(--color-match);
+  color: var(--color-stage-text);
 }
 .key {
   border-radius: 4px;
@@ -582,6 +611,8 @@ kbd {
   .go {
     grid-area: 3 / 2;
     display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
     justify-content: center;
   }
   .pad {

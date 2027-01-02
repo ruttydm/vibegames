@@ -89,7 +89,6 @@ export const beatsOf = (level: Level) => 2 ** (level.rooms.length - 1)
 /** A room acts on every so many beats: the deeper, the more often. */
 const every = (level: Level, room: number) => 2 ** (level.rooms.length - 1 - room)
 export const acts = (level: Level, s: State, who: number) => (s.beat + 1) % every(level, s.room[who]!) === 0
-export const stepsIn = (room: number) => 2 ** room
 
 /** The cell next to this one, or -1 for the outer wall */
 export function beside(cell: number, dir: number) {

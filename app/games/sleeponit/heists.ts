@@ -99,7 +99,7 @@ export const HEISTS: Heist[] = [
   },
   {
     name: 'Deep sleep',
-    brief: 'The top bed has room for one shove, and nobody will be there to give it. Set the clock, and be in line when it rings.',
+    brief: 'The top bed has room for only one shove, so make it count. Who stays up for it, and where does the clock go?',
     secret: 'The boss has no plan either.',
     target: 8,
     level: draw(['##### #1B.# #2#.# ###.# ###D#', '#..## r.B.. ##... ##..# #####', 'r.#.. #...* #.#.. ..#.# ...##'], ['east 1', 'south 1'], true)

@@ -12,7 +12,7 @@ export interface Answer {
 
 const AREA = SIZE * SIZE, CLOCKS = 2 + 2 * 4 * (LONGEST + 2)
 
-/** A state as one whole number, well under 2^53 */
+/** A state as one whole number. `solve` checks that the level fits. */
 function pack(level: Level, s: State) {
   let n = s.beat
   for (const who of [0, 1] as const) n = ((n * 3 + s.room[who]) * AREA + s.cell[who]) * 2 + Number(s.grip[who])
@@ -58,8 +58,10 @@ function choices(level: Level, s: State, who: number, banned: readonly number[])
     if (next >= 0 && !fixed.includes(next)) list.push(MOVE + dir)
   }
   if (s.room[who]! > 0) list.push(HOLD)
-  if (bed) list.push(SLEEP)
-  if (bed && s.clock === IN_POCKET) list.push(ANY)
+  // Player 1 goes first in a room they share, and may shove the bed towards player 2 just in time. Trying too much only costs time.
+  const near = bed || who === 1 && s.room[0] === s.room[1] && s.beds[s.room[1]] !== undefined
+  if (near) list.push(SLEEP)
+  if (near && s.clock === IN_POCKET) list.push(ANY)
   return banned.length ? list.filter(a => !banned.includes(a)) : list
 }
 /** A clock that may still turn out to be any clock */
@@ -95,6 +97,8 @@ class Seen {
  * Which way a clock shoves, and when, is only chosen at the moment it goes off, and filled in afterwards. That is the same as trying every clock.
  */
 export function solve(level: Level, from: State = opening(level), { banned = [] as readonly number[], limit = 4e6 } = {}): Answer | null | undefined {
+  const loose = level.rooms.length - 1 + level.rooms.reduce((sum, room) => sum + room.crates.length, 0)
+  if (level.rooms.length > 3 || beatsOf(level) * (3 * AREA * 2) ** 2 * 3 * CLOCKS * AREA ** loose > Number.MAX_SAFE_INTEGER) throw new Error('Too many rooms, beds and boxes for the solver')
   if (won(level, from)) return { rounds: 0, beats: 0, moves: [], looked: 0 }
   const keys = [pack(level, from)], parent = [-1], did = [0], seen = new Seen(), last = beatsOf(level) - 1
   // A clock that is already ticking when we start is what it is
