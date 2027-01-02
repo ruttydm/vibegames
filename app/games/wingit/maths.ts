@@ -19,5 +19,4 @@ export function dice(seed: number) {
     return a + (b - a) * s / 2147483647
   }
 }
-export type Dice = ReturnType<typeof dice>
 export const pick = <T>(list: readonly T[], roll: number) => list[Math.min(list.length - 1, Math.floor(roll * list.length))]!

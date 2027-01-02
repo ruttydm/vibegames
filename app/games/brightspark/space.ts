@@ -4,7 +4,7 @@ import type { Draft, Level } from './question'
 // ---- A piece made of squares, turned or flipped
 
 export type Cell = readonly [x: number, y: number]
-export const turned = (cells: readonly Cell[], times: number): Cell[] => times % 4 ? turned(cells.map(([x, y]) => [-y, x] as const), times % 4 - 1) : [...cells]
+const turned = (cells: readonly Cell[], times: number): Cell[] => times % 4 ? turned(cells.map(([x, y]) => [-y, x] as const), times % 4 - 1) : [...cells]
 export const flipped = (cells: readonly Cell[]): Cell[] => cells.map(([x, y]) => [-x, y])
 function place(cells: readonly Cell[]) {
   const x0 = Math.min(...cells.map(([x]) => x)), y0 = Math.min(...cells.map(([, y]) => y))
@@ -180,4 +180,4 @@ function punch(random: Random, level: Level): Draft {
 export function space(random: Random, level: Level): Draft {
   return pick(random, level === 1 ? [turn, cubes] : [turn, cubes, net, punch])(random, level)
 }
-export { cubes, net, punch, turn }
+export { cubes, punch, turn }

@@ -15,6 +15,7 @@ import mlx.core as mx
 import numpy as np
 import soundfile as sf
 from mlx_audio.tts.utils import load_model
+from voices import load, pitch, whole
 
 HERE = Path(__file__).parent
 OUT = HERE / "cast"
@@ -53,30 +54,6 @@ CAST = {
 }
 
 
-def sound(result):
-    return np.concatenate([np.asarray(r.audio, dtype=np.float32) for r in result])
-
-
-def pitch(a, sr):
-    """The usual pitch of a voice, in Hz"""
-    found, n = [], int(sr * .04)
-    for i in range(0, len(a) - n, n):
-        w = a[i:i + n] * np.hanning(n)
-        if np.sqrt((w ** 2).mean()) < .02:
-            continue
-        c = np.correlate(w, w, "full")[n - 1:]
-        lo, hi = int(sr / 400), int(sr / 60)
-        k = lo + int(np.argmax(c[lo:hi]))
-        if c[k] > .45 * c[0]:
-            found.append(sr / k)
-    return float(np.median(found)) if found else 0
-
-
-def load(path, sr):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype=np.float32).copy()
-
-
 def main():
     todo = sys.argv[1:] or list(CAST)
     OUT.mkdir(exist_ok=True)
@@ -100,7 +77,7 @@ def main():
             tries = []
             for seed in range(TRIES):
                 mx.random.seed(seed * 97 + 11)
-                a = sound(design.generate_voice_design(text=text, language="English", instruct=f"{voice} {how}", max_tokens=400, repetition_penalty=1.08))
+                a = whole(design.generate_voice_design(text=text, language="English", instruct=f"{voice} {how}", max_tokens=400, repetition_penalty=1.08))
                 long, hz, mark = len(a) / sr, pitch(a, sr), print_of(a)
                 # Far too slow or fast means it stumbled.
                 pace = long / len(text.split())

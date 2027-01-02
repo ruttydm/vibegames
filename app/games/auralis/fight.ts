@@ -9,7 +9,7 @@ import { LUCKY, through, type Stats } from './rules'
  */
 export const STEP = 250
 export type Move = Pick<Skill, 'id' | 'name' | 'cost' | 'cast' | 'cool' | 'does' | 'glow' | 'when'> & { /** How much better than at rank one */ more?: number; /** Slow and hard: everybody sees it coming */ heavy?: boolean }
-export interface Basic { name: string; power: number; secs: number; gives: number; glow: string; far: boolean }
+interface Basic { name: string; power: number; secs: number; gives: number; glow: string; far: boolean }
 /** In order: the first that fits and is ready. `at` is the part that "hurt" means. */
 export type Rule = [move: string, when: When, at?: number]
 export interface Plan {
@@ -87,13 +87,13 @@ function actor({ from, ...plan }: Plan, t: number): Actor {
   return { ...plan, hp: Math.max(1, Math.round(plan.stats.health * (from?.health ?? 1))), mp: plan.stats.mana * (from?.mana ?? 1), states: [], free: t + 400 + (plan.side ? 900 : 0) / (1 + Math.max(0, plan.stats.haste)), ready: Object.fromEntries(plan.moves.filter(move => plan.side && move.cool).map(move => [move.id, t + 2500 + move.cool * 300])), hate: {}, hits: 0, drank: -SIP_COOL }
 }
 export const begin = (plans: Plan[], seed: number): Fight => ({ t: 0, seed: seed | 0, actors: plans.map(plan => actor(plan, 0)), beats: [], late: LATE })
-export const up = (one: Actor) => one.hp > 0
+const up = (one: Actor) => one.hp > 0
 const state = (one: Actor, state: State) => one.states.find(other => other.state === state)
 const sum = (one: Actor, state: State) => one.states.reduce((all, other) => other.state === state ? all + other.n : all, 0)
 const say = (fight: Fight, beat: Loose<Beat>) => void fight.beats.push({ t: fight.t, ...beat } as Beat)
 const allies = (fight: Fight, one: Actor) => fight.actors.filter(other => other.side === one.side && up(other))
 const foes = (fight: Fight, one: Actor) => fight.actors.filter(other => other.side !== one.side && up(other))
-export const speed = (one: Actor) => Math.max(0.4, 1 + one.stats.haste + sum(one, 'haste') - sum(one, 'slow'))
+const speed = (one: Actor) => Math.max(0.4, 1 + one.stats.haste + sum(one, 'haste') - sum(one, 'slow'))
 const part = (one: Actor) => one.hp / one.stats.health
 
 /** Somebody comes to help. The other side doesn't get weaker for it: `harder` says how much more health they have now. */
@@ -266,7 +266,7 @@ function start(fight: Fight, one: Actor, move: Move) {
   one.cast = { move: move.id, ends: fight.t + long, to: to?.id }
   say(fight, { k: 'cast', a: one.id, m: move.id, to: to?.id, for: long, ...move.heavy && { heavy: 1 as const } })
 }
-export const can = (fight: Pick<Fight, 't'>, one: Actor, move: Move) => one.mp >= move.cost && fight.t >= (one.ready[move.id] ?? 0)
+const can = (fight: Pick<Fight, 't'>, one: Actor, move: Move) => one.mp >= move.cost && fight.t >= (one.ready[move.id] ?? 0)
 /** Does this rule ask for its move now? */
 function fits(fight: Fight, one: Actor, [id, when, at = 0.55]: Rule): Move | undefined {
   const move = one.moves.find(move => move.id === id)

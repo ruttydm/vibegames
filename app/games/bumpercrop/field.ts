@@ -14,7 +14,7 @@ export const SMALL = 27
 export const BIG = 55
 export const FRUIT = 13
 /** How close an animal's middle has to come to a piece of fruit */
-export const BITE = BALL + 8
+const BITE = BALL + 8
 /** An animal this slow can be aimed again */
 export const CALM = 150
 
@@ -28,7 +28,7 @@ const SPRING = 0.75
 const KICK = 290
 const BOUNCE = 0.95
 /** Softer than this is a nudge: nobody loses anything */
-export const NUDGE = 60
+const NUDGE = 60
 
 /** The shortest pull still shoots hard; from FULL on, a longer one makes no difference. */
 export const SLOWEST = 1235
@@ -55,7 +55,7 @@ export type News =
   | { type: 'safe'; who: number; x: number; y: number }
 
 /** The next number from 0 to 1, kept in the field itself */
-export function chance(field: { seed: number }) {
+function chance(field: { seed: number }) {
   let t = field.seed = (field.seed + 0x6d2b79f5) | 0
   t = Math.imul(t ^ (t >>> 15), t | 1)
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
@@ -226,7 +226,7 @@ export function step(field: Field, tell: (news: News) => void = silent) {
 }
 
 /** The corners where they start: first bottom right, second top left */
-export const CORNERS = [[W - 46, H - 46], [46, 46]] as const
+const CORNERS = [[W - 46, H - 46], [46, 46]] as const
 /** Bales and rosettes: big or not, and a prize or not */
 const LAYOUTS = [
   { bales: [1, 3], prizes: [1, 2] }, { bales: [1, 3], prizes: [1, 3] }, { bales: [2, 2], prizes: [1, 3] },

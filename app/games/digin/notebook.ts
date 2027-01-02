@@ -46,11 +46,11 @@ const e = (id: string, name: string, what: string, count: string, goal = 1, secr
 const met = ({ id, name, answer }: Kind) => e(`met:${id}`, name, answer, `felled:${id}`)
 
 /** Everybody who walks around at night, once you have laid one of each to rest */
-export const WHO_WALKS = DEAD.filter(({ from }) => from < 99).map(met)
-export const WHO_LEADS = [...BOSSES, 'landlord'].map(id => met(DEAD.find(kind => kind.id === id)!))
-export const GOLDEN = GUNS.map(gun => e(`gold:${gun.id}`, gun.gold, gun.does, `gold:${gun.id}`))
-export const NIGHTS = CARDS.map(card => e(`card:${card.id}`, card.name, card.what, `card:${card.id}`))
-export const DEEDS: Entry[] = [
+const WHO_WALKS = DEAD.filter(({ from }) => from < 99).map(met)
+const WHO_LEADS = [...BOSSES, 'landlord'].map(id => met(DEAD.find(kind => kind.id === id)!))
+const GOLDEN = GUNS.map(gun => e(`gold:${gun.id}`, gun.gold, gun.does, `gold:${gun.id}`))
+const NIGHTS = CARDS.map(card => e(`card:${card.id}`, card.name, card.what, `card:${card.id}`))
+const DEEDS: Entry[] = [
   e('first', 'Still here', 'See the sun come up', 'nights'),
   e('tenth', 'Night shift', 'See the sun come up 25 times', 'nights', 25),
   e('hundred', 'Regular', 'See the sun come up 100 times', 'nights', 100),
@@ -71,8 +71,8 @@ export const DEEDS: Entry[] = [
   e('water', 'Waterworks', 'Fill 50 cells with water', 'water', 50),
   e('oil', 'Slippery', 'Pour 20 cells of oil', 'oil', 20),
   e('soup', 'More soup', 'Eat 300 health worth of soup', 'soup', 300),
-  e('teeth', 'Tooth fairy', 'Gather 1000 teeth', 'teeth', 1000),
-  e('teethOut', 'Out in the dark', 'Gather 150 teeth outside the light', 'teethOut', 150),
+  e('teeth', 'Tooth fairy', 'Get 1000 teeth', 'teeth', 1000),
+  e('teethOut', 'Out in the dark', 'Get 150 teeth that fell in the dark', 'teethOut', 150),
   e('crates', 'Deliveries', 'Open 10 crates', 'crates', 10),
   e('lifted', 'On your feet', 'Lift somebody up', 'lifted'),
   e('dog', 'Good dog', 'Get pulled up by the dog', 'dogLift'),

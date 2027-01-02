@@ -5,7 +5,7 @@ export type Player = 'cornet' | 'trombone' | 'clarinet' | 'piccolo' | 'whistler'
 export type Section = 'horns' | 'choir' | 'bells' | 'guitar'
 export type Drum = 'bass' | 'snare' | 'ghost' | 'roll' | 'crash' | 'timpani'
 /** What goes under a melody: a march on the street, one in six eighths, a stroll with a guitar, a quiet night, a Christmas carol. */
-export type Style = 'march' | 'jig' | 'stroll' | 'night' | 'carol'
+type Style = 'march' | 'jig' | 'stroll' | 'night' | 'carol'
 export interface Tune {
   /** Beats a minute, beats in a bar, and beats before the first bar */
   bpm: number; beats: number; pickup: number

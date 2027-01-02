@@ -7,7 +7,7 @@ export const spot = (slot: number) => slot * GAP + GAP / 2
 /** The war starts in August 1914, and a month takes this long. */
 export const MONTH = 110
 /** A day and a night, in ticks. They take longer than they should, so there is something to see. */
-export const DAY = 480
+const DAY = 480
 /** How dark it is, from 0 at noon to 1 at midnight, and whether it gets darker. */
 export function dark(tick: number) {
   const t = (tick / DAY + 0.18) % 1
@@ -16,7 +16,7 @@ export function dark(tick: number) {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const monthName = (month: number) => `${MONTHS[(month + 7) % 12]} ${1914 + Math.floor((month + 7) / 12)}`
 /** Winter starts in December. */
-export const WINTER = 0, SPRING = 1, SUMMER = 2, AUTUMN = 3
+export const WINTER = 0
 export const seasonOf = (month: number) => Math.floor((month + 8) % 12 / 3)
 /** What the weather does to digging, to walking between the lines and to tanks that get stuck. */
 export const SEASONS = [
@@ -177,7 +177,7 @@ export const EVEN = 0.6
 /** Heart: only men and trenches lost take it away, and trenches left without a fight most of all, never time. An army without it fights badly, but it fights on. Against everything in one plan every loss weighs this many times more, and soup no longer helps. */
 export const WILL = 100, WILL_MAN = 0.045, WILL_LOST = 4, WILL_LEFT = 8, WILL_TOOK = 3, WILL_TRUCE = 5, WEARY = 2
 
-export const FIELD = 0, MUD = 1, WOOD = 2, VILLAGE = 3, WATER = 4
+export const MUD = 1, WOOD = 2, VILLAGE = 3, WATER = 4
 export interface Ground {
   id: string
   name: string

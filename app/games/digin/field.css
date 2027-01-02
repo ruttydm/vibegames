@@ -95,6 +95,15 @@
 .stuff .none b {
   color: #ff8160;
 }
+.stuff b {
+  animation: gain 0.18s ease-out;
+}
+@keyframes gain {
+  from {
+    color: var(--px-gold);
+    transform: translateY(-3px);
+  }
+}
 .stuff small {
   color: #a6ee86;
   font-size: 20px;

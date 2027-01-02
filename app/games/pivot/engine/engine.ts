@@ -3,11 +3,11 @@ import { MARKETS, type MarketId } from './markets'
 
 export type PlayerId = 0 | 1
 export type Card = 1 | 2 | 3 | 4 | 'viral' | 'crash'
-export type Perk = 'pivot' | 'prove'
+type Perk = 'pivot' | 'prove'
 
 export interface Tile { market: MarketId; owner: PlayerId | null; users: number; perk: Perk | null }
 export interface Deal { a: MarketId; b: MarketId; points: number }
-export interface Player { pivots: number; proves: number; deals: Deal[] }
+interface Player { pivots: number; proves: number; deals: Deal[] }
 
 /**
  * pick        active founder names a market
@@ -16,7 +16,7 @@ export interface Player { pivots: number; proves: number; deals: Deal[] }
  * crash       crash countdown: the active founder may say PIVOT
  * repick      pivoted: active founder names a different market
  */
-export type Phase = 'pick' | 'push' | 'dare' | 'crash' | 'repick' | 'over'
+type Phase = 'pick' | 'push' | 'dare' | 'crash' | 'repick' | 'over'
 
 export interface State {
   tiles: Tile[]
@@ -50,7 +50,7 @@ export type Action =
   | { type: 'timeout' }
 
 export type NewsId = keyof typeof NEWS
-export type Landing = 'launch' | 'grow' | 'hit' | 'capture'
+type Landing = 'launch' | 'grow' | 'hit' | 'capture'
 
 export type GameEvent =
   | { type: 'picked'; tile: number }
@@ -85,7 +85,6 @@ export const RULES = {
   maxTokens: 4,
   safe: { 1: 3, 2: 5, 3: 4, 4: 2, viral: 2 } as Record<string, number>,
 }
-export type Rules = typeof RULES
 
 export const rival = (p: PlayerId): PlayerId => (p === 0 ? 1 : 0)
 
@@ -108,7 +107,7 @@ function shuffle<T>(s: State, list: T[]): T[] {
 
 // ---------------------------------------------------------------- queries
 
-export const owned = (s: State, p: PlayerId) => s.tiles.flatMap((t, i) => (t.owner === p ? [i] : []))
+const owned = (s: State, p: PlayerId) => s.tiles.flatMap((t, i) => (t.owner === p ? [i] : []))
 
 /** Valuation in points: every user you hold plus every deal you banked. */
 export const score = (s: State, p: PlayerId) =>

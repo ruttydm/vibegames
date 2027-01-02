@@ -24,7 +24,6 @@ export const STATIONS: Record<StationId, Station> = {
   rack0: at('rack0', 1, 1.3, .8), rack1: at('rack1', 1, 2.9, .8), rack2: at('rack2', 1, 4.5, .8), cannon: at('cannon', 1, 10.4, 1.25), hatch: at('hatch', 1, 15, 1.1),
   shield: at('shield', 2, 2.5, 1.1), whistle: at('whistle', 2, 12.2, 1.1)
 }
-export const ALL = Object.values(STATIONS)
 export const RACKS = ['rack0', 'rack1', 'rack2'] as const
 
 /** How long a shot takes, in ticks: first the wind-up that only the TV shows, then the flight */

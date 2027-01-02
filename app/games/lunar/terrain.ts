@@ -6,7 +6,7 @@ const FULL = Math.PI * 2
 const PLACES = [-2.45, -1.25, 0.15, 1.35, 2.58]
 const HALVES = [320, 280, 250, 230, 240]
 
-export function hills(angle: number, { radius, scale, relief }: Body) {
+function hills(angle: number, { radius, scale, relief }: Body) {
   const s = angle * radius * scale
   return radius + relief * (Math.sin(s * 0.004) * 38 + Math.sin(s * 0.011 + 1.8) * 22 + Math.sin(s * 0.025 + 0.4) * 9 + Math.sin(s * 0.057 + 2.7) * 3.5)
 }

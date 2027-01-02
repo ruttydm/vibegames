@@ -145,4 +145,3 @@ export function think(game: HeavyStarch, team: number): number {
   const kind = Math.floor(p.whim / 3) % 3, free = [kind, (kind + 1) % 3, (kind + 2) % 3].find(k => m.rack[k as 0 | 1 | 2] === 0 && !jammed(RACKS[k]!)) ?? kind
   return take(free)
 }
-export const AT_HATCH = WIDE - 1

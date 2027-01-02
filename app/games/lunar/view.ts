@@ -2,7 +2,7 @@ import type { Flight } from './engine'
 import { angleOf, clamp, lerp, speeds, toWorld, upAt, wrap, type Pose } from './flight'
 import { LANDERS, type Vec } from './model'
 
-export const SAFETY = { soft: '#7fd65a', rough: '#ffcf21', crash: '#ff5a45' }
+const SAFETY = { soft: '#7fd65a', rough: '#ffcf21', crash: '#ff5a45' }
 
 export interface Neighbour extends Pose {
   name: string

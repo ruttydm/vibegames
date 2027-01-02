@@ -24,7 +24,7 @@ export const RARITIES = ['Plain', 'Fine', 'Rare', 'Epic'] as const
 export type Rarity = 0 | 1 | 2 | 3
 const BETTER = [1, 1.14, 1.32, 1.55]
 export const MOST_PLUS = 10
-export const PLUS = 0.05
+const PLUS = 0.05
 /** One piece in the bag or on the body */
 export interface Piece { /** Its own number, within one hero */ u: number; id: string; r: Rarity; /** Upgrades */ p: number; /** Failed upgrades since the last good one */ f?: number; /** It can't be sold to others */ b?: 1 }
 const GEAR: Record<Slot, Partial<Stats>> = {
@@ -48,7 +48,7 @@ export const SET_BONUS: [pieces: number, text: string, bonus: Partial<Stats>][] 
 
 // Levels
 /** So many wins over a beast of your own level take you to the next one */
-export const winsFor = (level: number) => 7 + 1.5 * level
+const winsFor = (level: number) => 7 + 1.5 * level
 const worth = (level: number) => 10 + 3 * level
 export const need = (level: number) => level >= TOP ? Infinity : Math.round(winsFor(level) * worth(level))
 const PRIZE: Record<Rank, number> = { common: 1, rare: 3, champion: 6, world: 8 }
@@ -88,7 +88,6 @@ export function tame(beast: Beast, { level, bond, stars, warden }: { level: numb
 /** The rare one shows itself by chance, and at the latest after this many wins. */
 export const RARE_CHANCE = 0.03
 export const RARE_AT_LAST = 35
-export const RARE_STAYS = 5 * 60000
 
 // What they leave
 export const DROPS = { first: 0.7, second: 0.3, gear: { common: 0.05, rare: 0.5, champion: 1, world: 1 } as Record<Rank, number>, gift: 0.15 }
@@ -100,7 +99,7 @@ export function rarity(luck: number, from: keyof typeof ODDS): Rarity {
 }
 
 // The forge
-export const CHANCES = [1, 1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35]
+const CHANCES = [1, 1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35]
 export const chanceOf = ({ p, f = 0 }: Pick<Piece, 'p' | 'f'>) => Math.min(1, CHANCES[p]! + 0.1 * f)
 type Cost = { gold: number; items: [id: string, count: number][] }
 /** `stuff` are the five materials of the zone: three from beasts, then a herb and an ore. */
@@ -130,8 +129,6 @@ export const NODE_REST = 4 * 60000
 /** Hunting while you are away: half as fast, and not for ever */
 export const AWAY = { rate: 0.5, most: 8 * 3600, least: 120 }
 export const WALK = 0.11
-
-export interface Road { to: ZoneId; level: number }
 /** You see the next zone coming, and it lets you in at its lowest level. */
 export const opens = (zone: ZoneId) => zone === 'town' ? 1 : zoneOf(zone).from
 

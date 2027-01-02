@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { ANIMALS, bale, FRUITS, rosette } from '../app/games/bumpercrop/art.ts'
 import { draw } from '../app/games/gutfeeling/art.ts'
+import { CREW, INK as OUTLINE, kidPortrait, portrait, TRAPS } from '../app/games/mindthestep/art.ts'
 import { unfold } from '../app/games/whereonearth/world.ts'
 import { ART } from '../app/games/notmymess/art.ts'
 
@@ -835,6 +836,28 @@ ${windows(17, 62, 3, 4, G)}${windows(92, 34, 2, 5, G)}${windows(242, 50, 4, 4, G
 <g transform="translate(232 84) rotate(9)"><path d="M-58-44H58V34H-58Z" fill="${INK}" transform="translate(0 5)"/><path d="M-58-44H58V34H-58Z" fill="${WOOD}" stroke="${INK}" stroke-width="4"/><path d="M-50-36H50V26H-50Z" fill="${PAPER}"/>
 <path d="M8-30A17 17 0 0 1 20-1Q17 3 17 7H-1Q-1 3-4-1A17 17 0 0 1 8-30Z" fill="${SUN}" stroke="${INK}" stroke-width="3.500"/><path d="M1 12H15M3 18H13" stroke="${INK}" stroke-width="4"/><path d="M-42-24H-20M-42-12H-24M-42 0H-22M32-22H42M32-10H42" stroke="${RED}" stroke-width="4.500"/></g>
 <g transform="translate(166 86) rotate(7)">${thief}<path d="M14 16L62 2L66 14L18 30Z" fill="${PAPER}" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round"/><path d="M29 11L39 8L43 21L33 24ZM48 5L55 3L59 16L52 18Z" fill="${INK}"/></g>`, 560)
+}
+
+// Mind the Step: the raccoon finds the marbles, and the one who lives here has seen it all from a cardboard box.
+{
+  const G = '#3c4fb8', BOX = '#dba463', DARK = '#b57c43'
+  const part = (shapes, [x, y] = [0, 0]) => `<g transform="translate(${x} ${y})">${shapes.map(([d, fill, line = 4]) => `<path d="${d}" fill="${line < 0 ? 'none' : fill}"${line ? ` stroke="${line < 0 ? fill : OUTLINE}" stroke-width="${Math.abs(line)}"` : ''}/>`).join('')}</g>`
+  const put = (body, x, y, s, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})" stroke-linejoin="round" stroke-linecap="round">${body}</g>`
+  const boards = Array.from({ length: 12 }, (_, i) => `M${i * 92 - 720} 146l-34 44`).join('')
+  const [raccoon] = CREW
+  mkdirSync(`${out}/mindthestep`, { recursive: true })
+  save('mindthestep', 'A raccoon with a mask slips on marbles, and a small goat in a nightcap watches from a cardboard box', `
+<path fill="${G}" d="M0 0h320v180H0z"/>
+<path d="M14 16H78V88H14Z" fill="${INK}" stroke="${PAPER}" stroke-width="6" stroke-linejoin="round"/><path d="M36 25A10 10 0 1 0 41 43A10 10 0 0 1 36 25Z" fill="${SUN}"/><path d="M46 16V88M14 52H78" stroke="${PAPER}" stroke-width="4"/>
+<path d="M-900 142H340V200H-900Z" fill="${DARK}"/><path d="M-900 134H340V144H-900Z" fill="${PAPER}" stroke="${INK}" stroke-width="4"/><path d="${boards}" stroke="${INK}" stroke-width="3" fill="none" opacity=".35"/>
+<ellipse cx="134" cy="164" rx="62" ry="8" fill="${INK}" opacity=".35"/>
+<path d="M52 152Q40 128 52 104M36 140Q29 126 34 112" fill="none" stroke="${SUN}" stroke-width="6" stroke-linecap="round"/>
+${put(part(TRAPS.marbles), 104, 158, 0.95)}
+${put(part(TRAPS.marbles.slice(0, 10)), 172, 160, 0.8, 160)}
+${put(portrait(raccoon).map(({ at, shapes }) => part(shapes, at)).join(''), 86, 136, 1.14, 30)}
+<ellipse cx="262" cy="172" rx="58" ry="8" fill="${INK}" opacity=".35"/>
+${put(part(kidPortrait), 252, 124, 0.86, 4)}
+<g stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M214 116L262 126L308 114V160L262 174L214 162Z" fill="${BOX}"/><path d="M262 126L308 114V160L262 174Z" fill="${DARK}"/><path d="M214 116L262 126L254 142L202 130Z" fill="#eec08a"/><path d="M262 126L308 114L318 128L270 142Z" fill="#c98f52"/></g>`, 560)
 }
 
 // The random game of a game night: two dice in the air, with match heads for pips.

@@ -51,12 +51,14 @@ export interface CookRules {
 export const newCook = (): Cook => ({ mode: 'off', t: 0, long: 0, x: 0, gx: 0, gz: 0, tx: 0, tz: 0, r: 3, ear: 0, ex: 0, ez: 0, next: 'look', tool: 'hand', who: -1, hit: { kind: '', x: 0, z: 0, t: 0, who: -1, way: 1, done: false }, rage: 0, hum: 0 })
 
 /** Ticks from the first shadow to the hit, and how long of that it still follows you */
-export const WARN = { hand: 84, masher: 92, cloth: 80 }, FOLLOW = { hand: 56, masher: 62 }
+export const WARN = { hand: 84, masher: 92, cloth: 80 }
+const FOLLOW = { hand: 56, masher: 62 }
 export const WIDE = { hand: 1.8, masher: 2.3 }
 /** The masher's shock runs out over the counter this fast and this far */
-export const SHOCK = .15, SHOCK_END = 7
-export const CLOTH = { speed: .24, half: 1.5, high: 1.15 }
-export const EYE = { y: 17, z: -19 }
+export const SHOCK = .15
+const SHOCK_END = 7
+const CLOTH = { speed: .24, half: 1.5, high: 1.15 }
+const EYE = { y: 17, z: -19 }
 
 export function setMode(p: Peel, mode: CookMode, seconds: number) {
   const c = p.s.cook
@@ -185,7 +187,7 @@ export function rest(p: Peel) {
   c.tx = clamp(c.x + p.rnd(-8, 8), rules.from[0], rules.to[0])
 }
 
-export function tickStrike(p: Peel) {
+function tickStrike(p: Peel) {
   const { s } = p, c = s.cook, { hit } = c, rules = p.room.cook
   if (!hit.kind) return
   hit.t++

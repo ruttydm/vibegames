@@ -29,7 +29,7 @@ export interface Show {
   /** The soil closes over the picture for a moment: a new act, or new soil for a round */
   wipe: boolean
 }
-export type Step = keyof typeof OBJECTIVES
+type Step = keyof typeof OBJECTIVES
 export function aim(f: Furrow): [tv: string, laptop: string] | undefined {
   const { act, mode } = f.stage
   if (mode !== 'play' || !act) return

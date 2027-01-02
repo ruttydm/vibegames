@@ -1,4 +1,4 @@
-import { ALL, ANSWER, BENCH, COAL, DECKS, DOWN, FRY, JUMP, LADDER, LEFT, MASH, PAUSE, RACKS, RATE, RIGHT, SHELLS, STARCH, STATIONS, THROW, TOTS, TRAPS, UP, USE, WIDE, deckOf, move, newBody, type Body, type Part, type Shell, type StationId, type Thing } from './plan'
+import { ANSWER, BENCH, COAL, DECKS, DOWN, FRY, JUMP, LEFT, MASH, PAUSE, RACKS, RATE, RIGHT, SHELLS, STARCH, STATIONS, THROW, TOTS, UP, USE, WIDE, deckOf, move, newBody, type Body, type Part, type Shell, type StationId, type Thing } from './plan'
 import { think } from './bot'
 import { SCENES, sceneTicks, type SceneId } from './script'
 
@@ -8,8 +8,8 @@ export interface Setup { bots: number; skill: number; chapter: number }
 export const CHAPTERS = ['The whole story', 'The scrap heap', 'The repo drones', 'Grandpa’s crate', 'The last stand', 'The Appraiser'] as const
 
 export type DamageKind = 'fire' | 'leak' | 'goo'
-export interface Damage { id: number; kind: DamageKind; deck: number; x: number; age: number; fix: number }
-export interface Item { id: number; thing: Thing; x: number; y: number; vx: number; vy: number; fuse: number; /** Came through the hatch just now */ mail: number; still: boolean }
+interface Damage { id: number; kind: DamageKind; deck: number; x: number; age: number; fix: number }
+interface Item { id: number; thing: Thing; x: number; y: number; vx: number; vy: number; fuse: number; /** Came through the hatch just now */ mail: number; still: boolean }
 export interface Machine {
   hull: number
   steam: number
@@ -53,7 +53,7 @@ export interface Pilot {
   whim: number
   stats: Record<Stat, number>
 }
-export type Stat = 'fired' | 'blocked' | 'coal' | 'fixed' | 'caught' | 'floored'
+type Stat = 'fired' | 'blocked' | 'coal' | 'fixed' | 'caught' | 'floored'
 /** Where a shot comes from or goes: a machine, or one of these */
 export const BOSS = 2, CARRIER = 3, HAY = 4
 export interface Shot {
@@ -105,7 +105,7 @@ export const HULL = 24, GIANT = 24, CARRIER_HULL = 10, KO = 105
 export const DRAWERS = [0, 4, 4, 4, 1]
 export const JUMP_STEAM = 24
 const FIRE_STEAM = 5, VENT_STEAM = 24, SHIELD_STEAM = 11 / RATE
-export const HOLDS = { fire: 16, whistle: 10, fix: 26 }
+const HOLDS = { fire: 16, whistle: 10, fix: 26 }
 const FUSE = 13 * RATE
 /** This long without a key, and the computer takes your machine until you press one */
 export const DOZE = 60 * RATE
@@ -1204,4 +1204,4 @@ export class HeavyStarch {
     return SCENES[this.scene]
   }
 }
-export { ALL, ANSWER, LADDER, TRAPS }
+export { ANSWER }

@@ -1,4 +1,4 @@
-import { type DirectionalLight, BackSide, Color, Group, HemisphereLight, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PMREMGenerator, PointLight, SphereGeometry, Vector3, type ColorRepresentation, type Node, type PerspectiveCamera, Scene, type WebGPURenderer } from 'three/webgpu';
+import { type DirectionalLight, BackSide, Color, Group, HemisphereLight, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PMREMGenerator, PointLight, SphereGeometry, Vector3, type ColorRepresentation, type Node, Scene, type WebGPURenderer } from 'three/webgpu';
 import { cameraPosition, fog, mix, mx_noise_float, positionGeometry, positionWorld, smoothstep, uniform, uv, vec3 } from 'three/tsl'
 import { ink } from '../../spud/materials'
 import { dice } from '../../spud/potato'
@@ -196,12 +196,6 @@ export function kitchen(scene: Scene, mats: Mats, hour: Hour, sun: DirectionalLi
   }
 }
 export type Kitchen = ReturnType<typeof kitchen>
-/** A dark ball around a closed place, like the inside of the freezer or under the colander */
-export function dome(tone: ColorRepresentation, r = 120) {
-  const m = new MeshBasicNodeMaterial({ side: BackSide, fog: false, color: tone })
-  return new Mesh(new SphereGeometry(r, 24, 16), m)
-}
-export type Cam = PerspectiveCamera
 
 /** What steel and skin mirror in a closed place: warm light from above, dark sides, a wooden floor. */
 export function glimmer(renderer: WebGPURenderer, scene: Scene) {

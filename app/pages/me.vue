@@ -66,7 +66,7 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
         </div>
       </div>
 
-      <section class="sheet" data-on="ink">
+      <section class="sheet" data-on="sheet">
         <div class="wrap">
           <template v-if="shelf">
             <h2>Achievements</h2>
@@ -177,8 +177,8 @@ useHead({ meta: [{ name: 'robots', content: 'noindex' }] })
 .sheet {
   padding-block: 48px 60px;
   margin-bottom: 48px;
-  color: var(--color-ink);
-  background: var(--color-paper);
+  color: var(--on);
+  background: var(--sheet);
 }
 .sheet h2 {
   font-size: clamp(26px, 3vw, 38px);

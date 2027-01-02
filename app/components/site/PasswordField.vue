@@ -43,7 +43,7 @@ button {
   width: 44px;
   height: 44px;
   font-size: 24px;
-  color: var(--color-ink);
+  color: var(--field-on);
 }
 p {
   margin-top: 7px;
@@ -52,6 +52,6 @@ p {
 }
 .problem {
   font-weight: 700;
-  color: #b01f14;
+  color: var(--warn);
 }
 </style>

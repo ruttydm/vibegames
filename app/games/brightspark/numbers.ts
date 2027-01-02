@@ -114,4 +114,4 @@ export function numbers(random: Random, level: Level): Draft {
   const kinds = [series, series, sums, bricks, teaser]
   return kinds[upTo(random, kinds.length)]!(random, level)
 }
-export { SERIES, TEASERS }
+export { TEASERS }

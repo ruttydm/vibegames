@@ -100,7 +100,7 @@ export const RESULT: Pair[] = [
   ['You toppled the giant together.', 'You toppled the giant together.']
 ]
 export const TITLES = { won: 'Grade\u00A0A mastermind', lost: 'Nearly Grade A', draw: 'Double Grade A' }
-export const AWARDS: [count: Count, title: string, about: string, least: number][] = [
+const AWARDS: [count: Count, title: string, about: string, least: number][] = [
   ['freed', 'True rescue', 'freed a friend from the sieve', 1], ['tackles', 'Rude bumper', 'knocked the sticker loose', 1], ['thrown', 'Frequent flyer', 'flew through the air', 2], ['far', 'Strongest arm', 'threw a friend the furthest', 6],
   ['hid', 'Best pebble', 'hid the longest', 120], ['rolled', 'Nonstop roller', 'rolled the furthest', 40], ['caught', 'Sieve regular', 'got caught the most', 1], ['drops', 'Slippery hands', 'dropped the sticker', 1]
 ]

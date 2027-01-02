@@ -4,7 +4,7 @@ import { box, log, ring, round } from '../solids'
 import type { Place, Room } from '.'
 import { crumbs, kick, thing } from './parts'
 
-export const ROUND = 10
+const ROUND = 10
 export const HINGES: [number, number][] = [[-8.7, 0], [8.7, 0], [0, -8.7]]
 const PINS: [number, number][] = [[6, 5], [-5, 6.5], [-6.5, -5], [5.5, -5.5], [0, 7.5], [7.5, .5], [-7.5, 1]]
 /** Where both have to push in the end */

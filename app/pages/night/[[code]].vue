@@ -165,7 +165,7 @@ section > p {
 .now img {
   width: 100%;
   height: auto;
-  border: 6px solid var(--color-ink);
+  border: 6px solid var(--on);
 }
 .now div {
   display: flex;
@@ -195,7 +195,7 @@ section > p {
   margin-top: 14px;
 }
 .crew li {
-  background: var(--color-ink);
+  background: var(--tag);
   color: var(--color-paper);
   border-radius: 4px;
   padding: 5px 12px;

@@ -4,6 +4,7 @@ import { War } from '../app/games/promptwars/engine'
 import { looseness } from '../app/games/promptwars/formations'
 import { WATER } from '../app/games/promptwars/land'
 import { manual } from '../app/games/promptwars/manual'
+import { command } from '../app/games/promptwars/marshal'
 import type { FromServer } from '../app/games/promptwars/room'
 import { KINDS, limit, RATE, SIZES, type Size } from '../app/games/promptwars/rules'
 import { report, staffMap } from '../app/games/promptwars/staff'
@@ -313,6 +314,61 @@ describe('what the long war on the real site found', () => {
     const said = report(war, 0, 'towns', 0), name = said.match(/"cancel": "([^"]+)"/)![1]!
     expect(give(war, 0, { town: town.name, cancel: name })[0]).toStartWith('ok')
   })
+})
+
+describe('nobody keeps turning around', () => {
+  test('a line that goes back turns about, and does not wheel', () => {
+    const war = duel(7, 'small')
+    plain(war)
+    const u = of(war, 0, 'line')[0]!
+    at(u, 500, 500, { fx: 0, fy: -1 })
+    only(war, u)
+    give(war, 0, { to: u.name, do: 'move', at: '500,900' })
+    let between = 0
+    run(war, 20, () => between += Math.abs(u.fy) < 0.7 ? 1 : 0)
+    expect(u.fy).toBeGreaterThan(0.95)
+    expect(u.y).toBeGreaterThan(530)
+    expect(between).toBe(0)
+  })
+  test('a square goes where it must without turning', () => {
+    const war = duel(7, 'small')
+    plain(war)
+    const u = of(war, 0, 'line')[0]!
+    at(u, 500, 500, { fx: 0, fy: -1, square: true })
+    only(war, u)
+    give(war, 0, { to: u.name, do: 'move', at: '800,500' })
+    run(war, 5, () => {
+      if (u.square) expect([u.fx, u.fy]).toEqual([0, -1])
+    })
+  })
+  test('in a whole war, hardly anybody swings back and forth', () => {
+    const war = new War(3, [{ side: 0, computer: true }, { side: 1, computer: true }], 'small'), was = new Map<number, { way: number; last: number; flips: number }>()
+    let seen = 0, restless = 0
+    for (let i = 0; i < 8 * 60 * RATE && war.won < 0; i++) {
+      command(war, 0, 1)
+      command(war, 1, 1)
+      war.step()
+      for (const u of war.units) {
+        if (u.gone || u.routing) continue
+        const now = Math.atan2(u.fy, u.fx), b = was.get(u.id) ?? { way: now, last: 0, flips: 0 }, by = Math.atan2(Math.sin(now - b.way), Math.cos(now - b.way))
+        if (Math.abs(by) > 0.004 && Math.abs(by) < 2.5) {
+          if (b.last && Math.sign(by) !== b.last) b.flips++
+          b.last = Math.sign(by)
+        }
+        was.set(u.id, { ...b, way: now })
+      }
+      // Every 12 seconds: who turned back more than twice?
+      if (i % (12 * RATE) === 0) {
+        for (const b of was.values()) {
+          seen++
+          if (b.flips > 2) restless++
+        }
+        was.clear()
+      }
+    }
+    expect(seen).toBeGreaterThan(1000)
+    expect(restless / seen).toBeLessThan(0.05)
+  }, 60_000)
 })
 
 test('one army can\'t push the plans of another out', () => {

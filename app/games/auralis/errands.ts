@@ -1,4 +1,4 @@
-import { FOLK, QUESTS, questOf, type Folk, type Quest, type Step } from './content/story'
+import { QUESTS, questOf, type Folk, type Quest, type Step } from './content/story'
 import { give, learn, put, type Errand, type Hero } from './hero'
 import { beastOf } from './content/beasts'
 import { gearOf } from './content/items'
@@ -8,7 +8,6 @@ import { TOP, goldFor, need } from './rules'
 export type Deed = { win: string } | { make: 'piece' | 'plus' }
 
 const done = (hero: Hero, id: string) => hero.quests[id] === 1
-export const errandOf = (hero: Hero, id: string) => hero.quests[id] as Errand | 1 | undefined
 export const isOpen = (hero: Hero, quest: Quest) => hero.quests[quest.id] === undefined && hero.level >= quest.level && (quest.after ?? []).every(id => done(hero, id))
 export const running = (hero: Hero) => QUESTS.filter(quest => Array.isArray(hero.quests[quest.id]))
 /** What somebody has to ask of you now */
@@ -81,4 +80,3 @@ export const asks = (hero: Hero, { asks }: Folk) => asks.filter(([,, after]) => 
 export const stonesLit = (hero: Hero) => QUESTS.filter(quest => quest.stone && done(hero, quest.id)).map(quest => quest.stone!)
 /** The mark above somebody: something to ask, something to thank you for */
 export const markOf = (hero: Hero, who: string): '!' | '?' | undefined => ready(hero, who).length ? '?' : offers(hero, who).length ? '!' : undefined
-export const folkIn = (zone: string) => FOLK.filter(one => one.zone === zone)

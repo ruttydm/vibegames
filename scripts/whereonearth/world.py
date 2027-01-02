@@ -26,6 +26,8 @@ from shapely.ops import polylabel, unary_union
 from shapely.affinity import scale, translate
 from shapely.validation import make_valid
 
+from polyline import encode
+
 HERE = Path(__file__).resolve().parents[2]
 STORE = Path(sys.argv[1])
 SOURCE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/'
@@ -228,20 +230,6 @@ def simplify(points, tolerance):
                 now[j] = max(size(j), s)
                 heapq.heappush(heap, (now[j], j))
     return [p for i, p in enumerate(points) if alive[i]]
-
-
-def encode(points):
-    """Steps between points, as in Google's polylines"""
-    out, x, y = '', 0, 0
-    for px, py in points:
-        for step in (px - x, py - y):
-            step = ~(step << 1) if step < 0 else step << 1
-            while step >= 0x20:
-                out += chr((0x20 | (step & 0x1f)) + 63)
-                step >>= 5
-            out += chr(step + 63)
-        x, y = px, py
-    return out
 
 
 DETAIL = 0.0034

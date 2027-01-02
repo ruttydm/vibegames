@@ -1,6 +1,6 @@
 import type { ZoneId } from './zones'
 
-export type Role = 'striker' | 'guardian' | 'support'
+type Role = 'striker' | 'guardian' | 'support'
 export type Rank = 'common' | 'rare' | 'champion' | 'world'
 /** What a beast can do besides biting, for and against you. `skills.ts` says what each of these does. */
 export type Trick = 'bite' | 'venom' | 'charge' | 'screech' | 'shell' | 'mend' | 'flurry' | 'chill' | 'burn' | 'drain' | 'roar' | 'web' | 'quake' | 'sweep' | 'blaze' | 'dark'

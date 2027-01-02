@@ -5,7 +5,7 @@ export interface Point {
   y: number
 }
 
-export interface Velocity {
+interface Velocity {
   vx: number
   vy: number
 }

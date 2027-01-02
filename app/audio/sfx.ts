@@ -2,6 +2,8 @@ import { Tone, getAudioEngine } from './engine'
 import { seaSfx } from '~/games/auldlangsea/audio'
 import { auralisSfx } from '~/games/auralis/audio'
 import { cropSfx } from '~/games/bumpercrop/audio'
+import { sleepSfx } from '~/games/sleeponit/audio'
+import { stepSfx } from '~/games/mindthestep/audio'
 import { sparkSfx } from '~/games/brightspark/audio'
 import { furrowSfx } from '~/games/deepfurrow/audio'
 import { earthSfx } from '~/games/whereonearth/audio'
@@ -70,7 +72,7 @@ function playOneShot(
 // UI Sound Effects
 // =============================================================================
 
-export function playUiClick(): void {
+function playUiClick(): void {
   playOneShot(
     () => new Tone.Synth({
       oscillator: { type: 'square' },
@@ -81,7 +83,7 @@ export function playUiClick(): void {
   )
 }
 
-export function playUiHover(): void {
+function playUiHover(): void {
   playOneShot(
     () => new Tone.Synth({
       oscillator: { type: 'triangle' },
@@ -92,7 +94,7 @@ export function playUiHover(): void {
   )
 }
 
-export function playUiSelect(): void {
+function playUiSelect(): void {
   playOneShot(
     () => new Tone.Synth({
       oscillator: { type: 'square' },
@@ -107,7 +109,7 @@ export function playUiSelect(): void {
 // Countdown Sound Effects
 // =============================================================================
 
-export function playCountdownBeep(): void {
+function playCountdownBeep(): void {
   playOneShot(
     () => new Tone.Synth({
       oscillator: { type: 'square' },
@@ -118,7 +120,7 @@ export function playCountdownBeep(): void {
   )
 }
 
-export function playCountdownGo(): void {
+function playCountdownGo(): void {
   playOneShot(
     () => new Tone.Synth({
       oscillator: { type: 'square' },
@@ -133,13 +135,12 @@ export function playCountdownGo(): void {
 // Snake Game Sound Effects (imported from ~/games/snake/audio.ts)
 // =============================================================================
 
-export { playSnakeEat, playSnakeDie, playSnakeTurn, playSnakeSpeedup }
 
 // =============================================================================
 // Generic Game Sound Effects
 // =============================================================================
 
-export function playScoreUp(): void {
+function playScoreUp(): void {
   playOneShot(
     () => new Tone.Synth({
       oscillator: { type: 'square' },
@@ -150,7 +151,7 @@ export function playScoreUp(): void {
   )
 }
 
-export function playPowerup(): void {
+function playPowerup(): void {
   const engine = getAudioEngine()
   const output = engine.getMasterOutput()
   if (!output || !engine.isInitialized()) return
@@ -170,7 +171,7 @@ export function playPowerup(): void {
   setTimeout(() => synth.dispose(), 500)
 }
 
-export function playGameOver(): void {
+function playGameOver(): void {
   const engine = getAudioEngine()
   const output = engine.getMasterOutput()
   if (!output || !engine.isInitialized()) return
@@ -189,7 +190,7 @@ export function playGameOver(): void {
   setTimeout(() => synth.dispose(), 1000)
 }
 
-export function playVictory(): void {
+function playVictory(): void {
   const engine = getAudioEngine()
   const output = engine.getMasterOutput()
   if (!output || !engine.isInitialized()) return
@@ -237,12 +238,14 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War, Lunar, Move Fast, Sue People and Where on Earth
+  // Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War, Lunar, Mind the Step, Move Fast, Sue People and Where on Earth
   ...seaSfx,
   ...auralisSfx,
   ...sparkSfx,
   ...cropSfx,
   ...sueSfx,
+  ...sleepSfx,
+  ...stepSfx,
   ...furrowSfx,
   ...pokerSfx,
   ...promptWarsSfx,

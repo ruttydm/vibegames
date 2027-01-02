@@ -95,13 +95,13 @@ const scaled = (plan: Plan, as: number): Plan => {
   const size = grow(as) / grow(plan.level), stats: Stats = { ...plan.stats, attack: plan.stats.attack * size, health: Math.round(plan.stats.health * size), armour: plan.stats.armour * size }
   return { ...plan, level: as, stats }
 }
-export const weekOf = (now: number) => {
+const weekOf = (now: number) => {
   const day = new Date(now), monday = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() - (day.getUTCDay() + 6) % 7))
   return monday.toISOString().slice(0, 10)
 }
 const today = (now: number) => new Date(now).toISOString().slice(0, 10)
 /** What a clan does together in a week: so many points, by how many they are */
-export const TASK = 1500
+const TASK = 1500
 /** More than this waiting for the database is only somebody who keeps pressing. */
 const WAITS = 4
 /** Takes back what somebody was just given. Says false when it isn't all there any more. */

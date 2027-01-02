@@ -18,7 +18,7 @@ export interface Ware {
   /** Said by whoever takes it */
   yes?: string
 }
-const WHITE = '#fdfaf0', GREEN = '#7fb13c', PURPLE = '#6a3f86', PINK = '#f08ca8', BROWN = '#8a5a38', ORANGE = '#f0882c', RED = '#d92b1e'
+const WHITE = '#fdfaf0', GREEN = '#7fb13c', PURPLE = '#6a3f86', PINK = '#f08ca8', BROWN = '#8a5a38', ORANGE = '#f0882c'
 export const WARES: Record<Kind, Ware> = {
   twig: { name: 'a twig', weight: .3, back: 25, yes: 'The start of a house.' },
   key: { name: 'somebody’s keys', weight: .4, shiny: true, back: 90, yes: 'They won’t need these.' },
@@ -54,7 +54,6 @@ export const WARES: Record<Kind, Ware> = {
   beans: { name: 'cold beans', weight: .4, food: [3, ORANGE], back: 40, yes: 'You will regret this. So will they.' }
 }
 export const isKind = (k: unknown): k is Kind => typeof k === 'string' && k in WARES
-export const inkName = (ink: string) => ({ [WHITE]: 'white', [GREEN]: 'green', [PURPLE]: 'purple', [PINK]: 'pink', [BROWN]: 'brown', [ORANGE]: 'orange', [RED]: 'red' })[ink] ?? 'white'
 export const CLASSIC = WHITE
 
 /** Dots in the belly. A little comes back by itself, so nobody is ever really out. */

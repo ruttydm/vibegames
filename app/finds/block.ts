@@ -5,7 +5,7 @@ const wall = (x: number, y: number, w: number, ink: string) => bar(x, y, w, 150,
 export const block: Picture = {
   id: 'block',
   title: 'Number 14',
-  games: ['notmymess', 'treadlightly'],
+  games: ['notmymess', 'treadlightly', 'mindthestep'],
   ground: '#ffc59e',
   on: 'ink',
   hole: [INK, 0.34],

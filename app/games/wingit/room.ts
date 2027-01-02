@@ -91,8 +91,6 @@ export type ToTown =
   | { nest: 'twig' | 'egg' | 'hatch' | 'feed' | 'fly' | 'extra'; at: Spot }
   | { cat: number }
   | { bye: true }
-/** First you look at a town, then you fly in it. Both in one go is fine too. */
-export type Hello = { create?: true; join?: string; fresh?: boolean; fly?: BirdId; name?: string; key?: string; nest?: Nest }
 export type FromTown =
   | { hello: { code: string; /** 0 as long as you only look */ you: number; key: string; t: number; town: TownState; open: boolean } }
   | { t: number; wings: [id: number, ...Wing][] }

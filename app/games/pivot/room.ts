@@ -13,7 +13,7 @@ const DEFAULT_NAMES: [string, string] = ['RED', 'BLUE']
 const ADJECTIVES = ['TURBO', 'MEGA', 'STEALTH', 'GIGA', 'FERAL', 'QUANTUM', 'LAZY', 'SAVAGE', 'TINY', 'ELECTRIC', 'SOGGY', 'GOLDEN']
 const NOUNS = ['BANANA', 'GOOSE', 'WAFFLE', 'HAMSTER', 'NOODLE', 'BADGER', 'PICKLE', 'OTTER', 'MUFFIN', 'LLAMA', 'POTATO', 'MOOSE']
 
-export interface PivotPerson {
+interface PivotPerson {
   id: number
   name: string
   /** 0 = Red startup (left), 1 = Blue startup (right), null = spectator */
@@ -21,7 +21,7 @@ export interface PivotPerson {
   online: boolean
 }
 
-export interface PivotStep {
+interface PivotStep {
   step: number
   before: State
   events: GameEvent[]
@@ -50,7 +50,7 @@ export interface PivotView {
 }
 
 /** Hide upcoming deck order and RNG seed while keeping exact remaining card counts for UI & crashRisk(). */
-export function sanitizeState(s: State): State {
+function sanitizeState(s: State): State {
   const deck = [...s.deck].sort((a, b) => DECK_ORDER.indexOf(a) - DECK_ORDER.indexOf(b))
   return {
     ...structuredClone(s),

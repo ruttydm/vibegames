@@ -3,23 +3,27 @@ import type { Crew, Dig } from './engine'
 import { flow, inside, NOWHERE } from './flow'
 import { MIDDLE } from './land'
 import { apart, COS, facing, far, floor, SIN, TURNS } from './math'
-import { BOARDS, CONCRETE, FULL, G, isBoss, N, P, PARTS, PLANK, RATE, ROCK, SCRAP, SEA, STONE, THING_WANT, TRAPDOOR, W, WATER, WOOD, Z } from './rules'
+import { BOARDS, CONCRETE, FULL, G, N, P, PARTS, PLANK, SCRAP, SEA, STONE, TRAPDOOR, W, WATER, WOOD } from './rules'
 
 /**
- * The computer's people. They do what anybody would do without being told: work on your plans, bury, gather, stand on the side
+ * The computer's people. They do what anybody would do without being told: work on your plans, bury, stand on the side
  * where it hurts and pull you up. They only make plans of their own when `architect` is called: in a public match, or when
  * nobody else is there.
  */
 
 const field = new Uint16Array(N), cost = new Uint16Array(N), AROUND = [1, -1, W, -W]
-/** The cells from here to there, for somebody who uses gates and keeps out of ditches. */
-function path(g: Dig, from: number, to: number) {
+/** How far everything is from one cell, for somebody who uses gates and keeps out of ditches */
+function map(g: Dig, from: number, to: number) {
   for (let i = 0; i < N; i++) {
     const hole = g.hole[i]!
     cost[i] = !g.free(i) ? 0 : 10 + (hole && hole !== BOARDS && hole !== PLANK && hole !== TRAPDOOR && g.bodies[i]! < FULL ? g.live[i] ? 400 : 22 : 0) + (g.ground[i] === SEA ? 14 : 0) + (g.fire[i]! > 0 ? 300 : 0) + (g.kind[i] === P.wire || g.kind[i] === P.bank ? 12 : 0)
   }
   cost[from] = 10
   flow(field, cost, [[to, 0]])
+}
+/** The cells from here to there */
+function path(g: Dig, from: number, to: number) {
+  map(g, from, to)
   const way: number[] = []
   let i = from
   for (let n = 0; n < 160 && field[i]! > 0; n++) {
@@ -30,7 +34,7 @@ function path(g: Dig, from: number, to: number) {
   }
   return field[i] === NOWHERE ? [] : way
 }
-export function go(g: Dig, c: Crew, to: number, near: number) {
+function go(g: Dig, c: Crew, to: number, near: number) {
   const here = g.at(c.x, c.y), d = far(to % W - here % W, floor(to / W) - floor(here / W))
   const aside = (i: number) => far(i % W + 0.5 - c.x, floor(i / W) + 0.5 - c.y)
   if (g.plan[to] && (!d || (PARTS[g.plan[to]!]!.solid && aside(to) < 1))) {
@@ -47,7 +51,7 @@ export function go(g: Dig, c: Crew, to: number, near: number) {
   c.way = path(g, here, to)
 }
 /** Towards the middle of the next cell */
-export function follow(g: Dig, c: Crew) {
+function follow(g: Dig, c: Crew) {
   const i = c.way[0]
   if (i === undefined) return void (c.walk = 0)
   const dx = i % W + 0.5 - c.x, dy = floor(i / W) + 0.5 - c.y
@@ -56,6 +60,16 @@ export function follow(g: Dig, c: Crew) {
     return follow(g, c)
   }
   c.walk = facing(dx, dy) + 1
+}
+
+/** The closest cell to there with room to stand, out of those that `map` can reach */
+function room(g: Dig, x: number, y: number) {
+  let best = y * W + x, least = 99
+  for (let j = -5; j <= 5; j++) for (let k = -5; k <= 5; k++) {
+    const i = (y + j) * W + x + k, d = far(j, k)
+    if (d < least && inside(x + k, y + j) && field[i] !== NOWHERE && g.free(i) && !g.hole[i] && !g.plan[i]) [least, best] = [d, i]
+  }
+  return best
 }
 
 export function helper(g: Dig, c: Crew, me: number) {
@@ -122,39 +136,27 @@ export function helper(g: Dig, c: Crew, me: number) {
       const crank = g.things.find(t => g.kind[t] === P.crank && !others.some(o => far(o.x - t % W - 0.5, o.y - floor(t / W) - 0.5) < 1.7) && far(t % W - MIDDLE, floor(t / W) - MIDDLE) < 9)
       if (crank !== undefined && n) goal = crank
       near = 0.9
-      // The Organist never comes closer, so somebody has to go out there once it gets quiet.
-      const player = g.queue.length || c.hp < c.max * 0.6 ? undefined : g.dead.find(z => z.k === Z.organist)
-      if (player && g.dead.filter(z => !isBoss(z.k) && far(z.x - c.x, z.y - c.y) < 6).length < 4) [goal, near] = [g.at(player.x, player.y), 6]
     }
     go(g, c, goal, near)
     return follow(g, c)
   }
   if (goal < 0) {
-    // Full ditches first, then what lies around
-    for (let y = -15; y <= 15; y++) for (let x = -15; x <= 15; x++) {
-      const i = (MIDDLE + y) * W + MIDDLE + x
-      if (!g.bodies[i]) continue
+    // Full ditches first, then what lies around: everything in the light
+    for (let i = W; i < N - W; i++) {
+      if (!g.bodies[i] || !g.lit[i]) continue
       const d = here(i) - (g.hole[i] ? 6 : 0) + others.filter(o => o.bot && far(o.x - i % W, o.y - floor(i / W)) < 2).length * 4
       if (d < least) [least, goal] = [d, i]
     }
   }
   if (goal < 0) {
+    const from = g.at(c.x, c.y)
+    map(g, from, from)
     for (const crate of g.crates) {
-      const i = g.at(crate.x, crate.y)
-      if (here(i) < 45 && !others.some(o => far(o.x - crate.x, o.y - crate.y) < here(i))) [least, goal, near] = [0, i, 0]
+      const beside = room(g, floor(crate.x), floor(crate.y))
+      if (far(beside % W + 0.5 - crate.x, floor(beside / W) + 0.5 - crate.y) < 1.5 && field[beside] !== NOWHERE && !others.some(o => far(o.x - crate.x, o.y - crate.y) < here(beside))) [goal, near] = [beside, 0]
     }
-  }
-  if (goal < 0) {
-    const want = g.stock[WOOD]! <= g.stock[SCRAP]! * 1.4 ? 0 : 1
-    for (let i = W; i < N - W; i++) {
-      const thing = g.thing[i]!
-      if (!thing || thing === ROCK || THING_WANT[thing] === undefined) continue
-      const d = here(i) + far(i % W - MIDDLE, floor(i / W) - MIDDLE) * 0.6 + (THING_WANT[thing] === want || THING_WANT[thing] === 2 ? 0 : 22) + others.filter(o => o.bot && far(o.x - i % W, o.y - floor(i / W)) < 2.5).length * 6
-      if (d < least) [least, goal] = [d, i]
-    }
-    if (least > 70) goal = MIDDLE * W + MIDDLE + W * 2
-    // Somebody has to be next to it, and stand still.
-    near = 1.5
+    // Nothing to do: back to the lamp. Nobody goes out there to look for wood; what they need comes to them.
+    if (goal < 0) goal = room(g, MIDDLE + [1, -1, 1, -1][me % 4]!, MIDDLE + [2, 2, -2, -2][me % 4]!)
   }
   go(g, c, goal, near)
   follow(g, c)
@@ -221,4 +223,3 @@ export function architect(g: Dig, team: number, list = blueprint(g)) {
     plans++
   }
 }
-export const idle = (g: Dig) => !g.plan.some(Boolean) && g.since > RATE * 12

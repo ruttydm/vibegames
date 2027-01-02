@@ -19,7 +19,8 @@ export const blend = (a: string, b: string, k: number) => '#' + rgb(a).map((v, i
 export const ink = (hex: string) => new Color().fromArray(rgb(hex))
 
 /** How a face shines: not, as a window, as a lamp, or always the same ink */
-export const PLAIN = 0, LAMP = 200, FLAT = 255
+export const LAMP = 200, FLAT = 255
+const PLAIN = 0
 /** A window. At night it is lit when its number is low enough. */
 export const glass = (roll: number) => 1 + Math.floor(roll * 99)
 

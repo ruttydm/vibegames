@@ -7,7 +7,7 @@ import type { Bird } from './birds'
 import { bump, EDGE, floor, perchesNear, type Perch, type Solid } from './land'
 import { clamp, ease, easeAngle, mix, smooth, turn } from './maths'
 
-export const GRAVITY = 9.8
+const GRAVITY = 9.8
 export type Mode = 'air' | 'ground' | 'perch' | 'water' | 'tumble' | 'ride'
 export interface Wishes {
   /** -1 left to 1 right */
@@ -70,7 +70,7 @@ export const FASTEST = 40
 /** The body, from its middle to its feet */
 const FEET = .12
 /** How near you have to be for a perch to take you */
-export const REACH = 5
+const REACH = 5
 
 /** The perch this bird would get if it came in now: near, ahead, and not above its head. */
 export function perchAhead(f: Flyer, far = 16): Perch | undefined {

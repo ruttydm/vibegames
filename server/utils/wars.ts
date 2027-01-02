@@ -5,10 +5,10 @@ import { renderAsync } from '@resvg/resvg-js'
 import type { Peer } from 'crossws'
 import { Desk, type Said } from '../../app/games/promptwars/commands'
 import { bearing, War, type Mark, type Unit } from '../../app/games/promptwars/engine'
-import { manual, TOPICS } from '../../app/games/promptwars/manual'
+import { manual } from '../../app/games/promptwars/manual'
 import { command } from '../../app/games/promptwars/marshal'
 import { CAMP, MELEE, MODES, MOVES, RUNS, SQUARE_FLAG, type Entry, type Frame, type FromServer, type Mode, type RoomView, SECRET, type Row, type Told, type TownRow, type WorkRow } from '../../app/games/promptwars/room'
-import { KINDS, limit, RATE, SIDES, SIZES, type Size } from '../../app/games/promptwars/rules'
+import { limit, RATE, SIDES, SIZES, type Size } from '../../app/games/promptwars/rules'
 import { clockOf, dangers, report, roll, staffMap, type Section } from '../../app/games/promptwars/staff'
 import { squareOf } from '../../app/games/promptwars/land'
 import { accounts } from './accounts'
@@ -233,7 +233,10 @@ function show(room: Room, screen: Screen, full = false) {
   const bits = side >= 0 ? 1 << side : sides.reduce((s, i) => s | 1 << i, 0)
   for (const n of war.news) if (n.n > screen.news && (side >= 0 ? n.sides & bits : (n.sides & bits) === bits)) frame.n.push({ n: n.n, tick: n.tick, type: n.type, text: n.text, x: n.x, y: n.y, team: n.team, drama: n.drama, loud: n.loud })
   screen.news = war.news.at(-1)?.n ?? screen.news
-  const towns = war.towns.map((t): TownRow => ({ team: t.team, level: t.level, taking: t.taking > 0 && (side < 0 || war.sees(side, t.x, t.y)) ? Math.round(t.taking) : 0, walls: t.walls > 0 ? Math.ceil(t.walls / 200) * 200 : 0, alarm: own(t) && t.alarm > 0, jobs: own(t) ? t.jobs.length : 0 }))
+  const towns = war.towns.map((t): TownRow => {
+    const seen = side < 0 || war.sees(side, t.x, t.y)
+    return { team: t.team, level: t.level, taking: t.taking > 0 && seen ? Math.round(t.taking) : 0, need: war.captureTime(t), taker: t.taking > 0 && seen ? t.taker : -1, contested: seen && !!t.contested, walls: t.walls > 0 ? Math.ceil(t.walls / 200) * 200 : 0, alarm: own(t) && t.alarm > 0, jobs: own(t) ? t.jobs.length : 0 }
+  })
   if (JSON.stringify(towns) !== screen.towns) {
     screen.towns = JSON.stringify(towns)
     frame.towns = towns
@@ -777,8 +780,5 @@ setInterval(() => {
     if (away > 30 * 60000) void putAway(room)
   }
 }, 60000).unref?.()
-
-export const warTopics = TOPICS
-export const warKinds = KINDS.length
 /** For the tests and the health page */
 export const warLoad = () => [...rooms.values()].map(r => ({ code: r.code, phase: r.phase, units: r.war.units.length, ms: Math.round(r.slow * 100) / 100, film: r.film.length }))

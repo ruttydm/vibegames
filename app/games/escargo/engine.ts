@@ -12,7 +12,7 @@ const NAMES = ['Nitro', 'Comet', 'Bullet', 'Blitz', 'Zoom', 'Rocket']
 /** Computer snails count from here. */
 const BOTS = 100
 
-export interface Person { id: number; name: string; online: boolean }
+interface Person { id: number; name: string; online: boolean }
 export interface Racer extends Person {
   bot: boolean
   /** Which shell: 0 to 3 */
@@ -21,7 +21,7 @@ export interface Racer extends Person {
   wins: number
   ready: boolean
 }
-export interface Place { id: number; togo: number; points: number }
+interface Place { id: number; togo: number; points: number }
 export interface SnailView {
   code: string
   tv: boolean

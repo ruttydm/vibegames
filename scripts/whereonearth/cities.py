@@ -24,6 +24,8 @@ from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import linemerge, polygonize, unary_union
 from shapely.validation import make_valid
 
+from polyline import encode
+
 HERE = Path(__file__).resolve().parents[2]
 STORE = Path(sys.argv[1])
 CITIES = {name: (float(lat), float(lon), float(km)) for name, lat, lon, km in (line.split(':') for line in (HERE / 'scripts/whereonearth/cities.txt').read_text().split())}
@@ -156,19 +158,6 @@ def plan(name):
         'water': wet, 'rivers': roads(streams, 3, 40), 'big': roads(big, 3, 22), 'small': roads(small, 4, 30), 'rail': roads(rail, 6, 50),
         'parks': fields(parks, 160, 2)
     }
-
-
-def encode(points):
-    out, x, y = '', 0, 0
-    for px, py in points:
-        for step in (px - x, py - y):
-            step = ~(step << 1) if step < 0 else step << 1
-            while step >= 0x20:
-                out += chr((0x20 | (step & 0x1f)) + 63)
-                step >>= 5
-            out += chr(step + 63)
-        x, y = px, py
-    return out
 
 
 if __name__ == '__main__':

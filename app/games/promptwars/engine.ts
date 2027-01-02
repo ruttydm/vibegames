@@ -76,6 +76,14 @@ export interface Unit {
   fire: Fire
   rules: Rule[]
   ruled: number[]
+  /** Where its officers want it to look, evened out, and whether it is turning there */
+  want?: Point
+  wheels?: boolean
+  /** To the right, and until when it doesn't turn back */
+  right?: boolean
+  still?: number
+  /** On its way to the place beside whom it follows */
+  going?: boolean
   /** When it got its standing orders */
   given?: number
   before: { task: Task | null; files: number; square: boolean; gap: number; ranks?: number; rule: number; calm: number } | null
@@ -113,6 +121,10 @@ export interface Town {
   /** Seconds that somebody else has held it, and who */
   taking: number
   taker: number
+  /** True while both sides fight inside the town */
+  contested?: boolean
+  /** Midpoint flag-lowering alert already sent for this capture */
+  halfTold?: boolean
   walls: number
   buildings: Record<BuildingKey, number>
   jobs: Job[]
@@ -123,7 +135,7 @@ export interface Town {
 export interface Work { id: number; team: number; kind: WorkKey; x: number; y: number; fx: number; fy: number; built: number; hp: number; /** Gold to pay before the first spade goes in */ owed?: number }
 /** A pencil mark on the map: a pin, a line or an area */
 export interface Mark { name: string; kind: 'pin' | 'line' | 'area' | 'route'; x: number; y: number; /** The other end of a line, or a point on the edge of an area */ x2: number; y2: number; /** Every point of a route, first to last */ points?: Point[] }
-export interface Mind { next: number; /** The town that all corps go for together */ main?: { goal: number; strike: boolean; since: number }; corps: Record<string, { goal: number; state: 'gather' | 'march' | 'fight' | 'rest'; since: number }> }
+interface Mind { next: number; /** The town that all corps go for together */ main?: { goal: number; strike: boolean; since: number }; corps: Record<string, { goal: number; state: 'gather' | 'march' | 'fight' | 'rest'; since: number }> }
 export interface Team {
   name: string
   side: number
@@ -192,7 +204,7 @@ const PLANS = 300
 const BLIND = 500
 
 /** What officers do when nobody told them anything; an agent can change or remove every line. */
-export const DEFAULT_RULES: Rule[] = [
+const DEFAULT_RULES: Rule[] = [
   { name: 'fall back before breaking', when: { k: 'all', of: [{ k: 'stat', what: 'resolve', below: true, n: 22 }, { k: 'within', who: 'enemy', m: 250 }] }, order: { do: 'retreat', keep: 260 }, resume: false, wait: 40 },
   { name: 'square against horse', when: { k: 'all', of: [{ k: 'within', who: 'horse', m: 170 }, { k: 'not', of: { k: 'within', who: 'foot', m: 90 } }] }, order: { do: 'form', shape: 'square' }, resume: true, wait: 6 }
 ]
@@ -795,27 +807,61 @@ export class War {
       if (t.buildings.walls && t.alarm <= 0) t.walls = Math.min(this.wallsOf(t), t.walls + dt * 4)
     }
     t.alarm = Math.max(0, t.alarm - dt)
-    // Whoever stands in it alone takes it.
-    const inside = [0, 0], who = [-1, -1]
+    // Whoever holds the village takes it; larger forces push faster and overwhelming numbers can grind through a token garrison.
+    const inside = [0, 0], power = [0, 0], who = [-1, -1]
     for (const u of this.units) {
       if (u.gone || u.routing || armOf(u) === 'guns' || Math.abs(u.x - t.x) > TOWN || Math.hypot(u.x - t.x, u.y - t.y) > TOWN) continue
-      const side = this.side(u)
+      const side = this.side(u), weight = armOf(u) === 'horse' ? 0.75 : 1
       inside[side]! += u.men
+      power[side]! += u.men * weight
       who[side] = u.team
     }
-    const own = this.side(t), foe = own < 0 ? (inside[0]! && !inside[1]! ? 0 : inside[1]! && !inside[0]! ? 1 : -1) : 1 - own
+    const own = this.side(t), both = inside[0]! > 0 && inside[1]! > 0
+    const foe = own < 0 ? (inside[0]! && !inside[1]! ? 0 : inside[1]! && !inside[0]! ? 1 : -1) : 1 - own
+    const undefended = own >= 0 && t.walls > 0 && t.buildings.walls
+    const overwhelm = foe >= 0 && both && power[foe]! >= 100 && power[foe]! >= power[own]! * 3
     if (own >= 0 && inside[foe]! && t.alarm <= 0) this.tell('threat', `${t.name} is under attack`, t.x, t.y, 1 << own, t.team, 4, true)
     if (own >= 0 && inside[foe]!) t.alarm = 30
-    if (foe >= 0 && inside[foe]! >= 60 && !(own >= 0 && inside[own]!) && !(own >= 0 && t.walls > 0 && t.buildings.walls)) {
-      t.taking += dt
-      t.taker = who[foe]!
-      if (t.taking > 12 + t.level * 6) {
-        const old = t.team
-        Object.assign(t, { was: old, team: t.taker, taking: 0, taker: -1, jobs: [], walls: 0, alarm: 0 })
-        t.buildings.walls = Math.max(0, t.buildings.walls - 1)
-        this.tell('town', old < 0 ? `${this.teams[t.team]!.name} took ${t.name}` : `${this.teams[t.team]!.name} took ${t.name} from ${this.teams[old]!.name}`, t.x, t.y, 3, t.team, 9, true)
+    t.contested = both && (own < 0 || !overwhelm)
+    const need = this.captureTime(t)
+    const canPush = foe >= 0 && !undefended && (own < 0 ? !both && power[foe]! >= 60 : (!both && power[foe]! >= 60) || overwhelm)
+    if (canPush) {
+      const team = who[foe]!
+      if (t.taking > 0 && t.taker >= 0 && this.teams[t.taker]!.side !== foe) {
+        // Lower the other side's flag before raising this one.
+        t.taking = Math.max(0, t.taking - dt * 2.5)
+        if (t.taking === 0) {
+          t.taker = team
+          t.halfTold = false
+        }
+      } else {
+        const pace = clamp(0.65 + (power[foe]! - 60) / 700, 0.65, 1.85) * (overwhelm ? 0.38 : 1)
+        const was = t.taking
+        t.taking += dt * pace
+        t.taker = team
+        if (was < need / 2 && t.taking >= need / 2 && !t.halfTold) {
+          t.halfTold = true
+          this.tell('town', `The flag is coming down in ${t.name}`, t.x, t.y, 3, t.taker, 7, true)
+        }
+        if (t.taking >= need) {
+          const old = t.team, plunder = 40 * t.level
+          const store = this.teams[t.taker]!.store
+          store.gold = Math.min(20000, store.gold + plunder)
+          Object.assign(t, { was: old, team: t.taker, taking: 0, taker: -1, contested: false, halfTold: false, jobs: [], walls: 0, alarm: 0 })
+          t.buildings.walls = Math.max(0, t.buildings.walls - 1)
+          this.tell('town', old < 0 ? `${this.teams[t.team]!.name} took ${t.name}` : `${this.teams[t.team]!.name} took ${t.name} from ${this.teams[old]!.name}`, t.x, t.y, 3, t.team, 9, true)
+        }
       }
-    } else t.taking = Math.max(0, t.taking - dt * 2)
+    } else {
+      t.taking = Math.max(0, t.taking - dt * (t.contested ? 0.5 : 2))
+      if (t.taking === 0) {
+        t.taker = -1
+        t.halfTold = false
+      }
+    }
+  }
+  captureTime(t: Town) {
+    return 12 + t.level * 6
   }
   wallsOf(t: Town) {
     return t.buildings.walls * 700
@@ -1190,14 +1236,38 @@ export class War {
     if (u.morph) v *= u.camp ? 0 : 0.35
     return v * (1 - u.tired * 0.004) * (this.has(u.team, 'logistics') ? 1.15 : 1)
   }
+  /**
+   * Turns a unit, and the only place that does. Who it looks at can change every tick, so it goes by the average of the last second, and a front that is nearly right stays:
+   * nobody dances on the spot.
+   */
+  private wheel(u: Unit, to: Point, most: number) {
+    const long = Math.hypot(...to)
+    if (!long) return
+    const [x, y] = u.want ?? [u.fx, u.fy], want: Point = u.want = [x * 0.76 + to[0] / long * 0.24, y * 0.76 + to[1] / long * 0.24], sure = Math.hypot(...want), off = Math.atan2(u.fx * want[1] - u.fy * want[0], u.fx * want[0] + u.fy * want[1])
+    // As long as they can't agree, or would turn back from a turn they just made, they stand.
+    if (sure > 0.4 && Math.abs(off) > (u.wheels ? 0.03 : 0.16) && (this.tick >= (u.still ?? 0) || off > 0 === u.right)) {
+      if (!u.wheels || off > 0 !== u.right) u.still = this.tick + 2 * RATE
+      u.wheels = true
+      u.right = off > 0;
+      [u.fx, u.fy] = turn(u.fx, u.fy, want[0] / sure, want[1] / sure, most)
+    } else u.wheels = false
+  }
   private walk(u: Unit, [x, y]: Point, pace: number, face?: Point) {
     const dx = x - u.x, dy = y - u.y, far = Math.hypot(dx, dy)
     if (far < 0.5) return true
     const step = Math.min(far, pace / RATE), backwards = !!face, look: Point = face ?? [dx / far, dy / far]
     // A wide front wheels slowly.
     const most = (armOf(u) === 'guns' ? 0.5 : clamp(26 / sizeOf(u)[0], 0.12, 1)) * 1.6 / RATE;
-    [u.fx, u.fy] = turn(u.fx, u.fy, look[0], look[1], most)
-    const ahead = u.fx * dx / far + u.fy * dy / far, slow = backwards ? 0.6 : far < 50 ? Math.max(0.5, ahead) : clamp(ahead * 1.3, 0.12, 1)
+    // A square has a front on every side.
+    if (!u.square) this.wheel(u, look, most)
+    // Back where they came from: nobody wheels a whole line around for that, everybody turns where he stands.
+    if (armOf(u) === 'foot' && !u.square && !u.melee && u.want && u.fx * look[0] + u.fy * look[1] < -0.8 && u.want[0] * look[0] + u.want[1] * look[1] > 0.35) {
+      u.fx = -u.fx
+      u.fy = -u.fy
+      u.wheels = false
+      u.still = this.tick + 3 * RATE
+    }
+    const ahead = u.square ? 1 : u.fx * dx / far + u.fy * dy / far, slow = backwards ? 0.6 : far < 50 ? Math.max(0.5, ahead) : clamp(ahead * 1.3, 0.12, 1)
     const nx = u.x + dx / far * step * slow, ny = u.y + dy / far * step * slow
     if (this.land.ground(nx, ny) === WATER && !this.bridged(nx, ny)) {
       // Off the bridge: find the way again.
@@ -1319,7 +1389,8 @@ export class War {
           break
         }
         const dx = u.x - prey.x, dy = u.y - prey.y, far = Math.hypot(dx, dy) || 1
-        if (Math.abs(far - task.keep) > 25) this.toward(u, [prey.x + dx / far * task.keep, prey.y + dy / far * task.keep], this.pace(u, false), [-dx / far, -dy / far])
+        u.going = Math.abs(far - task.keep) > (u.going ? 8 : 30)
+        if (u.going) this.toward(u, [prey.x + dx / far * task.keep, prey.y + dy / far * task.keep], this.pace(u, false), [-dx / far, -dy / far])
         else this.stand(u, foe, gap, [-dx / far, -dy / far])
         break
       }
@@ -1364,7 +1435,8 @@ export class War {
         const x = lead.x - lead.fx * (task.keep || 120), y = lead.y - lead.fy * (task.keep || 120)
         const behind = Math.hypot(x - u.x, y - u.y)
         if (behind > 60) u.tired = Math.min(100, u.tired + 0.02)
-        if (behind > 20) this.toward(u, [x, y], this.pace(u, false) * (behind > 60 ? 1.1 : 1))
+        u.going = behind > (u.going ? 8 : 35)
+        if (u.going) this.toward(u, [x, y], this.pace(u, false) * (behind > 60 ? 1.1 : 1), behind < 110 ? [lead.fx, lead.fy] : undefined)
         else this.stand(u, foe, gap, [lead.fx, lead.fy])
         break
       }
@@ -1411,7 +1483,7 @@ export class War {
           this.toward(u, [town.x, town.y], this.pace(u, false))
           break
         }
-        [u.fx, u.fy] = turn(u.fx, u.fy, (town.x - u.x) / far, (town.y - u.y) / far, 0.2)
+        this.wheel(u, [(town.x - u.x) / far, (town.y - u.y) / far], 0.2)
         if (arm === 'guns') {
           if (limbered(u)) this.reshape(u, 'line')
           if (u.load > 0 || u.morph || u.powder < 1) break
@@ -1440,7 +1512,7 @@ export class War {
   /** Guns at something that was built */
   private pound(u: Unit, work: Work) {
     const far = Math.hypot(work.x - u.x, work.y - u.y) || 1;
-    [u.fx, u.fy] = turn(u.fx, u.fy, (work.x - u.x) / far, (work.y - u.y) / far, 0.1)
+    this.wheel(u, [(work.x - u.x) / far, (work.y - u.y) / far], 0.1)
     if (limbered(u)) this.reshape(u, 'line')
     if (u.load > 0 || u.morph || u.powder < 1 || (!curved(u) && this.masked(u, work))) return
     this.boom(u, work.x, work.y, curved(u))
@@ -1568,11 +1640,11 @@ export class War {
     const at = aim && !aim.gone && !aim.routing && this.gap(u, aim) < kind.range ? aim : foe, open = at === foe ? gap : at ? this.gap(u, at) : gap
     if (at && open < Math.max(kind.range, 140) && at.seen & 1 << this.side(u)) {
       const far = Math.hypot(at.x - u.x, at.y - u.y) || 1, look: Point = [(at.x - u.x) / far, (at.y - u.y) / far], ahead = u.fx * look[0] + u.fy * look[1]
-      if (!u.square && ahead < 0.94) [u.fx, u.fy] = turn(u.fx, u.fy, look[0], look[1], clamp(18 / sizeOf(u)[0], 0.06, 0.5) / RATE * 1.4)
+      if (!u.square && ahead < 0.94) this.wheel(u, look, clamp(18 / sizeOf(u)[0], 0.06, 0.5) / RATE * 1.4)
       if (kind.range) this.shoot(u, at, open)
       return
     }
-    if (face && !u.square) [u.fx, u.fy] = turn(u.fx, u.fy, face[0], face[1], clamp(26 / sizeOf(u)[0], 0.1, 1) * 1.2 / RATE)
+    if (face && !u.square) this.wheel(u, face, clamp(26 / sizeOf(u)[0], 0.1, 1) * 1.2 / RATE)
   }
 
   /** Guns get off their limbers when there is something to shoot at, and aim at somebody they can really hit. False when nobody is. */
@@ -1587,12 +1659,12 @@ export class War {
     }
     if (!at) {
       if (!face) return false;
-      [u.fx, u.fy] = turn(u.fx, u.fy, face[0], face[1], clamp(26 / sizeOf(u)[0], 0.1, 1) * 1.2 / RATE)
+      this.wheel(u, face, clamp(26 / sizeOf(u)[0], 0.1, 1) * 1.2 / RATE)
       return true
     }
     const far = Math.hypot(at.x - u.x, at.y - u.y) || 1, look: Point = [(at.x - u.x) / far, (at.y - u.y) / far]
     const ahead = u.fx * look[0] + u.fy * look[1]
-    if (ahead < 0.94) [u.fx, u.fy] = turn(u.fx, u.fy, look[0], look[1], clamp(18 / sizeOf(u)[0], 0.06, 0.5) / RATE * 1.4)
+    if (ahead < 0.94) this.wheel(u, look, clamp(18 / sizeOf(u)[0], 0.06, 0.5) / RATE * 1.4)
     this.shoot(u, at, this.gap(u, at))
     return true
   }
@@ -1603,7 +1675,8 @@ export class War {
       if (o.gone || o.routing || this.side(o) === side || !(o.seen & 1 << side) || Math.hypot(o.x - u.x, o.y - u.y) > range + 300) continue
       const gap = this.gap(u, o)
       if (gap >= range || (fire.hold && gap > fire.hold) || (fire.at && gap > 60 && !this.is(o, fire.at))) continue
-      list.push({ o, rank: gap + (gap < CANISTER / 2 ? -4e4 : o.id === fire.target || o.id === told ? -3e4 : gap < CANISTER ? -2e4 : place && Math.hypot(o.x - place[0], o.y - place[1]) < 300 ? -1e4 : 0) })
+      // Who they shoot at already stays the target until somebody is clearly closer.
+      list.push({ o, rank: gap - (o.id === u.laid?.id ? 60 : 0) + (gap < CANISTER / 2 ? -4e4 : o.id === fire.target || o.id === told ? -3e4 : gap < CANISTER ? -2e4 : place && Math.hypot(o.x - place[0], o.y - place[1]) < 300 ? -1e4 : 0) })
     }
     list.sort((a, b) => a.rank - b.rank)
     let why: string | undefined
@@ -1709,7 +1782,7 @@ export class War {
     this.hurt(foe, hits, 1.05 * flank * (shock > 1 ? 1.3 : 1), u, flank > 1)
     if (this.tick % 4 === 0) this.flashes.push({ type: 'clash', x: (u.x + foe.x) / 2, y: (u.y + foe.y) / 2, tx: foe.x, ty: foe.y, wide: 40, fx: u.fx, fy: u.fy, team: u.team, id: u.id })
     const dx = foe.x - u.x, dy = foe.y - u.y, far = Math.hypot(dx, dy) || 1
-    if (!u.square) [u.fx, u.fy] = turn(u.fx, u.fy, dx / far, dy / far, 0.5 / RATE)
+    if (!u.square) this.wheel(u, [dx / far, dy / far], 0.5 / RATE)
   }
   private hurt(u: Unit, men: number, shock: number, by: Unit, flank = false) {
     const loss = Math.min(u.men, men)
@@ -1844,4 +1917,4 @@ export class War {
     return war
   }
 }
-export const price = (c: Partial<Cost>) => (['gold', 'men', 'horses', 'powder'] as const).filter(k => c[k]).map(k => `${Math.floor(c[k]!)} ${k}`).join(', ') || 'nothing'
+const price = (c: Partial<Cost>) => (['gold', 'men', 'horses', 'powder'] as const).filter(k => c[k]).map(k => `${Math.floor(c[k]!)} ${k}`).join(', ') || 'nothing'

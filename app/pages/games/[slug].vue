@@ -36,7 +36,7 @@ const primary = computed(() => {
   if (saved.value) return slug === 'antcolony' ? 'Continue your colony' : slug === 'pivot' ? 'Continue your match' : 'Continue your world'
   return game.mode === 'singleplayer' ? 'Play solo' : 'Play'
 })
-const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', bumpercrop: 'CROP-7Q2B', deepfurrow: 'FURR-7Q2B', digin: 'DIG-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', peelout: 'PEEL-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', promptwars: 'WAR-7Q2B', suepeople: 'SUE-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B', whatgoesaround: 'ORB-7Q2B', whereonearth: 'MAP-7Q2B', wingit: 'WING-7Q2B' }
+const examples: Record<string, string> = { auldlangsea: 'SEA-7Q2B', brightspark: 'IQ-7Q2B', bumpercrop: 'CROP-7Q2B', suepeople: 'SUE-7Q2B', mindthestep: 'STEP-7Q2B', deepfurrow: 'FURR-7Q2B', digin: 'DIG-7Q2B', escargo: 'SLOW-7Q2B', asteroids: 'ROCK-7Q2B', snake: 'SNAK-7Q2B', evosim: 'EVO-3F0A9', antcolony: '4C07BE', gutfeeling: 'GUT-7Q2B', heavystarch: 'SPUD-7Q2B', liquidwar: 'LIQ-7Q2B', lunar: 'MOON-7Q2B', mudcrowns: 'MUD-7Q2B', notmymess: 'MESS-7Q2B', onemorerule: 'RULE-7Q2B', overthetop: 'TOP-7Q2B', peelout: 'PEEL-7Q2B', pivot: 'PIV-7Q2B', poker: 'CARD-7Q2B', promptwars: 'WAR-7Q2B', treadlightly: 'SAND-7Q2B', waterloo: 'WAT-7Q2B', whatgoesaround: 'ORB-7Q2B', whereonearth: 'MAP-7Q2B', wingit: 'WING-7Q2B' }
 /** You can add a TV to an open room of these. */
 const tvs = ['snake', 'liquidwar', 'mudcrowns', 'overthetop', 'waterloo', 'asteroids', 'treadlightly', 'heavystarch', 'deepfurrow', 'digin', 'peelout', 'promptwars', 'wingit']
 
@@ -151,6 +151,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
     <LazyWhatGoesAroundGame v-else-if="slug === 'whatgoesaround'" :key="round" @exit="leave" />
     <LazyNotMyMessGame v-else-if="slug === 'notmymess'" :key="round" @fullscreen="toggleFullscreen" @exit="leave" />
     <LazyBumperCropGame v-else-if="slug === 'bumpercrop'" :key="round" @exit="leave" />
+    <LazyMindTheStepGame v-else-if="slug === 'mindthestep'" :key="round" @exit="leave" />
     <LazyOneMoreRuleGame v-else-if="slug === 'onemorerule'" :key="round" @exit="leave" />
     <LazyDigInGame v-else-if="slug === 'digin'" :key="round" @exit="leave" />
     <LazyOverTheTopGame v-else-if="slug === 'overthetop'" :key="round" @exit="leave" />
@@ -167,6 +168,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
   <div v-else>
     <section class="hero">
       <picture>
+        <source media="(prefers-color-scheme: dark)" :srcset="game.thumbnail">
         <source media="(min-width: 861px)" :srcset="`/games/${slug}/hero.svg`">
         <img class="art" :src="game.thumbnail" alt="" width="320" height="180">
       </picture>
@@ -188,7 +190,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
       </div>
     </section>
 
-    <section class="inside" data-on="ink">
+    <section class="inside" data-on="sheet">
       <div class="wrap cols">
         <div>
           <h2>How to play</h2>
@@ -267,8 +269,8 @@ h1 {
   max-width: 44ch;
 }
 .inside {
-  background: var(--color-drawer);
-  color: var(--color-ink);
+  background: var(--shelf);
+  color: var(--on);
   padding-block: 60px 72px;
 }
 .inside h2 {
@@ -318,6 +320,22 @@ dl > div:last-child {
 }
 .join {
   margin-top: 30px;
+}
+/* In the dark the printed label lies on the table, in its full inks. */
+@media (prefers-color-scheme: dark) {
+  .art {
+    border: clamp(7px, 0.8vw, 12px) solid var(--color-paper);
+    object-fit: cover;
+  }
+}
+@media (prefers-color-scheme: dark) and (min-width: 861px) {
+  .art {
+    inset: 50% max(var(--gutter), calc(50vw - 720px + var(--gutter))) auto auto;
+    width: min(51vw, 740px);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    translate: 0 calc(-50% - 2vw);
+  }
 }
 @media (max-width: 860px) {
   .hero {

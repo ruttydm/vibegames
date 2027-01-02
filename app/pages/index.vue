@@ -126,7 +126,7 @@ h1 {
   transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 .together {
-  background: var(--color-sulphur);
+  background: var(--banner);
   padding-block: 64px;
 }
 .cols {

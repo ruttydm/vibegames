@@ -13,7 +13,8 @@ export const MOVE = {
   roll: 12.4, rollFor: 30, rollLeast: 9.2, rollWait: 14, step: .37, hop: .95,
   swim: 4, toss: [11, 14.2] as const, throwUp: 30, carrying: .84, prized: .78, hauling: .5
 }
-export const R = .46, TALL = 1.1, LOW = .78
+export const R = .46
+const TALL = 1.1, LOW = .78
 
 export interface Spud {
   x: number; y: number; z: number
@@ -71,7 +72,7 @@ export interface Thing {
   off: boolean
 }
 export type Count = 'thrown' | 'caught' | 'tackles' | 'hid' | 'rolled' | 'drops' | 'freed' | 'far'
-export type Phase = 'scene' | 'play' | 'won' | 'end'
+type Phase = 'scene' | 'play' | 'won' | 'end'
 
 /** Everything that changes, as plain data, so a screen can copy it and look ahead. */
 export interface World {

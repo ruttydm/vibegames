@@ -11,10 +11,11 @@ export const MARCH = 0, TARGET = 1, GATHER = 2, BUILD = 3, FENCE = 4, TRAIN = 5,
 /** An order and its numbers. Places on the map are in tenths of a tile. */
 export type Order = number[]
 /** What someone is busy with */
-export const REST = 0, MARCHING = 1, RUNNING = 2, FIGHTING = 3, GATHERING = 4, HAULING = 5, BUILDING = 6
+export const REST = 0, FIGHTING = 3, GATHERING = 4, BUILDING = 6
+const MARCHING = 1, RUNNING = 2, HAULING = 5
 
 /** What a villager carries before walking back */
-export const CARRY = 10
+const CARRY = 10
 /** Ticks for one piece */
 const PIECE = [13, 13, 14, 16], PIECE_FARM = 16, SCRAPS = 3
 const QUEUE = 8, CROWD = 3

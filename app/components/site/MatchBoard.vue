@@ -70,7 +70,7 @@ onBeforeUnmount(() => clearTimeout(release))
 
 <style scoped>
 .board {
-  background: var(--color-ink);
+  background: var(--board);
   color: var(--on);
 }
 .board > .wrap {

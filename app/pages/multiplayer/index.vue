@@ -26,6 +26,7 @@ const how: Record<string, [string, string, string]> = {
   notmymess: ['Play on TV', '/games/notmymess?create=1&tv=1', 'Your phone is a room under the TV. Flick your junk out through the top and it lands in somebody else’s phone. Up to eight.'],
   onemorerule: ['Open a room', '/games/onemorerule?create=1', 'Chess that keeps adding rules. One against one, or two teams of up to four who take turns. The first side to lose track loses.'],
   bumpercrop: ['Open a room', '/games/bumpercrop?create=1', 'Two animals, one field of fruit. You both aim, you both shoot at the same moment, and every crash costs you the top of your pile. First to three rounds.'],
+  mindthestep: ['Open a room', '/games/mindthestep?create=1', 'Rig your house with marbles, irons and skateboards, plan a raid on your friend’s, and watch both go wrong. One against one, about five minutes.'],
   escargo: ['Open a room', '/games/escargo?create=1', 'Two to four snails race across the garden, fence each other in with matches and open matchboxes full of tricks. Computer snails fill the grid.'],
   peelout: ['Open a room', '/games/peelout?create=1', 'Two potatoes escape a giant kitchen together, and only one carries the sticker out. Two laptops, and a TV for the cook.'],
   lunar: ['Open a room', '/games/lunar?create=1', 'Up to eight pilots over one world. Race for points, or shoot each other down.'],

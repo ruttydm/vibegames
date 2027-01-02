@@ -10,6 +10,10 @@ import { calm, copy, step } from '../../app/games/bumpercrop/field'
 import { think as snails } from '../../app/games/escargo/bot'
 import type { SnailView } from '../../app/games/escargo/engine'
 import { current } from '../../app/games/escargo/race'
+import { rig, scheme } from '../../app/games/mindthestep/bot'
+import type { StepMine, StepView } from '../../app/games/mindthestep/engine'
+import { INTRO } from '../../app/games/mindthestep/film'
+import { Film } from '../../app/games/mindthestep/stage'
 import { think as chess } from '../../app/games/onemorerule/bot'
 import { seenPosition, type RuleView } from '../../app/games/onemorerule/engine'
 import { lawsOf } from '../../app/games/onemorerule/rules'
@@ -153,6 +157,32 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
       return wait(turn % 2 ? 0.25 + turn % 3 * 0.2 : 0.3)
     }
   } }),
+  // Two good houses and two good plans, and a picture whenever something goes wrong.
+  mindthestep: async (desk) => {
+    const table = new Table(desk), page = await table.screen()
+    const now = () => page.run<{ view: StepView; mine: StepMine; now: number }>('window.heard')
+    const say = (data: object, serial: number) => page.run(`window.line.send(${JSON.stringify(JSON.stringify({ ...data, serial }))})`)
+    await wait(1)
+    await page.press('Play the computer')
+    await page.until('window.heard.view.phase === "rig"')
+    const { view: { loot, serial } } = await now()
+    await say({ traps: rig(loot, 60, Math.random), done: true }, serial)
+    await page.until('window.heard.view.phase === "plan"')
+    await wait(0.5)
+    const { view, mine: { receipt } } = await now()
+    await say({ plan: scheme({ receipt: receipt!, rooms: [], marks: [] }, loot, 40, Math.random), done: true }, view.serial)
+    for (const house of [0, 1]) {
+      await page.until(`window.heard.view.show?.house === ${house}`, 90)
+      const { view: { show } } = await now(), ahead = await page.run<number>('window.heard.now - Date.now()'), { scenes } = new Film(show!.traps, show!.plan, loot)
+      for (const { cue, from, to } of scenes) {
+        if (!['spring', 'slide', 'fly', 'crash', 'bowl', 'tumble', 'out'].includes(cue.cue)) continue
+        const left = show!.start + INTRO + from + (to - from) * 0.6 - ahead - Date.now()
+        if (left < 0) continue
+        await wait(left / 1000)
+        await table.shot(page)
+      }
+    }
+  },
   digin: async (desk) => {
     // A camp takes an hour to build. The computer does it here in a few seconds, and then the browser carries on from there.
     for (const [map, seed, night] of [[0, 8, 9], [2, 5, 7], [1, 5, 11]] as const) {
@@ -300,9 +330,9 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
     await wait(3)
     // The fastest way to a battle: everybody to the middle of the map, where the computer is going too
     await ask('orders', [
-      { to: 'Cav', do: 'attack', at: 'L8', pace: 'quick' },
-      { to: ['Guard', 'III'], do: 'attack', at: 'L9', group: 'two lines', pace: 'quick' },
-      { to: ['corps I', 'corps II'], do: 'attack', at: 'L6', group: 'two lines', pace: 'quick' }
+      { to: 'Cav', do: 'attack', at: 'F4', pace: 'quick' },
+      { to: ['Guard', 'III'], do: 'attack', at: 'F5', group: 'two lines', pace: 'quick' },
+      { to: ['corps I', 'corps II'], do: 'attack', at: 'F3', group: 'two lines', pace: 'quick' }
     ])
     const show = await table.screen(`tv=1&join=${code}`)
     // Drawn this slowly, a headline would stay for minutes

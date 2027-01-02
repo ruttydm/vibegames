@@ -10,7 +10,8 @@ export const W = 1200, H = 800
 
 export const FOOT = 0, GUARD = 1, HORSE = 2, GUNS = 3
 export const LINE = 0, COLUMN = 1, SQUARE = 2
-export const GRASS = 0, HILL = 1, WOOD = 2, FARM = 3, STREAM = 4
+export const GRASS = 0, FARM = 3, STREAM = 4
+const HILL = 1, WOOD = 2
 
 export interface Kind {
   name: string

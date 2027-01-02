@@ -22,7 +22,7 @@ const outline = (inset: number, steps = 46): [number, number][] => Array.from({ 
   return [CX - (RX - inset) * Math.abs(c) ** (2 / N), CY + (RY - inset) * Math.sign(s) * Math.abs(s) ** (2 / N)]
 })
 /** The colour of each station: its shell's colour, so the answer matches the threat. */
-export const STATION_TONES: Record<StationId, string> = { rack0: TONES[0], rack1: TONES[1], rack2: TONES[2], shield: TONES[0], pad: TONES[1], whistle: TONES[2], cannon: '#fff1d0', boiler: '#ff7a2a', coal: '#ff7a2a', hatch: '#7fe0ff' }
+const STATION_TONES: Record<StationId, string> = { rack0: TONES[0], rack1: TONES[1], rack2: TONES[2], shield: TONES[0], pad: TONES[1], whistle: TONES[2], cannon: '#fff1d0', boiler: '#ff7a2a', coal: '#ff7a2a', hatch: '#7fe0ff' }
 
 export interface InsideFrame {
   /** Your potato, ahead of the server */

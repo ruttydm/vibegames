@@ -33,7 +33,7 @@ export const TECH: Record<Tech, { name: string; about: string[]; cost: [metal: n
 }
 
 /** How fast the exhaust leaves, km/s, for each level of engines */
-export const EXHAUST = [3.4, 4.6, 6.8]
+const EXHAUST = [3.4, 4.6, 6.8]
 export const AIM = [1, 1.35, 1.8]
 /** The most a slinger can throw with, km/s */
 export const SLING = [2.4, 3.4, 5]

@@ -4,7 +4,7 @@ import { KINDS, type Kind } from './junk'
 export const WIDE = 16
 export const DEEP = 1.6
 export const HIGH = 8.4
-export const GRAVITY = 26
+const GRAVITY = 26
 export const TRUCK_TOP = 2.5
 const EDGE = 0.45
 const HOP = 7
@@ -16,7 +16,7 @@ export interface Truck { at: number; ms: number; right: boolean }
 /** How wide a shaft is. On the phone that same width fills the screen, so junk keeps its size against it. */
 export const shaft = (rooms: number) => Math.min(WIDE / rooms * 0.86, 3.4)
 export const middle = (seat: number, rooms: number) => (seat + 0.5) * WIDE / rooms
-export const seatAt = (x: number, rooms: number) => Math.min(rooms - 1, Math.max(0, Math.floor(x / (WIDE / rooms))))
+const seatAt = (x: number, rooms: number) => Math.min(rooms - 1, Math.max(0, Math.floor(x / (WIDE / rooms))))
 
 export function truckX({ at, ms, right }: Truck, now: number) {
   const part = (now - at) / ms
