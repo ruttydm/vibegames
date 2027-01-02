@@ -62,12 +62,6 @@ test('aggregateRating appears in JSON-LD only when real ratings exist', () => {
   expect(rated).toContain('"ratingCount":18')
 })
 
-/** Games whose 960x540 walkthrough captures are queued for a quiet machine; new games must not be added here. */
-const PENDING_SHOTS = new Set([
-  'overthetop', 'auralis', 'pivot',
-  'auldlangsea', 'brightspark', 'gutfeeling', 'whereonearth', 'party'
-])
-
 test('every game in the catalog has a guide with valid copy, structured data, Markdown, and screenshots on disk', async () => {
   expect(new Set(GUIDE_SLUGS)).toEqual(new Set(GAMES.map(game => game.slug)))
 
@@ -85,9 +79,7 @@ test('every game in the catalog has a guide with valid copy, structured data, Ma
     expect(guide!.faq.length).toBeGreaterThanOrEqual(3)
 
     const shots = guide!.steps.map(step => step.shot).filter(shot => shot !== undefined)
-    if (!PENDING_SHOTS.has(slug)) {
-      expect([slug, shots.length >= 2]).toEqual([slug, true])
-    }
+    expect([slug, shots.length >= 2]).toEqual([slug, true])
     for (const shot of shots) {
       expect(shot.alt.length).toBeGreaterThan(15)
       expect(shot.caption.length).toBeGreaterThan(15)

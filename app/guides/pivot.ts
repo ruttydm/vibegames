@@ -10,15 +10,36 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Run the quick practice turn and pick a glowing market',
-      body: 'Start on a shared laptop or TV — optionally scanning the PIV-XXXX code on two phones so each founder has their own tap controller. A brief guided first turn teaches the core voice calls (skippable anytime). On your turn, name or tap any glowing adjacent market (or one you already own) to target it.'
+      body: 'Start on a shared laptop or TV — optionally scanning the PIV-XXXX code on two phones so each founder has their own tap controller. A brief guided first turn teaches the core voice calls (skippable anytime). On your turn, name or tap any glowing yellow market (or one you already own) to target it.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'PIVOT! 3D board showing 18 markets between Electric Noodle and Soggy Banana, glowing yellow target bubbles, open merger deals on the left and 6% crash risk on the right',
+        caption: 'Start of a turn: say or tap any glowing yellow market while watching open merger deals on the left and current crash risk on the right.'
+      }
     },
     {
       title: 'Push your luck to grow the pot before you crash',
-      body: 'Shout PUSH (or press Space) to flip cards from the shared deck — safe cards add 1 to 4 users or a Viral multiplier to your pot, while Crash cards lurk inside the remaining stack (rising from 1 to 3 Crash cards as the deck reshuffles). Stop whenever your nerve gives out and shout SHIP IT (or press Enter) to bank the pot onto your target market — either growing your own tile (capped at 9 users) or knocking down and capturing a rival’s.'
+      body: 'Shout PUSH (or press Space) to flip cards from the shared deck — safe cards add 1 to 4 users or a ×2 Viral multiplier to your pot, while Crash cards lurk inside the remaining stack (rising from 1 to 3 Crash cards as the deck reshuffles). Stop whenever your nerve gives out and shout SHIP IT (or press Enter) to bank the pot onto your target market — either growing your own tile (capped at 9 users) or knocking down and capturing a rival’s.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'PIVOT! mid-turn showing a 3 and ×2 Viral card building a pot of 6 users for Crypto at 11% crash risk above yellow PUSH and SHIP IT voice bubbles',
+        caption: 'A ×2 Viral card doubles the pot to 6 users for Crypto — shout PUSH to press your luck again, or SHIP IT to lock the valuation in.'
+      }
     },
     {
       title: 'Shout PROVE IT to dare your rival — or PIVOT to dodge a crash',
-      body: 'When your opponent calls SHIP IT, a brief dare fuse burns down: spend one of your three PROVE IT tokens to force them to flip one more card (if they survive, they earn +2 bonus users; if they crash, they bust everything). When you draw a Crash card yourself, a crash fuse starts burning — spend one of your two PIVOT tokens before the fuse dies to rescue the pot and jump straight onto a different market.'
+      body: 'When your opponent calls SHIP IT, a brief dare fuse burns down: spend one of your three PROVE IT tokens to force them to flip one more card (if they survive, they earn +2 bonus users; if they crash, they bust everything). When you draw a Crash card yourself, a crash fuse starts burning — spend one of your two PIVOT tokens before the fuse dies to rescue the pot and jump straight onto a different market.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'PIVOT! dare banner reading Soggy Banana: make them flip one more? above a large yellow PROVE IT! button while the pot sits at 7 users',
+        caption: 'Dare window: before a rival’s 7-user ship locks in, shout or tap PROVE IT! to force one more flip against a rising crash risk.'
+      }
     },
     {
       title: 'Complete merger deals and hit $1B first',

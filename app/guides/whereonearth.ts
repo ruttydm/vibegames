@@ -10,15 +10,36 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Choose solo tickets or set up a group route',
-      body: 'Solo play sends you around the world on three tickets with extra thinking time and saves your personal world atlas in your browser. In multiplayer rooms (or public matches), pick a round count, optionally filter to a region or the whole world, and choose which question types to include.'
+      body: 'Solo play sends you around the world on three tickets (shown in the top-left bar) with extra thinking time and saves your personal world atlas in your browser. In multiplayer rooms (or public matches), pick a round count, optionally filter to a region or the whole world, and choose which question types to include.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Where on Earth Pick the flag round asking Which is the flag of Uruguay with four flags, three solo tickets and an adaptive choice note',
+        caption: 'Pick the flag: the adaptive system adjusts how many choices you see based on what you know, while solo play tracks your three tickets.'
+      }
     },
     {
       title: 'Pan, zoom and lock in countries, capitals, flags and routes',
-      body: 'Drag and pinch (or use Arrow keys and + / −) to move around the projected map, tap a country or press Enter twice to confirm, or choose from options (keys 1–8) when multiple-choice help is active. In route rounds, trace a border-to-border chain of neighbouring countries from start to destination; in city rounds, recognise a skyline’s rivers and street grid.'
+      body: 'Drag and pinch (or use Arrow keys and + / −) to move around the projected map, tap a country or press Enter twice to confirm, or choose from options (keys 1–8) when multiple-choice help is active. In The long way rounds, trace a border-to-border chain of neighbouring countries from start to destination; in city rounds, recognise a skyline’s rivers and street grid.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Where on Earth The long way reveal tracing the shortest overland border route from Costa Rica through Panama and Colombia to Brazil',
+        caption: 'The long way: connect start and destination across shared land borders, then read the revealed route and distance on the world map.'
+      }
     },
     {
       title: 'Stamp a confident answer to double the stakes',
-      body: 'Each traveller gets two or three Stamps per match (2 on short games, 3 on longer ones). Before submitting an answer you are sure of, tap Stamp (or press S) to double the points if you nail it — or lose points if you miss. Answers and flags stay hidden on the server under temporary tokens until everyone submits.'
+      body: 'Each traveller gets two or three Stamps per match (2 on short games, 3 on longer ones). Before submitting an answer you are sure of, tap Stamp (or press S) to double the points if you nail it — or lose points if you miss. Answers and flags stay hidden on the server under temporary tokens until everyone submits.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Where on Earth Where is it round zooming into the Middle East map with plus and minus buttons asking Where is Kuwait',
+        caption: 'Where is it?: pan and zoom the projected map closely around smaller borders before tapping to lock in your country.'
+      }
     },
     {
       title: 'Send tricky postcards to rivals and claim territory',

@@ -10,11 +10,25 @@ const guide: GameGuide = {
   steps: [
     {
       title: 'Pick 10, 15 or 20 rounds and pay attention during brief glimpses',
-      body: 'Start solo or gather up to 12 guests in a room. Every session opens with a Glimpse round: a busy illustrated farm, street or market flashes onto the screen for a few seconds before disappearing, and only then do you learn what you were supposed to count — how many sheep, how many spots on the cow, or which colour hat appeared most.'
+      body: 'Start solo or gather up to 12 guests in a room. Every session opens with a Quick look round: a busy illustrated farm, street or market flashes onto the screen for a few seconds before disappearing — sometimes with a cheeky decoy hint — and only then do you learn what you actually had to count, such as how many spots were on the cow.',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Gut Feeling Quick look round showing a colourful farm scene with ducks, a red barn, tractor, scarecrow and spotted cow above the decoy hint Keep an eye on the ducks',
+        caption: 'Quick look: scan the whole picture rather than trusting the hint — the real question often asks about something else entirely.'
+      }
     },
     {
       title: 'Master the nine alternating round types',
-      body: 'No two consecutive rounds repeat the same format. Expect Glimpse (memory snapshots), Parade (count moving passers-by), Wrong (spot the impossible detail like a second sun), Gone (notice what vanished), Eye (pour, cut or place a marker by eyeball), Clock (press Space to stop an invisible timer at an exact number of seconds), Guess (real-world numbers), Hunch (pick the truth by instinct) and — with three or more players — Room rounds.'
+      body: 'No two consecutive rounds repeat the same format. Expect Quick look (memory snapshots), Parade (count moving passers-by), Wrong (spot the impossible detail like a second sun), Who left? (notice who vanished from the picture), Eye (pour, cut or place a marker by eyeball), Clock (press Space to stop an invisible timer at an exact number of seconds), Wild guess (real-world numbers), Hunch (Real or Nonsense by instinct) and — with three or more players — Room rounds.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Gut Feeling Who left round showing a snowy night scene with penguins, a snowman, sled and dog beside four multiple-choice options',
+        caption: 'Who left?: compare the second picture against what you saw moments ago to spot which character slipped away.'
+      }
     },
     {
       title: 'Read the room in secret confession and vote rounds',
@@ -22,7 +36,14 @@ const guide: GameGuide = {
     },
     {
       title: 'Aim close for base points and the +30 closest bonus',
-      body: 'Numerical and eyeballing rounds award up to 100 points based on how close your estimate lands, plus a 30-point bonus to whoever came closest in the room — while the reveal playfully calls out the wildest guess. At the end, everyone gets a personalised award and a breakdown of what their gut did best.'
+      body: 'Numerical and eyeballing rounds award up to 100 points based on how close your estimate lands, plus a 30-point bonus to whoever came closest in the room — while the reveal playfully calls out the wildest guess. At the end, everyone gets a personalised award and a breakdown of what their gut did best.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Gut Feeling reveal highlighting the spotted cow in red with the true answer of 7 spots plotted against guesses on a closeness scale',
+        caption: 'The reveal circles the proof in the picture, plots guesses on a closeness line and delivers a dry verdict on wild estimates.'
+      }
     }
   ],
   mistakes: [

@@ -14,15 +14,36 @@ const guide: GameGuide = {
     },
     {
       title: 'Play through five rapid-fire party acts',
-      body: 'Each round pulls a card from five distinct acts with brisk timers: Hot Seat (15 seconds to guess about the spotlight guest), Fake News (35 seconds to invent a believable bluff), Bad Art (50 seconds to sketch on your phone canvas and submit your art), Blind Drop (22 seconds to nail an exact blind timing tap), and Last Toast (35 seconds to craft a punchy group toast).'
+      body: 'Each round pulls a card from five distinct acts with brisk timers: Hot Seat (15 seconds to guess about the spotlight guest), Fake News (35 seconds to invent a believable bluff), Bad Art (50 seconds to sketch on your phone canvas and submit your art), Blind Drop (22 seconds to nail an exact blind timing tap), and Last Toast (35 seconds to craft a punchy group toast).',
+      shot: {
+        src: 'guide-1.webp',
+        width: 960,
+        height: 540,
+        alt: 'Midnight Fever TV screen during Hot Seat asking which superpower Ember would pick tonight above two big answer bars and four guest badges',
+        caption: 'Hot Seat on the TV: guests guess what the spotlight player will choose while the countdown bar ticks across the screen.'
+      }
     },
     {
       title: 'Vote on the big screen and fire live reactions',
-      body: 'When submissions close, the TV displays every entry anonymously while guests vote from their phones for the funniest, cleverest or most convincing answer — and tap reaction buttons (🔥 😂 👏 💀 💖) to launch live bursts across the TV.'
+      body: 'When submissions close, the TV displays every entry anonymously while guests vote from their phones for the funniest, cleverest or most convincing answer — and tap reaction buttons (🔥 😂 👏 💀 💖) to launch live bursts across the TV.',
+      shot: {
+        src: 'guide-2.webp',
+        width: 960,
+        height: 540,
+        alt: 'Midnight Fever Fake News voting screen displaying four anonymous fill-in-the-blank headlines over a starry night skyline',
+        caption: 'Fake News voting: everyone’s anonymous punchlines appear side by side on the TV while phones cast votes before the authors are revealed.'
+      }
     },
     {
       title: 'Climb the scoreboard and hit the midnight countdown',
-      body: 'Points tally after every reveal until the final standings crown the night’s winner. If you are playing on New Year’s Eve, Midnight Fever tracks the real clock toward midnight and breaks into a live countdown celebration when the final seconds tick down — and you can jump straight back to the lobby for another round with the same room.'
+      body: 'Points tally after every reveal until the final standings crown the night’s winner. If you are playing on New Year’s Eve, Midnight Fever tracks the real clock toward midnight and breaks into a live countdown celebration when the final seconds tick down — and you can jump straight back to the lobby for another round with the same room.',
+      shot: {
+        src: 'guide-3.webp',
+        width: 960,
+        height: 540,
+        alt: 'Midnight Fever Crowd favourite reveal bursting with colourful fireworks over the city skyline, highlighting the winning answer and updated player scores',
+        caption: 'Crowd favourite: fireworks burst over the skyline as authors, vote counts and round points appear alongside the live midnight countdown clock.'
+      }
     }
   ],
   mistakes: [
