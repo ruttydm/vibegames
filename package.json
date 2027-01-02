@@ -11,6 +11,7 @@
     "postinstall": "nuxt prepare",
     "ratings": "node --env-file-if-exists=.env scripts/ratings.mjs",
     "clones": "jscpd",
+    "guards": "bun scripts/check-guards.ts",
     "lint": "eslint . --max-warnings 0",
     "test": "bun test",
     "typecheck": "nuxt typecheck",

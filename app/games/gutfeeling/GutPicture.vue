@@ -69,7 +69,6 @@ function nudge(event: KeyboardEvent) {
 </script>
 
 <template>
-  <!-- eslint-disable vue/no-v-html -- our own drawings, without a word from a player -->
   <svg
     ref="svg" class="picture" :class="{ open }" viewBox="0 0 320 240" v-bind="track && !over ? { role: 'slider', tabindex: open ? 0 : -1, 'aria-label': 'Drag to put it in its place', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(at ?? 50) } : { 'role': 'img', 'aria-label': 'The picture' }"
     @pointerdown="drag" @pointermove="drag" @keydown="nudge"
