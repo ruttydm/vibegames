@@ -9,6 +9,8 @@ const rooms = new Map<string, Room>()
 const joined = new Map<Peer, { room: Room; seat: Seat }>()
 /** Everybody's phone may sleep for a while. */
 const IDLE = 60 * 60000
+/** A TV alone in a lobby loses its connection for a moment too. */
+const ALONE = 5 * 60000
 const tell = (peer: Peer, message: NightNews | { error: string }) => void peer.send(JSON.stringify(message))
 
 function publish(room: Room) {
@@ -18,13 +20,14 @@ function publish(room: Room) {
   for (const { id, ticket, peer } of seats) if (peer) tell(peer, { night: night.view, you: id, ticket, now })
   if (night.view.end) room.timer = setTimeout(publish, Math.max(20, night.view.end - now + 5), room)
 }
-function empty(room: Room) {
+function empty(room: Room, good: boolean) {
   clearTimeout(room.timer)
   clearTimeout(room.idle)
   const close = () => void rooms.delete(room.night.view.code)
-  // A TV that nobody joined leaves nothing behind.
-  if (!room.night.view.guests.length) close()
-  else room.idle = setTimeout(close, IDLE)
+  const { length } = room.night.view.guests
+  // A TV that goes away on purpose and that nobody joined leaves nothing behind.
+  if (good && !length) close()
+  else room.idle = setTimeout(close, length ? IDLE : ALONE)
 }
 function drop(peer: Peer, good = false) {
   const link = joined.get(peer)
@@ -38,7 +41,7 @@ function drop(peer: Peer, good = false) {
     room.night.remove(seat.id, now)
   }
   if (room.seats.some(({ peer }) => peer)) publish(room)
-  else empty(room)
+  else empty(room, good)
 }
 function sit(peer: Peer, room: Room, seat: Seat) {
   if (seat.peer && seat.peer !== peer) {

@@ -14,11 +14,32 @@ export function playing(now = Date.now()) {
   return heard.size
 }
 
-/** Every socket of a game goes through here, so a release knows that somebody is playing. */
+/** What stands between us and a browser hangs up when nothing is said for 100 seconds, like a TV that waits for people. Browsers answer a ping by themselves. */
+const BEAT = 30000
+const open = new Set<Peer>()
+export function beat() {
+  for (const peer of open) {
+    try {
+      (peer.websocket as { ping?: () => void }).ping?.()
+    } catch {
+      // It is closing; we hear about that on its own.
+    }
+  }
+}
+setInterval(beat, BEAT).unref?.()
+
+/** Every socket of a game goes through here, so it stays open while nothing is said, and a release knows that somebody is playing. */
 export function defineRooms(hooks: Partial<Hooks>) {
-  const gone = (peer: Peer) => settle(peer.id)
+  const gone = (peer: Peer) => {
+    open.delete(peer)
+    settle(peer.id)
+  }
   return defineWebSocketHandler({
     ...hooks,
+    open(peer) {
+      open.add(peer)
+      return hooks.open?.(peer)
+    },
     message(peer, message) {
       stir(peer.id)
       return hooks.message?.(peer, message)
