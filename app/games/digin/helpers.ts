@@ -3,10 +3,10 @@ import type { Crew, Dig } from './engine'
 import { flow, inside, NOWHERE } from './flow'
 import { MIDDLE } from './land'
 import { apart, COS, facing, far, floor, SIN, TURNS } from './math'
-import { BOARDS, CONCRETE, FULL, G, isBoss, N, P, PARTS, PLANK, RATE, ROCK, SCRAP, SEA, STONE, THING_WANT, TRAPDOOR, W, WATER, WOOD, Z } from './rules'
+import { BOARDS, CONCRETE, FULL, G, N, P, PARTS, PLANK, RATE, SCRAP, SEA, STONE, TRAPDOOR, W, WATER, WOOD } from './rules'
 
 /**
- * The computer's people. They do what anybody would do without being told: work on your plans, bury, gather, stand on the side
+ * The computer's people. They do what anybody would do without being told: work on your plans, bury, stand on the side
  * where it hurts and pull you up. They only make plans of their own when `architect` is called: in a public match, or when
  * nobody else is there.
  */
@@ -122,40 +122,21 @@ export function helper(g: Dig, c: Crew, me: number) {
       const crank = g.things.find(t => g.kind[t] === P.crank && !others.some(o => far(o.x - t % W - 0.5, o.y - floor(t / W) - 0.5) < 1.7) && far(t % W - MIDDLE, floor(t / W) - MIDDLE) < 9)
       if (crank !== undefined && n) goal = crank
       near = 0.9
-      // The Organist never comes closer, so somebody has to go out there once it gets quiet.
-      const player = g.queue.length || c.hp < c.max * 0.6 ? undefined : g.dead.find(z => z.k === Z.organist)
-      if (player && g.dead.filter(z => !isBoss(z.k) && far(z.x - c.x, z.y - c.y) < 6).length < 4) [goal, near] = [g.at(player.x, player.y), 6]
     }
     go(g, c, goal, near)
     return follow(g, c)
   }
   if (goal < 0) {
-    // Full ditches first, then what lies around
-    for (let y = -15; y <= 15; y++) for (let x = -15; x <= 15; x++) {
-      const i = (MIDDLE + y) * W + MIDDLE + x
-      if (!g.bodies[i]) continue
+    // Full ditches first, then what lies around: everything in the light
+    for (let i = W; i < N - W; i++) {
+      if (!g.bodies[i] || !(g.lit[i] || (g.hole[i] && g.glow(i)))) continue
       const d = here(i) - (g.hole[i] ? 6 : 0) + others.filter(o => o.bot && far(o.x - i % W, o.y - floor(i / W)) < 2).length * 4
       if (d < least) [least, goal] = [d, i]
     }
   }
-  if (goal < 0) {
-    for (const crate of g.crates) {
-      const i = g.at(crate.x, crate.y)
-      if (here(i) < 45 && !others.some(o => far(o.x - crate.x, o.y - crate.y) < here(i))) [least, goal, near] = [0, i, 0]
-    }
-  }
-  if (goal < 0) {
-    const want = g.stock[WOOD]! <= g.stock[SCRAP]! * 1.4 ? 0 : 1
-    for (let i = W; i < N - W; i++) {
-      const thing = g.thing[i]!
-      if (!thing || thing === ROCK || THING_WANT[thing] === undefined) continue
-      const d = here(i) + far(i % W - MIDDLE, floor(i / W) - MIDDLE) * 0.6 + (THING_WANT[thing] === want || THING_WANT[thing] === 2 ? 0 : 22) + others.filter(o => o.bot && far(o.x - i % W, o.y - floor(i / W)) < 2.5).length * 6
-      if (d < least) [least, goal] = [d, i]
-    }
-    if (least > 70) goal = MIDDLE * W + MIDDLE + W * 2
-    // Somebody has to be next to it, and stand still.
-    near = 1.5
-  }
+  if (goal < 0) for (const crate of g.crates) if (!others.some(o => far(o.x - crate.x, o.y - crate.y) < here(g.at(crate.x, crate.y)))) [goal, near] = [g.at(crate.x, crate.y), 0]
+  // Nothing to do: back to the lamp. Nobody goes out there to look for wood; what they need comes to them.
+  if (goal < 0) goal = (MIDDLE + [2, 2, -2, -2][me % 4]!) * W + MIDDLE + [1, -1, 1, -1][me % 4]!
   go(g, c, goal, near)
   follow(g, c)
 }

@@ -6,8 +6,8 @@ import { crowd, fell, rise } from './horde'
 import { EBB, FLOOD, grow, MIDDLE, type Grave } from './land'
 import { clamp, COS, facing, far, floor, pack, SIN, TURNS, unpack } from './math'
 import {
-  BIG, BOARDS, BOSS_EVERY, BOSSES, C, CARDS, CARDS_FROM, CLIMB, CONCRETE, CREW, DAWN, DEAD, DRY, EARTH, EARTHEN, EAT, FIELDS, FOUND, FUEL, FULL, G, GIFTS, GUNS, H, HABIT_SLOTS, HABITS, HAND, HANDS, HB, HEDGE, isBoss, LAMPS,
-  M, MUD, N, need, OIL, OPEN, P, PARTS, PLANK, points, PURSE, RANKS, RATE, REACH, ROCK, SCRAP, SEA, spread, STAKES, STONE, THROWS, tough, TRAPDOOR, TREE, VERSION, W, WALK, WATER, WHO, WOOD, YARD, Z, type Cost
+  BIG, BOARDS, BOSS_EVERY, BOSSES, C, CARDS, CARDS_FROM, CLIMB, CONCRETE, CREW, DAWN, DEAD, DRY, EARTH, EARTHEN, EAT, FIELDS, FOUND, FUEL, FULL, G, GIFTS, GUNS, H, HABIT_SLOTS, HABITS, HAND, HANDS, HB, HEDGE, isBoss, LAMPS, LEAVES,
+  M, MUD, N, need, OIL, OPEN, P, PARTS, PLANK, points, purse, PURSE, RANKS, RATE, REACH, ROCK, SCRAP, SEA, spread, STAKES, STONE, THROWS, tough, TRAPDOOR, TREE, VERSION, W, WALK, WATER, WHO, WOOD, YARD, Z, type Cost
 } from './rules'
 
 export interface Setup {
@@ -78,7 +78,7 @@ export type News = [what: string, ...numbers: number[]]
 type Grid = Uint8Array | Int16Array | Uint16Array
 
 /** Plain fields that `save()` writes down as they are. */
-const PLAIN = ['tick', 'phase', 'night', 'since', 'dark', 'card', 'offer', 'stock', 'teethSum', 'level', 'graves', 'closed', 'queue', 'owed', 'route', 'bag', 'crew', 'dead', 'shots', 'zones', 'teeth', 'crates', 'serial', 'seed', 'seeds', 'lost', 'won', 'last', 'counts', 'fuelled', 'friends', 'tide', 'dogUsed', 'dogAt', 'late', 'boss', 'gifted', 'streak', 'double', 'power', 'charted'] as const
+const PLAIN = ['tick', 'phase', 'night', 'since', 'dark', 'card', 'offer', 'stock', 'teethSum', 'level', 'graves', 'closed', 'queue', 'owed', 'route', 'bag', 'crew', 'dead', 'shots', 'zones', 'teeth', 'crates', 'serial', 'seed', 'seeds', 'lost', 'won', 'last', 'counts', 'fuelled', 'friends', 'tide', 'dogUsed', 'dogAt', 'late', 'boss', 'gifted', 'streak', 'double', 'power', 'charted', 'goods', 'carry', 'wage'] as const
 const GRIDS = ['ground', 'thing', 'left', 'hole', 'bodies', 'kind', 'hp', 'dir', 'load', 'roof', 'paved', 'plan', 'done', 'pdir', 'fire', 'wet', 'ice', 'bridge', 'heat', 'by', 'live', 'trip', 'fear', 'lit'] as const
 
 /** One night shift after the other: the whole game, the same in every browser. Call `rnd()` only inside a tick. */
@@ -108,8 +108,13 @@ export class Dig {
   dead: Body[] = []
   shots: Shot[] = []
   zones: Zone[] = []
-  /** x, y, worth, age */
+  /** x, y, worth, age, and 1 when it fell in the dark */
   teeth: number[][] = []
+  /** What else they left: x, y, how much, age, 1 when it fell in the dark, and which of the four it is */
+  goods: number[][] = []
+  /** What is owed of each until it makes a whole one, and what a point of tonight's dead carries */
+  carry: number[] = [0, 0, 0, 0]
+  wage = 0
   crates: { x: number; y: number; what: number }[] = []
   serial = 1
   seed: number
@@ -224,12 +229,14 @@ export class Dig {
     return JSON.parse(JSON.stringify(state)) as Record<string, unknown>
   }
   private restore(state: Record<string, unknown>) {
-    const copy = JSON.parse(JSON.stringify(state)), kind = (value: unknown) => Array.isArray(value) ? 'list' : typeof value
+    const copy = { goods: [], carry: [0, 0, 0, 0], wage: 0, ...JSON.parse(JSON.stringify(state)) }, kind = (value: unknown) => Array.isArray(value) ? 'list' : typeof value
     // It may come out of a browser's storage, where anything can have happened to it.
     if (copy.version !== VERSION || PLAIN.some(name => kind(copy[name]) !== kind(this[name])) || [...GRIDS.map(name => copy[name]), ...[copy.fields].flat()].some(text => typeof text !== 'string') || copy.fields.length !== this.fields.length) throw new Error('This is not a whole save')
     for (const name of PLAIN) (this as Record<string, unknown>)[name] = copy[name]
     for (const name of GRIDS) unpack(copy[name], this[name])
     for (const [i, text] of (copy.fields as string[]).entries()) unpack(text, this.fields[i]!)
+    // A save from before they left anything behind
+    if (!this.wage) this.wage = this.wages()
     this.list()
   }
 
@@ -494,7 +501,11 @@ export class Dig {
     if (this.is(c, 'postwoman')) speed *= 0.5
     if (this.pair(c, 'mole', 'arms') || this.pair(c, 'arms', 'mole')) speed *= 1.5
     if (this.close(P.bench!, c.x, c.y, PARTS[P.bench!]!.reach!)) speed *= 2
-    if (this.plan[i]) {
+    if (this.plan[i] && this.rooted(i, this.plan[i]!)) {
+      // First whatever grows there has to go.
+      c.doing = 4
+      this.chop(c, i, speed * 2)
+    } else if (this.plan[i]) {
       if (this.inTheWay(i)) return void (c.job = -1)
       c.doing = 1
       const part = this.plan[i]!
@@ -527,14 +538,18 @@ export class Dig {
       }
     } else if (this.thing[i]) {
       c.doing = 4
-      c.gather += speed * (this.habit(c, 'mule') ? 2 : 1)
-      const found = FOUND[this.thing[i]!]!
-      if (c.gather >= found.work) {
-        c.gather = 0
-        this.harvest(c, i, found.gives)
-      }
+      this.chop(c, i, speed)
     }
   }
+  private chop(c: Crew, i: number, speed: number) {
+    const found = FOUND[this.thing[i]!]!
+    c.gather += speed
+    if (c.gather < found.work) return
+    c.gather = 0
+    this.harvest(c, i, found.gives)
+  }
+  /** Does something stand where this part should come? */
+  private rooted = (i: number, part: number) => this.thing[i]! > 0 && part !== P.roof && part !== P.floor && !(part === P.ditch && this.thing[i] === EARTHEN)
   /** Progress on a plan, in parts of a hundred */
   private labour(i: number, part: number, me: number) {
     const before = this.done[i]!, whole = part >= 1 ? floor(part) : this.tick % Math.max(1, floor(1 / part)) ? 0 : 1
@@ -569,7 +584,7 @@ export class Dig {
       } else if (k && this.hp[i]! < PARTS[k]!.hp) want = 3 + d
       else if (k === P.lamp && this.load[i]! < 0) want = 1 + d
       else if (this.bodies[i]! > 0 && calm) want = 6 + d
-      else if (this.thing[i]! > 0 && this.thing[i] !== ROCK && c.still > 2 && d < 1.9 && this.thing[i] !== EARTHEN) want = 9 + d + (this.thing[i] === HEDGE ? 1 : 0)
+      else if (this.thing[i]! > 0 && this.phase === 'day' && this.thing[i] !== ROCK && c.still > 2 && d < 1.9 && this.thing[i] !== EARTHEN) want = 9 + d + (this.thing[i] === HEDGE ? 1 : 0)
       if (want < least) [least, best] = [want, i]
     }
     return best
@@ -583,8 +598,8 @@ export class Dig {
     this.say('bury', i % W + 0.5, floor(i / W) + 0.5)
   }
   private harvest(c: Crew, i: number, gives: Cost) {
-    const extra = this.habit(c, 'mule') > 1 && this.rnd() < 0.4 ? 1 : 0, home = this.lit[this.at(c.x, c.y)] ? this.stock : c.load
-    for (let n = 0; n < 4; n++) if (gives[n]) home[n]! += gives[n]! + extra
+    const home = this.lit[this.at(c.x, c.y)] ? this.stock : c.load
+    for (let n = 0; n < 4; n++) if (gives[n]) home[n]! += gives[n]!
     this.say('chop', i % W + 0.5, floor(i / W) + 0.5, this.thing[i]!)
     this.left[i]!--
     if (this.left[i]) return
@@ -617,7 +632,8 @@ export class Dig {
     if (part === P.roof) return this.roof[i] ? 'There is a roof already.' : undefined
     if (part === P.floor) return this.paved[i] || hole ? 'Only on flat ground.' : undefined
     if (this.ground[i] === SEA || this.flooded(i)) return 'Too wet.'
-    if (this.thing[i] && !(part === P.ditch && this.thing[i] === EARTHEN)) return `Take the ${FOUND[this.thing[i]!]!.name.toLowerCase()} away first. Just stand next to it.`
+    if (this.thing[i] === ROCK) return 'A rock. It was here first.'
+    if (this.thing[i] === EARTHEN && part !== P.ditch) return 'Dig this away first.'
     if (it.hole) {
       if (!hole) return 'This goes into a ditch.'
       if (this.bodies[i]! > 0 && part !== P.fill) return 'Bury who lies in it first.'
@@ -640,8 +656,8 @@ export class Dig {
   darkness() {
     return !this.things.some(t => this.kind[t] === P.lamp)
   }
-  /** A new lamp may stand a few cells outside the light. */
-  private glow(i: number) {
+  /** In the light, or just outside it: a new lamp may stand there, and what falls there comes to you. */
+  glow(i: number) {
     for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (inside(i % W + x, floor(i / W) + y) && this.lit[i + y * W + x]) return true
     return false
   }
@@ -992,46 +1008,73 @@ export class Dig {
     if (this.card === C.moon && this.phase === 'night' && this.rnd() < 0.5) worth++
     // Never more than the picture can show: then they pile up.
     if (this.teeth.length >= 160) this.teeth[this.any(160)]![2]! += worth
-    else this.teeth.push([x, y, worth, 0])
+    else this.teeth.push([x, y, worth, 0, this.glow(this.at(x, y)) ? 0 : 1])
+  }
+  /** Wood, scrap and so on, out of somebody's pockets */
+  good(x: number, y: number, what: number, much: number) {
+    const pile = this.goods.length >= 120 && this.goods.find(good => good[5] === what)
+    if (pile) pile[2]! += much
+    else this.goods.push([x, y, much, 0, this.glow(this.at(x, y)) ? 0 : 1, what])
+  }
+  /** What one of them leaves behind for what you build. The night pays for the day, so nobody has to go out and look for it. */
+  leave(z: Body) {
+    const kind = DEAD[z.k]!, boss = isBoss(z.k), much = boss ? 0.6 + 0.4 * this.heads : this.wage * kind.points
+    if (!z.poor) LEAVES[kind.id]?.forEach((part, what) => {
+      this.carry[what]! += part * much
+      while (this.carry[what]! >= 1) {
+        const n = Math.min(4, floor(this.carry[what]!))
+        this.carry[what]! -= n
+        this.good(z.x + (this.rnd() - 0.5) * (boss ? 3 : 1), z.y + (this.rnd() - 0.5) * (boss ? 3 : 1), what, n)
+      }
+    })
+  }
+  /** How far somebody can call things out of the dark */
+  private calls = (c: Crew) => Math.max([2, 7, 12, 12][this.habit(c, 'magpie')]!, this.is(c, 'postwoman') ? 12 : 0)
+  /** By night everything that fell in or near the light comes to you, and by day all the rest. Returns who has it now. */
+  private fly(thing: number[]) {
+    const [x, y, , age, dark] = thing as [number, number, number, number, number], all = this.phase === 'day' || (!dark && age > 7)
+    thing[3]!++
+    let close: Crew | undefined, real = 999
+    for (const c of this.crew) {
+      if (c.down || c.under >= 0) continue
+      const d = far(c.x - x, c.y - y)
+      if (d < real && (all || d < this.calls(c))) [real, close] = [d, c]
+    }
+    if (!close) return
+    const v = Math.min(real, this.phase === 'day' ? 1.3 : 0.55)
+    if (real > 0) {
+      thing[0] = x + (close.x - x) / real * v
+      thing[1] = y + (close.y - y) / real * v
+    }
+    return real < 0.7 ? close : undefined
+  }
+  private got(tooth: number[], double = 1) {
+    this.teethSum += tooth[2]! * double
+    this.count('teeth', tooth[2]! * double)
+    if (tooth[4]) this.count('teethOut', tooth[2])
+    this.say('tooth', tooth[0]!, tooth[1]!, tooth[2]!)
+    tooth[2] = 0
+  }
+  private store(good: number[], double = 1) {
+    this.stock[good[5]!]! += good[2]! * double
+    this.say('goods', good[0]!, good[1]!, good[5]!, good[2]! * double)
+    good[2] = 0
   }
   private pick() {
-    const quick = this.card === C.gold && this.phase === 'night', day = this.phase === 'day'
-    let some = false
+    const gold = this.card === C.gold && this.phase === 'night'
     for (const tooth of this.teeth) {
-      let x = tooth[0]!, y = tooth[1]!
-      tooth[3]!++
-      let close: Crew | undefined, d = 99
-      for (const c of this.crew) {
-        if (c.down || c.under >= 0) continue
-        const e = far(c.x - x, c.y - y) / (1 + 0.5 * this.habit(c, 'magpie') + (this.is(c, 'postwoman') ? 0.9 : 0))
-        if (e < d) [d, close] = [e, c]
-      }
-      if (!close) continue
-      if (day || d < 2) {
-        const real = far(close.x - x, close.y - y), v = Math.min(real, day ? 1.3 : 0.55)
-        if (real > 0) {
-          tooth[0] = x += (close.x - x) / real * v
-          tooth[1] = y += (close.y - y) / real * v
-        }
-        if (real < 0.7) {
-          const double = this.habit(close, 'magpie') > 2 && this.rnd() < 0.25 ? 2 : 1
-          this.teethSum += tooth[2]! * double
-          if (!this.lit[this.at(x, y)]) this.count('teethOut', tooth[2])
-          this.count('teeth', tooth[2]! * double)
-          this.say('tooth', x, y, tooth[2]!)
-          tooth[2] = 0
-          some = true
-          continue
-        }
-      }
-      // Crows take what lies there too long.
-      if (!day && tooth[3]! > RATE * (quick ? 14 : 45)) {
-        this.say('crow', x, y)
+      const c = this.fly(tooth)
+      if (c) this.got(tooth, this.habit(c, 'magpie') > 2 && this.rnd() < 0.25 ? 2 : 1)
+      else if (gold && tooth[4] && tooth[3]! > RATE * 14) {
+        this.say('crow', tooth[0]!, tooth[1]!)
         tooth[2] = 0
-        some = true
       }
     }
-    if (some) this.teeth = this.teeth.filter(tooth => tooth[2])
+    for (const good of this.goods) {
+      const c = this.fly(good)
+      if (c) this.store(good, this.habit(c, 'mule') && this.rnd() < (this.habit(c, 'mule') > 1 ? 0.34 : 0.2) ? 2 : 1)
+    }
+    this.swept()
     while (this.teethSum >= need(this.level, this.heads)) {
       this.teethSum -= need(this.level, this.heads)
       this.level++
@@ -1052,6 +1095,11 @@ export class Dig {
       crate.what = -1
     }
     this.crates = this.crates.filter(({ what }) => what >= 0)
+  }
+  /** Away with what somebody took */
+  private swept() {
+    if (this.teeth.some(tooth => !tooth[2])) this.teeth = this.teeth.filter(tooth => tooth[2])
+    if (this.goods.some(good => !good[2])) this.goods = this.goods.filter(good => good[2])
   }
   /** A card for one of the crew. What is on it is only drawn when its turn comes, or two could offer the same. */
   deal(c: Crew) {
@@ -1173,7 +1221,7 @@ export class Dig {
   lightFuse(x: number, y: number) {
     const grave = this.graves.find(grave => grave.open && !grave.charge && far(grave.x + 0.5 - x, grave.y + 0.5 - y) < 2.6)
     if (!grave) return false
-    grave.charge = RATE * 20
+    grave.charge = RATE * FUSE
     grave.owed = 0
     this.say('fuse', grave.x, grave.y)
     return true
@@ -1182,7 +1230,7 @@ export class Dig {
     const held = this.crew.some(c => !c.down && far(c.x - grave.x, c.y - grave.y) < 9)
     if (!held) {
       // Nobody there: they pinch out the fuse, slowly.
-      if (this.tick % 4 === 0 && ++grave.charge > RATE * 24) {
+      if (this.tick % 4 === 0 && ++grave.charge > RATE * (FUSE + 3)) {
         grave.charge = 0
         this.say('pinched', grave.x, grave.y)
       }
@@ -1190,7 +1238,7 @@ export class Dig {
     }
     grave.charge--
     const all = points(this.night, this.heads, this.setup.hard) * 0.42
-    grave.owed += all / (RATE * 20)
+    grave.owed += all / (RATE * FUSE)
     while (grave.owed >= 1 && this.dead.length < 250) {
       const k = this.night > 3 && grave.owed >= 2 && this.rnd() < 0.3 ? Z.paperboy! : Z.villager!
       grave.owed -= 1
@@ -1202,7 +1250,8 @@ export class Dig {
     this.count('closed')
     this.blast(grave.x + 0.5, grave.y + 0.5, 3, 120, 0, 0)
     this.say('closed', grave.x, grave.y)
-    this.crates.push({ x: grave.x + 1.5, y: grave.y + 3, what: 1 }, { x: grave.x - 1, y: grave.y + 3, what: 0 })
+    this.drop(1)
+    this.drop(0)
     for (const c of this.crew) this.deal(c)
     // Whoever still waited down there goes to another one.
     if (this.graves.some(({ open }) => open)) {
@@ -1269,7 +1318,12 @@ export class Dig {
     }
     // In the first night they come a few at a time and nobody special is first.
     this.offer = this.night >= CARDS_FROM ? this.two() : []
+    this.wage = this.wages()
     for (const grave of this.graves) grave.owed = 0
+  }
+  /** What they carry, for each point: the same purse, whether few come or many */
+  private wages() {
+    return purse(this.night, this.heads) / Math.max(6, this.queue.reduce((sum, k) => sum + DEAD[k]!.points, 0), this.phase === 'night' && this.since ? points(this.night, this.heads, this.setup.hard) : 0)
   }
   private two() {
     const a = this.any(CARDS.length), b = (a + 1 + this.any(CARDS.length - 1)) % CARDS.length
@@ -1383,6 +1437,8 @@ export class Dig {
       this.heat[i]! >>= 1
       if (this.ice[i]) this.fresh.add(i)
       this.ice[i] = this.fear[i] = 0
+      // Nobody has to go out there to bury them: who lies outside your light is fetched by the foxes.
+      if (this.bodies[i] && !this.hole[i] && !this.lit[i]) this.bodies[i] = 0
       // The fire goes out, and what it burned is gone.
       this.fire[i] = 0
     }
@@ -1408,16 +1464,20 @@ export class Dig {
       this.dusk()
     }
   }
-  /** A crate comes down somewhere outside the light. */
+  /** A crate comes down in your light, a few steps from a lamp. */
   private drop(what: number) {
+    const lamps = this.things.filter(t => this.kind[t] === P.lamp && !(this.load[t]! < 0)), home = lamps[0] ?? MIDDLE * W + MIDDLE
+    let x = home % W + 0.5, y = floor(home / W) + 1.6
     for (let n = 0; n < 60; n++) {
-      const a = this.any(TURNS), r = 13 + this.any(12), x = floor(MIDDLE + COS[a]! * r), y = floor(MIDDLE + SIN[a]! * r), i = y * W + x
-      if (!inside(x, y) || this.lit[i] || this.thing[i] || this.hole[i] || this.ground[i] === SEA || this.graves.some(grave => far(grave.x - x, grave.y - y) < 4)) continue
-      // More than three, and the oldest has been carried off.
-      if (this.crates.length > 2) this.crates.shift()
-      this.crates.push({ x: x + 0.5, y: y + 0.5, what })
-      return
+      const a = this.any(TURNS), r = 2 + this.any(n < 30 ? 3 : 6), i = this.at(home % W + 0.5 + COS[a]! * r, floor(home / W) + 0.5 + SIN[a]! * r)
+      if (!this.free(i) || this.plan[i] || this.hole[i] || this.bodies[i] || this.ground[i] === SEA || this.crates.some(box => this.at(box.x, box.y) === i)) continue
+      x = i % W + 0.5
+      y = floor(i / W) + 0.5
+      break
     }
+    // More than four, and the oldest has been carried off.
+    if (this.crates.length > 3) this.crates.shift()
+    this.crates.push({ x, y, what })
   }
   private daytime() {
     // Among strangers the computer also makes plans. Alone with friends it waits for yours.
@@ -1436,7 +1496,7 @@ export class Dig {
     }
     this.dusk()
   }
-  /** Alone you have a dog. It fetches teeth, and once a night it pulls you up. */
+  /** Alone you have a dog. It fetches what fell in the dark, and once a night it pulls you up. */
   private dog() {
     if (this.crew.length > 1) return
     const c = this.crew[0]!
@@ -1444,10 +1504,10 @@ export class Dig {
     const d = this.dogAt
     let x = c.x - COS[c.look]! * 1.3, y = c.y + 0.5, v = 0.3
     if (!c.down) {
-      let near = 5.5
-      for (const tooth of this.teeth) {
-        const e = far(tooth[0]! - d[0]!, tooth[1]! - d[1]!)
-        if (e < near && far(tooth[0]! - c.x, tooth[1]! - c.y) < 8) [near, x, y] = [e, tooth[0]!, tooth[1]!]
+      let near = 20
+      for (const list of [this.teeth, this.goods]) for (const it of list) {
+        const e = far(it[0]! - d[0]!, it[1]! - d[1]!)
+        if (it[4] && e < near && far(it[0]! - c.x, it[1]! - c.y) < 15) [near, x, y, v] = [e, it[0]!, it[1]!, 0.42]
       }
       d[2] = 0
     } else {
@@ -1467,13 +1527,11 @@ export class Dig {
       for (const z of this.dead) if (far(z.x - c.x, z.y - c.y) < 3) z.stun = Math.max(z.stun, 30)
       this.say('bark', c.x, c.y)
     }
-    for (const tooth of this.teeth) if (far(tooth[0]! - d[0]!, tooth[1]! - d[1]!) < 0.8 && !c.down) {
-      this.teethSum += tooth[2]!
-      this.count('teeth', tooth[2])
-      this.say('tooth', tooth[0]!, tooth[1]!, tooth[2]!)
-      tooth[2] = 0
+    if (!c.down) {
+      for (const tooth of this.teeth) if (far(tooth[0]! - d[0]!, tooth[1]! - d[1]!) < 0.8) this.got(tooth)
+      for (const good of this.goods) if (far(good[0]! - d[0]!, good[1]! - d[1]!) < 0.8) this.store(good)
     }
-    this.teeth = this.teeth.filter(tooth => tooth[2])
+    this.swept()
   }
   private ending() {
     if (this.crew.some(c => !c.down) || (this.crew.length === 1 && !this.dogUsed)) return
@@ -1499,5 +1557,7 @@ export class Dig {
   /** Runs its course by itself: helpers for the picture and the tests */
   play = (beat: Beat<Order>) => this.step(beat)
 }
+/** Seconds that somebody has to stay near a fuse */
+export const FUSE = 12
 /** Seconds of day in a public match */
 export const DAY_OPEN = 75

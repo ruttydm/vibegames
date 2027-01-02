@@ -6,7 +6,7 @@ import { MIDDLE } from '../app/games/digin/land'
 import { COS, facing, pack, SIN, TURNS, unpack } from '../app/games/digin/math'
 import { ALL, keep, kept, open, person, place } from '../app/games/digin/notebook'
 import { digin, validOrder, validSetup } from '../app/games/digin/room'
-import { BOARDS, BULLET, C, CARDS, CREW, DEAD, DRY, FULL, G, GIFTS, GUNS, HABITS, HB, MAPS, N, OIL, P, PARTS, PLANK, points, RATE, STAKES, T, THROWS, TRAPDOOR, W, WATER, WHO, Z } from '../app/games/digin/rules'
+import { BOARDS, BULLET, C, CARDS, CREW, DEAD, DRY, FULL, G, GIFTS, GUNS, HABITS, HB, LEAVES, MAPS, N, OIL, P, PARTS, PLANK, points, purse, RATE, STAKES, T, THROWS, TRAPDOOR, W, WATER, WHO, Z } from '../app/games/digin/rules'
 import { wrong } from '../app/games/digin/tunes'
 
 const HOME = MIDDLE * W + MIDDLE, LONG = 60_000
@@ -171,7 +171,7 @@ describe('what you build', () => {
     const why = (x: number, y: number, part: string) => g.refusal(cell(x, y), P[part]!)
     expect(why(30, 0, 'fence')).toStartWith('Too dark')
     expect(why(3, 3, 'ditch')).toStartWith('Stone')
-    expect(why(3, 4, 'fence')).toStartWith('Take the tree away')
+    expect(why(3, 4, 'fence')).toBeUndefined()
     expect(why(3, 2, 'stakes')).toStartWith('This goes into a ditch')
     expect(why(3, 2, 'brick')).toBe('You need a kiln first.')
     expect(why(0, 0, 'fence')).toStartWith('Something stands here')
@@ -533,8 +533,9 @@ describe('people', () => {
       g.phase = 'night'
       g.since = 0
       g.dark = 9999
-      g.tooth(c.x + 2.7, c.y, 1)
-      g.tooth(c.x + 3.7, c.y, 1)
+      // What fell in the dark, near and far, and a pile of planks
+      g.teeth.push([c.x + 5, c.y, 1, 0, 1], [c.x + 10, c.y, 1, 0, 1])
+      for (let n = 0; n < 12; n++) g.good(c.x + 2, c.y, 1, 1)
       for (let n = 0; n < 4; n++) g.spawn(Z.butcher!, c.x + 9 + n * 0.7, c.y - 1, 0)
       look(60)
       g.since = 0
@@ -862,4 +863,118 @@ test('the notebook knows how to open everybody and every place', () => {
   const full = { ...book, counts: Object.fromEntries(['water', 'shocked', 'teethOut', 'soup', 'closed', 'lifted', 'dawnDown', 'threw:dynamite', 'bosses', 'won'].map(id => [id, 999])), best: { field: 9 } }
   expect(CREW.every((_, i) => person(full, i)) && MAPS.every((_, i) => place(full, i))).toBe(true)
   expect(HB.static).toBe(HABITS.length - 1)
+})
+
+describe('what you need comes to where you dug in', () => {
+  const at = (g: Dig, x: number, y: number) => {
+    const c = g.crew[0]!
+    c.x = MIDDLE + x
+    c.y = MIDDLE + y
+    hale(g)
+  }
+  /** A night with somebody at the lamp, whom nothing happens to */
+  const night = (g: Dig) => {
+    run(g, 200 * RATE, () => {
+      if (g.phase === 'day') return
+      at(g, 1.5, 2)
+      // Whoever comes too close falls by itself: this is about what they leave
+      for (const z of g.dead) if (Math.hypot(z.x - MIDDLE, z.y - MIDDLE) < 7) g.hurt(z, 500, 0, BULLET)
+      if (g.since > g.dark + RATE * 20) for (const z of g.dead) g.hurt(z, 500, 0, BULLET)
+    })
+  }
+
+  test('in the light it flies to you, in the dark it waits for the morning', () => {
+    const g = calm({}, 2)
+    g.phase = 'night'
+    g.dark = 9999
+    g.stock = [0, 0, 0, 0]
+    at(g, 0, 2)
+    g.crew[1]!.x = MIDDLE - 2
+    g.good(MIDDLE + 8, MIDDLE, 1, 2)
+    g.good(MIDDLE + 30, MIDDLE, 2, 3)
+    g.tooth(MIDDLE - 30, MIDDLE, 1)
+    run(g, RATE * 5, () => hale(g))
+    expect([g.stock, g.teeth.length, g.goods.length]).toEqual([[0, 2, 0, 0], 1, 1])
+    g.phase = 'day'
+    run(g, RATE * 3)
+    expect([g.stock, g.teeth.length, g.goods.length, g.counts.teethOut]).toEqual([[0, 2, 3, 0], 0, 0, 1])
+  })
+
+  test('everybody leaves something you can use, and a night leaves as much on every level', () => {
+    for (const [k, { id, from }] of DEAD.entries()) if (from < 99 || k >= Z.ploughman!) expect([id, LEAVES[id]!.reduce((sum, n) => sum + n, 0) > 0.99]).toEqual([id, true])
+    for (const hard of [0, 1, 2]) for (const people of [1, 4]) {
+      const g = fresh({ hard }, 5, people)
+      g.night = 12
+      g.muster()
+      g.dead = []
+      for (const k of g.queue) g.leave(g.spawn(k, MIDDLE + 30, MIDDLE, 0))
+      const all = g.goods.reduce((sum, good) => sum + good[2]!, 0), much = purse(12, g.heads)
+      expect([hard, people, all > much - 4.1 && all <= much + 0.1]).toEqual([hard, people, true])
+      // What somebody calls up for ever is worth nothing.
+      g.goods = []
+      for (let n = 0; n < 50; n++) g.leave(g.call(Z.butcher!, MIDDLE, MIDDLE))
+      expect(g.goods.length).toBe(0)
+    }
+  })
+
+  test('on every place, who has nothing left and never leaves the lamp can build again after one night', () => {
+    for (const map of MAPS.keys()) {
+      const g = fresh({ map }, 11 + map)
+      g.stock = [0, 0, 0, 0]
+      night(g)
+      run(g, RATE * 6)
+      expect([map, g.night, g.phase, g.afford([0, 12, 8, 3])]).toEqual([map, 2, 'day', true])
+      expect([map, g.goods.length, g.teeth.length]).toEqual([map, 0, 0])
+    }
+  }, LONG)
+
+  test('crates come down in the light, where you can walk', () => {
+    for (const map of MAPS.keys()) for (const seed of [1, 2, 3]) {
+      const g = fresh({ map }, seed)
+      g.dead = []
+      g.dawn()
+      expect(g.crates.length).toBe(1)
+      for (const box of g.crates) expect([map, g.lit[g.at(box.x, box.y)], g.free(g.at(box.x, box.y))]).toEqual([map, 1, true])
+    }
+  })
+
+  test('a plan over a tree takes the tree away first', () => {
+    const g = calm(), i = cell(3, 3)
+    g.thing[i] = 1
+    g.left[i] = 2
+    at(g, 2, 2.5)
+    g.step({ orders: [[0, { b: [P.fence!, 0, i] }]] })
+    run(g, RATE * 8)
+    expect([g.thing[i], g.kind[i], g.stock[1]]).toEqual([0, P.fence!, 999 - 1 + 2])
+  })
+
+  test('the Organist comes to you once the others are gone', () => {
+    const g = calm(), z = g.spawn(Z.organist!, MIDDLE + 20, MIDDLE, 0), away = () => Math.hypot(z.x - g.crew[0]!.x, z.y - g.crew[0]!.y)
+    g.phase = 'night'
+    g.dark = 1
+    const hold = () => {
+      at(g, 1.5, 2)
+      g.crew[0]!.hold = true
+      z.hp = z.max
+      for (const o of g.dead) if (o.poor) o.hp = 0
+    }
+    g.queue = [0]
+    run(g, RATE * 25, () => {
+      hold()
+      g.owed = 0
+      g.queue = [0]
+    })
+    expect(away()).toBeGreaterThan(9)
+    g.queue = []
+    run(g, RATE * 20, hold)
+    expect(away()).toBeLessThan(6)
+  })
+
+  test('a save from before they left anything behind still opens', () => {
+    const g = run(fresh({}, 3), 400), state = g.save() as Record<string, unknown>
+    for (const name of ['goods', 'carry', 'wage']) Reflect.deleteProperty(state, name)
+    const back = new Dig({ bots: 0, map: 0, hard: 1 }, 3, 1, 1, state)
+    expect([back.goods, back.carry, back.wage > 0]).toEqual([[], [0, 0, 0, 0], true])
+    sound(run(back, 200))
+  })
 })

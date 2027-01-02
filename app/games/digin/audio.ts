@@ -61,6 +61,7 @@ export const digSfx = {
   'digin.level': () => play('dlevel', 400, 1700, (near, far, now) => notes([[near, 0.11], [far, 0.08]], now, [[523, 0], [659, 0.07], [784, 0.14], [1047, 0.21]], 'square', 0.22)),
   'digin.chose': () => play('dchose', 120, 1100, (near, far, now) => notes([[near, 0.13], [far, 0.06]], now, [[587, 0], [880, 0.07]], 'triangle', 0.26)),
   'digin.gold': () => play('dgold', 500, 2600, (near, far, now) => notes([[near, 0.1], [far, 0.1]], now, [[523, 0], [784, 0.1], [1047, 0.2], [1319, 0.3], [1568, 0.45], [2093, 0.6]], 'square', 0.45)),
+  'digin.goods': () => play('dgoods', 110, 300, (near, _, now) => [...slide([[near, 0.09]], now, { shape: 'triangle', from: any(420, 520), to: 300, decay: 0.07 }), ...burst([[near, 0.05]], now, { ink: 'pink', kind: 'bandpass', from: 1500, q: 3, decay: 0.035 })]),
   'digin.crate': () => play('dcrate', 300, 1300, (near, far, now) => [...burst([[near, 0.28]], now, { ink: 'pink', kind: 'bandpass', from: 700, to: 260, q: 2, decay: 0.12 }), ...notes([[near, 0.1], [far, 0.06]], now + 0.12, [[784, 0], [988, 0.08], [1175, 0.16]], 'triangle', 0.24)]),
   'digin.fall': () => play('dfall', 400, 1600, (near, far, now) => [...slide([[near, 0.2], [far, 0.08]], now, { shape: 'sawtooth', from: 440, to: 82, bend: 0.6, decay: 0.7 }), ...burst([[near, 0.4]], now + 0.45, { ink: 'brown', from: 500, to: 90, decay: 0.2 })]),
   'digin.up': () => play('dup', 400, 1300, (near, far, now) => notes([[near, 0.14], [far, 0.06]], now, [[330, 0], [440, 0.09], [659, 0.18]], 'triangle', 0.26)),

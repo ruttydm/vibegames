@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DigPic from './DigPic.vue'
-import { CARDS, DEAD } from './rules'
+import { CARDS, DEAD, LEAVES, STUFF } from './rules'
 
 export interface Guest { k: number; n: number; fresh: boolean }
 /** By day: who comes tonight, from how many graves, and the bell that lets them in. */
@@ -17,6 +17,8 @@ function choose(n: number) {
   // Whoever rang already changes their mind at once.
   if (props.mine >= 0) emit('ring', n)
 }
+/** What is mostly in their pockets, most of it first */
+const carries = computed(() => (LEAVES[DEAD[shown.value]?.id ?? ''] ?? []).map((n, what) => ({ n, name: STUFF[what]! })).filter(({ n }, _, all) => n > 0 && n >= Math.max(...all.map(({ n }) => n)) * 0.4).sort((a, b) => b.n - a.n))
 const el = useTemplateRef('el')
 onMounted(() => el.value?.focus())
 </script>
@@ -32,7 +34,7 @@ onMounted(() => el.value?.focus())
       <li v-if="boss >= 0"><button class="push red" :class="{ on: shown === boss }" :aria-label="DEAD[boss]!.name" @click="pick = boss"><DigPic :of="`zed:${DEAD[boss]!.id}`" :size="2" :max="48" /></button></li>
       <li v-for="{ k, n, fresh } in guests" :key="k"><button class="push" :class="{ on: shown === k }" :aria-label="`${n} × ${DEAD[k]!.name}${fresh ? ', new' : ''}`" @click="pick = k"><DigPic :of="`zed:${DEAD[k]!.id}`" :size="2" :max="48" /><b>{{ n }}</b><i v-if="fresh" /></button></li>
     </ul>
-    <p v-if="shown >= 0" class="who"><b>{{ DEAD[shown]!.name }}{{ guests.some(guest => guest.k === shown && guest.fresh) ? ', new tonight' : '' }}.</b> {{ DEAD[shown]!.what }} <em>{{ DEAD[shown]!.answer }}</em></p>
+    <p v-if="shown >= 0" class="who"><b>{{ DEAD[shown]!.name }}{{ guests.some(guest => guest.k === shown && guest.fresh) ? ', new tonight' : '' }}.</b> {{ DEAD[shown]!.what }} <em>{{ DEAD[shown]!.answer }}</em><span v-if="carries.length" class="brings">Leaves <span v-for="{ name } in carries" :key="name" :title="name"><DigPic :of="`own:${name}`" :size="1" /><span class="sr-only">{{ name }}</span></span></span></p>
     <p v-else class="who">Nobody new tonight. Tap one to read about them.</p>
 
     <div class="how">
@@ -117,6 +119,13 @@ li i {
 }
 .who b {
   color: var(--px-paper);
+}
+.brings {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  color: var(--px-gold);
 }
 em {
   color: #a6ee86;
