@@ -1,3 +1,4 @@
+import { pauseTimer } from '../table'
 import { drift, fall, landsAt, launch, middle, shaft, stroll, toss, type Leg, type Truck } from './air'
 import { BIN, KINDS, LIFT, PLAIN, RING, ROUNDS, SKY, SMASH, TRUCK, type Kind } from './junk'
 import { Neighbour } from './neighbours'
@@ -114,19 +115,12 @@ export class Street {
     if (!on && this.view.piano) this.push(this.view.piano, id, false, Date.now())
   }
   pause(now: number, on: boolean) {
-    const { view } = this
-    if (!view.end || on === (view.paused !== null)) return
-    if (on) {
-      view.paused = Math.max(0, view.end - now)
-      return
-    }
-    this.shift(now - (view.end - view.paused!))
-    view.paused = null
+    const late = pauseTimer(this.view, now, on)
+    if (late) this.shift(late)
   }
   /** Everything waits as long as the pause took. */
   private shift(ms: number) {
     const { view } = this
-    view.end += ms
     for (const flight of view.flights) for (const leg of flight.legs) leg.at += ms
     for (const item of [...view.flights, ...[...this.rooms.values()].flat()]) if (item.rings) item.rings += ms
     if (view.truck) view.truck.at += ms

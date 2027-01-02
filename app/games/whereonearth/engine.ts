@@ -1,3 +1,4 @@
+import { dropSeat, leaveSeat, pauseTimer, setOnline, setPhase, stillWaiting, uniqueName } from '../table'
 import { pick, shuffle, type Random } from '../gutfeeling/cast'
 import { COUNTRIES, COUNTRY, NO_CAPITAL, type Country } from './countries'
 import { AREAS, CHOICES, FIRST, KINDS, LENGTHS, ranking, SEATS, SETUP, STAKE, TICKETS, worthAt, type Card, type EarthMine, type EarthView, type Kind, type Phase, type Setup, type Told, type Traveller } from './kinds'
@@ -78,9 +79,7 @@ export class Earth {
     const { people } = this.view
     let id = 0
     while (this.person(id) || this.view.result?.told.some(told => told.id === id) || Object.values(this.view.owned).includes(id)) id++
-    let free = name
-    for (let n = 2; people.some(person => person.name === free); n++) free = `${name} ${n}`
-    people.push({ id, name: free, bot, online: true, score: 0, gain: 0, ready: false, land: 0 })
+    people.push({ id, name: uniqueName(people, name), bot, online: true, score: 0, gain: 0, ready: false, land: 0 })
     this.secrets.set(id, this.fresh())
     return id
   }
@@ -88,9 +87,7 @@ export class Earth {
   take(name: string): number | 'full' {
     const bot = ranking(this.view.people).filter(({ bot }) => bot).at(-1)
     if (!bot) return this.add(name)
-    let free = name
-    for (let n = 2; this.view.people.some(person => person.name === free); n++) free = `${name} ${n}`
-    Object.assign(bot, { name: free, bot: false, online: true })
+    Object.assign(bot, { name: uniqueName(this.view.people, name), bot: false, online: true })
     const old = this.secrets.get(bot.id)!
     this.secrets.set(bot.id, { ...this.fresh(), stamps: old.stamps, sheet: old.sheet, question: old.question, help: old.help, told: old.told, hand: old.hand, sent: old.sent })
     return bot.id
@@ -103,17 +100,14 @@ export class Earth {
     return true
   }
   remove(id: number) {
-    this.view.people = this.view.people.filter(person => person.id !== id)
-    this.secrets.delete(id)
+    dropSeat(this.view, this.secrets, id)
   }
   online(id: number, on: boolean) {
-    const person = this.person(id)
-    if (person) person.online = on
+    setOnline(this.view.people, id, on)
   }
   leave(id: number) {
     // The result stays on the wall until the next game, and so does what they coloured in.
-    if (this.view.phase === 'final' || (this.view.phase !== 'lobby' && !this.view.solo && this.person(id)!.score > 0)) this.online(id, false)
-    else this.remove(id)
+    leaveSeat(this.view, this.secrets, id, this.view.phase === 'final' || (this.view.phase !== 'lobby' && !this.view.solo && this.person(id)!.score > 0))
     const person = this.person(id)
     if (person && this.view.phase !== 'final') person.bot = undefined
   }
@@ -135,9 +129,8 @@ export class Earth {
 
   // ---- From one moment to the next
   private phase(phase: Phase, seconds: number, now: number) {
-    const { view } = this
-    Object.assign(view, { phase, serial: view.serial + 1, duration: seconds * 1000, end: seconds ? now + seconds * 1000 : 0, paused: null })
-    for (const person of view.people) person.ready = false
+    setPhase(this.view, phase, seconds, now)
+    for (const person of this.view.people) person.ready = false
   }
   private clear() {
     Object.assign(this.view, { ask: undefined, picture: undefined, result: undefined, cards: undefined })
@@ -442,20 +435,14 @@ export class Earth {
   }
 
   pause(now: number, on: boolean) {
-    const { view } = this
-    if (!view.end || on === (view.paused !== null)) return
-    if (on) view.paused = Math.max(0, view.end - now)
-    else {
-      const late = now + view.paused! - view.end
-      view.end += late
-      this.began += late
-      for (const secret of this.secrets.values()) if (secret.at) secret.at += late
-      view.paused = null
-    }
+    const late = pauseTimer(this.view, now, on)
+    if (!late) return
+    this.began += late
+    for (const secret of this.secrets.values()) if (secret.at) secret.at += late
   }
   private waiting() {
     const { phase, people } = this.view
-    return (phase !== 'ask' && phase !== 'choose') || people.some(({ online, ready, bot }) => online && bot !== undefined && !ready) || !people.some(({ ready }) => ready)
+    return (phase !== 'ask' && phase !== 'choose') || stillWaiting(people)
   }
   /** True when something changed. */
   tick(now: number) {
