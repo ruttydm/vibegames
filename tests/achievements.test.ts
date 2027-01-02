@@ -29,6 +29,9 @@ test('every achievement has a picture, a name that fits and a game that exists',
   }
   expect(marksOf('lunar')).toEqual(BODIES.map(({ id }) => id))
 })
+test('every game has one achievement of its own', () => {
+  for (const slug of slugs) expect([slug, ACHIEVEMENTS.filter(({ game }) => game === slug).length]).toEqual([slug, 1])
+})
 test('nothing for nothing, and nothing for leaving', () => {
   expect(has()).toEqual([])
   expect(has(play(), play({ game: 'snake', seconds: 3000 }))).toEqual([])

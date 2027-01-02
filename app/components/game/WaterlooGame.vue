@@ -31,6 +31,7 @@ let battle: WaterlooBattle | undefined, view: WaterlooView | undefined
 let me = 0, names: string[] = [], frame = 0, last = 0, due = 0, refreshed = 0
 let counter: ReturnType<typeof setInterval> | undefined
 
+const { mark } = usePlays()
 const { tv, room, open, hosting, left, online, away, behind, relieved, trouble, problem, opening, enter, create, createWithTv, joinPublic, alone, done, order, advance, start: startRoom, settle } = useBattle<Setup, Order[]>('waterloo', {
   begin,
   play({ orders, hands }) {
@@ -190,6 +191,7 @@ function decide() {
   phase.value = 'over'
   preview = {}
   stopSong()
+  if (won && !tv && mySide.value === 0) mark('french')
   done({ won })
   playSfx(won ? 'waterloo.victory' : 'waterloo.defeat')
   const minutes = Math.max(1, Math.round(battle.tick / RATE / 60))
