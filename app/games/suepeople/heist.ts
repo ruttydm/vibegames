@@ -10,20 +10,20 @@ export const RUN = 4.9
 /** Seconds you can run before you are out of breath */
 export const BREATH = 3
 export const COPY = 3
-export const BODY = 0.34
+const BODY = 0.34
 export const SIGHT = 5.4, ANGLE = 0.52
 const DOORWAY = 1.5, PATROL = 1.5, CHASE = 3.5, HEAR = 5.5, CAUGHT = 0.85
 /** You, when you come to see what the noise is */
-export const OWNER = 3.9
+const OWNER = 3.9
 
-export interface Wall { x: number; y: number; to: number; /** Runs down instead of to the right */ down: boolean }
-export interface Box { x: number; y: number; size: number }
+interface Wall { x: number; y: number; to: number; /** Runs down instead of to the right */ down: boolean }
+interface Box { x: number; y: number; size: number }
 export interface Office { plan: Plan; walls: Wall[]; desks: Box[]; /** Where the whiteboard of each room hangs */ boards: { x: number; y: number }[] }
 export const middle = (cell: number): { x: number; y: number } => {
   const [x, y] = spot(cell)
   return { x: (x + 0.5) * CELL, y: (y + 0.5) * CELL }
 }
-export const cellOf = (x: number, y: number) => at(Math.min(WIDE - 1, Math.max(0, Math.floor(x / CELL))), Math.min(DEEP - 1, Math.max(0, Math.floor(y / CELL))))
+const cellOf = (x: number, y: number) => at(Math.min(WIDE - 1, Math.max(0, Math.floor(x / CELL))), Math.min(DEEP - 1, Math.max(0, Math.floor(y / CELL))))
 
 /** The walls, doorways and furniture that belong to a floor */
 export function officeOf(floor: Floor): Office {
@@ -71,7 +71,7 @@ export function push({ walls, desks }: Office, x: number, y: number, body = BODY
   return [x, y]
 }
 /** Nothing between these two points. Without `low` only walls count, so you can see over a desk. */
-export function clear({ walls, desks }: Office, ax: number, ay: number, bx: number, by: number, low = true) {
+function clear({ walls, desks }: Office, ax: number, ay: number, bx: number, by: number, low = true) {
   for (const { x, y, to, down } of walls) {
     const a = down ? ax : ay, b = down ? bx : by, line = down ? x : y
     if ((a - line) * (b - line) > 0 || a === b) continue
@@ -110,7 +110,7 @@ export function reach({ walls, desks }: Office, x: number, y: number, look: numb
   return far
 }
 /** The next cells on the way, without the one you are in */
-export function route(open: Set<number>, from: number, to: number) {
+function route(open: Set<number>, from: number, to: number) {
   const far = steps(open, to), way: number[] = []
   if (far[from] === Infinity || from === to) return way
   for (let cell = from; cell !== to && way.length < WIDE * DEEP;) {

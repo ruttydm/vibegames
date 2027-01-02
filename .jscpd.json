@@ -1,0 +1,14 @@
+{
+  "minLines": 8,
+  "minTokens": 70,
+  "threshold": 0.05,
+  "reporters": ["console"],
+  "silent": true,
+  "path": ["app", "server", "scripts"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/.nuxt/**",
+    "**/.output/**",
+    "**/public/**"
+  ]
+}

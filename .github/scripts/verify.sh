@@ -30,6 +30,7 @@ start() {
   running["$name"]=$!
 }
 start lint bun run lint
+start guards bash -c 'bun run unused && bun run clones'
 start site site
 # Whole wars take as long as all other tests together. A busy runner is slow, so a test may take longer than bun's five seconds.
 start wars bun test --timeout 30000 "${wars[@]}"
@@ -37,7 +38,7 @@ mapfile -t rest < <(others)
 start tests bun test --timeout 30000 "${rest[@]}"
 
 failed=()
-for name in lint tests wars site; do
+for name in lint guards tests wars site; do
   wait "${running[$name]}" && result=passed || { result=FAILED; failed+=("$name"); }
   echo "::group::$name $result"
   cat "$logs/$name"

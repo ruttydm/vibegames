@@ -8,7 +8,7 @@ import { light, looking, sky, type Shown } from './stage'
 
 const X = 2.85, NORTH = -3.1, SOUTH = 3.1, HOME = 9.1
 /** The middle of each neighbourhood */
-export const MIDDLE = [[-X, NORTH], [X, NORTH], [-X, SOUTH], [X, SOUTH]] as const
+const MIDDLE = [[-X, NORTH], [X, NORTH], [-X, SOUTH], [X, SOUTH]] as const
 const PLATE = [5.1, 5.1] as const
 
 /** Where somebody stands: on the left for the one company, on the right for the other, and at the back for nobody */

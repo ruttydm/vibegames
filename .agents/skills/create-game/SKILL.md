@@ -418,13 +418,15 @@ Add the component to the `PlayStage` slot in `app/pages/games/[slug].vue`:
 Three ways, each with examples in the repository:
 
 1. **In step** (Snake, Liquid War): the server sends a seed and everybody's orders, and every browser runs the same battle.
-   Use whole numbers and a seeded random in the engine. Describe the game in `app/games/[slug]/room.ts` (`BattleGame`), add it
-   to `GAMES` in `server/routes/battle.ts` (for public matches, see "A public game needs" in AGENTS.md), and use `useBattle()` with `BattleLobby` and
+   Use whole numbers and a seeded random in the engine. Describe the game in `app/games/[slug]/room.ts` (`BattleGame`, taking `title`, `prefix` and `seats` from `app/catalog/` via `catalogRoom()`), add it
+   to `GAMES` in `server/routes/battle.ts` (for public matches, see "A public game needs" in AGENTS.md), and use `useBattle()`, `useCountIn()`, `useStepLoop()`, `BattleSetup`, `BattleOver`, `BattleLobby` and
    `BattleNotes` in the component. Rooms, rejoining and the computer taking over then work by themselves.
 2. **The server runs it** (Matchstick Poker, Escargo!, Gut Feeling): for a game with secrets, or with turns and questions. Call
-   `defineTable()` from `server/utils/table.ts` in a route of its own, and `useTable()` in the component. `view` is what everybody may
+   `defineTable(slug, ...)` from `server/utils/table.ts` in a route of its own (it takes the room prefix from `app/catalog/`), share seat/clock/quiz helpers from `app/games/table.ts`, and use `useTable()` with `useTableShell()`, `TableDoor`, `TableLobby`, `TableTicket`, `TableChoice` and `TableLost` in the component. `view` is what everybody may
    see, `mine` is for one player only.
 3. **Reported positions** (Lunar): each browser runs its own player and tells the others where it is. See `server/routes/moonroom.ts`.
+
+For browser storage (`localStorage`), use `readStorage`, `writeStorage` and `removeStorage` from `app/games/storage.ts`, or `useBestScore(key)` from `app/composables/useTableShell.ts`.
 
 A game with rooms also needs:
 
@@ -518,51 +520,30 @@ onUnmounted(() => {
 
 ### Step 6: Create game-specific audio file
 
-Create `app/games/your-game/audio.ts` with both SFX and theme song:
+Create `app/games/your-game/audio.ts` using the shared primitives in `~/audio/kit` (`audioOut`, `playNotes`, `cooldownPlayer`, `transportSong`) and `~/audio/steps` (`stepSong`):
 
 ```typescript
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { playNotes, transportSong } from '~/audio/kit'
+import { stepSong } from '~/audio/steps'
 
 // =============================================================================
 // Your Game Sound Effects
 // =============================================================================
 
-export function playYourGameScore(): void {
-  const engine = getAudioEngine()
-  const output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-
-  // Define your SFX using Tone.js synths
-  const synth = new Tone.Synth({
-    oscillator: { type: 'square' },
-    envelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.05 }
-  }).connect(output)
-
-  synth.triggerAttackRelease('C5', '16n')
-  setTimeout(() => synth.dispose(), 200)
+export const yourGameSfx = {
+  'your-game.score': () => playNotes('square', [['C5', 0, 0.08], ['E5', 0.08, 0.12]], -12)
 }
 
 // =============================================================================
 // Your Game Theme Song
 // =============================================================================
 
-export function createYourGameSong() {
-  const engine = getAudioEngine()
-  const output = engine.getMasterOutput()
-
-  if (!output) {
-    return { start: () => {}, stop: () => {}, dispose: () => {} }
-  }
-
-  // Create synths and sequences
-  // See app/games/snake/audio.ts for full example
-
-  return {
-    start: () => { /* start sequences */ },
-    stop: () => { /* stop sequences */ },
-    dispose: () => { /* clean up synths */ }
-  }
-}
+export const createYourGameSong = () => stepSong({
+  bpm: 120,
+  // See app/games/poker/audio.ts or app/games/snake/audio.ts for full examples
+  voices: []
+})
+// Or use transportSong(bpm, build) for Tone.Transport-based songs.
 ```
 
 Register song in `app/audio/songs/index.ts`:

@@ -35,7 +35,6 @@ function draw() {
 }
 /** Blocks of this size make a rocket of about six units high */
 const SIZE = 0.1
-export const ROCKET_HEIGHT = () => draw().height * SIZE
 
 /** Put the part of a rocket between two heights (0 to 1) on a pile. `ghost` gets what is still to be built. */
 export function rocket(pile: Pile, at: Matrix4, team: string, { from = 0, to = 1, holes = 0, ghost }: { from?: number; to?: number; holes?: number; ghost?: Pile } = {}) {

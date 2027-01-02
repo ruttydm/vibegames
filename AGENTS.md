@@ -17,7 +17,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a card 
 ## Working on it
 
 - On a Ginger box: `dev up`, `dev run --bg`, `dev url`. In a new worktree run `dev wt up` first. `dev` gives it a database of its own
-- Before a pull request: `bun run lint`, `bun run typecheck`, `bun test` and `bun run build`, and against the built server
+- Before a pull request: `bun run lint`, `bun run typecheck`, `bun run clones`, `bun run unused`, `bun test` and `bun run build`, and against the built server
   `node tests/smoke.mjs <url>`. CI runs the same as the check `verify`, side by side (`.github/scripts/verify.sh`). Tests that need a database skip themselves without `DATABASE_URL`
 - Look at what you changed in a browser, at a laptop's and a phone's size, upright and sideways
 - A browser without a window draws on the processor: start it with `GRAPHICS` from `scripts/pictures/browser.ts`, also in a script you throw
@@ -42,12 +42,13 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a card 
 - `app/guides/` - Per-game guide content (`app/guides/[slug].ts`, lazy-loaded via `load.ts`) and shared SEO/agent renderers (`render.ts`). One source of truth for game pages, `useGameHead()` (`VideoGame`, `BreadcrumbList`, `FAQPage`, `aggregateRating` from `/api/charts` when real ratings exist), `/sitemap.xml`, `/llms.txt`, `/games/[slug].md` (`server/middleware/markdown.ts`) and `/party.md`. Every catalog game must have a guide and `guide-*.webp` screenshots (`bun scripts/pictures.ts guide <slug> <n...>`); `tests/guides.test.ts` enforces it
 - `app/components/play/` - PlayStage (full-screen play bar), PlayCard (ready, paused, over), RateGame (the stars on a result), CountIn, BattleLobby (who is in, countdown), BattleNotes (dropped, caught up, beaten), MatchLobby and NextUp (before and after a public match), TvLobby (the code on a shared screen), TvGuide (getting a window onto the TV), NightVote, NightNext, NightPill (the game night: voting, calling for the next game, the way back)
 - `app/components/layout/` - AppHeader, AppFooter
-- `app/components/game/` - Game components (SnakeGame, etc.)
+- `app/components/game/` - Game components (SnakeGame, etc.) plus shared shells: `TableDoor`, `TableLobby`, `TableTicket`, `TableChoice`, `TableLost` (for server-run table games) and `BattleSetup`, `BattleOver` (for in-step battle games)
 - `app/components/party/shared/`, `app/composables/usePartyGame.ts`, `server/utils/partyManager.ts`, `server/routes/_party.ts` - Midnight Fever, the party game: the TV is `/party`, a phone `/party/XXXX/play`
-- `app/composables/` - Shared composables (useStage, usePageTheme, useSiteMeta, usePlayer, useAudio, useMatches, useBigScreen)
+- `app/composables/` - Shared composables (useStage, usePageTheme, useSiteMeta, usePlayer, useAudio, useMatches, useBigScreen, `useTableShell` / `useBestScore` / `usePhaseAudio` for table games, `useCountIn` / `useStepLoop` for battle games)
 - `app/composables/useGameRoom.ts` - Socket and invite link for a game with its own room route
 - `app/utils/copies.ts`, `app/composables/useCopies.ts`, `server/utils/rooms.ts` - Several copies of the site run at once, and a game stays in its own. Open every socket with `socketUrl()` and make it with `defineRooms()` (which also pings it: Cloudflare hangs up after 100 quiet seconds), take new codes from `roomCode()` or `freeCode()`, and use `ownUrl()` for an address that remembers something about a game
-- `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
+- `app/games/battle.ts`, `app/composables/useBattle.ts`, `server/routes/battle.ts` - Battles that run in step: shared types, `catalogRoom()` (pulls `title`, `prefix`, `seats` from `app/catalog/`), the player's side and the server. Each game describes itself in `app/games/[slug]/room.ts`
+- `app/games/table.ts`, `app/games/storage.ts` - Shared helpers for server-run table engines (seat naming, join/leave/online/pause/freeze, quiz ticking) and safe `localStorage` access (`readStorage`, `writeStorage`, `removeStorage`)
 - `server/utils/night.ts`, `server/routes/_night.ts`, `app/composables/useNight.ts` - Game night: the rules, the sockets and this screen's side; `/night/CODE` is the phone's page, `/tv` the TV's
 - `server/utils/ratings.ts`, `app/composables/useRatings.ts`, `app/utils/ratings.ts` - Star ratings in PostgreSQL; `scripts/ratings.mjs` makes the ranking (`bun run ratings`)
 - `server/utils/database.ts` - The one connection to PostgreSQL and every table (`MIGRATIONS`), for whatever is kept for good
@@ -62,8 +63,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a card 
 - `server/utils/charts.ts` - How every game does: public averages, the order "best liked" and how often a random pick draws a game. Plays are
   counted for everybody in `tally`, as numbers per game and day (`/api/visit`, sent by `usePlays()` after half a minute); never store who it was
 - `server/utils/posted.ts`, `server/utils/stay.ts` - Reading what a browser posts (with a limit on its size) and who sent it; the login cookie
-- `app/audio/` - Core audio engine and generic SFX
-- `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs)
+- `app/audio/` - Core audio engine, generic SFX, and `kit.ts` (`audioOut`, `playNotes`, `cooldownPlayer`, `transportSong`) for game audio files
+- `app/games/[slug]/audio.ts` - Game-specific audio (SFX + theme songs), built on `app/audio/kit.ts` and `app/audio/steps.ts`
 - `app/games/liquidwar/rust/` - The Liquid War engine and bots, compiled to `engine.wasm`. After a change run `bun run engine` and commit both; CI checks that they match
 - `app/games/snake/engine.ts` - Snake's rules and computer snakes, in whole numbers only; `view.ts` draws it
 - `app/games/asteroids/` - Asteroids: `engine.ts` holds the rules, `renderer.ts` draws; alone, or a fleet of two to four as a battle

@@ -37,7 +37,7 @@ export function turned(shape: readonly Spot[], turns: number): Spot[] {
   return now.map(([x, y]) => [x - left, y - top])
 }
 /** The cells of a shape with its left top corner here, or nothing when it sticks out */
-export function cellsAt(shape: readonly Spot[], x: number, y: number) {
+function cellsAt(shape: readonly Spot[], x: number, y: number) {
   const cells = shape.map(([a, b]) => [x + a, y + b] as const)
   return cells.every(([a, b]) => a >= 0 && b >= 0 && a < WIDE && b < DEEP) ? cells.map(([a, b]) => at(a, b)).sort((a, b) => a - b) : undefined
 }

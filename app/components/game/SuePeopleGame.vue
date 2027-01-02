@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import { other, type Mine, type Pulses, type SueView, type Who } from '~/games/suepeople/engine'
 import FloorPlan from '~/games/suepeople/FloorPlan.vue'
 import { canScrap, DOOR, DEEP, hasPlace, pieceFor, versionOf, type Spot } from '~/games/suepeople/floor'
@@ -17,40 +16,15 @@ import { Stage, type Shown } from '~/games/suepeople/view/stage'
 import { because, CRIME, CUSTOMERS } from '~/games/suepeople/words'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
 const { mark } = usePlays()
-const { view, mine, you, tv, leading, problem, lost, opening, now, seconds, left, code, create, join, resume, send, serverTime } = useTable<SueView, Mine>('/sue', 'suepeople', ({ phase, sides, result }, you) => {
+const table = useTable<SueView, Mine>('/sue', 'suepeople', ({ phase, sides, result }, you) => {
   const side = sides.findIndex(({ id }) => id === you)
   if (phase === 'final' && result) return side < 0 ? {} : { won: result.winner === side }
 }, undefined, moving)
-
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
+const { view, mine, you, tv, leading, problem, lost, opening, now, seconds, left, code, send, serverTime } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table)
 const sound = (name: string) => void (loud.value && playSfx(name))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  if (active.value || known.value) return enter()
-  asking.value = true
-}
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 
 const phase = computed(() => view.value?.phase)
 const paused = computed(() => view.value?.paused != null)
@@ -506,10 +480,7 @@ const part = computed(() => {
 const COMPANIES_INK = (side: number) => ({ '--team': DEEP_TEAM[side as Who] })
 const latest = computed(() => view.value?.news.slice(-1)[0])
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
   coarse.value = matchMedia('(pointer: coarse)').matches
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
   window.addEventListener('keyup', lift)
   window.addEventListener('blur', letGo)
@@ -531,77 +502,58 @@ onBeforeUnmount(() => {
 <template>
   <div class="game" data-on="paper">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Take on your friend' : 'Invite a friend' }}</h2>
-        <label for="guest">What’s your name?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:domain" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Registering the company…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking="asking" :code="code" :opening="opening" :problem="problem" icon="mdi:domain" join-title="Take on your friend" open-title="Invite a friend" loading="Registering the company…" @enter="enter" @retry="begin" />
 
     <!-- Before the year -->
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="view.people" tip="One company against another. Each of you plays on a laptop, and the city is up here. Alone, you play the computer.">
       <Button size="lg" icon="mdi:domain" :disabled="!view.people.length" @click="send({ start: true })">Start the year</Button>
     </TvLobby>
-    <div v-else-if="phase === 'lobby'" class="lobby">
-      <div class="inner">
-        <section>
-          <h2>{{ view.solo ? 'You against the computer' : `Room ${pass?.code}` }}</h2>
-          <ul v-if="!view.solo" class="people">
-            <li v-for="(person, i) in view.people" :key="person.id" :class="{ away: !person.online }" :style="COMPANIES_INK(i)">
-              <span><b>{{ person.name }}</b>{{ person.id === you ? ' (you)' : '' }}</span><WornBy :id="person.id" />
-              <button v-if="leading && person.id !== you" :aria-label="`Remove ${person.name}`" @click="send({ remove: person.id })"><Icon name="mdi:close" /></button>
-            </li>
-            <li v-if="view.people.length < 2" class="empty"><Icon name="mdi:account-clock" />Your rival goes here. Until then you play the computer.</li>
-          </ul>
-          <div v-if="leading" class="setting">
-            <h3>How long</h3>
-            <div class="choice" role="group" aria-label="How long">
-              <button v-for="one in LENGTHS" :key="one.quarters" :aria-pressed="view.quarters === one.quarters" @click="send({ quarters: one.quarters })">{{ one.name }}<small>{{ one.about }}</small></button>
-            </div>
+    <TableLobby v-else-if="phase === 'lobby'">
+      <section>
+        <h2>{{ view.solo ? 'You against the computer' : `Room ${pass?.code}` }}</h2>
+        <ul v-if="!view.solo" class="people">
+          <li v-for="(person, i) in view.people" :key="person.id" :class="{ away: !person.online }" :style="COMPANIES_INK(i)">
+            <span><b>{{ person.name }}</b>{{ person.id === you ? ' (you)' : '' }}</span><WornBy :id="person.id" />
+            <button v-if="leading && person.id !== you" :aria-label="`Remove ${person.name}`" @click="send({ remove: person.id })"><Icon name="mdi:close" /></button>
+          </li>
+          <li v-if="view.people.length < 2" class="empty"><Icon name="mdi:account-clock" />Your rival goes here. Until then you play the computer.</li>
+        </ul>
+        <div v-if="leading" class="setting">
+          <h3>How long</h3>
+          <div class="choice" role="group" aria-label="How long">
+            <button v-for="one in LENGTHS" :key="one.quarters" :aria-pressed="view.quarters === one.quarters" @click="send({ quarters: one.quarters })">{{ one.name }}<small>{{ one.about }}</small></button>
           </div>
-          <div v-if="leading && view.people.length < 2" class="setting">
-            <h3>The computer is</h3>
-            <div class="choice" role="group" aria-label="How good the computer is">
-              <button v-for="(level, i) in LEVELS" :key="level.name" :aria-pressed="view.level === i" @click="send({ level: i })">{{ level.name }}</button>
-            </div>
-            <p>{{ LEVELS[view.level]!.about }}.</p>
+        </div>
+        <div v-if="leading && view.people.length < 2" class="setting">
+          <h3>The computer is</h3>
+          <div class="choice" role="group" aria-label="How good the computer is">
+            <button v-for="(level, i) in LEVELS" :key="level.name" :aria-pressed="view.level === i" @click="send({ level: i })">{{ level.name }}</button>
           </div>
-          <div v-else-if="leading" class="setting">
-            <h3>A head start for</h3>
-            <div class="choice" role="group" aria-label="Who gets a head start">
-              <button v-for="(person, i) in view.people" :key="person.id" :aria-pressed="!!view.sides[i]?.help" @click="send({ help: i })">{{ person.name }}</button>
-            </div>
-            <p>The whole city likes them a little more.</p>
+          <p>{{ LEVELS[view.level]!.about }}.</p>
+        </div>
+        <div v-else-if="leading" class="setting">
+          <h3>A head start for</h3>
+          <div class="choice" role="group" aria-label="Who gets a head start">
+            <button v-for="(person, i) in view.people" :key="person.id" :aria-pressed="!!view.sides[i]?.help" @click="send({ help: i })">{{ person.name }}</button>
           </div>
-          <Button v-if="leading" size="lg" icon="mdi:domain" @click="send({ start: true })">Start the year</Button>
-          <p v-else>{{ view.tv ? 'The TV or the first one in starts the year.' : `${view.people[0]?.name ?? 'The first one in'} starts the year.` }}</p>
-        </section>
-        <section v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button icon="mdi:share-variant" @click="invite('Move Fast, Sue People', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </section>
-        <section class="how">
-          <h2>How to play</h2>
-          <ol>
-            <li><b>Build features people want.</b> Every feature is a room in your office. Customers walk to whoever suits them best.</li>
-            <li><b>Your office is a real place.</b> Rooms that touch get a door, guards walk where you post them, and bugs are holes in the floor.</li>
-            <li><b>Break in next door.</b> Sneak through the office they built, copy a whiteboard, and get out before a torch finds you.</li>
-            <li><b>Talk your way into big contracts,</b> with things you may not have yet.</li>
-            <li><b>Sue.</b> With proof, or with an empty folder and a straight face.</li>
-          </ol>
-          <p>The company that is worth the most at the end of the year wins. Each of you needs your own screen, and a laptop works best.</p>
-        </section>
-      </div>
-    </div>
+          <p>The whole city likes them a little more.</p>
+        </div>
+        <Button v-if="leading" size="lg" icon="mdi:domain" @click="send({ start: true })">Start the year</Button>
+        <p v-else>{{ view.tv ? 'The TV or the first one in starts the year.' : `${view.people[0]?.name ?? 'The first one in'} starts the year.` }}</p>
+      </section>
+      <TableTicket v-if="!view.solo && !view.tv" title="Move Fast, Sue People" :code="pass?.code" :qr="qr" :address="address" solid />
+      <section class="how">
+        <h2>How to play</h2>
+        <ol>
+          <li><b>Build features people want.</b> Every feature is a room in your office. Customers walk to whoever suits them best.</li>
+          <li><b>Your office is a real place.</b> Rooms that touch get a door, guards walk where you post them, and bugs are holes in the floor.</li>
+          <li><b>Break in next door.</b> Sneak through the office they built, copy a whiteboard, and get out before a torch finds you.</li>
+          <li><b>Talk your way into big contracts,</b> with things you may not have yet.</li>
+          <li><b>Sue.</b> With proof, or with an empty folder and a straight face.</li>
+        </ol>
+        <p>The company that is worth the most at the end of the year wins. Each of you needs your own screen, and a laptop works best.</p>
+      </section>
+    </TableLobby>
 
     <!-- The year -->
     <div v-else class="table" :class="[scene, { watching: who === undefined }]">
@@ -757,7 +709,7 @@ onBeforeUnmount(() => {
       <p>{{ leading || own ? 'The whole city holds its breath.' : 'One of the players paused the game.' }}</p>
       <template v-if="leading || own" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your seat again…</p>
+    <TableLost :lost />
   </div>
 </template>
 
@@ -770,84 +722,24 @@ onBeforeUnmount(() => {
   background: #14306f;
   --ground: #14306f;
 }
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.sheet {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  color: var(--color-ink);
-  background: var(--color-sulphur);
-}
 .away {
   opacity: 0.55;
 }
 
 /* ---- Before the year */
-.lobby {
-  display: grid;
-  height: 100%;
-  overflow-y: auto;
-  padding: clamp(16px, 3cqw, 56px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 32px clamp(24px, 4cqw, 64px);
-  width: min(100%, 1220px);
-  margin: auto;
-}
-.inner section {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 18px;
-}
-.inner h2 {
-  font-size: clamp(28px, 3cqw, 44px);
-}
-.inner h3 {
-  font-size: 20px;
-}
-.setting {
-  display: grid;
-  gap: 8px;
-  width: 100%;
-}
-.choice {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-}
 .choice button {
-  flex: 1;
   display: grid;
   align-content: center;
-  min-height: 48px;
   padding: 6px 8px;
-  font-weight: 700;
-  line-height: 1.15;
   overflow-wrap: anywhere;
-  border: 2px solid var(--color-paper);
-  border-radius: 4px;
+  border-color: var(--color-paper);
 }
 .choice small {
   font: 600 15px/1.2 var(--font-label);
 }
 .choice [aria-pressed='true'] {
-  color: var(--color-ink);
-  background: var(--color-sulphur);
   border-color: var(--color-sulphur);
+  box-shadow: none;
 }
 .people {
   display: grid;
@@ -889,26 +781,6 @@ onBeforeUnmount(() => {
 }
 .how b {
   font: 400 1.08em/1.3 var(--font-display);
-}
-.inner .ticket {
-  align-self: start;
-  justify-items: center;
-  gap: 10px;
-  padding: 16px;
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border-radius: 4px;
-  --on: var(--color-ink);
-  --off: var(--color-paper);
-}
-.ticket img {
-  width: min(100%, 220px);
-  height: auto;
-}
-.code {
-  font: 400 clamp(28px, 3cqw, 40px)/1 var(--font-display);
-  white-space: nowrap;
-  user-select: all;
 }
 
 /* ---- The year */
@@ -1614,14 +1486,6 @@ canvas {
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-}
-.lost {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 10px 16px;
-  text-align: center;
-  color: var(--color-ink);
-  background: var(--color-sulphur);
 }
 
 @container (max-width: 1340px) {
