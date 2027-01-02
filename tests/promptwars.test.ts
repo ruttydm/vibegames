@@ -659,6 +659,106 @@ describe('what the second round of players found', () => {
   })
 })
 
+describe('what the first war on the real site found', () => {
+  type Unit = War['units'][number]
+  /** A battery in the west, an enemy battalion in the east, with nothing but flat ground around them, or a hill in between */
+  const range = (far: number, flat = true) => {
+    const war = duel(7), gun = war.of(0).find(u => KINDS[u.kind]!.key === 'foot guns' || u.kind === 6)!, foe = war.of(1).find(u => u.kind === 0)!, friend = war.of(0).find(u => u.kind === 0)!
+    for (const u of war.units) u.rules = []
+    for (let y = 400; y < H - 400; y += 40) {
+      for (let x = 900; x < W - 900 - far; x += 40) {
+        let good = war.land.clear(x, y, x + far, y) === flat && war.land.bank(x - 400, y) === war.land.bank(x + far, y)
+        for (let d = -400; good && d <= far + 50; d += 50) for (const s of [-100, 0, 100]) good &&= war.land.ground(x + d, y + s) === 0
+        for (let d = -400; good && flat && d < far; d += 100) good &&= war.land.clear(x + d, y, x + far, y)
+        if (good) return { war, desk: new Desk(war, { team: 0 }), gun, foe, friend, x, y }
+      }
+    }
+    throw new Error('no such ground')
+  }
+  const at = (u: Unit, x: number, y: number, more = {}) => Object.assign(u, { x, y, camp: false, morph: 0, task: null, ...more })
+
+  test('a battery that marched gets off its limbers and fires', () => {
+    const { war, desk, gun, foe, x, y } = range(620)
+    at(gun, x - 300, y, { files: 2, fx: 1, fy: 0 })
+    at(foe, x + 620, y)
+    war.step()
+    expect(desk.orders([{ to: gun.name, do: 'move', at: [x, y], shape: 'march', then: [{ do: 'bombard', at: [x + 620, y] }] }]).answers[0]!.ok).toBe(true)
+    run(war, 260)
+    expect(gun.files).toBeGreaterThan(3)
+    expect(foe.men).toBeLessThan(foe.most - 20)
+  })
+
+  test('guns behind their own line say so, before and after, and take another target when there is one', () => {
+    const { war, desk, gun, foe, friend, x, y } = range(620), other = war.of(1).filter(u => u.kind === 0)[1]!
+    at(gun, x, y, { fx: 1, fy: 0 })
+    at(friend, x + 60, y, { fx: 1, fy: 0, files: 200 })
+    at(foe, x + 620, y)
+    war.step()
+    const order = { to: gun.name, do: 'bombard', at: [x + 620, y] }
+    expect(desk.orders([order], true).answers[0]!.text).toContain(`IN THE LINE OF FIRE: ${friend.name}`)
+    desk.orders([order])
+    run(war, 40)
+    expect(foe.men).toBe(foe.most)
+    expect(report(war, 0, 'units', 0)).toContain(`GUNS SILENT: our own ${friend.name} stands in the line of fire`)
+    at(other, x + 500, y - 420)
+    run(war, 60)
+    expect(other.men).toBeLessThan(other.most)
+    expect(foe.men).toBe(foe.most)
+    at(friend, x + 60, y + 300)
+    run(war, 60)
+    expect(foe.men).toBeLessThan(foe.most)
+    expect(report(war, 0, 'units', 0)).not.toContain('GUNS SILENT')
+  })
+
+  test('a battery walks to where no hill hides its target', () => {
+    const { war, desk, gun, foe, x, y } = range(700, false)
+    at(gun, x, y, { fx: 1, fy: 0 })
+    at(foe, x + 700, y)
+    desk.orders([{ to: gun.name, do: 'bombard', at: [x + 700, y] }])
+    for (let i = 0; i < 400 && foe.men === foe.most; i++) {
+      foe.seen |= 1
+      run(war, 1)
+    }
+    expect(Math.hypot(gun.x - x, gun.y - y)).toBeGreaterThan(25)
+    expect(foe.men).toBeLessThan(foe.most)
+  })
+
+  test('only foot has a standing order for squares', () => {
+    const war = duel(5), desk = new Desk(war, { team: 0 }), horse = war.of(0).find(u => u.kind === 3)!, foe = war.of(1).find(u => u.kind === 3)!
+    for (const u of war.of(0)) expect([u.name, u.rules.some(r => r.order.shape === 'square')]).toEqual([u.name, KINDS[u.kind]!.arm === 'foot'])
+    const rules = [{ name: 'box', when: 'horse within 170 m', do: 'form', shape: 'square' }], { text } = desk.orders([{ to: 'all', rules }], true).answers[0]!
+    expect(text).toContain('Only foot forms square')
+    expect(desk.orders([{ to: 'all foot', rules }], true).answers[0]!.text).not.toContain('Only foot')
+    // Also in a war that was saved with the old orders
+    horse.rules = structuredClone(war.of(0).find(u => u.kind === 0)!.rules)
+    at(horse, 1000, 900)
+    at(foe, 1100, 900)
+    run(war, 3)
+    expect(horse.before).toBeNull()
+  })
+
+  test('whoever is there forms up, and a plan says whom it waits for', () => {
+    const { war, desk, gun: lag, friend, x, y } = range(620)
+    at(friend, x, y, { files: 40 })
+    at(lag, x, y - 90)
+    war.step()
+    desk.orders([{ to: [friend.name, lag.name], do: 'move', at: [x + 200, y], then: [{ do: 'form', shape: 'line' }] }])
+    for (let i = 0; i < 400 && friend.files < 100; i++) run(war, 1)
+    expect([friend.files > 100, war.arrived(lag)]).toEqual([true, false])
+    desk.orders([{ to: [friend.name, lag.name], do: 'move', at: [x - 200, y], then: [{ do: 'form', group: 'two lines' }] }])
+    run(war, 60)
+    expect(report(war, 0, 'units', 0)).toContain('when ALL are there; still on the way')
+    expect(desk.orders([{ to: 'I', do: 'move', at: 'K7', then: [{ do: 'form', group: 'two lines', each: true }] }], true).answers[0]!.ok).toBe(false)
+  })
+
+  test('veterans stay as brave as they were', () => {
+    const war = duel(7), u = war.of(0)[0]!, town = war.towns.find(t => t.team === 0)!, before = war.resolve(u)
+    town.jobs.push({ what: 'Veterans', left: 1, time: 1, team: 0, n: 1, tech: 'steady', paid: {} })
+    for (let i = 0; i < 50 && !war.has(0, 'steady'); i++) war.step()
+    expect([war.has(0, 'steady'), war.resolve(u)]).toEqual([true, before])
+  })
+})
+
 test('words that every object in JavaScript knows are as wrong as any other unknown word', async () => {
   for (const word of ['constructor', 'toString', '__proto__', 'chess']) {
     const ann = screen()
