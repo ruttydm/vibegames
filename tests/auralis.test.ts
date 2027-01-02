@@ -234,6 +234,17 @@ test('walk to the steppe, hunt, and get what it brings', async () => {
   pass(60)
   expect(one.hero.tally.wins).toBe(wins)
 })
+test('whoever arrives in town gets a spot of their own, on the road', async () => {
+  const { come } = world(), { ways } = CHARTS.town!, guests = []
+  for (const name of ['Ada', 'Bea', 'Cleo', 'Dora', 'Edda', 'Fay', 'Gwen', 'Hild']) guests.push(await come('mage', name))
+  const spots = guests.map(guest => guest.hero.at)
+  for (const [i, spot] of spots.entries()) {
+    expect(Math.min(...spots.filter((_, other) => other !== i).map(other => far(other, spot)))).toBeGreaterThan(0.06)
+    expect(Math.min(...ways.flatMap(way => way.slice(1).flatMap((to, j) => Array.from({ length: 21 }, (_, k) => far(spot, [way[j]![0] + (to[0] - way[j]![0]) * k / 20, way[j]![1] + (to[1] - way[j]![1]) * k / 20])))))).toBeLessThan(0.02)
+  }
+  // With more people than spots they still get in.
+  expect((await come('mage', 'Ines')).hero.zone).toBe('town')
+})
 test('a guest who reloads goes on with the very same hero, also when their browser has an older one', async () => {
   const { realm, come, pass } = world(), one = await come('mage', 'Vera'), old = seal(one.hero)
   await one.say({ do: 'travel', to: 'steppe' })

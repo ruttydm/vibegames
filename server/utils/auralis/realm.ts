@@ -84,6 +84,8 @@ const mapOf = (zone: ZoneId) => {
 }
 const isClass = (who: unknown): who is ClassId => typeof who === 'string' && Object.hasOwn(CLASS_NAMES, who)
 export const START: At = [0.47, 0.7]
+/** Where people arrive in town: around the well, so nobody stands on somebody else */
+const SQUARE: At[] = [START, [0.61, 0.645], [0.4, 0.61], [0.57, 0.48], [0.42, 0.5], [0.63, 0.55], [0.49, 0.46], [0.5, 0.79]]
 const campOf = (zone: ZoneId): At => zone === 'town' ? START : placeAt(mapOf(zone).chart, zone + ':camp')!.at
 const scaled = (plan: Plan, as: number): Plan => {
   const size = grow(as) / grow(plan.level), stats: Stats = { ...plan.stats, attack: plan.stats.attack * size, health: Math.round(plan.stats.health * size), armour: plan.stats.armour * size }
@@ -203,8 +205,8 @@ export class Realm {
     }
     this.players.set(player.id, player)
     if (key) this.byAccount.set(key, player)
-    if (!CHARTS[hero.zone]) [hero.zone, hero.at] = ['town', START]
-    if (!hero.at[0]) hero.at = START
+    if (!CHARTS[hero.zone]) [hero.zone, hero.at] = ['town', this.arrival()]
+    if (!hero.at[0]) hero.at = this.arrival()
     if (hero.zone !== 'town' && !hero.seen[hero.zone]?.length) this.light(player, cellsAlong([hero.at]))
     const { hunt } = hero, report = timeAway(hero, now, this.roll)
     this.welcome(player)
@@ -433,8 +435,18 @@ export class Realm {
     this.sync(player)
     this.state(player)
   }
+  /** The freest spot on the town's square, and the usual one when nobody is there */
+  private arrival(): At {
+    const there = [...this.players.values()].filter(({ hero }) => hero.zone === 'town' && hero.at[0]).map(({ hero }) => hero.at)
+    let best = START, room = -1
+    for (const spot of SQUARE) {
+      const near = Math.min(0.25, ...there.map(at => far(at, spot)))
+      if (near > room + 0.001) [best, room] = [spot, near]
+    }
+    return [...best]
+  }
   /** To another zone. Who follows comes along, when the road lets them. */
-  private move(player: Player, to: ZoneId, at = to === 'town' ? START : placeAt(mapOf(to).chart, to + ':road')!.at) {
+  private move(player: Player, to: ZoneId, at = to === 'town' ? this.arrival() : placeAt(mapOf(to).chart, to + ':road')!.at) {
     const { hero } = player, from = hero.zone
     this.stand(player)
     player.hunt = undefined
