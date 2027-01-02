@@ -30,7 +30,7 @@ start() {
   running["$name"]=$!
 }
 start lint bun run lint
-start guards bash -c 'bun run guards && bun run unused && bun run clones'
+start guards bash -c 'bun run guards && bun run secrets && bun run unused && bun run clones'
 start site site
 # Whole wars take as long as all other tests together. A busy runner is slow, so a test may take longer than bun's five seconds.
 start wars bun test --timeout 30000 "${wars[@]}"

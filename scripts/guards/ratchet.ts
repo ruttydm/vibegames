@@ -1,9 +1,12 @@
+import { resolve } from 'node:path'
 import { findComplexFunctions } from './ast-complexity'
 import { findSuppressionsInFile, historyComments, sectionComments } from './comments'
-import { countLines, isProduction, type RepoFiles } from './repo-files'
+import { countLines, isProduction, REPO_ROOT, type RepoFiles } from './repo-files'
 import { findLongSkills } from './skills'
 import { MAX_TEST_LINES, measureLargeTests } from './test-hygiene'
 
+export const RATCHET_PATH = resolve(REPO_ROOT, 'scripts/guards-ratchet.json')
+export const FORBIDDEN_TRACKED_RE = /^(?:\.nuxt\/|\.output\/|dist\/|logs\/|tmp\/|.*\.log$|.*\.sql\.gz$)/
 export const MAX_FILE_LINES = 500
 export const MAX_COMPLEXITY = 20
 

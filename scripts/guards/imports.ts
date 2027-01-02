@@ -2,6 +2,8 @@ import { dirname, extname, join, normalize } from 'node:path/posix'
 import ts from 'typescript'
 import { extractVueBlocks, scriptKindForExt, scriptKindForVueAttrs, type RepoFiles } from './repo-files'
 
+export type KnownPaths = ReadonlySet<string> | RepoFiles
+
 export interface ImportRef {
   source: string
   line: number
@@ -76,7 +78,7 @@ export function extractImports(path: string, text: string): ImportRef[] {
   return []
 }
 
-export function resolveImport(files: RepoFiles, from: string, source: string): string | null {
+export function resolveImport(files: KnownPaths, from: string, source: string): string | null {
   const cleaned = source.replace(/[?#].*$/, '')
   let base: string
   if (cleaned.startsWith('~/') || cleaned.startsWith('@/')) {

@@ -184,6 +184,24 @@ export function listRepoPaths(root = REPO_ROOT): string[] {
     .sort()
 }
 
+export function listStagedPaths(root = REPO_ROOT): string[] {
+  const out = execFileSync('git', ['diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT'], {
+    cwd: root,
+    encoding: 'utf8'
+  })
+  return out.split('\0').filter(Boolean)
+}
+
+export function readStagedText(path: string, maxBytes = 2 * 1024 * 1024, root = REPO_ROOT): string | null {
+  try {
+    const buf = execFileSync('git', ['show', `:${path}`], { cwd: root, maxBuffer: maxBytes + 1024 })
+    if (buf.length > maxBytes || buf.includes(0)) return null
+    return buf.toString('utf8')
+  } catch {
+    return null
+  }
+}
+
 export function findRepoSymlinks(paths: readonly string[], root = REPO_ROOT): Map<string, string | null> {
   const links = new Map<string, string | null>()
   for (const path of paths) {

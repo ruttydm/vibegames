@@ -122,7 +122,7 @@ export function findSuppressionsInFile(path: string, text: string): string[] {
 
 const cache = new WeakMap<RepoFiles, Array<Comment & { path: string }>>()
 
-function isScannedCode(path: string): boolean {
+export function isScannedCode(path: string): boolean {
   if (isDocument(path) || path.endsWith('.json')) return false
   return path.startsWith('app/') || path.startsWith('server/')
 }

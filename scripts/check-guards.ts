@@ -1,16 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { findBoundaryViolations } from './guards/boundaries'
 import { findDeadPaths } from './guards/dead-paths'
 import { findMissingDocScripts } from './guards/doc-scripts'
-import { findRegressions, measure, tighten, type Ratchet } from './guards/ratchet'
+import { findRegressions, FORBIDDEN_TRACKED_RE, measure, RATCHET_PATH, tighten, type Ratchet } from './guards/ratchet'
 import { findRepoSymlinks, listRepoPaths, loadRepoFiles, REPO_ROOT } from './guards/repo-files'
 import { findSkillViolations } from './guards/skills'
 import { findTestHygieneViolations } from './guards/test-hygiene'
-
-const RATCHET_PATH = resolve(REPO_ROOT, 'scripts/guards-ratchet.json')
-const FORBIDDEN_TRACKED_RE = /^(?:\.nuxt\/|\.output\/|dist\/|logs\/|tmp\/|.*\.log$|.*\.sql\.gz$)/
 
 function changedRepoFiles(): Set<string> {
   try {

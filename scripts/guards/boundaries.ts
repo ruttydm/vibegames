@@ -1,5 +1,5 @@
 import { stripCodeComments } from './comments'
-import { extractImports, resolveImport } from './imports'
+import { extractImports, resolveImport, type KnownPaths } from './imports'
 import { extractVueBlocks, lineAt, type RepoFiles } from './repo-files'
 
 export interface BoundaryViolation {
@@ -77,7 +77,7 @@ function gameSlugOf(path: string): string | null {
   return match?.[1] ?? null
 }
 
-function checkImports(path: string, text: string, files: RepoFiles, violations: BoundaryViolation[]): void {
+function checkImports(path: string, text: string, files: KnownPaths, violations: BoundaryViolation[]): void {
   const imports = extractImports(path, text)
   const slug = gameSlugOf(path)
   const isClientFile = path.startsWith('app/') && !WHEREONEARTH_SERVER_ONLY.has(path)
@@ -209,7 +209,7 @@ function checkPatterns(path: string, text: string, violations: BoundaryViolation
   }
 }
 
-export function checkFileBoundaries(path: string, text: string, files: RepoFiles): BoundaryViolation[] {
+export function checkFileBoundaries(path: string, text: string, files: KnownPaths): BoundaryViolation[] {
   if (!path.startsWith('app/') && !path.startsWith('server/')) return []
   const violations: BoundaryViolation[] = []
   checkImports(path, text, files, violations)

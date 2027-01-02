@@ -28,6 +28,7 @@
   ],
   "ignoreBinaries": [
     "ginger-nomad",
+    "gitleaks",
     "install"
   ]
 }

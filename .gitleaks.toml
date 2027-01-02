@@ -1,0 +1,3 @@
+# Public-repo gitleaks configuration for VibeGames.
+[extend]
+useDefault = true
