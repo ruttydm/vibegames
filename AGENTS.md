@@ -20,6 +20,9 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
 - Before a pull request: `bun run lint`, `bun run typecheck`, `bun test` and `bun run build`, and against the built server
   `node tests/smoke.mjs <url>`. CI runs the same as the check `verify`, side by side (`.github/scripts/verify.sh`). Tests that need a database skip themselves without `DATABASE_URL`
 - Look at what you changed in a browser, at a laptop's and a phone's size, upright and sideways
+- A browser without a window draws on the processor: start it with `GRAPHICS` from `scripts/pictures/browser.ts`, also in a script you throw
+  away. On the graphics card such pages have hung a Mac until it restarted. Blank or garbled pictures and a lost context are the first
+  sign: stop, and don't try again with another browser. `GPU=1` is only for measuring frame times, when whoever owns the machine agrees
 - Add what the next agent must know about a game to its line below, in the same pull request. A new game or a new way to play also goes
   in `README.md`
 - Merge your own pull request once `verify` is green. Move it onto `main` first only when GitHub sees a conflict or something you build on

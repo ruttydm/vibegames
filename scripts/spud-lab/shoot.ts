@@ -1,12 +1,13 @@
 /**
  * Look at a 3D scene without the site: bun scripts/spud-lab/shoot.ts <scenes.ts> [scene …] [--out=folder] [--size=1600x900] [--tier=high] [--frames=60] [--keep=folder] [--patience=40] [--open]
  * The file calls lab({ name: () => LabScene }). Each scene becomes a PNG; --open serves it to look at by hand.
+ * The processor draws. GPU=1 uses the real graphics card, one scene at a time, for measuring frame times: on a Mac that can restart the machine.
  * --keep holds on to the browser's compiled shaders, which makes the next pictures much quicker.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { chrome, ON_LINUX } from '../pictures/browser'
+import { chrome, GRAPHICS, ON_CARD } from '../pictures/browser'
 
 const args = process.argv.slice(2), flag = (key: string, other: string) => args.find(a => a.startsWith(`--${key}=`))?.split('=')[1] ?? other
 const [file, ...names] = args.filter(a => !a.startsWith('--')), out = resolve(flag('out', join(tmpdir(), 'spud-lab')))
@@ -42,13 +43,13 @@ const server = Bun.serve({
 })
 if (args.includes('--open')) console.log(`${server.url}?scene=${names[0] ?? ''}`)
 else {
-  const browser = chrome(), graphics = ON_LINUX.length ? ON_LINUX : ['--use-angle=metal', '--enable-unsafe-webgpu'], patience = Number(flag('patience', '40'))
+  const browser = chrome(), patience = Number(flag('patience', '40'))
   const todo = names.length ? [...names] : ['']
-  // Three at a time: more only makes the graphics card slower.
-  await Promise.all([1, 2, 3].slice(0, Number(flag('jobs', '3'))).map(async (job) => {
+  // Two at a time, because the processor draws. The graphics card never gets more than one.
+  await Promise.all([1, 2, 3].slice(0, ON_CARD ? 1 : Number(flag('jobs', '2'))).map(async (job) => {
     for (let name = todo.shift(); name !== undefined; name = todo.shift()) {
       const keep = flag('keep', ''), profile = keep ? join(resolve(keep), 'browser-' + job) : mkdtempSync(join(tmpdir(), 'spud-')), done = new Promise<void>(yes => waiting.set(name!, yes))
-      const view = Bun.spawn([browser, '--headless=new', '--mute-audio', ...graphics, '--hide-scrollbars', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1', `--user-data-dir=${profile}`, `--window-size=${size[0]},${size[1] + 140}`, `${server.url}?shot=1&frames=${flag('frames', '60')}&tier=${flag('tier', 'high')}&scene=${name}`], { stderr: 'ignore', stdout: 'ignore' })
+      const view = Bun.spawn([browser, '--headless=new', '--mute-audio', ...GRAPHICS, '--hide-scrollbars', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--force-device-scale-factor=1', `--user-data-dir=${profile}`, `--window-size=${size[0]},${size[1] + 140}`, `${server.url}?shot=1&frames=${flag('frames', '60')}&tier=${flag('tier', 'high')}&scene=${name}`], { stderr: 'ignore', stdout: 'ignore' })
       const late = setTimeout(() => {
         console.error(`${name}: no picture after ${patience} seconds`)
         failed = true
