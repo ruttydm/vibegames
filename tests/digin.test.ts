@@ -938,6 +938,17 @@ describe('what you need comes to where you dug in', () => {
     }
   })
 
+  test('a crate that somebody builds over is not lost', () => {
+    const g = calm(), before = g.stock[2]!
+    g.crates = [{ x: MIDDLE + 5.5, y: MIDDLE + 0.5, what: 0 }]
+    at(g, -3, 2)
+    run(g, 20)
+    expect(g.crates.length).toBe(1)
+    g.place(cell(5, 0), P.fence!, 0, 0)
+    run(g, 2)
+    expect([g.crates.length, g.stock[2]! > before]).toEqual([0, true])
+  })
+
   test('a plan over a tree takes the tree away first', () => {
     const g = calm(), i = cell(3, 3)
     g.thing[i] = 1

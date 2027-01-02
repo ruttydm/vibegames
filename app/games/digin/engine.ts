@@ -1082,7 +1082,8 @@ export class Dig {
       for (const c of this.crew) this.deal(c)
     }
     for (const crate of this.crates) {
-      const c = this.near(crate.x, crate.y, 1.6)
+      // One that somebody built over is opened by whoever is nearest.
+      const c = this.near(crate.x, crate.y, this.kind[this.at(crate.x, crate.y)] ? 99 : 1.6)
       if (!c) continue
       if (crate.what === 1) this.deal(c)
       else {

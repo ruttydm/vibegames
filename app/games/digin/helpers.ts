@@ -12,14 +12,18 @@ import { BOARDS, CONCRETE, FULL, G, N, P, PARTS, PLANK, RATE, SCRAP, SEA, STONE,
  */
 
 const field = new Uint16Array(N), cost = new Uint16Array(N), AROUND = [1, -1, W, -W]
-/** The cells from here to there, for somebody who uses gates and keeps out of ditches. */
-function path(g: Dig, from: number, to: number) {
+/** How far everything is from one cell, for somebody who uses gates and keeps out of ditches */
+function map(g: Dig, from: number, to: number) {
   for (let i = 0; i < N; i++) {
     const hole = g.hole[i]!
     cost[i] = !g.free(i) ? 0 : 10 + (hole && hole !== BOARDS && hole !== PLANK && hole !== TRAPDOOR && g.bodies[i]! < FULL ? g.live[i] ? 400 : 22 : 0) + (g.ground[i] === SEA ? 14 : 0) + (g.fire[i]! > 0 ? 300 : 0) + (g.kind[i] === P.wire || g.kind[i] === P.bank ? 12 : 0)
   }
   cost[from] = 10
   flow(field, cost, [[to, 0]])
+}
+/** The cells from here to there */
+function path(g: Dig, from: number, to: number) {
+  map(g, from, to)
   const way: number[] = []
   let i = from
   for (let n = 0; n < 160 && field[i]! > 0; n++) {
@@ -58,12 +62,12 @@ export function follow(g: Dig, c: Crew) {
   c.walk = facing(dx, dy) + 1
 }
 
-/** The closest cell to here with room to stand, between what was built there */
+/** The closest cell to there with room to stand, out of those that `map` can reach */
 function room(g: Dig, x: number, y: number) {
   let best = y * W + x, least = 99
   for (let j = -5; j <= 5; j++) for (let k = -5; k <= 5; k++) {
     const i = (y + j) * W + x + k, d = far(j, k)
-    if (d < least && inside(x + k, y + j) && g.free(i) && !g.hole[i] && !g.plan[i]) [least, best] = [d, i]
+    if (d < least && inside(x + k, y + j) && field[i] !== NOWHERE && g.free(i) && !g.hole[i] && !g.plan[i]) [least, best] = [d, i]
   }
   return best
 }
@@ -144,9 +148,16 @@ export function helper(g: Dig, c: Crew, me: number) {
       if (d < least) [least, goal] = [d, i]
     }
   }
-  if (goal < 0) for (const crate of g.crates) if (!others.some(o => far(o.x - crate.x, o.y - crate.y) < here(g.at(crate.x, crate.y)))) [goal, near] = [room(g, floor(crate.x), floor(crate.y)), 0]
-  // Nothing to do: back to the lamp. Nobody goes out there to look for wood; what they need comes to them.
-  if (goal < 0) goal = room(g, MIDDLE + [1, -1, 1, -1][me % 4]!, MIDDLE + [2, 2, -2, -2][me % 4]!)
+  if (goal < 0) {
+    const from = g.at(c.x, c.y)
+    map(g, from, from)
+    for (const crate of g.crates) {
+      const beside = room(g, floor(crate.x), floor(crate.y))
+      if (far(beside % W + 0.5 - crate.x, floor(beside / W) + 0.5 - crate.y) < 1.5 && field[beside] !== NOWHERE && !others.some(o => far(o.x - crate.x, o.y - crate.y) < here(beside))) [goal, near] = [beside, 0]
+    }
+    // Nothing to do: back to the lamp. Nobody goes out there to look for wood; what they need comes to them.
+    if (goal < 0) goal = room(g, MIDDLE + [1, -1, 1, -1][me % 4]!, MIDDLE + [2, 2, -2, -2][me % 4]!)
+  }
   go(g, c, goal, near)
   follow(g, c)
 }
