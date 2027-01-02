@@ -1,4 +1,5 @@
 import type { Peer } from 'crossws'
+import { lunar } from '../../app/catalog/games/lunar'
 import { isBody, isReport, isShot, PILOTS, type FromMoon } from '../../app/games/lunar/room'
 import { defineRooms } from '../utils/rooms'
 
@@ -51,7 +52,7 @@ export default defineRooms({
     let room = joined.get(peer)
     if (!room) {
       if (data.create === true && isBody(data.body)) {
-        room = { code: roomCode('MOON', rooms), body: data.body, pilots: new Map(), next: 1 }
+        room = { code: roomCode(lunar.room!.prefix!, rooms), body: data.body, pilots: new Map(), next: 1 }
         rooms.set(room.code, room)
       } else room = rooms.get(data.join)
       if (!room) return tell(peer, { error: 'missing' })

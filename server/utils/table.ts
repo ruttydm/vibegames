@@ -1,4 +1,5 @@
 import type { Peer } from 'crossws'
+import { gameBySlug } from '../../app/catalog'
 import { PUBLIC } from '../../app/utils/matches'
 import { accounts, type Account } from './accounts'
 import type { Match, Offer } from './matches'
@@ -34,7 +35,6 @@ export interface TableGame {
 }
 /** What a game needs for public matches, next to its line in publicGames.ts. Nobody leads there, so the game must move on by its own clock. */
 export interface PublicTable<G> {
-  slug: string
   /** Give the empty places to computer players, and begin. */
   begin: (game: G, offer: Offer, now: number) => void
   /** The result is on the table. Without this, that's the phase `final`. */
@@ -55,7 +55,8 @@ const tell = (peer: Peer, message: object) => void peer.send(JSON.stringify(mess
 export const random = () => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32
 
 /** Rooms with a TV that watches, a seat per player, and a ticket to get your seat back. */
-export function defineTable<G extends TableGame>(prefix: string, make: (code: string, hello: { tv: boolean; solo: boolean }) => G, opened?: (game: G, solo: boolean) => void, stage?: PublicTable<G>) {
+export function defineTable<G extends TableGame>(slug: string, make: (code: string, hello: { tv: boolean; solo: boolean }) => G, opened?: (game: G, solo: boolean) => void, stage?: PublicTable<G>) {
+  const prefix = gameBySlug(slug)!.room!.prefix!
   const rooms = new Map<string, Room<G>>()
   const joined = new Map<Peer, { room: Room<G>; seat: Seat }>()
   const everyone = (room: Room<G>) => room.tv ? [room.tv, ...room.seats] : room.seats
@@ -173,7 +174,7 @@ export function defineTable<G extends TableGame>(prefix: string, make: (code: st
     }
     if (stage && (data.join === PUBLIC || room?.open)) {
       // A link to a match that is over leads to the next one.
-      const match = room?.open && matches.takes(room.open) ? room.open : matches.seek(stage.slug, data.fresh === true)
+      const match = room?.open && matches.takes(room.open) ? room.open : matches.seek(slug, data.fresh === true)
       if (!match) return tell(peer, { moved: matches.board().matches[0]!.game })
       room = publicRoom(match)
     }

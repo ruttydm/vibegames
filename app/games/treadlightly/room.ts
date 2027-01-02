@@ -1,4 +1,5 @@
-import { whole, type BattleGame, type BattleSetup } from '../battle'
+import { treadlightly as meta } from '../../catalog/games/treadlightly'
+import { catalogRoom, whole, type BattleGame, type BattleSetup } from '../battle'
 import { RATE, THROW } from './engine'
 
 export interface Setup extends BattleSetup {
@@ -21,5 +22,5 @@ export function validSetup(value: unknown): Setup | null {
 const open = () => ({ name: 'The sand', about: 'one against one', size: 2, setup: { bots: 1, skill: 1 } })
 
 export const treadlightly: BattleGame<Setup, number> = {
-  title: 'Tread Lightly', prefix: 'SAND', rate: RATE, every: true, seats: 2, computers: TINKERS, validSetup, validOrder, open
+  ...catalogRoom(meta), rate: RATE, every: true, computers: TINKERS, validSetup, validOrder, open
 }

@@ -1,4 +1,5 @@
-import { whole, type BattleGame, type BattleSetup } from '../battle'
+import { overthetop as meta } from '../../catalog/games/overthetop'
+import { catalogRoom, whole, type BattleGame, type BattleSetup } from '../battle'
 import { RAZE, TRAIN, type Order } from './engine'
 import { GROUNDS, RATE, WIDEST } from './rules'
 
@@ -32,5 +33,5 @@ function open(turn: number) {
 }
 
 export const overthetop: BattleGame<Setup, Order> = {
-  title: 'Over the Top', prefix: 'TOP', rate: RATE, seats: GENERALS_MOST, every: true, computers: GENERALS, validSetup, validOrder, open
+  ...catalogRoom(meta), rate: RATE, every: true, computers: GENERALS, validSetup, validOrder, open
 }

@@ -1,4 +1,5 @@
-import { whole, type BattleGame } from '../battle'
+import { digin as meta } from '../../catalog/games/digin'
+import { catalogRoom, whole, type BattleGame } from '../battle'
 import { Dig, type Order, type Setup } from './engine'
 import { CREW, MAPS, N, PARTS, RATE, SEATS, THROWS, W } from './rules'
 
@@ -28,7 +29,7 @@ export function validSetup(value: unknown): Setup | null {
 }
 
 export const digin: BattleGame<Setup, Order> = {
-  title: 'Dig In', prefix: 'DIG', rate: RATE, seats: SEATS, every: true, computers: HELPERS, validSetup, validOrder,
+  ...catalogRoom(meta), rate: RATE, every: true, computers: HELPERS, validSetup, validOrder,
   follow: ({ setup, seed, people, names }) => new Dig(setup, seed, people, names.length),
   open: turn => ({ name: MAPS[turn % 3]!.name, about: 'Four of you against the night', size: SEATS, setup: { bots: SEATS - 1, map: turn % 3, hard: 1, open: true } })
 }
