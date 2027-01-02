@@ -1,7 +1,7 @@
 import type { InjectionKey, ShallowRef } from 'vue'
 import type { Report } from './away'
 import { beastOf, beastsOf } from './content/beasts'
-import { itemOf } from './content/items'
+import { itemOf, type ClassId } from './content/items'
 import { CHARTS } from './content/places'
 import { SKILLS, skillOf } from './content/skills'
 import { folkOf, type Quest, type Step } from './content/story'
@@ -19,6 +19,8 @@ export interface Fighting extends FightNews { /** When each of my moves is ready
 export interface Note { id: number; text: string; bad: boolean; items?: [id: string, n: number][] }
 export type Listener = (beat: Beat, actors: Actor[]) => void
 const SAVE = 'vibegames.auralis'
+/** Who this tab was, while it goes to a new version */
+const INSIDE = 'vibegames.auralis.inside'
 
 export function playAuralis() {
   const { account } = usePlayer()
@@ -75,9 +77,22 @@ export function playAuralis() {
     setTimeout(() => notes.value = notes.value.filter(other => other.id !== one.id), bad ? 5000 : 3800)
   }
 
+  /** The page loads again in the new version. It should walk on, and not stand at the door. */
+  function inside(who?: ClassId) {
+    try {
+      if (who) return void sessionStorage.setItem(INSIDE, JSON.stringify({ who, at: Date.now() }))
+      const was = JSON.parse(sessionStorage.getItem(INSIDE) ?? 'null')
+      sessionStorage.removeItem(INSIDE)
+      if (was && Date.now() - was.at < 60000) return was.who as ClassId
+    } catch {
+      // Then they press Play.
+    }
+  }
   function open() {
     clearTimeout(retry)
     if (closed) return
+    const who = entered ? undefined : inside()
+    if (who) entered = { do: 'enter', who }
     const line = socket = new WebSocket(socketUrl('/auralis'))
     line.onopen = () => {
       if (line !== socket) return
@@ -199,6 +214,7 @@ export function playAuralis() {
         if (news.why === 'moved') {
           // A new version is live. We go there, and the server there knows the hero already.
           phase.value = 'looking'
+          inside(entered?.who)
           void movedOn('/games/auralis?play=1').then((moved) => {
             if (!moved) retry = setTimeout(open, 1500)
           })

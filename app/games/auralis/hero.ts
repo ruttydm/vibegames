@@ -65,6 +65,8 @@ export interface Hero {
   tally: { wins: number; falls: number; seconds: number; duels: number; bosses: number }
   /** Hunting when they left */
   hunt?: { beast: string; since: number }
+  /** Who they were with when the world moved to a new version, so the party finds each other there */
+  mates?: { party: string; at: number; leads?: 1; follows?: 1 }
   /** What the crowd thinks of you, and how many duels paid today */
   arena?: { favour: number; day: string; paid: number }
   /** Titles somebody has, to wear one of them */

@@ -51,6 +51,8 @@ interface Player {
   /** In step with the leader of their party */
   follow: boolean
   party?: Party
+  /** The party they came in with from an older version */
+  was?: string
   asked: Map<string, { what: 'party' | 'dare'; until: number }>
   said: number
   clan?: { id: number; name: string; level: number; crest: number }
@@ -69,13 +71,15 @@ interface Battle { id: string; kind: FightKind; zone: ZoneId; beast?: Beast; lev
 const SECOND = 1000, MINUTE = 60 * SECOND
 /** A line that broke gets this long to come back before the hero goes home */
 const GRACE = 45 * SECOND
+/** After the world moved, a party has this long to find each other */
+const REUNION = 3 * MINUTE
 /** Without a word for this long, somebody is asleep: their hero hunts on as if they were away. */
 const ASLEEP = 30 * MINUTE
 const AGAIN = 3 * MINUTE
 const SHOWN = 60
 const PARTS = (hero: Hero) => Object.keys(hero) as (keyof Hero)[]
 /** These change all the time; the browser hears them in other ways. */
-const QUIET = new Set<keyof Hero>(['hp', 'mp', 'at', 'saved', 'tally', 'waited', 'next', 'hunt'])
+const QUIET = new Set<keyof Hero>(['hp', 'mp', 'at', 'saved', 'tally', 'waited', 'next', 'hunt', 'mates'])
 const nets = new Map<ZoneId, { chart: Chart; net: Net }>()
 const mapOf = (zone: ZoneId) => {
   let map = nets.get(zone)
@@ -209,6 +213,7 @@ export class Realm {
     if (!hero.at[0]) hero.at = this.arrival()
     if (hero.zone !== 'town' && !hero.seen[hero.zone]?.length) this.light(player, cellsAlong([hero.at]))
     const { hunt } = hero, report = timeAway(hero, now, this.roll)
+    this.reunite(player, now)
     this.welcome(player)
     if (report) player.line?.send({ t: 'away', report })
     // A reload, or a new version of the site: go on where you were.
@@ -270,6 +275,8 @@ export class Realm {
       await Promise.all([...this.players.values()].map(player => player.last))
       if (!await this.write([...this.leaving.values(), ...this.players.values()]) && !now) return false
       const all = [...this.players.values()]
+      const at = this.now()
+      for (const { hero, party, follow } of all) if (party) hero.mates = { party: party.id, at, ...party.people[0]!.hero === hero && { leads: 1 }, ...follow && { follows: 1 } }
       for (const player of all) this.out(player)
       await this.write(all)
       for (const { line } of all) {
@@ -921,8 +928,23 @@ export class Realm {
     this.show(other)
     this.note(other, `${player.hero.name} is with you now.`)
   }
+  /** The world moved, and a party came along one by one. */
+  private reunite(player: Player, now: number) {
+    const { mates } = player.hero
+    delete player.hero.mates
+    if (!mates || now - mates.at > REUNION) return
+    player.was = mates.party
+    const mate = [...this.players.values()].find(one => one !== player && one.was === mates.party && (!one.party || one.party.id === mates.party))
+    if (!mate) return
+    const party = player.party = mate.party ??= { id: mates.party, people: [mate] }
+    if (mates.leads) party.people.unshift(player)
+    else party.people.push(player)
+    player.follow = !!mates.follows
+    this.show(mate)
+  }
   private part(player: Player) {
     const { party } = player
+    player.was = undefined
     if (!party) return
     party.people = party.people.filter(mate => mate !== player)
     player.party = undefined

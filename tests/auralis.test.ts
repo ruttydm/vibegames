@@ -284,6 +284,33 @@ test('friends see each other, walk together and share a fight', async () => {
   await two.say({ do: 'part' })
   expect(one.last('party')!.people).toEqual([])
 })
+test('a party that moves to a new version finds each other there, and hunts on', async () => {
+  const old = world(), one = await old.come('gladiator', 'Vera'), two = await old.come('tidecaller', 'Nell')
+  await one.say({ do: 'invite', id: two.id })
+  await two.say({ do: 'yes', id: one.id })
+  await one.say({ do: 'travel', to: 'steppe' })
+  old.pass(45)
+  await one.say({ do: 'hunt', beast: 'ostrich' })
+  old.pass(60)
+  const before = one.last('party')!.people.map(({ id: _, ...mate }) => mate)
+  expect(before.map(mate => mate.name)).toEqual(['Vera', 'Nell'])
+  expect(await old.realm.close()).toBe(true)
+  const sealed = [one, two].map(guest => guest.last('sealed')!.data)
+  expect([one, two].map(guest => guest.last('gone')!.why)).toEqual(['moved', 'moved'])
+  // Whoever walks along is there first.
+  const fresh = world()
+  fresh.time.now = old.time.now + 5000
+  const nell = await fresh.come('tidecaller', '', undefined, sealed[1])
+  expect(nell.last('party')).toBeUndefined()
+  const vera = await fresh.come('gladiator', '', undefined, sealed[0])
+  for (const guest of [nell, vera]) expect(guest.last('party')!.people.map(({ id: _, ...mate }) => mate)).toEqual(before)
+  fresh.pass(40)
+  expect(vera.last('fight')!.fight.actors.filter(actor => actor.kind === 'hero').length).toBe(2)
+  // Much later it's over.
+  const late = world()
+  late.time.now = old.time.now + 5 * 60000
+  for (const [i, who] of (['gladiator', 'tidecaller'] as const).entries()) expect((await late.come(who, '', undefined, sealed[i])).last('party')).toBeUndefined()
+})
 test('the bell rings every hour, and one person is enough', async () => {
   const { come, pass, time } = world(), one = await come('mage', 'Ash')
   time.now = Date.UTC(2027, 0, 5, 10, 54, 58)
