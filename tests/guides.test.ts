@@ -69,8 +69,8 @@ const PENDING_SHOTS = new Set([
   'heavystarch', 'deepfurrow', 'peelout', 'suepeople'
 ])
 
-test('every written guide has valid copy, structured data, Markdown, and screenshots on disk', async () => {
-  expect(GUIDE_SLUGS.length).toBeGreaterThan(0)
+test('every game in the catalog has a guide with valid copy, structured data, Markdown, and screenshots on disk', async () => {
+  expect(new Set(GUIDE_SLUGS)).toEqual(new Set(GAMES.map(game => game.slug)))
 
   for (const slug of GUIDE_SLUGS) {
     const game = gameBySlug(slug)
