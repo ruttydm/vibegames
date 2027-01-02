@@ -157,9 +157,11 @@ export class Captain {
     const bases = mine.map(world => ({ world, pool: this.pool(world.key) })).filter(({ pool }) => pool?.crew.lander).sort((a, b) => b.pool!.crew.lander - a.pool!.crew.lander)
     if (!bases.length) return false
     this.settling = t + 6
-    const wild = war.view.worlds.filter(({ who, key }) => who === null && !aims.has(key) && !this.danger(key, t).some(({ crew }) => crew.raider > 1))
     // Bellow pays best, but it is far.
-    wild.sort((a, b) => a.guards - b.guards + (war.random() - 0.5))
+    const wild = war.view.worlds.filter(({ who, key }) => who === null && !aims.has(key) && !this.danger(key, t).some(({ crew }) => crew.raider > 1))
+      .map(world => ({ world, score: world.guards + (war.random() - 0.5) }))
+      .sort((a, b) => a.score - b.score)
+      .map(({ world }) => world)
     for (const { world, pool } of bases) {
       for (const aim of wild.slice(0, 3)) {
         if (pool!.crew.lander <= aim.guards) continue
@@ -185,7 +187,8 @@ export class Captain {
         const power = there + war.count(mark, 'battery') * 2.5 + war.count(mark, 'yard') * 1.5 - help.raider * 0.8
         return { mark, power, landers: Math.max(1, mark.guards + 2 - help.lander) }
       }).filter(({ mark, power, landers }) => !(calm && mark.home !== undefined) && guns > power * nerve && pool.crew.lander >= landers)
-      marks.sort((a, b) => a.power - b.power + (war.random() - 0.5) * 3 + (a.mark.home === undefined ? -1 : 0) - (b.mark.home === undefined ? -1 : 0))
+        .map(item => ({ ...item, score: item.power + (item.mark.home === undefined ? -1 : 0) + (war.random() - 0.5) * 3 }))
+      marks.sort((a, b) => a.score - b.score)
       for (const { mark, landers } of marks.slice(0, 2)) {
         if (this.go(world, { raider: guns, lander: Math.min(pool.crew.lander, landers + 2), tug: 0 }, { world: mark.key }, t, true)) {
           this.moving = t + 10
