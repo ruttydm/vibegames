@@ -11,6 +11,10 @@ import { current } from '../../app/games/escargo/race'
 import { think as chess } from '../../app/games/onemorerule/bot'
 import { seenPosition, type RuleView } from '../../app/games/onemorerule/engine'
 import { lawsOf } from '../../app/games/onemorerule/rules'
+import { COUNTRIES } from '../../app/games/whereonearth/countries'
+import type { EarthMine, EarthView } from '../../app/games/whereonearth/kinds'
+import { byNumber, capitalAt, middle, number, way } from '../../app/games/whereonearth/places'
+import { the } from '../../app/games/whereonearth/questions'
 import { wait, type Browser, type Page } from './browser'
 
 export interface Desk {
@@ -184,6 +188,22 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
       await any(p, '4')
       await any(p, 'That’s it', 'That\'s it')
     }
+  } }),
+  // Somebody who knows their countries. The first picture of a round has the question, the next one the answer.
+  whereonearth: solo('Set off', { count: 24, seconds: 2.5, act: async (p, i) => {
+    if (i % 2) {
+      const { view, mine } = await p.run<{ view: EarthView; mine: EarthMine }>('({ view: window.heard.view, mine: window.heard.mine })'), { ask = '', picture, serial } = view, { input } = mine
+      if (view.phase !== 'ask' || !input) return
+      const about = COUNTRIES.find(({ name }) => ask.endsWith(` ${name}?`) || ask.endsWith(` ${the(name)}?`)) ?? byNumber(picture?.t === 'map' ? picture.lit?.[0] ?? picture.missing ?? -1 : picture?.t === 'shape' ? picture.shape : -1)
+      const pick = input.t === 'choice' ? Math.max(0, input.options.findIndex(name => name === about?.name || name === about?.capital)) : undefined
+      const answer = input.t === 'choice' ? { pick } : picture?.t === 'route' ? { path: way(byNumber(picture.from)!.iso, byNumber(picture.to)!.iso)!.map(number) }
+        : about ? { at: middle(about.iso), shape: number(about.iso) } : { at: capitalAt(COUNTRIES.find(({ capital }) => capital && ask.includes(` ${capital} `))!.iso) }
+      return p.run(`window.line.send(${JSON.stringify(JSON.stringify({ ...answer, serial }))})`)
+    }
+    await any(p, 'Next', 'Continue')
+    await wait(0.6)
+    await any(p, 'Go')
+    await wait(2.5)
   } }),
   escargo: solo('Start the cup', { count: 15, seconds: 4, act: async (p) => {
     const view = await p.run<SnailView | undefined>('window.heard?.view')
