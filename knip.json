@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "app/layouts/**/*.vue",
+    "app/pages/**/*.vue",
+    "app/components/**/*.vue",
+    "app/composables/**/*.ts",
+    "app/utils/**/*.ts",
+    "app/catalog/**/*.ts",
+    "app/guides/**/*.ts",
+    "server/api/**/*.ts",
+    "server/routes/**/*.ts",
+    "server/utils/**/*.ts",
+    "scripts/**/*.{ts,js,mjs}",
+    "tests/**/*.{ts,mjs}"
+  ],
+  "project": [
+    "app/**/*.{ts,vue,css}",
+    "server/**/*.ts",
+    "scripts/**/*.{ts,js,mjs}",
+    "tests/**/*.{ts,mjs}"
+  ],
+  "ignoreDependencies": [
+    "@iconify-json/mdi",
+    "h3",
+    "svgo",
+    "vue-tsc"
+  ],
+  "ignoreBinaries": [
+    "ginger-nomad",
+    "install"
+  ]
+}

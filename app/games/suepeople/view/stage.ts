@@ -7,7 +7,7 @@ export interface Shown {
   /** Called before every frame with the seconds since the last one */
   frame: (dt: number, now: number) => void
 }
-export const LETTERS = '"Dela Gothic One", sans-serif'
+const LETTERS = '"Dela Gothic One", sans-serif'
 
 export function sky(scene: Scene, top: string, low: string) {
   const canvas = document.createElement('canvas'), pen = canvas.getContext('2d')!

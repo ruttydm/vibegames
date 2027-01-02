@@ -3,7 +3,6 @@ import { BoxGeometry, CanvasTexture, Color, DynamicDrawUsage, Euler, InstancedMe
 import { TEAM } from './inks'
 
 export { TEAM }
-export const INK = '#14213d'
 const SKIN = ['#f1c27d', '#8d5524', '#ffdbac', '#c68642', '#6b3f22'], HAIR = ['#2b1b12', '#5a3825', '#d9a441', '#1c1c22', '#b8482a', '#8a8f9c']
 const SHIRT = ['#ffc233', '#f06ba8', '#7a5ae0', '#3b82f6', '#f4f1ea', '#e0483e', '#8bc34a']
 
@@ -33,7 +32,7 @@ function edges() {
   seams.anisotropy = 4
   return seams
 }
-export const clay = (options: { opacity?: number; plain?: boolean } = {}) => new MeshLambertMaterial({ map: options.plain ? null : edges(), transparent: options.opacity !== undefined, opacity: options.opacity ?? 1, depthWrite: options.opacity === undefined })
+const clay = (options: { opacity?: number; plain?: boolean } = {}) => new MeshLambertMaterial({ map: options.plain ? null : edges(), transparent: options.opacity !== undefined, opacity: options.opacity ?? 1, depthWrite: options.opacity === undefined })
 export const shine = () => new MeshBasicMaterial()
 
 /** Collects blocks that never move, and becomes one mesh. */

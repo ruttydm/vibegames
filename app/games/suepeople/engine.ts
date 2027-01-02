@@ -5,16 +5,16 @@ import { Burglar, Heist, type Ending, type Pulse } from './heist'
 import { APPEAL, BEHIND, BUYOUT, CLEARS, COMPANIES, costOf, COURT, CRIMES, ENOUGH, FEATURES, FRESH, HABIT, HAND, HEIST, HOODS, LEANS, LENGTHS, LOOK_EVERY, MONTH, MULTIPLE, OPENS, PATENT, PAYS, PITCH, PITCH_AT, PRICE_LOCK, PRICES, QUARTER, ROBOTS, RUSH_BUGS, SEARCH, priced, quarterOf, START, WAGES, wants, WORTH, type Crime, type Feature } from './rules'
 import { CUSTOMERS, news, type Line, type Why } from './words'
 
-export const COMPUTER = -2
+const COMPUTER = -2
 export type Who = 0 | 1
 export const other = (who: Who) => (1 - who) as Who
 const BOTH = [0, 1] as const
 const BEAT = 100
 const INTRO = 6000
 
-export interface Person { id: number; name: string; online: boolean }
+interface Person { id: number; name: string; online: boolean }
 export interface Money { cash: number; /** A month */ income: number; /** City time when that was the cash */ since: number; /** What a buyer pays for the customers and the contracts */ worth: number; value: number }
-export interface Contract { customer: string; pays: number; /** Paydays left */ left: number; /** Sold, but not there yet */ promised: Feature[]; due: number }
+interface Contract { customer: string; pays: number; /** Paydays left */ left: number; /** Sold, but not there yet */ promised: Feature[]; due: number }
 export interface Side {
   id: number; name: string; company: string
   features: Partial<Record<Feature, 1 | 2>>
@@ -28,12 +28,12 @@ export interface Side {
   ready: boolean
 }
 export interface Folk { hood: number; lean: number; at: -1 | Who; since: number; why?: Why }
-export interface Offer { features: Feature[]; price: number; right: number }
-export interface PitchView { step: 'meet' | 'offer' | 'show' | 'signed'; customer: number; hint: Feature; round: number; rounds: [Offer, Offer][]; sent: [boolean, boolean]; winner?: Who; answer?: Feature[] }
+interface Offer { features: Feature[]; price: number; right: number }
+interface PitchView { step: 'meet' | 'offer' | 'show' | 'signed'; customer: number; hint: Feature; round: number; rounds: [Offer, Offer][]; sent: [boolean, boolean]; winner?: Who; answer?: Feature[] }
 export interface Tape { rooms: number[][]; bugs: number[]; trail: [number, number][]; prints: [number, number][]; caught: boolean }
-export interface Case { by: Who; crime: Crime; outcome?: 'settled' | 'real' | 'empty'; paid?: number; tape?: Tape; month?: number }
+interface Case { by: Who; crime: Crime; outcome?: 'settled' | 'real' | 'empty'; paid?: number; tape?: Tape; month?: number }
 export interface CourtView { step: 'file' | 'answer' | 'verdict' | 'calm' | 'offer' | 'reply'; cases: Case[]; at: number; sent: [boolean, boolean]; price?: number; leader?: Who }
-export interface Score { stolen: number; caught: number; won: number; bluffs: number; robots: number; signed: number }
+interface Score { stolen: number; caught: number; won: number; bluffs: number; robots: number; signed: number }
 export interface SueView {
   code: string; phase: 'lobby' | 'month' | 'pitch' | 'court' | 'final'; serial: number; end: number; paused: number | null
   solo: boolean; tv: boolean; level: number; quarters: number
@@ -52,8 +52,8 @@ export interface SueView {
   warned?: Who
   result?: { winner: Who; why: 'year' | 'sold' | 'refused'; money: [Money, Money]; stats: [Score, Score] }
 }
-export interface Evidence { crime: Crime; month: number; quarter: number; tape?: Tape }
-export interface Deed { crime: Crime; month: number; note: string; quarter: number }
+interface Evidence { crime: Crime; month: number; quarter: number; tape?: Tape }
+interface Deed { crime: Crime; month: number; note: string; quarter: number }
 export interface Visit { /** Names are secret until you stood in the room */ known: (Feature | null)[]; rooms: number[][]; bugs: number[]; hole?: number; guards: number; copied: Feature[]; start: number }
 export interface Mine {
   money: Money

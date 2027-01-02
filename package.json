@@ -10,9 +10,11 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "ratings": "node --env-file-if-exists=.env scripts/ratings.mjs",
+    "clones": "jscpd",
     "lint": "eslint . --max-warnings 0",
     "test": "bun test",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "unused": "knip --no-progress"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.6.0",
@@ -40,6 +42,8 @@
     "@types/qrcode": "^1.5.5",
     "@types/three": "^0.188.0",
     "eslint": "^10.17.0",
+    "jscpd": "4",
+    "knip": "^6.59.0",
     "typescript": "~6.0.3",
     "vue-tsc": "^3.0.0"
   }
