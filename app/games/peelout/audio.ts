@@ -1,4 +1,5 @@
 import { getAudioEngine, Tone } from '~/audio/engine'
+import { cooldownPlayer } from '~/audio/kit'
 
 /**
  * A kitchen orchestra: plucked bass, accordion, clarinet and pans. Everything is made here, there are no recordings.
@@ -6,14 +7,8 @@ import { getAudioEngine, Tone } from '~/audio/engine'
  */
 type Part = { dispose: () => unknown }
 type Out = Tone.InputNode
-const last: Record<string, number> = {}
-const sfx = (name: string, pause: number, life: number, make: (out: Out, now: number) => Part[]) => () => {
-  const engine = getAudioEngine(), out = engine.getMasterOutput(), at = Date.now()
-  if (!out || !engine.isInitialized() || at - (last[name] ?? 0) < pause) return
-  last[name] = at
-  const parts = make(out, Tone.now())
-  setTimeout(() => parts.forEach(part => part.dispose()), life)
-}
+const play = cooldownPlayer()
+const sfx = (name: string, pause: number, life: number, make: (out: Out, now: number) => Part[]) => () => play(name, pause, life, make)
 type Wave = 'sine' | 'triangle' | 'square' | 'sawtooth'
 /** One voice that slides: from, to (Hz), seconds */
 function slide(out: Out, now: number, wave: Wave, from: number, to: number, long: number, volume: number, at = 0) {

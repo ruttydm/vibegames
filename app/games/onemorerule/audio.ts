@@ -1,18 +1,12 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut, playNotes } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-function notes(type: 'sine' | 'square' | 'triangle', line: [note: string, at: number, length: number][], volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-  const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.004, decay: 0.1, sustain: 0.15, release: 0.2 }, volume }).connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 2500)
-}
+const notes = (type: 'sine' | 'square' | 'triangle', line: [string, number, number][], volume: number) => playNotes(type, line, volume, { attack: 0.004, decay: 0.1, sustain: 0.15, release: 0.2, life: 2500 })
 /** Wood on wood */
 function tock(note: string, volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const wood = new Tone.MembraneSynth({ pitchDecay: 0.012, octaves: 3, envelope: { attack: 0.001, decay: 0.09, sustain: 0, release: 0.03 }, volume }).connect(output)
   wood.triggerAttackRelease(note, 0.05)
   setTimeout(() => wood.dispose(), 800)

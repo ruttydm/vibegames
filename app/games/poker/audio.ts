@@ -1,18 +1,12 @@
-import { Tone, getAudioEngine } from '~/audio/engine'
+import { Tone } from '~/audio/engine'
+import { audioOut, playNotes } from '~/audio/kit'
 import { stepSong } from '~/audio/steps'
 
-function notes(type: 'sine' | 'square' | 'triangle', line: [note: string, at: number, length: number][], volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
-  const synth = new Tone.PolySynth(Tone.Synth, { oscillator: { type }, envelope: { attack: 0.005, decay: 0.12, sustain: 0.2, release: 0.25 }, volume }).connect(output)
-  const now = Tone.now()
-  for (const [note, at, length] of line) synth.triggerAttackRelease(note, length, now + at)
-  setTimeout(() => synth.dispose(), 3000)
-}
+const notes = (type: 'sine' | 'square' | 'triangle', line: [string, number, number][], volume: number) => playNotes(type, line, volume, { life: 3000 })
 /** Short bursts of filtered noise: cards, matches and the felt */
 function brush(hits: [at: number, length: number][], pitch: number, volume: number) {
-  const engine = getAudioEngine(), output = engine.getMasterOutput()
-  if (!output || !engine.isInitialized()) return
+  const output = audioOut()
+  if (!output) return
   const filter = new Tone.Filter(pitch, 'bandpass').connect(output)
   const noise = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.002, decay: 0.05, sustain: 0, release: 0.02 }, volume }).connect(filter)
   const now = Tone.now()
