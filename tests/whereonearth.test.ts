@@ -511,6 +511,25 @@ describe('alone around the world', () => {
       expect(earth.mine(0)!.again!.length).toBe(TICKETS)
     }
   })
+  test('what comes back is named once, and not when you knew it after all', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const chance = dice(seed), earth = new Earth('MAP-SOLO', false, true, dice(seed))
+      earth.add('Ann')
+      earth.command(0, true, { setup: { ...SETUP, length: 18, area: 'europe', kinds: ['find'] } }, 0)
+      earth.start(0)
+      const missed = new Set<string>()
+      on(earth, ({ view }) => {
+        // Next door costs no ticket, so a trip can miss the same country more than once.
+        const { phase, result, trip } = view
+        if (phase === 'reveal' && result) missed[trip!.lost ? 'add' : 'delete'](result.name)
+        return phase === 'final'
+      }, (earth, now) => {
+        earth.view.trip!.tickets = TICKETS
+        answers(chance() < 0.3)(earth, now)
+      })
+      expect(earth.mine(0)!.again ?? []).toEqual([...missed].slice(0, 8))
+    }
+  })
   test('nobody hurries you: the answer stays until you go on', () => {
     const earth = new Earth('MAP-SOLO', false, true, dice(2))
     earth.add('Ann')

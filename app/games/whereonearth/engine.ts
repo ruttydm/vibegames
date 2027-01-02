@@ -25,7 +25,8 @@ interface Secret {
   at?: number
   hand?: Country[]
   sent?: number
-  missed: string[]
+  /** By name, until they know it */
+  missed: Set<string>
   learned: Set<number>
   tally: Partial<Record<Kind, [sum: number, rounds: number]>>
 }
@@ -59,7 +60,7 @@ export class Earth {
     return this.person(id)?.bot === false
   }
   private fresh(mind = new Mind(COUNTRIES.length)): Secret {
-    return { mind, stamps: this.view.setup.length > 8 ? 3 : 2, help: 1, missed: [], learned: new Set(), tally: {} }
+    return { mind, stamps: this.view.setup.length > 8 ? 3 : 2, help: 1, missed: new Set(), learned: new Set(), tally: {} }
   }
   add(name: string): number | 'full' {
     const { people, phase } = this.view
@@ -126,7 +127,7 @@ export class Earth {
       ask: kind === 'post' && phase === 'ask' ? question?.ask : undefined, sender: kind === 'post' ? mail?.from : undefined,
       hand: phase === 'choose' && hand ? hand.map(({ name, iso, fame }) => ({ name, shape: number(iso), ...STAMPS[fame]! })) : undefined,
       target: phase === 'choose' ? card?.to : undefined, sent: secret.sent,
-      again: phase === 'final' ? secret.missed.slice(0, 8) : undefined, learned: phase === 'final' && people.length ? secret.learned.size : undefined
+      again: phase === 'final' ? [...secret.missed].slice(0, 8) : undefined, learned: phase === 'final' && people.length ? secret.learned.size : undefined
     }
   }
   /** Which option somebody tapped */
@@ -179,7 +180,7 @@ export class Earth {
     const { view } = this, { trip } = view
     if (view.phase !== 'final' || !trip?.round) return false
     Object.assign(trip, { lap: trip.lap + 1, done: 0, tickets: Math.min(TICKETS, trip.tickets + 1), round: false, stops: trip.stops.slice(-1) })
-    for (const secret of this.secrets.values()) Object.assign(secret, { missed: [], learned: new Set() })
+    for (const secret of this.secrets.values()) Object.assign(secret, { missed: new Set(), learned: new Set() })
     this.next(now)
     return true
   }
@@ -360,7 +361,7 @@ export class Earth {
       if (!secret.told && !person.online) continue
       mind.learn(question.kind, question.part, question.fame, help, right ? 1 : part, ['plan', 'route', 'bigger'].includes(question.kind) ? undefined : shape)
       if (mind.box(shape) > box && box < 3) secret.learned.add(shape)
-      if (!right) secret.missed.push(question.kind === 'plan' ? question.truth! : COUNTRY[question.iso]!.name)
+      secret.missed[right ? 'delete' : 'add'](question.kind === 'plan' ? question.truth! : COUNTRY[question.iso]!.name)
       const tally = secret.tally[question.kind] ??= [0, 0]
       tally[0] += part
       tally[1]++

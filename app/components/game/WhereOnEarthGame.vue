@@ -459,7 +459,8 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
       <div ref="panel" class="panel">
         <template v-if="trip">
           <h2>{{ trip.round ? trip.lap > 1 ? `${trip.lap} times around!` : 'Around the world!' : 'Out of tickets' }}</h2>
-          <p>{{ trip.round ? `You are back in ${trip.home}` : `You got ${me?.score === 1 ? 'one stop' : `${me?.score} stops`} away from ${trip.home}` }}, after {{ thousand(trip.km) }} km.<template v-if="best && best === me?.score"> Your longest trip so far.</template></p>
+          <p v-if="!me?.score">You are still in {{ trip.home }}. Every traveller starts somewhere, and three new tickets are ready for you.</p>
+          <p v-else>{{ trip.round ? `You are back in ${trip.home}` : `You got ${me?.score === 1 ? 'one stop' : `${me?.score} stops`} away from ${trip.home}` }}, after {{ thousand(trip.km) }} km.<template v-if="best && best === me?.score"> Your longest trip so far.</template></p>
           <p v-if="mine?.learned"><b>{{ mine.learned === 1 ? 'One more country' : `${mine.learned} more countries` }}</b> in your atlas: {{ inked }} of 195.</p>
         </template>
         <template v-else-if="winner">
