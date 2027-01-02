@@ -238,7 +238,7 @@ const sfxRegistry: Record<string, () => void> = {
   'snake.turn': playSnakeTurn,
   'snake.speedup': playSnakeSpeedup,
 
-  // Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Matchstick Poker, Liquid War, Lunar, Mind the Step, Move Fast, Sue People and Where on Earth
+  // Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, Mud & Crowns, Not My Mess, One More Rule, Over the Top, Peel Out, Poker, Liquid War, Lunar, Mind the Step, Move Fast, Sue People and Where on Earth
   ...seaSfx,
   ...auralisSfx,
   ...sparkSfx,

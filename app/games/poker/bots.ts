@@ -151,7 +151,7 @@ export function decide({ share, rivals, pot, call, stack, min, max, bet, heat, b
     if (min === undefined || max === undefined) return { do: call ? 'call' : 'check' }
     let to = fixed ? min : Math.round(bet + (pot + call) * fraction)
     to = Math.min(max, Math.max(min, to))
-    // With most of the matches in, the rest may go too.
+    // With most of the chips in, the rest may go too.
     if (!fixed && to > max * 0.65 && real > 0.6) to = max
     return { do: 'raise', to }
   }

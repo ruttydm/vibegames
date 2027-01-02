@@ -317,9 +317,9 @@ ${tile(8, '', SUN)}
 </g>`, 460)
 }
 
-// Matchstick Poker: the four aces in a fan, and the bet in front of them.
+// Poker: the four aces in a fan, and the chips in front of them.
 {
-  const G = '#0f7a46', D = '#0b5d35', WOOD = '#eec88c'
+  const G = '#0f7a46', D = '#0b5d35'
   const pips = [
     ['M0-30C-12-10-30-2-30 14A15 15 0 0 0-4 21L-10 36H10L4 21A15 15 0 0 0 30 14C30-2 12-10 0-30Z', INK],
     ['M0 30C-22 12-32 1-32-12A17 17 0 0 1 0-19A17 17 0 0 1 32-12C32 1 22 12 0 30Z', RED],
@@ -328,12 +328,13 @@ ${tile(8, '', SUN)}
   ]
   // Every card turns around the hand that holds them.
   const order = [1, 0, 2, 3], card = (i, a) => `<g transform="translate(164 262) rotate(${a}) translate(0 -158)"><rect x="-43" y="-55" width="86" height="120" rx="7" fill="${INK}" transform="translate(0 5)"/><rect x="-43" y="-55" width="86" height="120" rx="7" fill="${PAPER}" stroke="${INK}" stroke-width="3"/><path d="${pips[order[i]][0]}" fill="${pips[order[i]][1]}" transform="translate(0 2)"/><path d="${pips[order[i]][0]}" fill="${pips[order[i]][1]}" transform="translate(-30 -41) scale(.23)"/></g>`
-  const match = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})" stroke="${INK}" stroke-width="2.500"><path d="M-46-4h84v8h-84z" fill="${WOOD}"/><ellipse cx="42" rx="10" ry="8" fill="${RED}"/></g>`
-  save('poker', 'The four aces in a fan, with a pile of matches in front', `
+  const chip = (ink, edge) => `<path d="M-23 0v9a23 10 0 0 0 46 0v-9z" fill="${ink}"/><path d="M-18 6.500v9l7 3v-9zM-4 10v9h8v-9zM18 6.500v9l-7 3v-9z" fill="${edge}" stroke="none"/><ellipse rx="23" ry="10" fill="${ink}"/>`
+  const pile = (x, y, count, ink, edge) => `<g transform="translate(${x} ${y})" stroke="${INK}" stroke-width="2.500">${Array.from({ length: count }, (_, i) => `<g transform="translate(${i % 2 * 1.5} ${-i * 9})">${chip(ink, edge)}</g>`).join('')}<ellipse cx="${(count - 1) % 2 * 1.5}" cy="${-(count - 1) * 9}" rx="13" ry="5" fill="none" stroke="${edge}"/></g>`
+  save('poker', 'The four aces in a fan, with piles of poker chips in front', `
 <path fill="${G}" d="M0 0h320v180H0z"/>
 <path d="M-900 230Q-300 96 164 96T900 200V260H-900Z" fill="${D}"/>
 ${[-36, -12, 12, 36].map((a, i) => card(i, a)).join('\n')}
-${[[92, 170, -14], [226, 172, 12], [140, 174, 9], [190, 164, -24], [162, 158, 4]].map(([x, y, a]) => match(x, y, a)).join('\n')}`, 470)
+${[[104, 150, 2, '#14508c', PAPER], [222, 148, 4, INK, SUN], [140, 157, 3, RED, PAPER], [188, 160, 1, PAPER, RED]].map(one => pile(...one)).join('\n')}`, 470)
 }
 
 // Mud & Crowns: a pig with a crown, up to its belly in the mud, in front of its castle.
