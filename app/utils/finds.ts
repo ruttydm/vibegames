@@ -47,6 +47,7 @@ export const PICTURE_OF: Record<string, [id: string, title: string] | undefined>
   brightspark: ['exam', 'The control group'], gutfeeling: ['exam', 'The control group'],
   auralis: ['cupboard', 'Nine lands, three shelves'],
   whereonearth: ['luggage', 'Lost property'],
+  wingit: ['chimney', 'Home, sort of'],
   party: ['saturday', '1:47 a.m.'],
   digin: ['plot', 'Somebody’s coming up']
 }

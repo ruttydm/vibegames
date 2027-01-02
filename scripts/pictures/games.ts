@@ -245,6 +245,20 @@ export const PLAYS: Record<string, (desk: Desk) => Promise<void>> = {
   } }),
   poker: solo('Deal the cards', { count: 20, seconds: 3, act: (p, i) => any(p, 'Next hand', ...i % 5 === 3 ? ['Raise', 'Bet'] : [], 'Check', 'Call', 'All in') }),
   notmymess: solo('Start the game', { count: 12, seconds: 3, first: 8, act: p => p.drag([0.47, 0.93], [0.55, 0.6], 0.15) }),
+  // Somebody flies over the square, and the TV's camera looks for whoever does something
+  wingit: async (desk) => {
+    const table = new Table(desk), bird = await table.screen('create=1', { size: [480, 270] })
+    await bird.until('window.roomCode')
+    await bird.press('Fly')
+    const show = await table.screen(`tv=1&join=${await bird.run('window.roomCode')}`, { size: [800, 450] })
+    await wait(3)
+    await table.series(show, 15, 2.5, async (i) => {
+      await bird.hold('f')
+      await bird.hold(i % 4 === 3 ? 'a' : 'Space', .8)
+    })
+    await bird.go('about:blank').catch(() => {})
+    await solo('Fly', { count: 6, seconds: 1.6, size: [800, 450], ready: p => p.run('localStorage.setItem("vibegames.wingit", JSON.stringify({ knows: true }))').then(() => wait(1)), act: (p, i) => p.hold(i % 2 ? 'd' : 'Space', .8) })(desk)
+  },
   whatgoesaround: async (desk) => {
     const table = new Table(desk), show = await table.screen('create=1&tv=1')
     await show.until('window.roomCode')

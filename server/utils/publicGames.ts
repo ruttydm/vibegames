@@ -32,7 +32,8 @@ export const PUBLIC_GAMES: Record<string, PublicGame> = {
   digin: battle(digin),
   overthetop: battle(overthetop),
   whatgoesaround: { title: 'What Goes Around', seats: 3, offer: () => ({ name: 'Small sun', about: 'three captains, five worlds', size: 3 }) },
-  whereonearth: { title: 'Where on Earth', seats: 8, offer: () => ({ name: 'Around the world', about: 'four travellers', size: 4 }) }
+  whereonearth: { title: 'Where on Earth', seats: 8, offer: () => ({ name: 'Around the world', about: 'four travellers', size: 4 }) },
+  wingit: { title: 'Wing It', seats: 12, offer: () => ({ name: 'Little Crumbing', about: 'one town, no clock', size: 6 }) }
 }
 
 export const matches = new PublicMatches(PUBLIC_GAMES)

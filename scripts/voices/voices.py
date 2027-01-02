@@ -24,7 +24,8 @@ from mlx_audio.tts.utils import load_model
 
 DESIGN = "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit"
 CLONE = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
-TRIES, ROUNDS = 7, 5
+# Attempts to design a take, to get a line right, and how many right ones to choose from
+TRIES, ROUNDS, TAKES = 9, 6, 3
 EAR_PYTHON = Path.home() / ".local/share/pocket-tts/.venv/bin/python"
 EAR = r"""
 import json, sys, numpy as np, soundfile as sf
@@ -68,6 +69,26 @@ def pitch(a, sr):
         if c[k] > .45 * c[0]:
             found.append(sr / k)
     return float(np.median(found)) if found else 0
+
+
+def melody(a, sr):
+    """How much a voice goes up and down, in semitones. Flat speech sounds like a robot; lively speech has 8 or more."""
+    found, n, hop = [], int(sr * .04), int(sr * .01)
+    shape = np.hanning(n)
+    own = np.fft.irfft(np.abs(np.fft.rfft(shape, 2 * n)) ** 2)[:n]
+    lo, hi = int(sr / 450), int(sr / 65)
+    for i in range(0, len(a) - n, hop):
+        w = a[i:i + n] * shape
+        if np.sqrt((w ** 2).mean()) < .012:
+            continue
+        c = np.fft.irfft(np.abs(np.fft.rfft(w, 2 * n)) ** 2)[:n] / np.maximum(own, 1e-3 * own[0])
+        k = lo + int(np.argmax(c[lo:hi]))
+        if c[k] > .5 * c[0]:
+            found.append(sr / k)
+    if len(found) < 8:
+        return 0
+    steps = 12 * np.log2(np.array(found) / np.median(found))
+    return float(np.ptp(np.percentile(steps[np.abs(steps) < 11], [10, 90])))
 
 
 def trim(a, sr):
@@ -146,6 +167,9 @@ def cast(book, home, names):
                 hz, mark, pace = pitch(a, sr), mark_of(a), len(a) / sr / len(text.split())
                 # The first take is chosen by pitch and sets the voice; the others must sound like it. Far too slow or fast means it stumbled.
                 near = like(mark, first) if first is not None else -abs(np.log2(max(hz, 1) / one["pitch"]))
+                near += min(melody(a, sr), 13) * .04
+                # Moods move a voice up or down a little. More than that, and it is somebody else.
+                near -= max(0, abs(np.log2(max(hz, 1) / one["pitch"])) - .45) * 1.5
                 tries.append((near - (1 if not .2 < pace < .62 else 0), a, mark, hz))
             near, a, mark, hz = max(tries, key=lambda t: t[0])
             first = mark if first is None else first
@@ -178,7 +202,7 @@ def say(book, home, lines, out, who, again):
         ear = subprocess.Popen([EAR_PYTHON, "-c", EAR], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         tmp = Path(tempfile.mkdtemp(prefix="voices-"))
         for n, (line, take, sample, effect, name) in enumerate(todo, 1):
-            text, best, ref = line["text"], None, tmp / f"{line['who']}-{take}.wav"
+            text, best, good, ref = line["text"], None, 0, tmp / f"{line['who']}-{take}.wav"
             if not ref.exists():
                 sf.write(ref, load(sample, sr), sr)
             for turn in range(ROUNDS):
@@ -191,14 +215,17 @@ def say(book, home, lines, out, who, again):
                 # Ordinary speech has some 14 letters a second. A take that drags has a pause or a groan in it.
                 long, usual = len(a) / sr, len(plain(text)) / 14 + .35
                 off = wrong(heard, text) + max(0, long / usual - 1.7) * .5 + max(0, .5 - long / usual)
-                if best is None or off < best[0]:
-                    best = off, a, heard
-                if off < .04:
+                good, tune = good + (off < .04), melody(a, sr)
+                # Right words first. Of the attempts that have them, the liveliest.
+                rank = (off >= .04) * (1 + off) - min(tune, 12) * .01
+                if best is None or rank < best[0]:
+                    best = rank, off, tune, a, heard
+                if good == TAKES:
                     break
-            off, a, heard = best
+            _, off, tune, a, heard = best
             save(a, sr, out / name, [*([effect] if effect else []), "alimiter=limit=.89:level=0"], "56k")
             bad += off > .15
-            print(f"{n}/{len(todo)} {'CHECK ' if off > .15 else ''}{off:.2f} x{turn + 1} {len(a) / sr:.1f} s {line['who']}-{take}: {text}" + (f"  heard: {heard.strip()}" if off > .04 else ""), flush=True)
+            print(f"{n}/{len(todo)} {'CHECK ' if off > .15 else ''}{off:.2f} x{turn + 1} {len(a) / sr:.1f} s, {tune:.0f} semitones, {line['who']}-{take}: {text}" + (f"  heard: {heard.strip()}" if off > .04 else ""), flush=True)
         ear.stdin.close()
     made = {}
     for key, job in jobs.items():

@@ -53,6 +53,8 @@ const hands = computed<Who[]>(() => view.value?.shared && own.value >= 0 ? [0, 1
 /** Everybody sees themselves start at the bottom right, like in the old days. */
 const near = computed<Who>(() => own.value === 1 ? 1 : 0)
 const far = computed(() => (1 - near.value) as Who)
+/** Your own score is always on the left, like in the old days. When nobody here is "you", each score stands on the side of its animal. */
+const sided = computed(() => own.value < 0 || !!view.value?.shared)
 const playing = computed(() => phase.value === 'play' && !paused.value && !lost.value)
 const nameOf = (who: Who) => {
   const { sides, shared } = view.value!
@@ -173,8 +175,9 @@ function pointed({ who, close, from, to }: Drag): [number, number] | undefined {
 const keyed = [{ on: false, turn: 0, pull: 300, held: 0 }, { on: false, turn: 0, pull: 300, held: 0 }] satisfies [object, object]
 const held = new Set<string>()
 const KEYS: Record<string, [who: Who, what: 'left' | 'right' | 'more' | 'less' | 'go']> = {
-  KeyA: [0, 'left'], KeyD: [0, 'right'], KeyW: [0, 'more'], KeyS: [0, 'less'], Space: [0, 'go'],
-  ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'], ArrowUp: [1, 'more'], ArrowDown: [1, 'less'], Enter: [1, 'go'], NumpadEnter: [1, 'go']
+  // The left of the keyboard is for the animal that starts on the left.
+  KeyA: [1, 'left'], KeyD: [1, 'right'], KeyW: [1, 'more'], KeyS: [1, 'less'], Space: [1, 'go'],
+  ArrowLeft: [0, 'left'], ArrowRight: [0, 'right'], ArrowUp: [0, 'more'], ArrowDown: [0, 'less'], Enter: [0, 'go'], NumpadEnter: [0, 'go']
 }
 const whose = (code: string) => hands.value.length > 1 ? KEYS[code]![0] : hands.value[0]
 /** Show the arrow, towards the middle of the field. */
@@ -432,14 +435,14 @@ onBeforeUnmount(() => {
             <li><b>Bump into each other</b> and you both lose your top point. A rosette on top keeps it safe.</li>
             <li><b>No fruit left?</b> The fullest belly wins the round. First to {{ GOAL }} rounds wins.</li>
           </ol>
-          <p v-if="view.shared">One mouse or touchscreen is enough: each of you drags from your own animal. Or use the keys: A, D, W, S and the space bar, and the arrow keys with Enter.</p>
+          <p v-if="view.shared">One mouse or touchscreen is enough: each of you drags from your own animal. Or use the keys: A, D, W, S and the space bar for the animal on the left, the arrow keys and Enter for the one on the right.</p>
           <p v-else class="keys">Keyboard: arrow keys to aim, Enter to shoot.</p>
         </section>
       </div>
     </div>
 
     <!-- The game -->
-    <div v-else class="table" :class="{ big: tv }">
+    <div v-else class="table" :class="{ big: tv, sided }">
       <div v-for="who in [far, near]" :key="who" class="side" :class="[who === near ? 'near' : 'far', { ready: phase === 'play' && view.aims[who]?.set, away: away(who) }]">
         <b class="count" :aria-label="`${nameOf(who)}: ${piles[who].length} points`">{{ piles[who].length }}</b>
         <CropPile :pile="piles[who]" />
@@ -456,9 +459,10 @@ onBeforeUnmount(() => {
           <p><b>{{ Math.max(piles[0].length, piles[1].length) }} to {{ Math.min(piles[0].length, piles[1].length) }}.</b> {{ verdict.text }}</p>
         </div>
         <div v-else-if="phase === 'ready'" class="banner meet">
-          <div><CropAnimal :look="view.sides[near]!.look" /><b>{{ nameOf(near) }}</b></div>
-          <h2>against</h2>
-          <div><CropAnimal :look="view.sides[far]!.look" /><b>{{ nameOf(far) }}</b></div>
+          <template v-for="(who, i) in sided ? [far, near] : [near, far]" :key="who">
+            <h2 v-if="i">against</h2>
+            <div><CropAnimal :look="view.sides[who]!.look" /><b>{{ nameOf(who) }}</b></div>
+          </template>
           <p>First to {{ GOAL }} rounds</p>
         </div>
       </div>
@@ -921,6 +925,9 @@ canvas {
     grid-template: 'near field far' auto '. foot .' 44px / var(--side) var(--board) var(--side);
     column-gap: 14px;
   }
+  .sided {
+    grid-template-areas: 'far field near' '. foot .';
+  }
   .side {
     grid-template: 'count' auto 'pile' minmax(0, 1fr) 'face' auto 'name' auto 'lights' auto / minmax(0, 1fr);
     align-content: stretch;
@@ -969,6 +976,9 @@ canvas {
     --side: 78px;
     --board: calc((100cqh - 12px) * 1.0309);
     grid-template: 'near field far' auto / var(--side) var(--board) var(--side);
+  }
+  .sided {
+    grid-template-areas: 'far field near';
   }
   .foot {
     position: absolute;

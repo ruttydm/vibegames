@@ -1,7 +1,7 @@
 import type { Mood } from '../spud/potato'
 import { CLIPS } from './voices'
 
-/** The story. Everything on the TV is read from 3 metres: at most 8 words at once, 5 a line. Jokes live here, never in an instruction. */
+/** The story. Everything on the TV is read from 3 metres: at most 2 lines. Whole sentences that somebody would really say: fragments sound like a robot. Jokes live here, never in an instruction. */
 export type Voice = 'narrator' | 'marrow' | 'bramble' | 'thresher' | 'both'
 /** How somebody says it: one sentence, no capitals to shout with, and numbers as words */
 export const aloud = (line: string) => {
@@ -17,71 +17,71 @@ const shot = (who: Voice, line: string, mood: Mood = 'brave', time = 3.4): Shot 
 export type SceneId = 'prologue' | 'act1' | 'act2' | 'act3' | 'act4' | 'act5' | 'sunk1' | 'sunk2' | 'collapse' | 'epilogue'
 export const SCENES: Record<SceneId, Shot[]> = {
   prologue: [
-    shot('narrator', 'One hill.', 'happy', 3.6),
-    shot('narrator', 'Two stubborn clans underground.', 'angry'),
-    shot('narrator', 'Above, they fight for rain.', 'brave'),
-    shot('narrator', 'Below, they hide their paths.', 'smug'),
-    shot('narrator', 'At dusk,\nthe iron beast wakes.', 'scared', 4.4),
-    shot('marrow', 'By right of root,\nthis hill is ours.', 'smug', 3.8),
-    shot('bramble', 'A fat worm went left.\nYou will lose.', 'happy', 3.8)
+    shot('narrator', 'There was a hill once,\nno bigger than a barn.', 'happy', 3.6),
+    shot('narrator', 'Two potato clans lived under it,\nand neither would share.', 'angry'),
+    shot('narrator', 'Up in the grass,\nthey fought over every raindrop.', 'brave'),
+    shot('narrator', 'And down in the dark,\nthey hid their tunnels.', 'smug'),
+    shot('narrator', 'Then, one evening,\nthe old iron beast woke up.', 'scared', 4.4),
+    shot('marrow', 'By right of root, madam,\nthis hill belongs to us!', 'smug', 3.8),
+    shot('bramble', 'A fat worm went left this morning.\nThat means you lose, General!', 'happy', 3.8)
   ],
   act1: [
-    shot('narrator', 'At last, the first rain.', 'happy'),
-    shot('marrow', 'Golden-Eyes drank our soil\ndry all summer.', 'angry', 3.6),
-    shot('bramble', 'Your shiny boots packed\nthe dirt shut!', 'angry', 3.6),
-    shot('marrow', 'Form ranks!\nWe march for the puddle.', 'brave'),
-    shot('bramble', 'Two worms crossed.\nThat puddle is ours.', 'smug')
+    shot('narrator', 'And then, at last,\nit started to rain.', 'happy'),
+    shot('marrow', 'Those Golden-Eyes drank our soil dry,\nall summer long!', 'angry', 3.6),
+    shot('bramble', 'Well, your shiny boots\nstamped the ground shut!', 'angry', 3.6),
+    shot('marrow', 'Form ranks, everybody!\nWe march for that puddle!', 'brave'),
+    shot('bramble', 'I saw two worms crossing.\nSo that puddle is ours.', 'smug')
   ],
   act2: [
-    shot('narrator', 'The wind turns sharp.\nEarly frost is near.', 'scared', 3.6),
-    shot('narrator', 'Warm compost steams\non the old slope.', 'happy'),
-    shot('bramble', 'Black gold!\nFetch it before Marrow sees.', 'happy'),
-    shot('marrow', 'Not bad, scout.\nStill, the feast is mine.', 'smug', 3.6),
-    shot('bramble', 'Careful, General.\nOld iron wakes at night.', 'scared', 3.8)
+    shot('narrator', 'Then the wind turned cold,\nand frost was not far off.', 'scared', 3.6),
+    shot('narrator', 'But on the old slope,\nthe compost was steaming.', 'happy'),
+    shot('bramble', 'Black gold! Quick, fetch it\nbefore Marrow sees!', 'happy'),
+    shot('marrow', 'Not bad, scout, not bad at all.\nBut the feast is mine!', 'smug', 3.6),
+    shot('bramble', 'You be careful, General.\nOld iron wakes up at night.', 'scared', 3.8)
   ],
   act3: [
-    shot('narrator', 'Dusk falls.\nThe barn doors swing wide.', 'scared', 3.8),
-    shot('thresher', 'Row one to forty.\nMind your toes!', 'happy', 4),
-    shot('narrator', 'Its rumble shakes loose\nhungry beetles.', 'shock'),
-    shot('bramble', 'Every worm just fled.\nGuard the trench!', 'scared'),
-    shot('marrow', 'Hold the water together.\nWe settle scores tomorrow.', 'brave', 3.8),
-    shot('both', 'When the lights sweep,\nget under!', 'scared')
+    shot('narrator', 'The sun went down,\nand the barn doors swung open.', 'scared', 3.8),
+    shot('thresher', 'Good evening, rows one to forty!\nDo mind your toes!', 'happy', 4),
+    shot('narrator', 'It shook the whole hill,\nand the beetles came out hungry.', 'shock'),
+    shot('bramble', 'Every worm just ran for it!\nCome on, guard the trench!', 'scared'),
+    shot('marrow', 'Then we hold the water together,\nand settle our score tomorrow!', 'brave', 3.8),
+    shot('both', 'When the lights come,\nget under!', 'scared')
   ],
   act4: [
-    shot('narrator', 'Deep below,\none giant taproot stretches.', 'shock', 3.8),
-    shot('bramble', 'Wait.\nYour dirt runs into mine.', 'shock'),
-    shot('marrow', 'Then we fight it\nfrom underneath.', 'brave'),
-    shot('marrow', 'Hold the most knots,\nand you lead.', 'smug'),
-    shot('bramble', 'Deal, General.\nThe loser digs the flanks.', 'happy')
+    shot('narrator', 'And deep down, below them all,\nlay one enormous root.', 'shock', 3.8),
+    shot('bramble', 'Now wait a minute.\nYour dirt runs straight into mine!', 'shock'),
+    shot('marrow', 'Then we shall fight for it\nfrom underneath!', 'brave'),
+    shot('marrow', 'Whoever holds the most knots\ntakes the lead. Agreed?', 'smug'),
+    shot('bramble', 'You have a deal, General!\nAnd the loser digs the flanks.', 'happy')
   ],
   act5: [
-    shot('narrator', 'Row thirty-eight.\nTwo more to go.', 'scared', 3.8),
-    shot('thresher', 'Almost tea time.\nKeep limbs inside, please.', 'happy', 4),
-    shot('bramble', 'Knock down the wall.\nOne tunnel now.', 'brave'),
-    shot('marrow', 'My ranks are yours.\nHollow its footing!', 'brave'),
+    shot('narrator', 'Row thirty-eight was done.\nThere were only two more to go.', 'scared', 3.8),
+    shot('thresher', 'It is almost time for tea, friends!\nKeep your arms inside, please!', 'happy', 4),
+    shot('bramble', 'Knock that wall down!\nFrom now on, we share one tunnel!', 'brave'),
+    shot('marrow', 'My ranks are yours, scout!\nDig the ground from under its feet!', 'brave'),
     shot('both', 'For the whole hill!', 'angry', 3)
   ],
   sunk1: [
-    shot('thresher', 'Whoops! Soft patch.\nTrying the right side.', 'shock', 4),
-    shot('marrow', 'Over to you, scout!\nWe are right behind.', 'brave')
+    shot('thresher', 'Whoopsie! That was a soft patch.\nLet me try the right side!', 'shock', 4),
+    shot('marrow', 'Over to you, scout!\nWe are right behind you!', 'brave')
   ],
   sunk2: [
-    shot('thresher', 'Nearly finished!\nThis rock will hold me.', 'angry', 4),
-    shot('bramble', 'One rock left.\nPush it with me.', 'brave')
+    shot('thresher', 'We are nearly finished, friends!\nThis rock will surely hold me!', 'angry', 4),
+    shot('bramble', 'There is only one rock left!\nCome on, push it with me!', 'brave')
   ],
   collapse: [
     shot('both', 'Now!', 'angry', 3.6),
-    shot('thresher', 'Row forty... all... done...', 'sleepy', 6),
-    shot('narrator', 'Quiet falls over the hill.', 'sleepy', 4.4)
+    shot('thresher', 'Row forty... is all... done...', 'sleepy', 6),
+    shot('narrator', 'And then it was quiet,\nall over the hill.', 'sleepy', 4.4)
   ],
   epilogue: [
-    shot('narrator', 'Deep winter covers\nthe hill in snow.', 'sleepy', 4.4),
-    shot('narrator', 'Below, the iron engine\nstays warm.', 'happy', 4),
-    shot('narrator', 'Both clans huddle\nround its heat.', 'happy', 4),
-    shot('bramble', 'Wait.\nLook down the old tunnel.', 'shock', 3.6),
-    shot('narrator', 'Two winding roots\nmeet at one skin.', 'shock', 4.4),
-    shot('marrow', 'Twenty seasons of war.\nFrom one dropped spud.', 'sad', 4.6),
-    shot('bramble', 'Well.\nAt least the earthworms knew.', 'happy', 4),
+    shot('narrator', 'That winter,\nthe snow lay deep on the hill.', 'sleepy', 4.4),
+    shot('narrator', 'But down below,\nthe old iron engine stayed warm.', 'happy', 4),
+    shot('narrator', 'So both clans sat around it,\nshoulder to shoulder.', 'happy', 4),
+    shot('bramble', 'Hold on a minute.\nLook down that old tunnel!', 'shock', 3.6),
+    shot('narrator', 'There were two long roots,\nand they met at one potato.', 'shock', 4.4),
+    shot('marrow', 'Twenty seasons of war,\nand we all came from one dropped spud.', 'sad', 4.6),
+    shot('bramble', 'Well, well, well.\nAt least the worms knew all along.', 'happy', 4),
     shot('marrow', 'Same root, eh? Fine.\nYou get Tuesday sun.', 'happy', 5.4)
   ]
 }
@@ -89,68 +89,69 @@ export const SCENES: Record<SceneId, Shot[]> = {
 type Talk = [who: 'marrow' | 'bramble', line: string, mood: Mood]
 export const BETWEEN: Record<'act1' | 'act2', Record<'red' | 'gold' | 'even', Talk[]>> = {
   act1: {
-    red: [['marrow', 'A textbook conquest!\nThe puddle is ours.', 'smug'], ['bramble', 'Enjoy your mud bath.\nWorms say rain turns.', 'smug']],
-    gold: [['bramble', 'Golden-Eyes drink first.\nCheck your map, General.', 'smug'], ['marrow', 'A minor setback.\nWe dig deeper next!', 'angry']],
-    even: [['marrow', 'One puddle each.\nThis hill decides now.', 'brave'], ['bramble', 'Dead even.\nMy cloak is soaked already.', 'happy']]
+    red: [['marrow', 'Now that is a textbook conquest!\nThe puddle is ours!', 'smug'], ['bramble', 'Oh, enjoy your mud bath.\nThe worms say the rain will turn.', 'smug']],
+    gold: [['bramble', 'The Golden-Eyes drink first!\nDo check your map, General.', 'smug'], ['marrow', 'That was a minor setback!\nNext time we dig deeper!', 'angry']],
+    even: [['marrow', 'One puddle each, then.\nThe next one decides it!', 'brave'], ['bramble', 'Dead even, would you believe it.\nAnd my cloak is soaked already.', 'happy']]
   },
   act2: {
-    red: [['marrow', 'Fine rich compost.\nFit for my legion.', 'smug'], ['bramble', 'You stole our heap\nright off the stump!', 'angry']],
-    gold: [['bramble', 'Our roots eat well\ntonight, General.', 'happy'], ['marrow', 'Thieves in petals!\nGuard your tunnels next.', 'angry']],
-    even: [['bramble', 'Half a feast each.\nNext heap settles it.', 'smug'], ['marrow', 'Agreed, scout.\nMay the sharpest spade win.', 'brave']]
+    red: [['marrow', 'What fine, rich compost!\nIt is fit for my legion.', 'smug'], ['bramble', 'You stole that heap\nright from under our noses!', 'angry']],
+    gold: [['bramble', 'Our roots will eat well\ntonight, General!', 'happy'], ['marrow', 'You are thieves in petals!\nGuard your tunnels!', 'angry']],
+    even: [['bramble', 'Half a feast for each of us.\nThe next heap settles it.', 'smug'], ['marrow', 'Agreed, scout!\nMay the sharpest spade win.', 'brave']]
   }
 }
 
 export const TITLES = ['Rows and roots', 'First rain', 'Black gold', 'The truce', 'The taproot', 'Thresher #9']
 /** What to do: on the TV, and in one sentence on the laptop */
 export const OBJECTIVES = {
-  act1: ['Hold the\nhilltop puddle', 'Send troops to the puddle. Have more troops there to fill your meter.'],
-  act2: ['Grab three\ncompost heaps', 'Have more troops than the enemy where the compost steams.'],
-  act3: ['Defend the trench.\nHide from headlights.', 'Fight the beetles together. Be underground when the headlights come.'],
-  act4: ['Tap the most knots', 'Dig to the glowing knots on the deep root. Hold more than they do.'],
-  join: ['Dig to each other', 'Dig to the edge of your screen. The other laptop is on the other side.'],
-  under: ['Dig out the soil\nunder Thresher #9', 'Dig away all the soil in the marked block. Press Space to smash boulders.'],
-  jam: ['Jam the grille\nto drop it', 'Hollow ground. One of you: press W, run to the open grille, then press Space.'],
-  boulder: ['Push the boulder\ntogether', 'Go to the big boulder. Press Space at the same time.']
+  act1: ['Get to the puddle,\nand hold it!', 'Send troops to the puddle. Have more troops there to fill your meter.'],
+  act2: ['Go and grab three\nheaps of compost!', 'Have more troops than the enemy where the compost steams.'],
+  act3: ['Guard the trench, and hide\nfrom the headlights!', 'Fight the beetles together. Be underground when the headlights come.'],
+  act4: ['Tap more knots\nthan they do!', 'Dig to the glowing knots on the deep root. Hold more than they do.'],
+  join: ['Now dig towards\neach other!', 'Dig to the edge of your screen. The other laptop is on the other side.'],
+  under: ['Dig away the soil\nunder Thresher #9!', 'Dig away all the soil in the marked block. Press Space to smash boulders.'],
+  jam: ['Jam the grille,\nand down it goes!', 'Hollow ground. One of you: press W, run to the open grille, then press Space.'],
+  boulder: ['Push that boulder,\nboth together!', 'Go to the big boulder. Press Space at the same time.']
 } satisfies Record<string, [string, string]>
 
+/** As somebody would call it from the fence, not as a label: read it out loud first. */
 export const SHOUTS = {
-  sprout: ['LEAVES BREAKING SOIL!', 'FRESH SPROUT!', 'SOMETHING SPROUTED!'],
-  burst: ['OUT THEY COME!', 'TROOPS UP!', 'SPUDS ON TOP!'],
-  ambush: ['SURPRISE BURST!', 'RIGHT BEHIND THEM!', 'DIRT AMBUSH!'],
-  stomp: ['SQUASHED FLAT!', 'SPROUT CRUSHED!'],
-  fooled: ['FAKE SPROUT!', 'EMPTY LEAF!', 'NOTHING UNDER THERE!'],
-  flood: ['FLOOD THE ROOTS!', 'WATER SHOOTS UP!', 'ROOTS FLOODED!'],
-  heroUp: ['HERO ABOVE!', 'WATCH THE SLAM!'],
-  green: ['TOO MUCH SUN!', 'SUN DIZZY!'],
-  headlights: ['HEADLIGHTS, DIG DOWN!', 'LIGHTS COMING! HIDE!'],
-  clear: ['LIGHTS PASSED!', 'ALL CLEAR!'],
-  beetles: ['BEETLES COMING!', 'GUARD THE TRENCH!'],
-  compost: ['COMPOST STEAMING!', 'FRESH BLACK GOLD!'],
-  grabbed: ['THAT HEAP IS TAKEN!', 'COMPOST STOLEN!'],
-  knot: ['ROOT TAPPED!', 'ROOT CLAIMED!'],
-  lead: ['LEAD TAKEN!', 'TABLES TURNED!'],
-  tenLeft: ['TEN SECONDS LEFT!'],
+  sprout: ['LOOK, THE LEAVES ARE MOVING!', 'SOMETHING IS COMING UP!', 'WELL, THERE IS A NEW SPROUT!'],
+  burst: ['AND OUT THEY COME!', 'UP COME THE TROOPS!', 'HERE COME THE SPUDS!', 'LOOK AT THEM GO!'],
+  ambush: ['OH, WHAT AN AMBUSH!', 'THEY CAME UP RIGHT BEHIND THEM!', 'NOW THAT IS A DIRTY TRICK!'],
+  stomp: ['OOH, SQUASHED IT FLAT!', 'AND THERE GOES A SPROUT!', 'FLAT AS A PANCAKE, FOLKS!', 'OH, THAT ONE NEVER HAD A CHANCE!'],
+  fooled: ['HA! THAT ONE WAS A FAKE!', 'THERE WAS NOTHING UNDER IT!', 'OH, FOOLED BY A LEAF!'],
+  flood: ['THERE GOES THEIR TUNNEL!', 'UP GOES THE WATER!', 'THEY FLOODED THE WHOLE THING!', 'SOMEBODY IS GETTING WET FEET!'],
+  heroUp: ['LOOK WHO CAME UP TO FIGHT!', 'LOOK OUT FOR THE SLAM!'],
+  green: ['THAT IS FAR TOO MUCH SUN!', 'OH DEAR, SOMEBODY IS TURNING GREEN!'],
+  headlights: ['HEADLIGHTS! EVERYBODY DIG DOWN!', 'THE LIGHTS ARE COMING! HIDE!'],
+  clear: ['THE LIGHTS ARE GONE, PHEW!', 'AND WE ARE ALL CLEAR!'],
+  beetles: ['HERE COME THE BEETLES!', 'GUARD THAT TRENCH, QUICK!'],
+  compost: ['LOOK, THE COMPOST IS STEAMING!', 'THERE IS FRESH BLACK GOLD!'],
+  grabbed: ['AND THERE GOES A HEAP!', 'THEY TOOK ALL THAT COMPOST!'],
+  knot: ['THEY TAPPED THE ROOT!', 'AND THAT IS ANOTHER ONE TAPPED!'],
+  lead: ['AND THE LEAD CHANGES HANDS!', 'OH, HOW THE TABLES TURN!'],
+  tenLeft: ['ONLY TEN SECONDS LEFT, FOLKS!'],
   honk: ['HONK! SPIKES DOWN!', 'WATCH THE SPIKES!'],
-  radiator: ['RADIATOR OPEN! HIT IT!', 'SLAM THE GRILLE!'],
-  stalled: ['ENGINE STALLED!', 'IT IS CHOKING!'],
-  joined: ['ONE TUNNEL NOW!'],
-  crossing: ['BORDER CROSSED!', 'INTO ALLIED SOIL!'],
-  boulder: ['BOTH PUSH NOW!'],
-  cracked: ['ONCE MORE!', 'TOGETHER!'],
-  sinking: ['GROUND GIVING WAY!', 'IT IS SINKING!'],
-  refill: ['IT STAMPED IT SHUT!'],
-  swayed: ['TALKED OVER!', 'CHANGED SIDES!']
+  radiator: ['THE RADIATOR IS OPEN! HIT IT!', 'GO ON, SLAM THAT GRILLE!'],
+  stalled: ['HA! THE ENGINE STALLED!', 'LISTEN TO THAT, IT IS CHOKING!'],
+  joined: ['AND NOW IT IS ONE TUNNEL!'],
+  crossing: ['OFF TO THE OTHER SIDE WE GO!', 'THEY CROSSED THE BORDER!'],
+  boulder: ['BOTH OF YOU, PUSH!'],
+  cracked: ['IT CRACKED! ONE MORE TIME!', 'TOGETHER NOW! AGAIN!'],
+  sinking: ['THE GROUND IS GIVING WAY!', 'IT IS SINKING! KEEP GOING!'],
+  refill: ['OH NO, IT STAMPED IT SHUT!'],
+  swayed: ['TALKED RIGHT INTO IT!', 'WELL, THAT ONE CHANGED SIDES!']
 } satisfies Record<string, string[]>
 export type Shout = keyof typeof SHOUTS
 
 export const RESULTS = {
-  red: 'Red-Peels take the round', gold: 'Golden-Eyes take the round', even: 'Round tied',
-  held: 'The trench held!', broken: 'The trench fell.\nThe machine creeps closer.',
-  leadRed: 'Red-Peels lead.\nGolden-Eyes dig fast.', leadGold: 'Golden-Eyes lead.\nRed-Peels dig fast.',
+  red: 'The Red-Peels\ntake this round!', gold: 'The Golden-Eyes\ntake this round!', even: 'Well, would you look\nat that. It is a tie!',
+  held: 'The trench held,\nall night long!', broken: 'The trench fell,\nand the machine creeps closer!',
+  leadRed: 'The Red-Peels are ahead,\nbut it is not over yet!', leadGold: 'The Golden-Eyes are ahead,\nbut it is not over yet!',
   won: ['The Summit Clod is yours. Enjoy the sunlight while the topsoil lasts.', 'That round is yours. Your roots are drinking deep tonight.', 'Well dug. They will be sweeping your dirt off their boots all week.'],
   lost: ['They took the hill, sure, but you carved an insult under their porch.', 'They got the top this time. Next round, dig smarter underneath.', 'A rough round, nothing worse. Your tunnels are still warm and dry.'],
   tied: ['Dead even on the grass. Both clans go back down muddy and proud.', 'Nobody won that round, though the worms enjoyed the show.'],
-  end: 'One root, warm winter'
+  end: 'One root,\nand one warm winter'
 }
 /** What is said after a round: the result first, and then both heroes have a word. In seconds. */
 export function aftermath(act: number, won: number) {
@@ -165,10 +166,10 @@ export function aftermath(act: number, won: number) {
 }
 
 export const LESSON = [
-  { tv: 'Dig up to the grass', laptop: 'Hold the mouse button and drag up, all the way to the grass.', more: 'Press anywhere above your potato and keep the button down.', done: 'Tunnel open' },
-  { tv: 'Grow a troop', laptop: 'Press Space to grow a troop. Look up at the TV as it comes out.', more: 'Press Space now. Each troop costs one drop of water.', done: 'Troop on the hill' },
-  { tv: 'Pop up,\nslam your sprout', laptop: 'Dig under your sprout, on the {side}. Press W, then press Space.', more: 'Dig under your leaves on the TV. Press W to pop up, then press Space.', done: 'Nice slam' },
-  { tv: 'Push up\na fake sprout', laptop: 'Point and press Q for a fake sprout. If they slam it, they get stunned.', more: 'Move your pointer and press Q. Fake and real leaves look the same.', done: 'Lesson done' }
+  { tv: 'First, dig your way\nup to the grass!', laptop: 'Hold the mouse button and drag up, all the way to the grass.', more: 'Press anywhere above your potato and keep the button down.', done: 'Tunnel open' },
+  { tv: 'Now grow\nyour very first troop!', laptop: 'Press Space to grow a troop. Look up at the TV as it comes out.', more: 'Press Space now. Each troop costs one drop of water.', done: 'Troop on the hill' },
+  { tv: 'Pop up there,\nand slam your own sprout!', laptop: 'Dig under your sprout, on the {side}. Press W, then press Space.', more: 'Dig under your leaves on the TV. Press W to pop up, then press Space.', done: 'Nice slam' },
+  { tv: 'And now, push up\na fake one!', laptop: 'Point and press Q for a fake sprout. If they slam it, they get stunned.', more: 'Move your pointer and press Q. Fake and real leaves look the same.', done: 'That is all there is to it' }
 ]
 export const HINTS = {
   switch: 'Press E to switch troops.',

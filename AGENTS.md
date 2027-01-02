@@ -106,7 +106,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   `view.field` at `view.start`, 120 steps a second, so `step()` may only use + - * / and square roots and never `Math.random`. Sizes, speeds and rules are measured from
   recordings of the original: both shoot in the same moment, the first to aim and the last bite get a point, a crash costs both their top point
   unless that is a rosette, and there is no clock. Change them only for a good reason, and `tests/bumpercrop.test.ts` checks the speeds. Its name, animals, art and sounds
-  are ours; never copy any of the original's. Everybody sees themselves start bottom right (`flip`), except on a TV and on one shared screen
+  are ours; never copy any of the original's. Everybody sees themselves start bottom right (`flip`) with
+  their own score on the left, as in the original. On a TV and on one shared screen nobody is "you": there each score stands on the side of its animal (`sided`)
 - `app/games/poker/` - Matchstick Poker, 21 kinds of poker for matches, never money: `variants.ts` describes each game as streets and rules, `hands.ts` values the hands, `engine.ts` runs the table, `bots.ts` the computer players; `PokerTable.vue` is the table. The server deals: `view` may only hold cards that are open, a player's own go in `mine`. A new variant is usually one entry in `VARIANTS`
 - `app/games/notmymess/` - Not My Mess: the TV is a street and each phone is a room under it. `air.ts` works out a whole flight when something is thrown, `engine.ts` holds the rules, `neighbours.ts` the computer neighbours; `street.ts` draws the TV, `den.ts` is the phone and its physics, `art.ts` all junk as path data (the label uses it too). The server only knows who has what; where junk lies in a room is the phone's own business. Shaft width on the TV equals screen width on the phone, so keep positions and sizes as parts of it
 - `app/games/treadlightly/` - Tread Lightly, for two: `engine.ts` holds the rules, what the Landlady hears and the computer tinker; `view.ts` draws it. It runs in step like the battles, but with two seats it has no public matches. Two people can also share one keyboard
@@ -124,7 +125,8 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   soil; draw and play nothing about a tunnel without asking it, and a fake sprout must look and sound like a real one. Both clans share
   one x axis on every screen, so a place underground is right below the same place on the hill. Everybody speaks: after any change in
   `script.ts` run `bun scripts/voices/deepfurrow.ts` on a Mac with the voice model. It clones each line from the takes in
-  `scripts/voices/deepfurrow/cast/` and writes `voices.ts`, whose lengths time the story and the results, so they are the same on every screen
+  `scripts/voices/deepfurrow/cast/` and writes `voices.ts`, whose lengths time the story and the results, so they are the same on every screen.
+  Write whole sentences that somebody would really say: labels of two words ("Sprout crushed!") sound like a robot, in any voice
 - `app/games/spud/` - The 3D kit of the potato games, on Three.js' WebGPU renderer (WebGL 2 where that is missing): `stage.ts` the
   renderer, post-processing (`Look`) and quality steps, `materials.ts` procedural skin, paint, metal, wood, cloth and soil, `potato.ts`
   the potato with moods and poses, `world.ts` weather, grass and smoke. Look at any scene with
@@ -134,6 +136,15 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   writes the hints, `scenes.ts` and `script.ts` every word. `ahead.ts` runs the player's own potato ahead of the server and lets it settle;
   measure after a change to it. `view/` only draws: `bernard.ts` the cook, `story.ts` the camera and acting of each shot, `mats.ts` the materials.
   What only the TV may show lies on the layer `SECRET`. Look at a room or a shot with `bun scripts/spud-lab/shoot.ts scripts/spud-lab/peelout.ts tv3 ending-5`
+- `app/games/wingit/` - Wing It, a bird in a town, in 3D with flat inks: `flight.ts` is how a bird flies (height is speed you saved up; it pulls out
+  of every dive by itself), `air.ts` the wind and the warm air, `birds.ts` the eight birds, `land.ts` the town with every wall, roof and perch,
+  `folk.ts` where each person, car and cat is at a given second, `rules.ts` the list, the jobs and all things, `engine.ts` the town, `flock.ts` the
+  computer's birds, `play.ts` one player's side and what the TV's camera looks at, `view/` only draws. Nothing about people or cars is ever sent:
+  they are a function of the clock and of their mood. A town changes in one place, `tell()`, on the server and on every screen alike, so something new
+  is a new kind of `News`. The server trusts no bird: what a screen says goes through `Town.hear()`, which checks distance, speed and weight.
+  Rules to keep: no clock, no game over, nothing lost; nobody gets hurt; a wall costs a second of dizziness. A lamp post, wire or roof you can see
+  is one you can sit on. Names of shops and people are jokes, never real ones. After a change in `land.ts` run `tests/wingit.test.ts`: it checks that
+  nobody stands in the sea or in a wall, and that every bird gets out of a dive
 - `app/games/whatgoesaround/` - What Goes Around, a space war on real orbits for one to six: `orbit.ts` holds the maths (kilometres and seconds of flight, `CLOCK` seconds of flight in one second on the clock), `worlds.ts` the made-up system, `trip.ts` what a journey costs, `rules.ts` every cost and strength, `engine.ts` the war, `captains.ts` the computer players; `plan.ts` is the planner on the phone, `view.ts` draws it. The phone and the server work a trip out with the same code and the server never takes the phone's word for it. A plan is a secret until the burn: it stays in `mine`, and `view` only says what everybody could work out (`near`). No clock: only holding every world ends it. A public war is short because its system is `SMALL`, and until `LATE` a newcomer gets the computer's place that `spare` finds. After a change of a number, let computers fight a few dozen wars for 2, 3 and 6 players: inner and outer homes must win about as often
 - `app/finds/` - Finds, the small things that come out of a box after a game: pictures of twelve finds each, in the art style of their
   game. `ink.ts` is the kit to draw with, each other file one picture with its ground and its finds (six common, then four uncommon, then
@@ -148,7 +159,7 @@ Browser games portal built with Nuxt 4 and Tailwind CSS 4. Every game is a match
   a baked background. When drawings that people have change, raise the number in `findArt()`
 - `server/utils/table.ts`, `app/composables/useTable.ts` - Rooms of the games the server runs (Auld Lang Sea, Bright Spark, Bumper Crop, Escargo!, Gut Feeling, One More Rule, PIVOT!, Matchstick Poker, Not My Mess, What Goes Around, Where on Earth): TV, seats, tickets to come back, who leads. A game answers `has(id)`, so an old ticket never gets a seat that somebody else has now. A game where things happen between phases also has `wake()`, and its screens move by `serverTime()`
 - `app/pages/games/[slug].vue` - Game page: details and the play stage
-- `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts` - Rooms of the games that run their own
+- `server/routes/moonroom.ts`, `colony.ts`, `evoroom.ts`, `wing.ts` - Rooms of the games that run their own
 - `public/games/[slug]/` - `thumbnail.svg`, `hero.svg` and `og.png` per game, drawn by `scripts/labels.mjs`
 
 ## Code Style

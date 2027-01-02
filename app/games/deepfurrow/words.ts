@@ -70,7 +70,7 @@ export class Crier {
   private said = new Map<string, number>()
   private until = 0
   private weight = 0
-  private turn = 0
+  private turns = new Map<Shout, number>()
   /** `who` says `line`; the screen shows `text`. */
   cry(item: News, now: number): { text: string; who: Voice; line: string; team: number; x: number; loud: boolean } | undefined {
     const type = (item.type === 'geyser' ? 'flood' : item.type === 'heave' ? 'cracked' : item.type) as Shout, lines: string[] | undefined = SHOUTS[type]
@@ -80,7 +80,8 @@ export class Crier {
     this.said.set(type, now)
     this.until = now + 1500
     this.weight = loud ? 1 : 0
-    const n = this.turn++, text = lines[n % lines.length]!
+    const n = this.turns.get(type) ?? 0, text = lines[n % lines.length]!
+    this.turns.set(type, n + 1)
     return { text, ...(type === 'honk' ? { who: 'thresher', line: JINGLE[n % JINGLE.length]! } : { who: 'narrator', line: text }), team: item.team, x: item.x, loud }
   }
 }

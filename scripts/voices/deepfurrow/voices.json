@@ -1,42 +1,35 @@
 {
   "narrator": {
-    "voice": "A countrywoman in her late sixties telling an old farm tale, female, low warm slightly husky voice, soft Irish accent, wry and unhurried, close to the microphone, clear words.",
-    "pitch": 175,
+    "voice": "A warm old western storyteller, male, in his sixties, low gravelly voice, American, wry and unhurried, close to the microphone.",
+    "pitch": 100,
     "takes": {
       "tale": [
-        "Telling a favourite story by the stove, amused.",
-        "Now, there was a hill once, no bigger than a church, and two families who would not share one inch of it."
-      ],
-      "hush": [
-        "Hushed and ominous, almost whispering, something is out there in the dark.",
-        "And then, one evening, the barn doors opened by themselves. Nobody had touched them in twenty years."
+        "Telling a favourite story by the fire, amused.",
+        "Now, there are quiet valleys in this world, and then there is this one. You will want to cover your ears."
       ],
       "call": [
-        "Calling a village race from the fence, loud, thrilled and urgent, punchy.",
-        "Here they come, over the top! Would you look at that! Get down, get down, the lot of you!"
+        "Calling out a warning like a ringside announcer, urgent and loud, punchy.",
+        "Here it comes, folks! Shields up! Hold on to your hats, and look out below!"
       ]
     },
     "moods": {
-      "scared": "hush",
-      "shock": "hush",
-      "sleepy": "hush",
       "call": "call"
     }
   },
   "marrow": {
-    "voice": "A big heavy old male general with a rumbling low bass voice, proper British accent, pompous, clear words.",
-    "pitch": 115,
+    "voice": "A pompous man in his fifties, male, deep round baritone with a crisp, proper British accent, fussy like an old general, theatrical cartoon acting, clear words.",
+    "pitch": 125,
     "takes": {
       "proud": [
-        "Calm, smug, speaking low and slowly.",
-        "Chin up, chests out! My grandfather held this very hill, and his grandfather before him. We do not do mud."
+        "Self-satisfied and lecturing, every word polished.",
+        "My grandfather held this very hill, and his grandfather before him. We do not do mud. Do write that down, scout."
       ],
       "heated": [
-        "Angry, growling orders in a low booming voice.",
+        "Outraged and blustering, shouting orders, scandalised.",
         "How dare they! Every spade on that flank, at once! I will not be outdug by a clan that talks to worms!"
       ],
       "soft": [
-        "Quiet, low and humbled, admitting something.",
+        "Quiet, moved, trying to hide it.",
         "All those winters, and I never once asked what your people were called. I do think I am sorry for that."
       ]
     },
@@ -46,15 +39,15 @@
     }
   },
   "bramble": {
-    "voice": "A woman of forty, female, husky low alto voice with a rasp, Scottish accent, a superstitious scout, lively acting, clear words.",
-    "pitch": 205,
+    "voice": "A woman in her forties, low husky smoky voice, a cunning country scout, American country accent, sly and superstitious, lively cartoon acting, clear words.",
+    "pitch": 185,
     "takes": {
       "sly": [
-        "Dry, sly and cheeky, grinning.",
+        "Teasing, cheeky, drawn out, with a smirk.",
         "Oh, the worms told me all about you, General. They say you snore, and your left flank is wide open."
       ],
       "alarm": [
-        "Alarmed, a low urgent warning to everybody, fast.",
+        "Alarmed, warning her friends across a yard, fast.",
         "Get down! Something big is moving up there, I can feel it in the roots! Everybody hold on to something!"
       ]
     },
@@ -65,21 +58,21 @@
     }
   },
   "thresher": {
-    "voice": "A relentlessly cheerful nineteen fifties radio presenter, male, light bright tenor, American, chipper and polite like a children's programme, singsong, clear words.",
-    "pitch": 150,
+    "voice": "A cheerful nineteen fifties radio host in his forties, male, smooth warm baritone, American, polite and wholesome, theatrical cartoon comedy, clear words.",
+    "pitch": 140,
     "takes": {
       "chipper": [
-        "Beaming, wholesome, reading safety tips to children.",
+        "Smiling, charming, reading safety tips on the air.",
         "Good evening, friends! It is a lovely night for a harvest. Please keep your arms and legs inside the soil!"
       ],
       "fading": [
-        "Slowing down, sleepy and low, still friendly.",
+        "Slowing down, sleepy, voice sinking lower and lower.",
         "Oh dear. Oh my. I do feel a little heavy, friends. I think... I will just rest... here... a while."
       ]
     },
     "moods": {
       "sleepy": "fading"
     },
-    "effect": "highpass=f=380,lowpass=f=3400,equalizer=f=1400:t=q:w=1.1:g=5,acrusher=bits=10:mode=log:mix=.25,tremolo=f=6.5:d=.12"
+    "effect": "highpass=f=260,lowpass=f=4200,equalizer=f=1250:t=q:w=1.2:g=4,aecho=.8:.5:18|31:.22|.14"
   }
 }

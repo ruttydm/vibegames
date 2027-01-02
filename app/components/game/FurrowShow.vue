@@ -94,7 +94,7 @@ const names = { narrator: '', marrow: 'Marrow', bramble: 'Bramble', thresher: 'T
   display: grid;
   justify-items: center;
   gap: .25em;
-  font-size: min(6.6cqh, 5cqw);
+  font-size: min(6cqh, 4.2cqw);
   animation: rise .35s ease-out both;
 }
 .caption b {
@@ -203,7 +203,7 @@ const names = { narrator: '', marrow: 'Marrow', bramble: 'Bramble', thresher: 'T
   top: 13cqh;
   left: 3cqw;
   right: 3cqw;
-  font-size: min(9.5cqh, 7cqw);
+  font-size: min(8cqh, 5.4cqw);
   animation: rise .5s cubic-bezier(.2, 1.4, .4, 1) both;
 }
 .lesson {
@@ -216,7 +216,7 @@ const names = { narrator: '', marrow: 'Marrow', bramble: 'Bramble', thresher: 'T
   gap: 1.6cqh;
 }
 .lesson p {
-  font-size: min(9.5cqh, 7cqw);
+  font-size: min(8cqh, 5.4cqw);
   animation: rise .5s cubic-bezier(.2, 1.4, .4, 1) both;
 }
 .lesson span {
@@ -248,12 +248,13 @@ const names = { narrator: '', marrow: 'Marrow', bramble: 'Bramble', thresher: 'T
   top: 12cqh;
   left: 2cqw;
   right: 2cqw;
-  font-size: min(8.4cqh, 6cqw);
+  font-size: min(7cqh, 4.6cqw);
   color: #fff6dc;
-  animation: shout 1.7s both;
+  text-wrap: balance;
+  animation: shout 2.4s both;
 }
 .shout.loud {
-  font-size: min(11cqh, 7.6cqw);
+  font-size: min(8.6cqh, 5.4cqw);
   color: var(--clan);
 }
 @keyframes rise {
