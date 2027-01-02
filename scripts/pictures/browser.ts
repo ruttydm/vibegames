@@ -15,8 +15,12 @@ export const GRAPHICS = ON_CARD ? ['--use-angle=metal', '--enable-unsafe-webgpu'
 /** Where the browser is. */
 export function chrome() {
   if (process.env.CHROME) return process.env.CHROME
+  const caches = [
+    [join(homedir(), '.cache/ms-playwright'), 'chromium-*/chrome-linux*/chrome'],
+    [join(homedir(), 'Library/Caches/ms-playwright'), 'chromium-*/chrome-mac*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing']
+  ] as const
   const places = [
-    ...[...new Bun.Glob('chromium-*/chrome-linux*/chrome').scanSync(join(homedir(), '.cache/ms-playwright'))].sort().reverse().map(path => join(homedir(), '.cache/ms-playwright', path)),
+    ...caches.flatMap(([dir, glob]) => existsSync(dir) ? [...new Bun.Glob(glob).scanSync(dir)].sort().reverse().map(path => join(dir, path)) : []),
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/chromium', '/usr/bin/google-chrome'
   ]
   const found = places.find(path => existsSync(path))

@@ -1,9 +1,10 @@
 /**
- * Pictures of every game while it is being played, for whoever hovers over its box. A browser without a window plays them
- * against the computer:
+ * Pictures of every game while it is being played, for hovering over a box (`keep`) and for the walkthrough on the game page (`guide`).
+ * A browser without a window plays them against the computer:
  *
  *   bun scripts/pictures.ts <url> [game …] [--out=folder] [--jobs=3]   plays, and puts every picture in a folder with a sheet of them all
- *   bun scripts/pictures.ts keep <game> 2 5 7 [--out=folder]           puts these three with the game, smallest file that still looks good
+ *   bun scripts/pictures.ts keep <game> 2 5 7 [--out=folder]           writes 480x270 play-1..3.webp (< 25 KB each) for the box preview
+ *   bun scripts/pictures.ts guide <game> 2 5 7 [--out=folder]          writes 960x540 guide-1..N.webp (< 140 KB each) for the walkthrough
  *
  * `scripts/pictures/games.ts` says how each game is played. CHROME is the browser, when it isn't where we look.
  */
@@ -13,16 +14,20 @@ import { join, resolve } from 'node:path'
 import { Browser } from './pictures/browser'
 import { PLAYS } from './pictures/games'
 
-/** Wide enough for the biggest box on a sharp screen */
-const WIDTH = 480, HEIGHT = 270, HEAVIEST = 25_000
+/** Target sizes: box hover preview (`keep`) and game-page walkthrough (`guide`). */
+const PRESETS = {
+  keep: { width: 480, height: 270, heaviest: 25_000, prefix: 'play' },
+  guide: { width: 960, height: 540, heaviest: 140_000, prefix: 'guide' }
+} as const
 const args = process.argv.slice(2), flag = (key: string, other: string) => args.find(a => a.startsWith(`--${key}=`))?.slice(key.length + 3) ?? other
 const [first, ...rest] = args.filter(a => !a.startsWith('--')), out = resolve(flag('out', join(tmpdir(), 'vibegames-pictures')))
-if (!first) throw new Error('Which site, or keep what?')
+if (!first) throw new Error('Which site, or keep/guide what?')
 
-if (first === 'keep') {
+if (first === 'keep' || first === 'guide') {
+  const { width, height, heaviest, prefix } = PRESETS[first]
   const [slug, ...picks] = rest
   const browser = await Browser.start()
-  const page = await browser.page(WIDTH, HEIGHT)
+  const page = await browser.page(width, height)
   for (const [i, pick] of picks.entries()) {
     const png = Buffer.from(await Bun.file(join(out, slug!, `${pick}.png`)).arrayBuffer()).toString('base64')
     const webp = await page.run<string>(`(async () => {
@@ -30,14 +35,14 @@ if (first === 'keep') {
       image.src = 'data:image/png;base64,${png}'
       await image.decode()
       // The middle of a picture with another shape
-      const wide = Math.min(image.naturalWidth, image.naturalHeight * ${WIDTH / HEIGHT}), high = wide / ${WIDTH / HEIGHT}
+      const wide = Math.min(image.naturalWidth, image.naturalHeight * ${width / height}), high = wide / ${width / height}
       let from = image, x = (image.naturalWidth - wide) / 2, y = (image.naturalHeight - high) / 2, w = wide, h = high
       // Halve it as often as it goes: that keeps thin lines
       for (let last = false; !last;) {
-        last = w <= ${WIDTH * 2}
+        last = w <= ${width * 2}
         const canvas = document.createElement('canvas')
-        canvas.width = last ? ${WIDTH} : w / 2
-        canvas.height = last ? ${HEIGHT} : h / 2
+        canvas.width = last ? ${width} : w / 2
+        canvas.height = last ? ${height} : h / 2
         const c = canvas.getContext('2d')
         c.imageSmoothingQuality = 'high'
         c.drawImage(from, x, y, w, h, 0, 0, canvas.width, canvas.height)
@@ -48,10 +53,10 @@ if (first === 'keep') {
       }
       for (let q = 0.86; ; q -= 0.04) {
         const data = from.toDataURL('image/webp', q)
-        if (data.length * 0.75 < ${HEAVIEST} || q < 0.2) return data.split(',')[1]
+        if (data.length * 0.75 < ${heaviest} || q < 0.24) return data.split(',')[1]
       }
     })()`)
-    const path = resolve(import.meta.dir, `../public/games/${slug}/play-${i + 1}.webp`)
+    const path = resolve(import.meta.dir, `../public/games/${slug}/${prefix}-${i + 1}.webp`)
     console.log(path, await Bun.write(path, Buffer.from(webp, 'base64')))
   }
   await browser.stop()

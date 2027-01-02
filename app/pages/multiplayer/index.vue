@@ -1,8 +1,24 @@
 <script setup lang="ts">
 import { GAMES as games, playersOf, roomPathOf } from '~/catalog'
+import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
+import { breadcrumbJsonLd, itemListJsonLd } from '~/guides/render'
+
+const crumbs = [{ name: 'Home', to: '/' }, { name: 'Play together' }]
 
 usePageTheme('sulphur')
-useSiteMeta('Play together', 'Join a friend with a room code or open a room yourself. Alone? Join a public match that starts within seconds. Free in your browser.')
+useSiteMeta('Play together – online rooms, TV games and public matches', 'Join a friend with a room code, host a game on your TV for phones, or jump into a public match. Free multiplayer games in your browser.')
+useHead({
+  script: [{
+    type: 'application/ld+json',
+    innerHTML: JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        itemListJsonLd('Multiplayer games on VibeGames', games),
+        breadcrumbJsonLd(crumbs, '/multiplayer')
+      ]
+    })
+  }]
+})
 </script>
 
 <template>
@@ -10,6 +26,7 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
     <MatchBoard />
     <div class="wrap">
       <section class="find">
+        <GuideCrumbs class="wide" :items="crumbs" />
         <h1>Find a match</h1>
         <div>
           <p>Someone sent you a code? Type it here. The code knows which game it’s for.</p>
@@ -54,8 +71,11 @@ useSiteMeta('Play together', 'Join a friend with a room code or open a room your
   gap: 24px clamp(32px, 7vw, 110px);
   padding-block: 28px 64px;
 }
+.wide,
 h1 {
   grid-column: 1 / -1;
+}
+h1 {
   font-size: clamp(46px, 7.6vw, 112px);
 }
 .find p {

@@ -2,6 +2,10 @@
 import { ACHIEVEMENTS } from '~/utils/achievements'
 import { artOf, gameBySlug, playersOf, seats } from '~/catalog'
 import { exampleOf } from '~/catalog/rooms'
+import GameGuide from '~/components/guide/GameGuide.vue'
+import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
+import { loadGuide } from '~/guides/load'
+import { gameBreadcrumbs } from '~/guides/render'
 import { PICTURE_OF } from '~/utils/finds'
 import { publicPath, type Matches } from '~/utils/matches'
 
@@ -10,7 +14,9 @@ const slug = String(route.params.slug)
 const found = gameBySlug(slug)
 if (!found) throw createError({ statusCode: 404, statusMessage: 'Game not found' })
 const game = found
-if (slug === 'party') await navigateTo('/party', { replace: true })
+if (slug === 'party') await navigateTo('/party', { replace: true, redirectCode: 301 })
+
+const { data: guide } = await useAsyncData(`guide-${slug}`, () => loadGuide(slug))
 
 /** The public match of this game that you would get */
 const { data: board } = await useFetch<Matches>('/api/matches')
@@ -30,6 +36,7 @@ const spark = useState('spark', () => ({ x: 50, y: 50 }))
 
 const online = !!game.room || !!game.world
 const solo = computed(() => playsFromUrl(route))
+const noindex = computed(() => solo.value || route.query.tv === '1' || route.query.window === '1')
 const score = ref<number>()
 const saved = ref(false)
 
@@ -99,25 +106,10 @@ onMounted(async () => {
   }
 })
 
+const crumbs = gameBreadcrumbs(game)
+
 usePageTheme(game)
-useSiteMeta(game.title, game.description, `/games/${slug}/og.png`)
-useHead({
-  script: [{
-    type: 'application/ld+json',
-    innerHTML: JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'VideoGame',
-      'name': game.title,
-      'description': game.description,
-      'image': `${SITE}/games/${slug}/og.png`,
-      'genre': game.categories,
-      'playMode': game.minPlayers > 1 ? 'MultiPlayer' : game.maxPlayers > 1 ? ['SinglePlayer', 'MultiPlayer'] : 'SinglePlayer',
-      'applicationCategory': 'Game',
-      'operatingSystem': 'Web Browser',
-      'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD' }
-    })
-  }]
-})
+useGameHead(game, guide, { noindex })
 const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
 </script>
 
@@ -171,6 +163,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
       </picture>
       <div class="wrap">
         <div class="words">
+          <GuideCrumbs :items="crumbs" />
           <h1>{{ game.title }}</h1>
           <p class="about">{{ game.description }}</p>
           <div class="actions">
@@ -221,6 +214,7 @@ const feats = computed(() => ACHIEVEMENTS.filter(one => one.game === slug))
           </template>
         </div>
       </div>
+      <GameGuide :game="game" :guide="guide" />
       <MoreBoxes :slug="slug" />
     </section>
   </div>

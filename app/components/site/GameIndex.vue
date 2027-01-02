@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { CATEGORIES, GAMES, gamePath, playersOf, seats, type Category } from '~/catalog'
+import GuideCrumbs from '~/components/guide/GuideCrumbs.vue'
+import { CATEGORY_DESCRIPTIONS } from '~/guides/render'
 
 const props = defineProps<{ category?: Category }>()
 const route = useRoute()
@@ -32,11 +34,16 @@ function clear() {
   text.value = ''
   people.value = 0
 }
+const crumbs = computed(() => props.category
+  ? [{ name: 'Home', to: '/' }, { name: 'All games', to: '/games' }, { name: `${props.category.name} games` }]
+  : [{ name: 'Home', to: '/' }, { name: 'All games' }])
 </script>
 
 <template>
   <div class="wrap index">
+    <GuideCrumbs :items="crumbs" />
     <h1>{{ category ? category.name + ' games' : 'All games' }}</h1>
+    <p v-if="category" class="lead">{{ CATEGORY_DESCRIPTIONS[category.slug] }}</p>
 
     <div class="filters">
       <div class="search">
@@ -89,7 +96,12 @@ function clear() {
 }
 h1 {
   font-size: clamp(38px, 5.4vw, 76px);
-  margin-bottom: 28px;
+  margin-bottom: 14px;
+}
+.lead {
+  max-width: 60ch;
+  font-size: 20px;
+  margin-bottom: 24px;
 }
 .filters {
   display: grid;

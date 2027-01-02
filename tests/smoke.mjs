@@ -32,6 +32,12 @@ for (const slug of ['snake', 'asteroids', 'waterloo', 'mudcrowns', 'deepfurrow',
 assert.match(await get('/games/pivot/capture.js'), /registerProcessor/)
 assert.ok(picker.includes('/games/party/thumbnail.svg'))
 assert.match(await get('/night'), /game night/i)
+assert.match(await get('/robots.txt'), /Sitemap: https:\/\/games\.gingermedia\.biz\/sitemap\.xml/)
+assert.match(await get('/sitemap.xml'), /<loc>https:\/\/games\.gingermedia\.biz\/games\/snake<\/loc>/)
+assert.match(await get('/llms.txt'), /https:\/\/games\.gingermedia\.biz\/games\/promptwars\.md/)
+assert.match(await get('/games/snake.md'), /^# Snake\b/)
+assert.match(await get('/party.md'), /^# Midnight Fever\b/)
+assert.match(await get('/games/snake?play=1'), /name="robots" content="noindex, follow"/)
 
 // Star ratings. Only a server with the test database gets a real one; anywhere else we look and send things it must refuse.
 const rate = (body, type = 'application/json') => fetch(at('/api/rating'), { method: 'POST', signal, headers: { 'content-type': type }, body: typeof body === 'string' ? body : JSON.stringify(body) })

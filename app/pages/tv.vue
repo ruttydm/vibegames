@@ -18,6 +18,7 @@ const word = computed(() => {
 })
 usePageTheme('drawer')
 useSiteMeta('Play on TV', 'One code on the big screen for the whole evening. Scan once to vote with your phones and go from game to game together.')
+useHead({ meta: [{ name: 'robots', content: 'noindex, follow' }] })
 
 onMounted(() => {
   const code = typeof route.query.join === 'string' ? route.query.join.toUpperCase() : undefined
