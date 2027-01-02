@@ -394,21 +394,24 @@ describe.skipIf(!url)('with a database', () => {
   })
   /** A database that is away when we say so, and that tells how many questions it had at once */
   const shaky = () => {
-    let now = 0
     const line = {
-      away: false, most: 0,
+      away: false, most: 0, now: 0,
       get open() {
         return !line.away
       },
       ask: async (work: never) => {
         if (line.away) return
-        line.most = Math.max(line.most, ++now)
-        return database.ask(work).finally(() => now--)
+        line.most = Math.max(line.most, ++line.now)
+        return database.ask(work).finally(() => line.now--)
       }
     }
     return line as typeof line & Pick<Database, 'ask' | 'open'>
   }
-  const settle = () => new Promise(resolve => setTimeout(resolve, 60))
+  /** Waits for what the database still has to do, and longer when the machine is busy */
+  const settle = async (done = () => true) => {
+    await new Promise(resolve => setTimeout(resolve, 60))
+    for (const late = Date.now() + 5000; !done() && Date.now() < late;) await new Promise(resolve => setTimeout(resolve, 20))
+  }
 
   test('a hero is there again after the server stopped, and only one server has it', async () => {
     const first = world(database), one = await first.come('mage', '', people[0])
@@ -423,7 +426,7 @@ describe.skipIf(!url)('with a database', () => {
     two.hero.gold = 1
     await two.say({ do: 'manual', on: true })
     second.pass(61)
-    await settle()
+    await settle(() => !second.realm.players.size)
     expect(two.last('gone')!.why).toBe('elsewhere')
     expect(second.realm.players.size).toBe(0)
     await third.realm.close()
@@ -458,7 +461,7 @@ describe.skipIf(!url)('with a database', () => {
     await Promise.all([two.say({ do: 'take', id: offer.id }), two.say({ do: 'take', id: offer.id })])
     expect([two.hero.gold, two.hero.bag.length]).toEqual([600, 1])
     pass(61)
-    await settle()
+    await settle(() => !!one.last('note'))
     expect(one.hero.gold).toBe(1380)
     expect(one.last('note')!.text).toContain('380')
     // Your own comes back for nothing.
@@ -483,9 +486,15 @@ describe.skipIf(!url)('with a database', () => {
     pass(40)
     await two.say({ do: 'hunt', beast: 'ostrich' })
     pass(61)
-    await settle()
-    await two.say({ do: 'clans' })
-    const { points } = two.last('clans')!.mine!
+    const earned = async (guest: typeof one, least: number) => {
+      for (const late = Date.now() + 5000; ;) {
+        await settle()
+        await guest.say({ do: 'clans' })
+        const { points } = guest.last('clans')!.mine!
+        if (points >= least || Date.now() > late) return points
+      }
+    }
+    const points = await earned(two, 1)
     expect(points).toBeGreaterThan(0)
     // What they did while the database was away, or just before they went, counts as well.
     for (const guest of [one, two]) realm.players.get(guest.id)!.work = 7
@@ -496,9 +505,7 @@ describe.skipIf(!url)('with a database', () => {
     realm.players.get(two.id)!.work = 5
     realm.lost(two.id, two)
     pass(50)
-    await settle()
-    await one.say({ do: 'clans' })
-    expect(one.last('clans')!.mine!.points).toBeGreaterThanOrEqual(points + 19)
+    expect(await earned(one, points + 19)).toBeGreaterThanOrEqual(points + 19)
     two = await come('tidecaller', '', people[1])
     await settle()
     await one.say({ do: 'clan', deed: 'leave' })
@@ -530,7 +537,7 @@ describe.skipIf(!url)('with a database', () => {
     const { come, pass, realm } = world(database), [one, two] = await Promise.all([come('mage', '', people[2]), come('mage', '', people[2])])
     expect([two.id, realm.players.size]).toEqual([one.id, 1])
     pass(61)
-    await settle()
+    await settle(() => realm.players.size === 1 && (one.closed || two.closed))
     expect(realm.players.size).toBe(1)
     const [gone, here] = one.closed ? [one, two] : [two, one]
     expect([gone.closed, here.closed]).toEqual([true, false])
@@ -549,7 +556,7 @@ describe.skipIf(!url)('with a database', () => {
     two.hero.gold = 1234
     realm.lost(one.id, one)
     pass(50)
-    await settle()
+    await settle(() => realm.players.size === 1)
     expect([realm.players.size, realm.awake]).toEqual([1, true])
     // A newer version is live, but nobody goes there with half a hero.
     expect(await realm.close()).toBe(false)
@@ -564,7 +571,7 @@ describe.skipIf(!url)('with a database', () => {
     expect((await new Store(database).list(people[1]!.id))!.find(hero => hero.who === 'warden')!.gold).toBe(1234)
   })
   test('what we gave up on doesn’t happen after all', async () => {
-    const hasty = new Database(url, { schema, patience: 250, pause: 100 }), info = console.info
+    const hasty = new Database(url, { schema, patience: 1500, pause: 100 }), info = console.info
     console.info = () => {}
     await hasty.start()
     const { come, realm } = world(hasty), one = await come('gladiator', '', people[0]), two = await come('gladiator', '', people[1])
@@ -578,6 +585,7 @@ describe.skipIf(!url)('with a database', () => {
     })
     await stuck(() => one.say({ do: 'offer', u: 90, price: 400 }) as Promise<unknown>)
     await Bun.sleep(400)
+    await settle(() => hasty.open)
     expect([one.hero.bag.length, await count()]).toEqual([1, 0])
     await one.say({ do: 'offer', u: one.hero.bag[0]!.u, price: 400 })
     expect([one.hero.bag.length, await count()]).toEqual([0, 1])
@@ -585,6 +593,7 @@ describe.skipIf(!url)('with a database', () => {
     const { id } = two.last('market')!.offers.find(offer => offer.piece?.id === 'beach-ring')!
     await stuck(() => two.say({ do: 'take', id }) as Promise<unknown>)
     await Bun.sleep(400)
+    await settle(() => hasty.open)
     expect([two.hero.bag.length, two.hero.gold, await count()]).toEqual([0, 1000, 1])
     await two.say({ do: 'take', id })
     expect([two.hero.bag.length, two.hero.gold, await count()]).toEqual([1, 600, 0])
@@ -593,8 +602,8 @@ describe.skipIf(!url)('with a database', () => {
     console.info = info
   })
   test('somebody who keeps pressing waits for themselves, and not everybody for them', async () => {
-    const base = shaky(), { come } = world(base), one = await come('gladiator', '', people[0])
-    await settle()
+    const base = shaky(), { come, realm } = world(base), one = await come('gladiator', '', people[0])
+    await settle(() => !base.now && !realm.players.get(one.id)!.waits)
     base.most = 0
     await Promise.all(Array.from({ length: 25 }, () => one.say({ do: 'market' })))
     expect(base.most).toBe(1)

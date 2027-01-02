@@ -1,8 +1,8 @@
-import { request } from 'node:http'
 import type { Peer } from 'crossws'
 import type { Ask, News } from '../../../app/games/auralis/talk'
 import { accounts, tokenIn } from '../accounts'
 import { database } from '../database'
+import { newest } from '../newest'
 import { Limit, addressKey } from '../ratings'
 import { caller } from '../wars'
 import { Realm, type Line } from './realm'
@@ -40,25 +40,17 @@ function wake() {
   gate ??= setInterval(() => void lookAhead().then(() => recheck()), 15000)
   gate.unref?.()
 }
+/** The router didn't answer last time. Said once, or the log fills up. */
+let lost = false
 /** When a newer version of the site is live, everybody goes there. Their heroes are written down first, so it takes seconds; while that doesn’t work, nobody goes. */
 async function lookAhead() {
   const router = process.env.ROUTER, { copy } = useRuntimeConfig().public
   if (!router || !copy || !auralis.players.size) return
-  const now = await new Promise<{ copy?: string; world?: string } | undefined>((resolve) => {
-    const ask = request(router + '/api/copy', { timeout: 2000 }, (answer) => {
-      let text = ''
-      answer.on('data', part => text += part).on('end', () => {
-        try {
-          resolve(JSON.parse(text))
-        } catch {
-          resolve(undefined)
-        }
-      })
-    }).on('error', () => resolve(undefined)).on('timeout', () => ask.destroy())
-    ask.end()
-  })
+  const now = await newest(router)
+  if (!now && !lost) console.warn('Auralis: the router doesn’t say which version is the newest, so nobody can move there')
+  lost = !now
   // A version from before Auralis has no world to go to, so after a rollback everybody stays here.
-  if (now?.world && now.copy && now.copy !== copy) await auralis.close()
+  if (now?.world && now.copy !== copy) await auralis.close()
 }
 export const shutWorld = () => auralis.close({ now: true })
 /** Sends out who isn't logged in any more: after a new password, on another screen, or because the account is gone. */
