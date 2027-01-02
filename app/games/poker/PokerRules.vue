@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { RANKS, type Card } from '../auldlangsea/cards'
-import PokerCard from './PokerCard.vue'
 import type { Rule } from './hands'
+import { cards } from './look'
+import PokerCard from './PokerCard.vue'
 import { BETS, variant, type Bet, type VariantId } from './variants'
 
 /** How the game goes and which hand beats which */
 const props = defineProps<{ id: VariantId; bet: Bet }>()
 const game = computed(() => variant(props.id))
-const cards = (text: string): Card[] => text.split(' ').map(card => RANKS.indexOf(card.slice(0, -1)) * 4 + 'shdc'.indexOf(card.at(-1)!))
 const HIGH: [name: string, example: string, best: number][] = [
   ['Straight flush', '9h 8h 7h 6h 5h', 5], ['Four of a kind', 'Qs Qh Qd Qc 7s', 4], ['Full house', 'Ks Kh Kc 8d 8s', 5], ['Flush', 'Ac Jc 9c 6c 3c', 5], ['Straight', '8d 7s 6h 5c 4s', 5],
   ['Three of a kind', '5s 5h 5d Kc 9h', 3], ['Two pair', 'Jh Jc 4s 4d As', 4], ['Pair', '10s 10d Kh 7c 2s', 2], ['High card', 'Ah Qs 9d 6c 3h', 1]

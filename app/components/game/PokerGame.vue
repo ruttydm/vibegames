@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { rankOf, RANKS, type Card } from '~/games/auldlangsea/cards'
 import { keep, toss } from '~/games/poker/bots'
-import { BOX, CLOCKS, HANDS_PER_LEVEL, LEVELS, SEATS, standings, type PokerMine, type PokerView } from '~/games/poker/engine'
-import { chair, net } from '~/games/poker/look'
+import { BUY_IN, HANDS_PER_LEVEL, LEVELS, type PokerMine, type PokerView } from '~/games/poker/engine'
+import { chair } from '~/games/poker/look'
 import PokerCard from '~/games/poker/PokerCard.vue'
-import PokerMatches from '~/games/poker/PokerMatches.vue'
+import PokerChip from '~/games/poker/PokerChip.vue'
+import PokerChips from '~/games/poker/PokerChips.vue'
+import PokerLobby from '~/games/poker/PokerLobby.vue'
 import PokerMenu from '~/games/poker/PokerMenu.vue'
+import PokerResult from '~/games/poker/PokerResult.vue'
 import PokerRules from '~/games/poker/PokerRules.vue'
+import PokerStack from '~/games/poker/PokerStack.vue'
 import PokerTable from '~/games/poker/PokerTable.vue'
-import { gameName, isMix, MIXES, variant, type GameId } from '~/games/poker/variants'
+import { variant, type GameId } from '~/games/poker/variants'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 const { playSfx, startSong, stopSong } = useAudio()
@@ -38,7 +42,8 @@ const sizes = computed(() => {
   if (!view.value || min === undefined || max === undefined || min === max) return []
   const pot = view.value.total + choice.value!.call, level = (share: number) => Math.round(view.value!.call + pot * share)
   return [{ name: 'Least', to: min }, { name: '½ pot', to: level(0.5) }, { name: '¾ pot', to: level(0.75) }, { name: 'Pot', to: level(1) }, { name: max === me.value!.bet + me.value!.stack ? 'All in' : 'Most', to: max }]
-    .filter((size, i, all) => size.to >= min && size.to <= max && !all.slice(0, i).some(other => other.to >= size.to))
+    .filter(({ to }) => to >= min && to <= max)
+    .filter(({ to }, i, all) => to !== all[i + 1]?.to)
 })
 const tossing = computed(() => phase.value === 'toss' && me.value && !me.value.ready && mine.value?.cards.length ? game.value.streets[view.value!.street]!.toss! : 0)
 const drawing = computed(() => phase.value === 'draw' && myTurn.value)
@@ -48,15 +53,12 @@ const myWin = computed(() => phase.value === 'show' ? me.value?.won : 0)
 const lit = computed(() => new Set(phase.value === 'show' ? view.value?.wins?.flatMap(({ cards }) => cards ?? []) : mine.value?.best))
 const seconds = computed(() => left.value !== undefined && view.value?.end && (myTurn.value || tossing.value) && view.value.clock ? Math.ceil(left.value / 1000) : undefined)
 const nextLevel = computed(() => view.value && view.value.format === 'knockout' && view.value.level < LEVELS.length - 1 ? HANDS_PER_LEVEL - (view.value.hand - 1) % HANDS_PER_LEVEL : undefined)
-const ranked = computed(() => view.value ? standings(view.value) : [])
-const played = computed(() => view.value?.hand === 1 ? 'one hand' : `${view.value?.hand} hands`)
-const signed = (n: number) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'
-const FORMATS = { knockout: ['Knockout', 'Blinds go up. Play until one has it all.'], friendly: ['Friendly', 'Blinds stay low, and an empty box is filled again.'] } as const
+const inPot = computed(() => view.value?.total || (view.value?.wins?.reduce((sum, { size }) => sum + size, 0) ?? 0))
 
 const status = computed(() => {
   const now = view.value
   if (!now || !me.value) return ''
-  if (now.phase === 'show') return myWin.value ? `You win ${myWin.value}!` : me.value.state === 'folded' ? 'You folded' : me.value.stack ? '' : now.format === 'knockout' ? 'Your box is empty' : 'Empty! You get a new box'
+  if (now.phase === 'show') return myWin.value ? `You win ${myWin.value}!` : me.value.state === 'folded' ? 'You folded' : me.value.stack ? '' : now.format === 'knockout' ? 'You are out of chips' : 'Out of chips! You get a new stack'
   if (me.value.place !== undefined && !me.value.stack) return 'You are out. Stay and watch'
   if (me.value.state === 'out') return now.phase === 'choose' ? `${turnName.value} picks the next game` : 'You play from the next hand'
   if (now.phase === 'toss') return me.value.ready ? 'Waiting for the others' : ''
@@ -137,7 +139,7 @@ function keys(event: KeyboardEvent) {
   event.preventDefault()
 }
 
-// ---- Sound: what changed since the last message?
+// Sound: what changed since the last message?
 function heard(now: PokerView, last?: PokerView) {
   // Two cards only, or it wouldn't be the worst hand. My own are still those of the message before.
   const hand = mine.value?.cards.map(({ card }) => RANKS[rankOf(card)]) ?? []
@@ -175,65 +177,15 @@ watch(seconds, (now) => {
     <TableDoor v-if="!view" v-model:name="name" data-on="paper" :asking :code :opening :problem icon="mdi:cards-playing-outline" join-title="Take a chair" open-title="Open a table" open-label="Open the table" prompt="What shall we call you?" loading="Shuffling the cards…" @enter="enter" @retry="begin" />
 
     <!-- Before the game -->
-    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="poker" title="Matchstick Poker" :open="stage" :left="wait" :people="view.players" :you="you" :inks="view.players.map(({ id }) => chair(id).ink)" rule="Everyone gets a box of 100 matches, and they are never worth money." />
-    <div v-else-if="phase === 'lobby'" class="lobby" :class="{ tv, solo: view.solo }" data-on="paper">
-      <div class="inner">
-        <TableTicket v-if="!view.solo" :class="{ late: !tv }" title="Matchstick Poker" :code="pass?.code" :qr :address alt="QR code to join this table" :share="!tv">
-          <template v-if="tv" #before><p class="scan">Scan to play</p></template>
-        </TableTicket>
-        <section>
-          <h2>At the table</h2>
-          <ul class="people">
-            <li v-for="player in view.players" :key="player.id" :data-on="chair(player.id).on" :style="{ background: chair(player.id).ink }" :class="{ away: !player.online }">
-              <Icon v-if="player.bot" name="mdi:robot-outline" aria-label="Computer" /><b>{{ player.name }}</b><WornBy :id="player.id" /><span v-if="player.id === you">you</span>
-              <button v-if="leading && player.id !== you" :aria-label="`Remove ${player.name}`" @click="send({ remove: player.id })"><Icon name="mdi:close" /></button>
-            </li>
-          </ul>
-          <Button v-if="leading && view.players.length < SEATS" variant="line" icon="mdi:robot-outline" @click="send({ bot: true })">Add a computer player</Button>
-        </section>
-        <section>
-          <h2>Tonight’s game</h2>
-          <div class="chosen" data-on="ink">
-            <b>{{ gameName(view.game) }}</b>
-            <p>{{ isMix(view.game) ? MIXES[view.game].line : variant(view.game).line }}</p>
-            <Button v-if="leading" variant="line" icon="mdi:cards" @click="menu = true">Choose another game</Button>
-          </div>
-          <template v-if="leading">
-            <div class="options" role="group" aria-label="Kind of evening">
-              <button v-for="([title, line], key) in FORMATS" :key="key" :class="{ on: view.format === key }" :aria-pressed="view.format === key" @click="send({ format: key })"><b>{{ title }}</b><span>{{ line }}</span></button>
-            </div>
-            <div class="options thin" role="group" aria-label="Time for a turn">
-              <button v-for="clock in CLOCKS" :key="clock" :class="{ on: view.clock === clock }" :aria-pressed="view.clock === clock" @click="send({ clock })">{{ clock ? `${clock} seconds` : 'No clock' }}</button>
-            </div>
-            <Button size="lg" icon="mdi:cards-playing-outline" :disabled="view.players.length < 2" @click="send({ start: true })">{{ view.players.length < 2 ? 'Waiting for players' : 'Deal the cards' }}</Button>
-          </template>
-          <p v-else>{{ FORMATS[view.format][0] }}, {{ view.clock ? `${view.clock} seconds for a turn` : 'no clock' }}. The first one at the table starts the game{{ view.tv ? ', or the TV does' : '' }}.</p>
-          <p class="note">Everyone gets a box of {{ BOX }} matches. They are never worth money.</p>
-        </section>
-      </div>
-    </div>
+    <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="poker" title="Poker" :open="stage" :left="wait" :people="view.players" :you="you" :inks="view.players.map(({ id }) => chair(id).ink)" :rule="`Everyone starts with ${BUY_IN} chips, and they are never worth money.`" />
+    <PokerLobby v-else-if="phase === 'lobby'" :view="view" :you="you" :tv="tv" :leading="leading" :code="pass?.code" :qr="qr" :address="address" @send="send" @menu="menu = true" />
 
     <!-- The end -->
-    <div v-else-if="phase === 'final'" class="final" data-on="paper">
-      <div class="inner">
-        <div>
-          <p class="crown" aria-hidden="true"><MatchStick lit /><MatchStick lit /><MatchStick lit /></p>
-          <h2>{{ ranked[0]?.id === you ? 'You win' : `${ranked[0]?.name} wins` }}</h2>
-          <p v-if="view.format === 'knockout'">{{ ranked[0]?.stack === view.players.length * BOX ? `All ${ranked[0]?.stack} matches, after ${played}.` : `${ranked[0]?.stack} matches after ${played}.` }}</p>
-          <p v-else>{{ signed(net(ranked[0]!, view)) }} matches after {{ played }}.</p>
-          <PlayHaul />
-          <div class="row">
-            <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Another evening</Button>
-            <NightNext big /><NextUp v-if="stage" />
-            <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
-          </div>
-          <RateGame />
-        </div>
-        <ol class="people">
-          <li v-for="player in ranked" :key="player.id" :data-on="chair(player.id).on" :style="{ background: chair(player.id).ink }"><span>{{ player.place }}</span><b>{{ player.id === you ? 'You' : player.name }}</b><small v-if="view.format === 'friendly' && player.boxes > 1">{{ player.boxes }} boxes</small><PokerMatches :n="view.format === 'friendly' ? signed(net(player, view)) : player.stack" /></li>
-        </ol>
-      </div>
-    </div>
+    <PokerResult v-else-if="phase === 'final'" :view="view" :you="you" data-on="paper">
+      <Button v-if="leading" icon="mdi:replay" @click="send({ again: true })">Another evening</Button>
+      <NightNext big /><NextUp v-if="stage" />
+      <Button v-if="!tv" variant="line" @click="emit('exit')">Leave</Button>
+    </PokerResult>
 
     <!-- At the table -->
     <div v-else class="room" :class="{ shared: view.tv && !tv, roomy: view.bet !== 'fixed' }">
@@ -241,13 +193,14 @@ watch(seconds, (now) => {
       <div v-else class="glance" data-on="paper">
         <p class="what">{{ game.name }}</p>
         <div v-if="view.board.length" class="board"><PokerCard v-for="card in view.board" :key="card" :card="card" :lit="lit.has(card)" /></div>
-        <p class="pot"><PokerMatches :n="view.total || (view.wins?.reduce((sum, { size }) => sum + size, 0) ?? 0)" /> <span>in the pot</span></p>
+        <p class="pot"><PokerStack :n="inPot" /><b>{{ inPot }}</b> <span>in the pot</span></p>
         <p v-if="view.wins" class="won">{{ view.wins.map(win => `${win.who.map(id => id === you ? 'You' : view!.players.find(player => player.id === id)?.name).join(' and ')}: ${win.hand ?? 'everyone else folded'}`).join('. ') }}</p>
       </div>
 
       <div v-if="me" class="hand" :class="{ turn: myTurn || tossing }" data-on="paper">
         <div class="who">
-          <span class="stack"><PokerMatches :n="me.stack" /></span>
+          <PokerChip class="face" :ink="chair(me.id).ink" :on="chair(me.id).on" :name="me.name" />
+          <span class="self"><b>{{ me.name }}</b><span class="stack">{{ me.stack }}<span class="sr-only"> chips</span></span></span>
           <i v-if="view.players[view.button]?.id === you" class="dealer" title="You deal">D</i>
           <span v-if="me.bet && view.tv">bet {{ me.bet }}</span>
           <span v-else-if="!view.tv" class="what">{{ game.name }}<br>{{ view.ante ? `Ante ${view.ante}, bets ${view.big}/${view.big * 2}` : `Blinds ${view.big / 2}/${view.big}` }}{{ nextLevel === 1 ? ', last hand' : '' }}</span>
@@ -272,12 +225,12 @@ watch(seconds, (now) => {
               <button class="step" aria-label="Less" @click="resize(-1)"><Icon name="mdi:minus" /></button>
               <div class="sizes"><button v-for="size in sizes" :key="size.name" :class="{ on: to === size.to }" @click="to = size.to">{{ size.name }}</button></div>
               <button class="step" aria-label="More" @click="resize(1)"><Icon name="mdi:plus" /></button>
-              <input v-model.number="to" type="range" :min="choice.min" :max="choice.max" aria-label="Raise to">
+              <input v-model.number="to" type="range" :min="choice.min" :max="choice.max" aria-label="Raise to" :style="{ '--part': `${(to - choice.min!) / (choice.max! - choice.min!) * 100}%` }">
             </div>
             <div class="moves">
               <button v-if="choice.call" class="move fold" @click="move('fold')">Fold</button>
-              <button class="move" @click="move(choice.call ? 'call' : 'check')">{{ choice.call ? choice.call === me.stack ? 'All in' : 'Call' : 'Check' }}<PokerMatches v-if="choice.call" :n="choice.call" /></button>
-              <button v-if="choice.min !== undefined" class="move raise" @click="move('raise')">{{ to >= me.bet + me.stack ? 'All in' : view.call ? 'Raise to' : 'Bet' }}<PokerMatches :n="to" /></button>
+              <button class="move" @click="move(choice.call ? 'call' : 'check')">{{ choice.call ? choice.call === me.stack ? 'All in' : 'Call' : 'Check' }}<PokerChips v-if="choice.call" :n="choice.call" /></button>
+              <button v-if="choice.min !== undefined" class="move raise" @click="move('raise')">{{ to >= me.bet + me.stack ? 'All in' : view.call ? 'Raise to' : 'Bet' }}<PokerChips :n="to" /></button>
             </div>
           </template>
           <template v-else-if="(tossing || drawing) && view.paused === null">
@@ -293,7 +246,7 @@ watch(seconds, (now) => {
           <label v-else-if="me.state === 'in' && ['bet', 'deal', 'draw', 'settle'].includes(phase!) && !myTurn" class="early"><input v-model="early" type="checkbox"> Check or fold when it’s my turn</label>
           <button v-if="leading && !tv && view.format === 'friendly' && phase === 'show'" class="move" :aria-pressed="view.last" @click="send({ last: !view.last })">{{ view.last ? 'Play on after all' : 'Stop after this hand' }}</button>
         </div>
-        <template v-if="me.place !== undefined && !me.stack"><PlayHaul /><RateGame /></template>
+        <div v-if="me.place !== undefined && !me.stack" class="done"><PlayHaul /><RateGame /></div>
       </div>
 
       <footer v-if="tv" data-on="paper">
@@ -305,7 +258,7 @@ watch(seconds, (now) => {
       </footer>
     </div>
 
-    <PokerMenu v-if="menu || choosing" data-on="ink" :title="menu ? 'Choose a game' : 'You deal. What do we play?'" :mixes="menu" :closable="menu" :chosen="menu ? view?.game : view?.hand && view.hand > 1 ? view.variant : undefined" @pick="choose" @close="menu = false" />
+    <PokerMenu v-if="menu || choosing" data-on="paper" :title="menu ? 'Choose a game' : 'You deal. What do we play?'" :mixes="menu" :closable="menu" :chosen="menu ? view?.game : view?.hand && view.hand > 1 ? view.variant : undefined" @pick="choose" @close="menu = false" />
     <Dialog v-if="view" v-model="rules" :title="game.name"><PokerRules :id="view.variant" :bet="view.bet" /></Dialog>
     <PlayCard v-if="view?.paused != null" title="Cards down">
       <p>The table is waiting.</p>
@@ -317,191 +270,31 @@ watch(seconds, (now) => {
 
 <style scoped>
 .game {
+  /* The back room: wine-red walls around the green of the table */
+  --room: #2c1420;
+  --rug: #43202f;
+  --panel: #1d0c15;
+  --edge: #6a3f50;
+  --dim: #d3bac5;
   position: relative;
   container-type: size;
   height: 100%;
-  background: #10331f;
+  background: var(--room);
   color: var(--color-paper);
 }
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* ---- Before the game */
-.lobby,
-.final {
-  --star: var(--color-sulphur);
-  display: grid;
-  height: 100%;
-  overflow-y: auto;
-  padding: clamp(14px, 3cqh, 40px) clamp(14px, 4cqw, 64px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 26px clamp(22px, 3.6cqw, 60px);
-  width: min(100%, 1400px);
-  margin: auto;
-}
-.solo .inner {
-  max-width: 900px;
-}
-.lobby section {
-  display: grid;
-  align-content: start;
-  justify-items: stretch;
-  min-width: 0;
-  gap: 12px;
-}
-.lobby section > .btn {
-  justify-self: start;
-}
-.lobby h2 {
-  font-size: clamp(24px, 2.4cqw, 42px);
-}
-.ticket {
-  display: grid;
-  justify-items: center;
-  align-self: start;
-  gap: 8px;
-  padding: clamp(12px, 2cqh, 24px);
-  text-align: center;
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border-radius: 4px;
-}
-.ticket img {
-  width: min(100%, 220px);
-  height: auto;
-}
-.tv .ticket img {
-  width: min(100%, 52cqh);
-}
-.scan {
-  font: 400 clamp(22px, 2.2cqw, 40px)/1.1 var(--font-display);
-}
-.code {
-  font: 400 clamp(26px, 2.9cqw, 54px)/1 var(--font-display);
-  white-space: nowrap;
-  user-select: all;
-}
-.people {
-  display: grid;
-  gap: 5px;
-}
-.people li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 2.5em;
-  padding: 2px 12px;
-  font-size: clamp(17px, 1.5cqw, 26px);
-  line-height: 1.2;
-  color: var(--on);
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-}
-.people b {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.people button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 40px;
-  margin-right: -12px;
-}
-.people .away {
-  opacity: 0.55;
-}
-.chosen {
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  padding: 14px 16px 16px;
-  line-height: 1.35;
-  color: var(--color-ink);
-  background: var(--color-sulphur);
-  border-radius: 4px;
-}
-.chosen > b {
-  font: 400 clamp(24px, 2.3cqw, 40px)/1.1 var(--font-display);
-}
-.chosen .btn {
-  margin-top: 6px;
-}
-.options {
-  display: flex;
-  gap: 8px;
-}
-.options button {
-  flex: 1;
-  display: grid;
-  align-content: start;
-  gap: 2px;
-  min-height: 48px;
-  padding: 9px 12px;
-  text-align: left;
-  font-size: 16px;
-  line-height: 1.25;
-  border: 2px solid var(--color-paper);
-  border-radius: 4px;
-}
-.options b {
-  font: 400 18px/1.2 var(--font-display);
-}
-.options .on {
-  color: var(--color-ink);
-  background: var(--color-paper);
-}
-.thin button {
-  align-content: center;
-  justify-items: center;
-  text-align: center;
-  font-weight: 700;
-}
-.note {
-  font-size: 16px;
-}
-
-/* ---- The end */
-.final .inner {
-  align-items: center;
-  max-width: 1100px;
-}
-.final h2 {
-  font-size: clamp(38px, 6cqw, 92px);
-}
-.final p {
-  margin-block: 0.4em 1em;
-  font-size: clamp(18px, 1.8cqw, 30px);
-}
-.final .crown {
-  display: flex;
-  gap: 10px;
-  height: clamp(70px, 14cqh, 130px);
-  margin: 40px 0 16px;
-}
-
-/* ---- At the table */
 .room {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
 }
 .hand {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 8px 12px max(10px, env(safe-area-inset-bottom));
-  background: var(--color-stage);
-  border-top: 3px solid var(--color-stage-line);
+  background: var(--panel);
+  border-top: 3px solid var(--color-ink);
 }
 .hand.turn {
   border-color: var(--color-sulphur);
@@ -510,15 +303,30 @@ watch(seconds, (now) => {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 44px;
   font-size: 17px;
 }
+.who .face {
+  font-size: 42px;
+}
+.self {
+  display: grid;
+  line-height: 1.15;
+}
+.self b {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .stack {
-  font-size: 22px;
+  font: 400 20px/1.1 var(--font-display);
+  font-variant-numeric: tabular-nums;
 }
 .dealer {
   display: grid;
   place-items: center;
+  flex: none;
   width: 28px;
   height: 28px;
   font: 400 15px/1 var(--font-display);
@@ -533,7 +341,7 @@ watch(seconds, (now) => {
   text-align: center;
   color: var(--color-ink);
   background: var(--color-sulphur);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 .clock.late {
   color: var(--color-paper);
@@ -545,7 +353,7 @@ watch(seconds, (now) => {
   font: 600 15px/1.2 var(--font-label);
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-stage-dim);
+  color: var(--dim);
 }
 .tools {
   display: flex;
@@ -559,15 +367,15 @@ watch(seconds, (now) => {
   font-size: 25px;
 }
 .mine {
-  --card: min(84px, 21cqw, (100cqw - 32px) / var(--n) - 5px);
+  --card: min(84px, 21cqw, (100cqw - 32px) / var(--n) - 6px);
   display: flex;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-height: calc(var(--card) * 1.4 + 10px);
   padding-top: 10px;
 }
 .shared .mine {
-  --card: min(118px, 32cqw, (100cqw - 32px) / var(--n) - 5px);
+  --card: min(118px, 32cqw, (100cqw - 32px) / var(--n) - 6px);
 }
 .shared .mine:has(> :last-child:nth-child(2)),
 .mine:has(> :last-child:nth-child(2)) {
@@ -588,11 +396,11 @@ watch(seconds, (now) => {
   inset: auto 0 -4px;
   margin-inline: auto;
   width: fit-content;
-  padding: 0 5px;
-  font: 700 14px/1.2 var(--font-label);
-  color: var(--color-ink);
-  background: var(--color-splint);
-  border-radius: 2px;
+  padding: 0 6px;
+  font: 700 14px/1.3 var(--font-label);
+  color: var(--color-paper);
+  background: var(--color-ink);
+  border-radius: 6px;
 }
 .picked {
   translate: 0 -10px;
@@ -637,22 +445,25 @@ watch(seconds, (now) => {
   align-items: center;
   justify-content: center;
   gap: 2px 8px;
-  min-height: 54px;
+  min-height: 56px;
   padding: 6px 10px;
   font-size: 18px;
   font-weight: 700;
   line-height: 1.1;
+  color: var(--color-ink);
+  background: var(--color-paper);
   border: 2px solid var(--color-paper);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 .raise {
-  color: var(--color-ink);
   background: var(--color-sulphur);
   border-color: var(--color-sulphur);
 }
 .fold {
   flex: 0.7;
-  border-color: var(--color-stage-dim);
+  color: var(--color-paper);
+  background: none;
+  border-color: var(--edge);
 }
 .move:disabled {
   opacity: 0.45;
@@ -660,6 +471,10 @@ watch(seconds, (now) => {
 @media (hover: hover) {
   .move:not(:disabled):hover {
     color: var(--color-ink);
+    background: var(--color-sulphur);
+    border-color: var(--color-sulphur);
+  }
+  .raise:not(:disabled):hover {
     background: var(--color-paper);
     border-color: var(--color-paper);
   }
@@ -681,8 +496,8 @@ watch(seconds, (now) => {
   font-size: 16px;
   font-weight: 700;
   white-space: nowrap;
-  border: 2px solid var(--color-stage-line);
-  border-radius: 4px;
+  border: 2px solid var(--edge);
+  border-radius: 8px;
 }
 .sizes .on {
   border-color: var(--color-sulphur);
@@ -696,18 +511,36 @@ watch(seconds, (now) => {
   height: 44px;
   font-size: 26px;
 }
+/* A chip that slides along a line */
 .sizing input {
+  --line: linear-gradient(to right, var(--color-sulphur) var(--part), var(--edge) 0) center / 100% 6px no-repeat;
+  --chip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14.7' fill='%23d92b1e' stroke='%23151a2e' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='11.8' fill='none' stroke='%23fdfaf0' stroke-width='3.4' stroke-dasharray='5 7.357' stroke-dashoffset='2.5'/%3E%3C/svg%3E");
   flex: 1 0 100%;
-  height: 24px;
+  appearance: none;
+  height: 30px;
   min-width: 0;
-  accent-color: var(--color-sulphur);
+  background: var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.sizing input::-webkit-slider-thumb {
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  background: var(--chip);
+}
+.sizing input::-moz-range-thumb {
+  width: 30px;
+  height: 30px;
+  background: var(--chip);
+  border: 0;
 }
 .early {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 54px;
+  min-height: 56px;
   font-size: 17px;
 }
 .early input {
@@ -716,16 +549,17 @@ watch(seconds, (now) => {
   accent-color: var(--color-sulphur);
 }
 
-/* ---- A phone next to a TV: your cards are what matters. */
+/* A phone next to a TV: your cards are what matters. */
 .glance {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 12px;
+  gap: 14px;
   min-height: 0;
   padding: 12px;
   overflow: hidden;
   text-align: center;
+  background: #0f7a46;
 }
 .glance .what {
   font: 400 clamp(22px, 7cqw, 34px)/1.1 var(--font-display);
@@ -733,13 +567,20 @@ watch(seconds, (now) => {
 .glance .board {
   --card: min(15cqw, 62px);
   display: flex;
-  gap: 5px;
+  gap: 6px;
 }
 .glance .pot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
   font-size: 19px;
+  line-height: 1;
 }
-.glance .pot .matches {
-  font-size: 30px;
+.glance .pot b {
+  font: 400 30px/0.8 var(--font-display);
+}
+.glance .pot .pile {
+  font-size: 32px;
 }
 .glance .won {
   font-size: 18px;
@@ -757,21 +598,8 @@ watch(seconds, (now) => {
 .room footer p {
   margin-right: auto;
 }
-.lost {
-  position: absolute;
-  z-index: 9;
-  inset: 0 0 auto;
-  padding: 10px 16px;
-  color: var(--color-ink);
-  background: var(--color-sulphur);
-  font-weight: 700;
-  text-align: center;
-}
 
 @container (min-width: 760px) {
-  .ticket.late {
-    order: 2;
-  }
   .room:not(.shared) .hand {
     grid-template: auto auto / minmax(0, 1fr) minmax(360px, 440px);
     gap: 4px 24px;
@@ -793,6 +621,44 @@ watch(seconds, (now) => {
     min-height: 116px;
   }
 }
+/* A laptop: who you are on the left, your cards right under the table, and what you do on the right */
+@container (min-width: 1080px) and (min-height: 481px) {
+  .room:not(.shared) .hand {
+    grid-template: 1fr 1fr / minmax(220px, 1fr) auto minmax(420px, 1fr);
+    gap: 4px 32px;
+    padding-block: 10px 14px;
+  }
+  .room:not(.shared) .who {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+  .who .face {
+    font-size: 60px;
+  }
+  .stack {
+    font-size: 26px;
+  }
+  .tools {
+    margin: 0;
+  }
+  .room:not(.shared) .mine {
+    grid-area: 1 / 2 / 3 / 3;
+    --card: min(104px, 16cqh, 38cqw / var(--n) - 6px);
+  }
+  .room:not(.shared) .have {
+    grid-area: 2 / 1;
+    justify-content: start;
+    align-self: start;
+    text-align: left;
+    font-size: 19px;
+  }
+  .room:not(.shared) .actions {
+    grid-area: 1 / 3 / 3 / 4;
+    justify-self: end;
+    width: min(100%, 470px);
+    min-height: 146px;
+  }
+}
 @container (min-width: 641px) and (min-height: 481px) {
   /* The corner of the table says it already. */
   .who .what {
@@ -800,15 +666,15 @@ watch(seconds, (now) => {
   }
 }
 @container (max-width: 640px) {
-  .ticket.late {
-    order: 3;
+  .who .face {
+    font-size: 36px;
   }
   /* The buttons do on a phone; the table needs the room more. */
   .sizing input {
     display: none;
   }
   .roomy .actions {
-    min-height: 106px;
+    min-height: 108px;
   }
 }
 @container (max-height: 620px) {
@@ -819,6 +685,18 @@ watch(seconds, (now) => {
 @container (max-height: 480px) {
   .sizing input {
     display: none;
+  }
+  /* Out of the game: what it brought takes the place of the cards, or the table has no room left. */
+  .room:not(.shared) .done {
+    grid-area: 1 / 1 / 3 / 2;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+  .room:not(.shared) .hand:has(.done) .mine {
+    display: none;
+  }
+  .who .face {
+    font-size: 34px;
   }
   .room:not(.shared) .hand {
     row-gap: 2px;

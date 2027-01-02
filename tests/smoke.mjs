@@ -1174,7 +1174,7 @@ rooms.push((async () => {
     second.send({ move: 'fold', serial: news.view.serial })
     news = await until(caller, 'show')
     assert.deepEqual(news.view.players.map(({ stack }) => stack).sort(), [102, 98])
-    console.log('Matchstick Poker keeps every hand secret, follows the turns and takes a dropped player back.')
+    console.log('Poker keeps every hand secret, follows the turns and takes a dropped player back.')
   } finally {
     for (const peer of [felt, dealer, caller, seated]) peer.close()
   }

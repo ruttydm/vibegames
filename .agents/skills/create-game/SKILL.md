@@ -421,7 +421,7 @@ Three ways, each with examples in the repository:
    Use whole numbers and a seeded random in the engine. Describe the game in `app/games/[slug]/room.ts` (`BattleGame`, taking `title`, `prefix` and `seats` from `app/catalog/` via `catalogRoom()`), add it
    to `GAMES` in `server/routes/battle.ts` (for public matches, see "A public game needs" in AGENTS.md), and use `useBattle()`, `useCountIn()`, `useStepLoop()`, `BattleSetup`, `BattleOver`, `BattleLobby` and
    `BattleNotes` in the component. Rooms, rejoining and the computer taking over then work by themselves.
-2. **The server runs it** (Matchstick Poker, Escargo!, Gut Feeling): for a game with secrets, or with turns and questions. Call
+2. **The server runs it** (Poker, Escargo!, Gut Feeling): for a game with secrets, or with turns and questions. Call
    `defineTable(slug, ...)` from `server/utils/table.ts` in a route of its own (it takes the room prefix from `app/catalog/`), share seat/clock/quiz helpers from `app/games/table.ts`, and use `useTable()` with `useTableShell()`, `TableDoor`, `TableLobby`, `TableTicket`, `TableChoice` and `TableLost` in the component. `view` is what everybody may
    see, `mine` is for one player only.
 3. **Reported positions** (Lunar): each browser runs its own player and tells the others where it is. See `server/routes/moonroom.ts`.

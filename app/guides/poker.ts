@@ -1,10 +1,10 @@
 import type { GameGuide } from './types'
 
 const guide: GameGuide = {
-  title: 'Matchstick Poker – 21 kinds of free browser poker for matches',
-  description: 'Play 21 poker variants free for matchsticks — Texas hold’em, Omaha, Short deck, Stud, Razz, Draw, Badugi and Dealer’s choice — solo, online or around a TV.',
+  title: 'Poker – 21 kinds of free browser poker, never for money',
+  description: 'Play 21 poker variants free for play chips — Texas hold’em, Omaha, Short deck, Stud, Razz, Draw, Badugi and Dealer’s choice — solo, online or around a TV.',
   about: [
-    'Matchstick Poker is a full poker table played strictly for matchsticks, never real money. It includes 21 complete variants across four families — Hold’em (Texas, Limit, Short deck, Pineapple, Crazy pineapple, Irish), Omaha (Omaha, Hi-lo, Five-card), Stud (Seven-card, Hi-lo, Razz) and Draw (Five-card, Triple draw, Badugi and more) — plus rotating HORSE, Surprise and Dealer’s choice tables.',
+    'Poker on VibeGames is a full table played strictly for play chips, never real money. It includes 21 complete variants across four families — Hold’em (Texas, Limit, Short deck, Pineapple, Crazy pineapple, Irish), Omaha (Omaha, Hi-lo, Five-card), Stud (Seven-card, Hi-lo, Razz) and Draw (Five-card, Triple draw, Badugi and more) — plus rotating HORSE, Surprise and Dealer’s choice tables.',
     'A table seats up to eight players (with smart computer opponents filling empty chairs), runs 8 to 15 minutes for a knockout table, and supports private phone hands around a shared TV as well as instant public matches.'
   ],
   steps: [
@@ -14,13 +14,13 @@ const guide: GameGuide = {
     },
     {
       title: 'Bet, check, raise or draw on your turn',
-      body: 'The server deals every card and keeps hole cards strictly private to each player’s own screen. Act with taps or shortcuts: F to fold, C to check or call, R to bet or raise, and the slider or Up/Down arrows to pick how many matches to push in. In draw, Pineapple or Irish rounds, tap cards (or keys 1–5) to select discards.',
+      body: 'The server deals every card and keeps hole cards strictly private to each player’s own screen. Act with taps or shortcuts: F to fold, C to check or call, R to bet or raise, and the slider or Up/Down arrows to pick how many chips to push in. In draw, Pineapple or Irish rounds, tap cards (or keys 1–5) to select discards.',
       shot: {
         src: 'guide-1.webp',
         width: 960,
         height: 540,
-        alt: 'Matchstick Poker green felt table showing four seats with matchstick stacks, private Ace-Jack hole cards, and Fold, Call and Raise controls',
-        caption: 'Pre-flop at a Texas hold’em table: your hole cards sit privately at the bottom beside quick pot-fraction buttons and the matchstick raise slider.'
+        alt: 'Poker table with four computer players, a small and a big blind in chips, private ten and two hole cards, and Fold, Call and Raise buttons',
+        caption: 'Pre-flop at a Texas hold’em table: your hole cards sit privately at the bottom beside quick pot-fraction buttons and the raise slider.'
       }
     },
     {
@@ -30,19 +30,19 @@ const guide: GameGuide = {
         src: 'guide-2.webp',
         width: 960,
         height: 540,
-        alt: 'Matchstick Poker turn betting round with four community cards on the felt, a 28-match pot and Blaze pushing an 18-match raise',
-        caption: 'On the turn, the pot climbs to 28 matches and Blaze pushes a heavy raise — weigh your pair against what the shared board makes possible.'
+        alt: 'Poker betting round on the flop with three community cards, 43 chips in the pot and a bet of 28 chips from Ace',
+        caption: 'On the flop the pot is 43 chips and Ace bets 28 more — weigh your pair of fives against what the shared board makes possible.'
       }
     },
     {
-      title: 'Collect the table’s matches to win the knockout',
-      body: 'Blinds and antes push the action forward so nobody can fold forever. Read computer and human betting patterns, avoid calling big raises in pot-limit or fixed-limit spots without real equity, and take every opponent’s last match to win the table.',
+      title: 'Collect the table’s chips to win the knockout',
+      body: 'Blinds and antes push the action forward so nobody can fold forever. Read computer and human betting patterns, avoid calling big raises in pot-limit or fixed-limit spots without real equity, and take every opponent’s last chip to win the table.',
       shot: {
         src: 'guide-3.webp',
         width: 960,
         height: 540,
-        alt: 'Matchstick Poker river showdown with five community cards revealed and Wick winning a 16-match pot with two pair, tens and eights',
-        caption: 'Showdown on the river: winning cards highlight automatically and the pot slides straight across the felt.'
+        alt: 'Poker showdown with five community cards, where a full house of fives over twos wins 99 chips',
+        caption: 'Showdown on the river: the winning cards get a yellow edge, the others go grey, and the pot goes to the winner.'
       }
     }
   ],
@@ -58,8 +58,8 @@ const guide: GameGuide = {
   ],
   faq: [
     {
-      question: 'Is any real money or gambling involved in Matchstick Poker?',
-      answer: 'No. Every table is played strictly for matchsticks with zero deposits, cash value or real-money wagers.'
+      question: 'Is any real money or gambling involved in Poker?',
+      answer: 'No. Every table is played strictly for play chips with zero deposits, cash value or real-money wagers.'
     },
     {
       question: 'Can other players see my cards when we play around a TV?',
@@ -71,7 +71,7 @@ const guide: GameGuide = {
     },
     {
       question: 'What happens if a friend drops offline mid-hand?',
-      answer: 'The table preserves their stack and seat so they can rejoin the same CARD-XXXX room without losing their matches.'
+      answer: 'The table preserves their stack and seat so they can rejoin the same CARD-XXXX room without losing their chips.'
     }
   ]
 }
