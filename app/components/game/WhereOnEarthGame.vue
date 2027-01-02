@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import SparkFuse from '~/games/brightspark/SparkFuse.vue'
 import EarthMap, { type Aim } from '~/games/whereonearth/EarthMap.vue'
 import EarthPicture from '~/games/whereonearth/EarthPicture.vue'
@@ -7,28 +6,18 @@ import EarthSetup from '~/games/whereonearth/EarthSetup.vue'
 import { KINDS, ranking, seat, shrinks, STAKE, TICKETS, worthAt, type EarthMine, type EarthView, type Setup, type Told, type Traveller } from '~/games/whereonearth/kinds'
 import type { Scene } from '~/games/whereonearth/map'
 import { loadWorld, silhouette, type World } from '~/games/whereonearth/world'
-import { PUBLIC } from '~/utils/matches'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 const MEMO = 'vibegames.whereonearth.memo', SETUP = 'vibegames.whereonearth.setup', BEST = 'vibegames.whereonearth.best'
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
-const { playSfx, startSong, stopSong } = useAudio()
+const { playSfx, stopSong } = useAudio()
 const { mark } = usePlays()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send } = useTable<EarthView, EarthMine>('/globe', 'whereonearth', ({ phase, people, solo, trip }, you) => {
+const table = useTable<EarthView, EarthMine>('/globe', 'whereonearth', ({ phase, people, solo, trip }, you) => {
   if (phase !== 'final') return
   const score = people.find(({ id }) => id === you)?.score ?? 0
   return solo ? { score, won: !!trip && (!!trip.round || trip.lap > 1) } : ranked(people.map(({ score }) => score), score)
 })
-
-/** With a TV in the room the phones stay quiet. */
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
+const { view, mine, you, tv, leading, left, seconds, problem, lost, opening, open: stage, wait, code, send } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table, { public: true })
 const world = shallowRef<World>()
 const broken = ref(false)
 const still = ref(false)
@@ -59,26 +48,11 @@ async function fetchWorld() {
     broken.value = true
   }
 }
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value || known.value || code.value === PUBLIC) return enter()
-  asking.value = true
-}
 let measure: ResizeObserver | undefined
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
   still.value = matchMedia('(prefers-reduced-motion: reduce)').matches
   best.value = Number(stored(BEST)) || 0
   void fetchWorld()
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
   measure = new ResizeObserver(fit)
   measure.observe(root.value!)
@@ -329,12 +303,6 @@ const headline = computed(() => {
 })
 const told = computed(() => (result.value?.told ?? []).filter(({ id }) => people.value.some(person => person.id === id)).sort((a, b) => b.gain - a.gain))
 
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 watch(() => phase.value && phase.value !== 'lobby' ? me.value?.score : undefined, score => emit('score', score))
 watch(phase, (now) => {
   const stops = me.value?.score ?? 0
@@ -365,17 +333,17 @@ function keys(event: KeyboardEvent) {
 }
 
 // ---- Sound
-watch(() => [loud.value, phase.value, view.value?.serial, paused.value] as const, ([on, phase, serial, paused], before) => {
-  if (!on || paused) return stopSong()
-  if (serial === before?.[2] && !before?.[3]) return
-  if (phase === 'ask' || phase === 'choose' || phase === 'card') void startSong('whereonearth')
-  else stopSong()
-  if (serial === before?.[2]) return
-  if (phase === 'card') playSfx('earth.card')
-  else if (phase === 'ask') playSfx('earth.fly')
-  else if (phase === 'reveal') playSfx(tv.value || !verdict.value ? 'earth.reveal' : verdict.value.good ? 'earth.right' : 'earth.wrong')
-  else if (phase === 'final') playSfx('earth.final')
-})
+usePhaseAudio(
+  () => [loud.value, phase.value, view.value?.serial, paused.value] as const,
+  'whereonearth',
+  phase => phase === 'ask' || phase === 'choose' || phase === 'card',
+  (phase) => {
+    if (phase === 'card') playSfx('earth.card')
+    else if (phase === 'ask') playSfx('earth.fly')
+    else if (phase === 'reveal') playSfx(tv.value || !verdict.value ? 'earth.reveal' : verdict.value.good ? 'earth.right' : 'earth.wrong')
+    else if (phase === 'final') playSfx('earth.final')
+  }
+)
 watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (seconds) => {
   if (loud.value && seconds > 0 && seconds <= 3) playSfx('countdown.beep')
 })
@@ -386,21 +354,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
     <EarthMap v-if="world" ref="map" :world="world" :scene="scene" :aim="aim" :pad="pad" :open="open && input?.t !== 'choice'" :drift="drifting" :still="still" :class="{ bare: !open || input?.t === 'choice' }" label="Map of the world" @pick="pick" />
 
     <!-- At the door -->
-    <div v-if="!view || !world" class="door">
-      <form v-if="asking && !view" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Come in' : 'Open a room' }}</h2>
-        <label for="traveller">What should we call you?</label>
-        <input id="traveller" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:door-open" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem || broken" class="problem" role="alert">{{ problem || 'The map didn’t arrive.' }}</p>
-        <p v-else>Unfolding the map…</p>
-        <Button v-if="broken" @click="fetchWorld">Try again</Button>
-        <Button v-else-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view || !world" v-model:name="name" :asking="asking && !view" :code :opening :problem="problem || (broken ? 'The map didn’t arrive.' : '')" icon="mdi:door-open" join-title="Come in" prompt="What should we call you?" input-id="traveller" loading="Unfolding the map…" @enter="enter" @retry="broken ? fetchWorld() : begin()" />
 
     <!-- Before the game -->
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="people.length" :people="people" :inks="people.map(({ id }) => seat(id).ink)" tip="The map is on the TV, your answers are on your phone.">
@@ -433,11 +387,7 @@ watch(() => paused.value || phase.value !== 'ask' ? 9 : seconds.value ?? 9, (sec
           <p v-if="view.solo && inked" class="atlas"><b>Your atlas: {{ inked }} of 195</b>{{ due ? `${due === 1 ? 'One country' : `${due} countries`} you missed will come back.` : 'Countries you get right are coloured in for good.' }}<template v-if="best"> Your longest trip: {{ best }} stops.</template></p>
           <p v-else>{{ view.solo ? 'The questions' : 'Everybody gets the same country, but not the same help. It' }} {{ view.solo ? 'follow what you know: after a few stops they fit you.' : 'follows what you know, so a beginner can beat a teacher.' }}</p>
         </section>
-        <div v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button variant="line" icon="mdi:share-variant" @click="invite('Where on Earth', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </div>
+        <TableTicket v-if="!view.solo && !view.tv" title="Where on Earth" :code="pass?.code" :qr :address />
         <p class="source">We follow the United Nations: 193 members and two observers. Places that countries disagree about are hatched, and never asked. Map: Natural Earth. City plans: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>.</p>
       </div>
     </div>

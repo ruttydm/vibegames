@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import SparkCurve from '~/games/brightspark/SparkCurve.vue'
 import SparkFigure from '~/games/brightspark/SparkFigure.vue'
 import SparkFuse from '~/games/brightspark/SparkFuse.vue'
@@ -12,44 +11,14 @@ import { ORDER, PAPERS, type Paper } from '~/games/brightspark/question'
 
 const emit = defineEmits<{ score: [score: number | undefined]; exit: [] }>()
 const BEST = 'vibegames.brightspark.best'
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
-const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
-const { view, mine, you, tv, leading, left, problem, lost, opening, code, create, join, resume, send } = useTable<SparkView, SparkMine>('/spark', 'brightspark', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ score }) => score), people.find(({ id }) => id === you)?.score ?? 0) : undefined)
-
-/** With a TV in the room the phones stay quiet. */
-const loud = computed(() => !!view.value && (tv.value || !view.value.tv))
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
+const { playSfx, stopSong } = useAudio()
+const table = useTable<SparkView, SparkMine>('/spark', 'brightspark', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ score }) => score), people.find(({ id }) => id === you)?.score ?? 0) : undefined)
+const { view, mine, you, tv, leading, left, problem, lost, opening, code, send } = table
+const { loud, asking, name, qr, address, pass, enter, begin } = useTableShell(table)
+const { best, wasBest, record } = useBestScore(BEST)
 const strike = ref(false)
-const best = ref(0)
-const wasBest = ref(false)
 
-function enter() {
-  setPlayerName(name.value)
-  if (code.value) join(code.value)
-  else create()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door.
-  if (active.value || known.value) return enter()
-  asking.value = true
-}
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
-  try {
-    best.value = Number(localStorage.getItem(BEST)) || 0
-  } catch {
-    // Storage is blocked; the best score lasts as long as the page.
-  }
-  resume(code.value, begin)
   window.addEventListener('keydown', keys)
 })
 onBeforeUnmount(() => {
@@ -101,12 +70,6 @@ const EMBLEMS: Record<Paper, Tile> = {
   knowledge: [{ s: 'circle', x: 50, y: 50, r: 34, c: 1 }, { s: 'star', x: 50, y: 50, r: 21, c: 2 }]
 }
 
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 watch(() => view.value?.serial, () => {
   strike.value = false
 })
@@ -135,30 +98,22 @@ function keys(event: KeyboardEvent) {
 }
 
 // ---- Sound
-watch(() => [loud.value, phase.value, view.value?.serial, paused.value] as const, ([on, phase, serial, paused], before) => {
-  if (!on || paused) return stopSong()
-  if (serial === before?.[2] && !before?.[3]) return
-  if (phase === 'ask' || phase === 'study') void startSong('brightspark')
-  else stopSong()
-  if (serial === before?.[2]) return
-  if (phase === 'intro') playSfx('spark.paper')
-  else if (phase === 'reveal') playSfx(tv.value || !verdict.value ? 'spark.reveal' : verdict.value.right ? 'spark.right' : 'spark.wrong')
-  else if (phase === 'final') playSfx('spark.final')
-})
+usePhaseAudio(
+  () => [loud.value, phase.value, view.value?.serial, paused.value] as const,
+  'brightspark',
+  phase => phase === 'ask' || phase === 'study',
+  (phase) => {
+    if (phase === 'intro') playSfx('spark.paper')
+    else if (phase === 'reveal') playSfx(tv.value || !verdict.value ? 'spark.reveal' : verdict.value.right ? 'spark.right' : 'spark.wrong')
+    else if (phase === 'final') playSfx('spark.final')
+  }
+)
 watch(() => phase.value === 'ask' && !paused.value && left.value !== undefined ? Math.ceil(left.value / 1000) : 9, (seconds) => {
   if (loud.value && seconds > 0 && seconds <= 3) playSfx('countdown.beep')
 })
 
 watch(phase, (now) => {
-  if (now !== 'final' || !me.value?.iq) return
-  wasBest.value = me.value.iq > best.value
-  if (!wasBest.value) return
-  best.value = me.value.iq
-  try {
-    localStorage.setItem(BEST, String(best.value))
-  } catch {
-    // Without storage it is forgotten.
-  }
+  if (now === 'final' && me.value?.iq) record(me.value.iq)
 })
 const again = () => send({ again: true })
 const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name }))
@@ -167,20 +122,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
 <template>
   <div class="game" :class="{ crowd: (view?.people.length ?? 0) > 6 }" data-on="ink">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="card" @submit.prevent="enter">
-        <h2>{{ code ? 'Take your seat' : 'Open a room' }}</h2>
-        <label for="candidate">What name goes on your paper?</label>
-        <input id="candidate" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:pencil" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="card">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Sharpening the pencils…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:pencil" join-title="Take your seat" prompt="What name goes on your paper?" input-id="candidate" loading="Sharpening the pencils…" @enter="enter" @retry="begin" />
 
     <!-- Before the test -->
     <TvLobby v-else-if="phase === 'lobby' && tv" :code="view.code" :count="view.people.length" :people="names(view.people)" :inks="view.people.map(({ id }) => seatLook(id).ink)" tip="Everyone takes the same test on their own phone. Fast right answers earn the most.">
@@ -189,8 +131,7 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
       </div>
       <Button size="lg" icon="mdi:pencil" :disabled="!view.people.length" @click="send({ start: true })">Start the test</Button>
     </TvLobby>
-    <div v-else-if="phase === 'lobby'" class="lobby">
-      <div class="inner">
+    <TableLobby v-else-if="phase === 'lobby'" style="--lobby-max: 1180px">
         <section>
           <h2>{{ view.solo ? 'Ready when you are' : `Room ${pass?.code}` }}</h2>
           <ul v-if="!view.solo" class="list">
@@ -213,13 +154,8 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
           <li><b>One try, and the match is burning.</b> A right answer earns the most in the first seconds, and half at the end.</li>
           <li class="matchy"><span><MatchStick v-for="i in MATCHES" :key="i" /></span><span><b>You have {{ MATCHES }} matches.</b> Strike one before you answer and a right answer counts double. A wrong one costs you points.</span></li>
         </ul>
-        <div v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button variant="line" icon="mdi:share-variant" @click="invite('Bright Spark', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </div>
-      </div>
-    </div>
+        <TableTicket v-if="!view.solo && !view.tv" title="Bright Spark" :code="pass?.code" :qr :address />
+    </TableLobby>
 
     <!-- A new paper -->
     <div v-else-if="phase === 'intro' && paper" :key="view.serial" class="intro" :data-on="paper.on" :style="{ background: paper.ground }">
@@ -327,10 +263,11 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
       <p>The test is paused, and the question is face down.</p>
       <template v-if="leading" #actions><Button icon="mdi:play" @click="send({ pause: false })">Go on</Button></template>
     </PlayCard>
-    <p v-if="lost" class="lost" role="status">Lost the connection. Finding your seat again…</p>
+    <TableLost :lost />
   </div>
 </template>
 
+<style scoped src="~/games/brightspark/quiz.css"></style>
 <style scoped>
 .game {
   --mint: #7fd8be;
@@ -352,116 +289,8 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
   font: 400 1.1em/1 var(--font-display);
   font-variant-numeric: tabular-nums;
 }
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.door .card {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  background: var(--color-paper);
-  border-left: 10px solid var(--color-match);
-}
 
 /* ---- Before the test */
-.lobby {
-  display: grid;
-  height: 100%;
-  overflow-y: auto;
-  padding: clamp(16px, 3cqw, 56px);
-}
-.inner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
-  gap: 28px clamp(24px, 4cqw, 64px);
-  width: min(100%, 1180px);
-  margin: auto;
-}
-.lobby section {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-}
-.lobby h2 {
-  font-size: clamp(28px, 3cqw, 44px);
-}
-.list {
-  display: grid;
-  align-content: start;
-  gap: 5px;
-}
-.list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 2.4em;
-  padding: 2px 12px;
-  color: var(--on);
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-  line-height: 1.2;
-}
-.list b {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.list button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-right: -12px;
-}
-.away {
-  opacity: 0.55;
-}
-.lengths {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.lengths button {
-  flex: 1;
-  display: grid;
-  justify-items: center;
-  min-height: 62px;
-  padding: 6px 10px;
-  font-weight: 600;
-  line-height: 1.15;
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-  white-space: nowrap;
-}
-.lengths b {
-  font: 400 1.3em/1 var(--font-display);
-}
-.lengths .on {
-  background: var(--color-sulphur);
-  box-shadow: inset 0 0 0 2px var(--color-ink);
-}
-.rules {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-  line-height: 1.4;
-}
-.rules b {
-  display: block;
-  font: 400 1.1em/1.3 var(--font-display);
-}
 .matchy {
   display: flex;
   gap: 16px;
@@ -470,24 +299,6 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
   display: flex;
   gap: 3px;
   height: 84px;
-}
-.ticket {
-  display: grid;
-  justify-items: center;
-  align-self: start;
-  gap: 10px;
-  padding: 16px;
-  background: var(--color-paper);
-  border-radius: 4px;
-}
-.ticket img {
-  width: min(100%, 220px);
-  height: auto;
-}
-.code {
-  font: 400 clamp(28px, 3cqw, 44px)/1 var(--font-display);
-  white-space: nowrap;
-  user-select: all;
 }
 
 /* ---- A new paper */
@@ -541,38 +352,6 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
   height: 100%;
   padding: clamp(10px, 1.8cqh, 28px) clamp(14px, 3cqw, 60px) max(12px, env(safe-area-inset-bottom));
   background: linear-gradient(#cde0f080 1px, #0000 1px) 0 0 / 26px 26px, linear-gradient(90deg, #cde0f080 1px, #0000 1px) 0 0 / 26px 26px, var(--color-paper);
-}
-.sheet header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 36px;
-  font-size: clamp(16px, 1.5cqw, 28px);
-  font-weight: 700;
-}
-.tab {
-  padding: 0.2em 0.7em;
-  font: 400 1.05em/1.3 var(--font-display);
-  color: var(--on);
-  border-radius: 4px;
-}
-.worth {
-  margin-left: auto;
-}
-.hold {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -6px -10px -6px -6px;
-  font-size: 24px;
-}
-.nofuse {
-  height: 12px;
-}
-.sheet > .fuse,
-.nofuse {
-  margin-top: clamp(4px, 1cqh, 12px);
 }
 .work {
   display: grid;
@@ -745,40 +524,6 @@ const names = (people: Candidate[]) => people.map(({ id, name }) => ({ id, name 
 .study .stand {
   width: 100%;
   margin-bottom: 4cqh;
-}
-.sheet footer {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.sheet footer ol {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: clamp(15px, 1.3cqw, 26px);
-}
-.sheet footer li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 1 13.2cqw;
-  min-width: 0;
-  padding: 0.25em 0.6em;
-  color: var(--on);
-  border: 2px solid var(--color-ink);
-  border-radius: 4px;
-  line-height: 1.3;
-}
-.sheet footer li b {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.done {
-  translate: 0 -5px;
 }
 .shared .option {
   cursor: default;

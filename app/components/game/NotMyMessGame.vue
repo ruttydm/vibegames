@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import { truckX, WIDE } from '~/games/notmymess/air'
 import { Den } from '~/games/notmymess/den'
 import { ranking, type MessMine, type MessView, type Person } from '~/games/notmymess/engine'
@@ -9,18 +8,12 @@ import { Sky } from '~/games/notmymess/sky'
 import { drawStreet, place } from '~/games/notmymess/street'
 
 const emit = defineEmits<{ exit: [] }>()
-const route = useRoute()
-const { playerName, known, initPlayer, setPlayerName } = usePlayer()
 const { playSfx, startSong, stopSong } = useAudio()
-const { copied, invite } = useInvite()
-const { active, ticket } = useNight()
 const { fill } = useBigScreen()
-const { view, mine, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, create, join, resume, send, serverTime } = useTable<MessView, MessMine>('/mess', 'notmymess', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ total }) => total), people.find(({ id }) => id === you)?.total ?? 0, true) : undefined)
+const table = useTable<MessView, MessMine>('/mess', 'notmymess', ({ phase, people }, you) => phase === 'final' ? ranked(people.map(({ total }) => total), people.find(({ id }) => id === you)?.total ?? 0, true) : undefined)
+const { view, mine, you, tv, leading, seconds, problem, lost, opening, open: stage, wait, code, send, serverTime } = table
+const { asking, name, qr, address, pass, enter, begin } = useTableShell(table, { public: true, beforeJoin: fullGlass })
 
-const asking = ref(false)
-const name = ref('')
-const qr = ref('')
-const address = ref('')
 const phase = computed(() => view.value?.phase)
 const paused = computed(() => view.value?.paused != null)
 const people = computed(() => view.value?.people ?? [])
@@ -35,25 +28,12 @@ const playing = computed(() => phase.value === 'ready' || phase.value === 'play'
 const order = computed(() => ranking(people.value))
 const points = (n: number) => n > 0 ? `+${n}` : String(n).replace('-', '−')
 
-function enter() {
-  setPlayerName(name.value)
-  if (!code.value) return create()
-  fullGlass()
-  join(code.value)
-}
 let filled = false
 /** The top of the phone has to be the top of the game. Browsers want a tap for it, and it is asked only once. */
 function fullGlass() {
   if (filled || tv.value || alone.value || !navigator.userActivation?.isActive || !document.fullscreenEnabled || !matchMedia('(pointer: coarse)').matches) return
   filled = true
   if (!document.fullscreenElement) void fill()
-}
-function begin() {
-  if (route.query.tv === '1' && !code.value) return create({ tv: true })
-  if (route.query.play === '1') return create({ solo: true })
-  // Tonight's guests said who they are at the door, and a public match doesn't wait.
-  if (active.value || known.value || code.value === PUBLIC) return enter()
-  asking.value = true
 }
 
 // ---- Two pictures that touch: the street, and the room under it
@@ -234,12 +214,6 @@ const rank = (person: Person) => 1 + people.value.filter(({ total }) => total < 
 const winners = computed(() => order.value.filter(person => rank(person) === 1))
 const dishes = computed(() => order.value.at(-1))
 
-const pass = computed(() => view.value && ticket(view.value.code))
-watch(() => pass.value?.path, async (path) => {
-  if (!path) return
-  address.value = location.origin + path
-  qr.value = await QRCode.toDataURL(address.value, { width: 480, margin: 2 })
-})
 function keys(event: KeyboardEvent) {
   if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
   if (!['p', 'escape'].includes(event.key.toLowerCase()) || !leading.value || !view.value?.end) return
@@ -248,14 +222,11 @@ function keys(event: KeyboardEvent) {
 }
 let watcher: ResizeObserver | undefined
 onMounted(() => {
-  initPlayer()
-  name.value = playerName.value
   still = matchMedia('(prefers-reduced-motion: reduce)').matches
   watcher = new ResizeObserver(([entry]) => Object.assign(size, { w: entry!.contentRect.width, h: entry!.contentRect.height }))
   watcher.observe(root.value!)
   window.addEventListener('keydown', keys)
   frame = requestAnimationFrame(draw)
-  resume(code.value, begin)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
@@ -268,20 +239,7 @@ onBeforeUnmount(() => {
 <template>
   <div ref="root" class="mess" :class="{ under: alone && phase !== 'lobby' }" data-on="ink" @click="fullGlass">
     <!-- At the door -->
-    <div v-if="!view" class="door">
-      <form v-if="asking" class="sheet" @submit.prevent="enter">
-        <h2>{{ code ? 'Move in' : 'Open a room' }}</h2>
-        <label for="guest">What’s your name?</label>
-        <input id="guest" v-model="name" class="text-field" maxlength="20" required autocomplete="nickname">
-        <Button type="submit" size="lg" icon="mdi:home" :disabled="opening">{{ code ? `Join ${code}` : 'Open the room' }}</Button>
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-      </form>
-      <div v-else class="sheet">
-        <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-        <p v-else>Looking for a street…</p>
-        <Button v-if="problem" @click="begin">Try again</Button>
-      </div>
-    </div>
+    <TableDoor v-if="!view" v-model:name="name" :asking :code :opening :problem icon="mdi:home" join-title="Move in" loading="Looking for a street…" @enter="enter" @retry="begin" />
 
     <!-- Before the game -->
     <MatchLobby v-else-if="phase === 'lobby' && stage" hall slug="notmymess" title="Not My Mess" :open="stage" :left="wait" :people="people" :you="you" :inks="[...INKS]" rule="Flick the junk out of your room. The least mess after three rounds wins." />
@@ -314,11 +272,7 @@ onBeforeUnmount(() => {
           <p>{{ ROUNDS }} rounds of a minute. After each bell you count what’s in your room, and the one with the least mess wins.</p>
           <Button v-if="view.solo" size="lg" icon="mdi:home-group" @click="send({ start: true })">Start the game</Button>
         </section>
-        <section v-if="!view.solo && !view.tv" class="ticket">
-          <img v-if="qr" :src="qr" width="480" height="480" alt="QR code to join this room">
-          <p class="code">{{ pass?.code }}</p>
-          <Button variant="line" icon="mdi:share-variant" @click="invite('Not My Mess', address)">{{ copied ? 'Copied' : 'Send the link' }}</Button>
-        </section>
+        <TableTicket v-if="!view.solo && !view.tv" title="Not My Mess" :code="pass?.code" :qr :address />
       </div>
     </div>
 
@@ -410,24 +364,6 @@ onBeforeUnmount(() => {
 }
 .mess :focus-visible {
   outline-color: var(--color-ink);
-}
-.door {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  padding: 16px;
-}
-.door .sheet {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-}
-.door h2 {
-  font-size: clamp(32px, 9cqw, 48px);
-}
-.problem {
-  padding: 12px 16px;
-  background: var(--color-paper);
 }
 .away {
   opacity: 0.55;
