@@ -1,17 +1,12 @@
 import type { Refusal } from '../../../../app/utils/accounts'
 import { recheck } from '../../../utils/auralis/gate'
 
-const STATUS: Record<Refusal, number> = {
-  name: 400, taken: 409, password: 400, common: 400, wrong: 403, often: 429, busy: 503, closed: 503, out: 401,
-  passkey: 403, expired: 400, last: 409, full: 409
-}
-
 /** Passkey sign-up, login, recovery, management, and account deletion. */
 export default defineEventHandler(async (event) => {
   const data = await posted(event, 16384), body = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
   const from = sender(event), token = tokenIn(getHeader(event, 'cookie'))
   const refuse = (error: Refusal) => {
-    setResponseStatus(event, STATUS[error])
+    setResponseStatus(event, REFUSAL_STATUS[error])
     return { error }
   }
 
@@ -26,19 +21,19 @@ export default defineEventHandler(async (event) => {
         return typeof out === 'string' ? refuse(out) : out
       }
       if (deed === 'login') {
-        if (!doors.allow(from)) return refuse('often')
+        if (!passkeyStarts.allow(from)) return refuse('often')
         const out = await passkeys.beginLogin(rp)
         return typeof out === 'string' ? refuse(out) : out
       }
       if (deed === 'recover') {
-        if (!doors.allow(from) || !tries.allow(`${from} ${String(name).slice(0, 40).toLowerCase()}`)) return refuse('often')
+        if (!doors.allow(from) || !tries.allow(`${from} ${String(name).trim().slice(0, 40).toLowerCase()}`)) return refuse('often')
         const out = await passkeys.beginRecover(name, code, rp)
         return typeof out === 'string' ? refuse(out) : out
       }
       if (deed === 'add' || deed === 'delete') {
         const account = await accounts.find(token, { sure: true })
         if (!account) return refuse(accounts.open ? 'out' : 'closed')
-        if (!tries.allow('#' + account.id)) return refuse('often')
+        if (!(deed === 'add' ? keyEdits : tries).allow('#' + account.id)) return refuse('often')
         const out = await (deed === 'add' ? passkeys.beginAdd(account, rp) : passkeys.beginDelete(account, rp))
         return typeof out === 'string' ? refuse(out) : out
       }
@@ -59,7 +54,7 @@ export default defineEventHandler(async (event) => {
         go(event)
         return {}
       }
-      if (token) void accounts.logout(token)
+      if (token) await accounts.logout(token)
       stay(event, done.token)
       void recheck(done.kind === 'recover' ? done.account.id : undefined)
       if (done.kind === 'new') await plays.bring(done.account, pocket)
@@ -69,7 +64,7 @@ export default defineEventHandler(async (event) => {
     case 'remove': {
       const account = await accounts.find(token, { sure: true })
       if (!account) return refuse(accounts.open ? 'out' : 'closed')
-      if (!tries.allow('#' + account.id)) return refuse('often')
+      if (!keyEdits.allow('#' + account.id)) return refuse('often')
       const wrong = await passkeys.remove(account, body.id)
       if (wrong) return refuse(wrong)
       return {}

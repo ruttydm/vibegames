@@ -140,10 +140,13 @@ export function useAccount() {
   }
 
   async function loadKeys(): Promise<string | undefined> {
+    const name = account.value?.name
+    if (!name) return
     try {
-      keys.value = await $fetch<AccountKeysInfo>('/api/account/keys', { retry: 0 })
+      const loaded = await $fetch<AccountKeysInfo>('/api/account/keys', { retry: 0 })
+      if (account.value?.name === name) keys.value = loaded
     } catch (error) {
-      return failFromServer(error).text
+      if (account.value?.name === name) return failFromServer(error).text
     }
   }
 
@@ -165,6 +168,7 @@ export function useAccount() {
     } catch (error) {
       return { ok: false, ...classifyBrowserError(error) }
     }
+    if (turn !== ceremony) return { ok: false, cancelled: true }
     try {
       const done = await $fetch<{ me: Me; code?: string }>(ownUrl('/api/account/passkey/finish'), {
         method: 'POST',
@@ -197,6 +201,7 @@ export function useAccount() {
     } catch (error) {
       return { ok: false, ...classifyBrowserError(error) }
     }
+    if (turn !== ceremony) return { ok: false, cancelled: true }
     try {
       const done = await $fetch<{ me: Me }>(ownUrl('/api/account/passkey/finish'), {
         method: 'POST',
@@ -233,6 +238,7 @@ export function useAccount() {
     } catch (error) {
       return { ok: false, ...classifyBrowserError(error) }
     }
+    if (turn !== ceremony) return { ok: false, cancelled: true }
     try {
       const done = await $fetch<{ me: Me; code?: string }>(ownUrl('/api/account/passkey/finish'), {
         method: 'POST',
@@ -264,6 +270,7 @@ export function useAccount() {
     } catch (error) {
       return { ok: false, ...classifyBrowserError(error) }
     }
+    if (turn !== ceremony) return { ok: false, cancelled: true }
     try {
       const { passkey } = await $fetch<{ passkey: PasskeyInfo }>(ownUrl('/api/account/passkey/finish'), {
         method: 'POST',
@@ -302,6 +309,7 @@ export function useAccount() {
     } catch (error) {
       return { ok: false, ...classifyBrowserError(error) }
     }
+    if (turn !== ceremony) return { ok: false, cancelled: true }
     try {
       await $fetch(ownUrl('/api/account/passkey/finish'), {
         method: 'POST',

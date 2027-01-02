@@ -22,6 +22,13 @@ const MAX_PASSKEYS = 10
 const CHALLENGE_TTL = 5 * 60_000
 const MAX_PENDING = 2000
 const MAX_ID = 512
+const VALID_TRANSPORTS = new Set(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb'])
+
+function cleanTransports(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null
+  const out = [...new Set(raw.filter((t): t is string => typeof t === 'string' && VALID_TRANSPORTS.has(t)))]
+  return out.length ? out : null
+}
 
 export interface RelyingParty { rpID: string; origin: string }
 
@@ -113,10 +120,17 @@ export class Passkeys {
   async beginAdd(account: Account, rp: RelyingParty): Promise<BeginResult | Refusal> {
     if (!this.accounts.open) return 'closed'
     const state = await this.database.ask(async (sql) => {
-      const [row] = await sql<{ handle: Buffer }[]>`update accounts set handle = coalesce(handle, ${randomBytes(16)}) where id = ${account.id} returning handle`
+      const [row] = await sql<{ handle: Buffer | null }[]>`select handle from accounts where id = ${account.id}`
       if (!row) return 'out' as const
+      let handle = row.handle
+      if (!handle) {
+        const [updated] = await sql<{ handle: Buffer }[]>`
+          update accounts set handle = coalesce(handle, ${randomBytes(16)}) where id = ${account.id} returning handle`
+        if (!updated) return 'out' as const
+        handle = updated.handle
+      }
       const existing = await sql<{ id: string; transports: string[] | null }[]>`select id, transports from passkeys where account = ${account.id}`
-      return { handle: row.handle, existing }
+      return { handle, existing }
     })
     if (!state) return 'closed'
     if (state === 'out') return 'out'
@@ -146,7 +160,14 @@ export class Passkeys {
     const existing = await this.database.ask(sql => sql<{ id: string; transports: string[] | null }[]>`select id, transports from passkeys where account = ${row.id}`)
     if (!existing) return 'closed'
     if (existing.length >= MAX_PASSKEYS) return 'full'
-    const handle = row.handle ?? randomBytes(16)
+    let handle = row.handle
+    if (!handle) {
+      const updated = await this.database.ask(sql => sql<{ handle: Buffer }[]>`
+        update accounts set handle = coalesce(handle, ${randomBytes(16)}) where id = ${row.id} returning handle`)
+      if (!updated) return 'closed'
+      if (!updated[0]) return 'wrong'
+      handle = updated[0].handle
+    }
     const options = await generateRegistrationOptions({
       rpName: RP_NAME,
       rpID: rp.rpID,
@@ -200,7 +221,7 @@ export class Passkeys {
       const { credential, credentialBackedUp } = verified.registrationInfo
       if (!credential.id || credential.id.length > MAX_ID) return 'passkey'
       const publicKey = Buffer.from(credential.publicKey)
-      const transports = credential.transports?.length ? credential.transports : null
+      const transports = cleanTransports(credential.transports)
       const safeLabel = cleanLabel(label) || 'Passkey'
 
       if (item.kind === 'new') {
@@ -318,11 +339,18 @@ export class Passkeys {
     }
 
     const { newCounter, credentialBackedUp } = verified.authenticationInfo
-    await this.database.ask(sql => sql`
-      update passkeys set counter = ${newCounter}, backed_up = ${credentialBackedUp}, used_at = current_date where id = ${row.id}`)
-    const entry = await this.accounts.openSession({ id: row.account, name: row.name, sticks: row.sticks, stamp: row.stamp ?? undefined })
-    if (typeof entry === 'string') return entry
-    return { kind: 'login', token: entry.token, account: entry.account }
+    const token = newToken()
+    const saved = await this.database.whole(async (sql) => {
+      const [kept] = await sql<{ id: string }[]>`
+        update passkeys set counter = greatest(counter, ${newCounter}), backed_up = ${credentialBackedUp}, used_at = current_date
+        where id = ${row.id} returning id`
+      if (!kept) return 'gone' as const
+      await sql`insert into sessions (token, account) values (${hashSecret(token)}, ${row.account})`
+      return 'ok' as const
+    })
+    if (!saved) return 'closed'
+    if (saved === 'gone') return 'passkey'
+    return { kind: 'login', token, account: this.accounts.adopt(token, { id: row.account, name: row.name, sticks: row.sticks, stamp: row.stamp ?? undefined }) }
   }
 
   /** Remove one passkey, as long as the account still has a password or another passkey to get in with. */

@@ -37,7 +37,7 @@ function makeAuthenticator({ backedUp = true } = {}) {
 
   return {
     id,
-    register(options: PublicKeyCredentialCreationOptionsJSON, origin = RP.origin, rpID = options.rp.id ?? RP.rpID) {
+    register(options: PublicKeyCredentialCreationOptionsJSON, { origin = RP.origin, rpID = options.rp.id ?? RP.rpID, transports = ['internal', 'hybrid'] as unknown, type = 'webauthn.create' } = {}) {
       const flags = 0x45 | (backedUp ? 0x18 : 0) // UP + UV + AT (+ BE/BS)
       const count = Buffer.alloc(4)
       count.writeUInt32BE(counter, 0)
@@ -49,7 +49,7 @@ function makeAuthenticator({ backedUp = true } = {}) {
         Buffer.from('a363666d74646e6f6e656761747453746d74a0686175746844617461', 'hex'),
         cborBytes(authData)
       ])
-      const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.create', challenge: options.challenge, origin, crossOrigin: false }))
+      const clientDataJSON = Buffer.from(JSON.stringify({ type, challenge: options.challenge, origin, crossOrigin: false }))
       return {
         id,
         rawId: id,
@@ -57,19 +57,20 @@ function makeAuthenticator({ backedUp = true } = {}) {
         response: {
           clientDataJSON: b64u(clientDataJSON),
           attestationObject: b64u(attestationObject),
-          transports: ['internal', 'hybrid']
+          transports
         },
         clientExtensionResults: {}
       }
     },
-    authenticate(options: PublicKeyCredentialRequestOptionsJSON, { origin = RP.origin, rpID = options.rpId ?? RP.rpID, bump = 0 } = {}) {
-      counter += bump
+    authenticate(options: PublicKeyCredentialRequestOptionsJSON, { origin = RP.origin, rpID = options.rpId ?? RP.rpID, bump = 0, setCounter, tamper = false, type = 'webauthn.get' } = {}) {
+      counter = setCounter ?? (counter + bump)
       const flags = 0x05 | (backedUp ? 0x18 : 0) // UP + UV (+ BE/BS)
       const count = Buffer.alloc(4)
       count.writeUInt32BE(counter, 0)
       const authData = Buffer.concat([sha256(rpID), Buffer.from([flags]), count])
-      const clientDataJSON = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: options.challenge, origin, crossOrigin: false }))
-      const signature = sign('sha256', Buffer.concat([authData, sha256(clientDataJSON)]), privateKey)
+      const clientDataJSON = Buffer.from(JSON.stringify({ type, challenge: options.challenge, origin, crossOrigin: false }))
+      const signature = Buffer.from(sign('sha256', Buffer.concat([authData, sha256(clientDataJSON)]), privateKey))
+      if (tamper) signature[signature.length - 1]! ^= 0xff
       return {
         id,
         rawId: id,
@@ -267,5 +268,89 @@ describe.skipIf(!url)('passkeys with a database', () => {
     expect(swift.account.gone).toBe(true)
     expect(await accounts.find(swift.token)).toBeUndefined()
     expect((await sql`select count(*)::int as n from passkeys where account = ${swift.account.id}`)[0]!.n).toBe(0)
+  })
+
+  test('validates transports, rejects clones/bad proofs, and enforces the 10-passkey limit', async () => {
+    const hw = makeAuthenticator({ backedUp: false })
+    const b = ok(await passkeys.beginNew('Plover', RP))
+    // Untrusted transports payload with duplicates, unknown strings and non-strings
+    const reg = hw.register(b.options as PublicKeyCredentialCreationOptionsJSON, {
+      transports: ['usb', 'usb', 'evil-transport', 42, 'x'.repeat(2000), 'nfc']
+    })
+    const created = ok(await passkeys.finish(b.ticket, reg, { label: 'Key' }))
+    if (created.kind !== 'new') throw new Error('expected new')
+    const [stored] = await sql<{ transports: string[] | null; counter: string }[]>`select transports, counter from passkeys where id = ${hw.id}`
+    expect(stored?.transports).toEqual(['usb', 'nfc'])
+
+    // Non-array transports also degrades cleanly to null
+    const second = makeAuthenticator()
+    const b2 = ok(await passkeys.beginAdd(created.account, RP))
+    ok(await passkeys.finish(b2.ticket, second.register(b2.options as PublicKeyCredentialCreationOptionsJSON, { transports: 'not-an-array' }), { account: created.account }))
+    const [stored2] = await sql<{ transports: string[] | null }[]>`select transports from passkeys where id = ${second.id}`
+    expect(stored2?.transports).toBeNull()
+
+    // Counter progression updates DB and rejects cloned/replayed non-increasing counter
+    const l1 = ok(await passkeys.beginLogin(RP))
+    ok(await passkeys.finish(l1.ticket, hw.authenticate(l1.options as PublicKeyCredentialRequestOptionsJSON, { setCounter: 5 })))
+    expect(Number((await sql<{ counter: string }[]>`select counter from passkeys where id = ${hw.id}`)[0]!.counter)).toBe(5)
+
+    const lClone = ok(await passkeys.beginLogin(RP))
+    expect(await passkeys.finish(lClone.ticket, hw.authenticate(lClone.options as PublicKeyCredentialRequestOptionsJSON, { setCounter: 5 }))).toBe('passkey')
+    const lBadRp = ok(await passkeys.beginLogin(RP))
+    expect(await passkeys.finish(lBadRp.ticket, hw.authenticate(lBadRp.options as PublicKeyCredentialRequestOptionsJSON, { rpID: 'other.example', setCounter: 6 }))).toBe('passkey')
+    const lTamper = ok(await passkeys.beginLogin(RP))
+    expect(await passkeys.finish(lTamper.ticket, hw.authenticate(lTamper.options as PublicKeyCredentialRequestOptionsJSON, { setCounter: 7, tamper: true }))).toBe('passkey')
+    const lWrongType = ok(await passkeys.beginLogin(RP))
+    expect(await passkeys.finish(lWrongType.ticket, hw.authenticate(lWrongType.options as PublicKeyCredentialRequestOptionsJSON, { setCounter: 8, type: 'webauthn.create' }))).toBe('passkey')
+
+    // Cross-account remove is refused
+    const other = ok(await accounts.create('Curlew', 'nine lives of a curlew'))
+    expect(await passkeys.remove(other.account, hw.id)).toBe('wrong')
+
+    // Fill up to 10 passkeys, then enforce the cap
+    for (let i = 2; i < 10; i++) {
+      const extra = makeAuthenticator()
+      const addB = ok(await passkeys.beginAdd(created.account, RP))
+      ok(await passkeys.finish(addB.ticket, extra.register(addB.options as PublicKeyCredentialCreationOptionsJSON), { account: created.account }))
+    }
+    expect(await passkeys.beginAdd(created.account, RP)).toBe('full')
+    expect(await passkeys.beginRecover('Plover', created.code, RP)).toBe('full')
+  })
+
+  test('duplicate passkey IDs roll back cleanly and concurrent races only allow one winner', async () => {
+    const auth = makeAuthenticator()
+    const b1 = ok(await passkeys.beginNew('Pipit', RP))
+    const pipit = ok(await passkeys.finish(b1.ticket, auth.register(b1.options as PublicKeyCredentialCreationOptionsJSON)))
+    if (pipit.kind !== 'new') throw new Error('expected new')
+
+    // Duplicate credential ID on new sign-up rolls back the new account row so the name stays available
+    const dupNew = ok(await passkeys.beginNew('Osprey', RP))
+    expect(await passkeys.finish(dupNew.ticket, auth.register(dupNew.options as PublicKeyCredentialCreationOptionsJSON))).toBe('passkey')
+    expect((await sql`select 1 from accounts where lower(name) = 'osprey'`).length).toBe(0)
+
+    // Duplicate credential ID on recover rolls back recovery-code rotation and keeps existing session
+    const dupRec = ok(await passkeys.beginRecover('Pipit', pipit.code, RP))
+    expect(await passkeys.finish(dupRec.ticket, auth.register(dupRec.options as PublicKeyCredentialCreationOptionsJSON))).toBe('passkey')
+    expect((await again().find(pipit.token))?.name).toBe('Pipit')
+
+    // Concurrent new registrations racing on the same username
+    const [r1, r2] = [ok(await passkeys.beginNew('Osprey', RP)), ok(await passkeys.beginNew('osprey', RP))]
+    const [a1, a2] = [makeAuthenticator(), makeAuthenticator()]
+    const both = await Promise.all([
+      passkeys.finish(r1.ticket, a1.register(r1.options as PublicKeyCredentialCreationOptionsJSON)),
+      passkeys.finish(r2.ticket, a2.register(r2.options as PublicKeyCredentialCreationOptionsJSON))
+    ])
+    expect(both.filter(r => r === 'taken').length).toBe(1)
+    expect(both.filter(r => typeof r === 'object' && r.kind === 'new').length).toBe(1)
+
+    // Concurrent recovery ceremonies racing on the same recovery code
+    const [c1, c2] = [ok(await passkeys.beginRecover('Pipit', pipit.code, RP)), ok(await passkeys.beginRecover('Pipit', pipit.code, RP))]
+    const [k1, k2] = [makeAuthenticator(), makeAuthenticator()]
+    const recBoth = await Promise.all([
+      passkeys.finish(c1.ticket, k1.register(c1.options as PublicKeyCredentialCreationOptionsJSON)),
+      passkeys.finish(c2.ticket, k2.register(c2.options as PublicKeyCredentialCreationOptionsJSON))
+    ])
+    expect(recBoth.filter(r => r === 'wrong').length).toBe(1)
+    expect(recBoth.filter(r => typeof r === 'object' && r.kind === 'recover').length).toBe(1)
   })
 })

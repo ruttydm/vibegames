@@ -26,6 +26,12 @@ export interface Entry { token: string; account: Account; /** To write down: it 
 /** A name everybody may see, with nothing in it to trip over. */
 export const goodName = (name: unknown): name is string => typeof name === 'string' && NAME.test(name) && publicName(name) === name && !OURS.includes(name.toLowerCase())
 
+/** HTTP status codes for account and passkey refusals, shared across account routes. */
+export const REFUSAL_STATUS: Record<Refusal, number> = {
+  name: 400, taken: 409, password: 400, common: 400, wrong: 403, often: 429, busy: 503, closed: 503, out: 401,
+  passkey: 403, expired: 400, last: 409, full: 409
+}
+
 /** The token in a Cookie header */
 export function tokenIn(header: string | null | undefined) {
   const token = header?.split(/;\s*/).find(part => part.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1)
@@ -115,7 +121,9 @@ export class Accounts {
     return token ? this.seats.get(hashSecret(token).toString('hex')) : undefined
   }
   async logout(token: string) {
-    this.seats.delete(hashSecret(token).toString('hex'))
+    const seat = hashSecret(token).toString('hex')
+    this.seats.delete(seat)
+    this.seen.delete(seat)
     return !!await this.database.ask(sql => sql`delete from sessions where token = ${hashSecret(token)}`)
   }
   /** A new password. Every other browser has to log in again, and the recovery code they may have made stops working: here is a new one. */
@@ -146,10 +154,6 @@ export class Accounts {
     if (!right) return 'wrong'
     if (!await this.database.ask(sql => sql`delete from accounts where id = ${account.id}`)) return 'closed'
     this.drop(account)
-  }
-  /** Open a new session for an account that already proved who it is (e.g. via passkey). */
-  openSession(row: Account, code?: string) {
-    return this.enter(row, code)
   }
   /** Remember a session created inside a transaction, optionally kicking out older in-memory seats for this account. */
   adopt(token: string, row: Account, { kick = false } = {}) {
@@ -207,3 +211,6 @@ export const accounts = new Accounts(database)
 export const tries = new Limit(6, 2000, 10 * 60000)
 export const doors = new Limit(30, 2000, 10 * 60000)
 export const births = new Limit(20, 300, 60 * 60000)
+/** Passkey login challenges (including background autofill) and authenticated passkey edits on /me */
+export const passkeyStarts = new Limit(120, 2000, 10 * 60000)
+export const keyEdits = new Limit(30, 2000, 10 * 60000)
